@@ -2761,6 +2761,10 @@ class App extends React.Component<AppProps, AppState> {
                               scale: this.ownerWindow.devicePixelRatio,
                               renderEnvironment: this.renderEnvironment,
                               renderGrid: isGridModeEnabled(this),
+                              renderDotGrid:
+                                (this.props.dotGrid?.enabled ?? true) &&
+                                !isGridModeEnabled(this),
+                              dotGridStrength: this.props.dotGrid?.strength,
                               renderLinks: this.isLinksEnabled(),
                               imageTransitionDuration:
                                 this.props.imageOptions
@@ -2799,6 +2803,7 @@ class App extends React.Component<AppProps, AppState> {
                                 scale: this.ownerWindow.devicePixelRatio,
                                 renderEnvironment: this.renderEnvironment,
                                 renderGrid: false,
+                                renderDotGrid: false,
                                 canvasBackgroundColor:
                                   this.state.viewBackgroundColor,
                                 embedsValidationStatus:
