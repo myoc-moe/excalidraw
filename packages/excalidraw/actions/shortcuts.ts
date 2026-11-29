@@ -114,8 +114,6 @@ const FIXED_SHORTCUTS: Partial<Record<ShortcutName, string[]>> = {
   flipViewpointHorizontal: [getShortcutKey("Shift+R")],
   flipViewpointVertical: [getShortcutKey("Alt+Shift+R")],
   saveToActiveFile: [getShortcutKey("CtrlOrCmd+S")],
-  toggleWrap: [getShortcutKey("W")],
-  autoResize: [getShortcutKey("Alt+W")],
 };
 
 const SHORTCUT_NAMES: Record<ShortcutName, true> = {

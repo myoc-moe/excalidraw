@@ -632,24 +632,27 @@ describe("toolbar", () => {
       document.querySelector(".App-toolbar__extra-tools-trigger")!,
     );
 
-  it("keeps the image tool in the extra-tools menu", async () => {
+  it("MyOC regression: keeps the image tool on the main toolbar and the sticky note in the more-tools menu", async () => {
     await render(<Excalidraw />);
-    expect(queryTool("image")).toBe(null);
+    expect(queryTool("image")).not.toBe(null);
+    expect(queryTool("stickynote")).toBe(null);
 
     openExtraTools();
-    expect(queryTool("image")).not.toBe(null);
-    expect(queryTool("frame")).not.toBe(null);
+    expect(queryTool("stickynote")).not.toBe(null);
+    expect(queryTool("rectangle")).not.toBe(null);
   });
 
   it("hides the image tool through UIOptions.tools.image", async () => {
     await render(<Excalidraw UIOptions={{ tools: { image: false } }} />);
+    expect(queryTool("image")).toBe(null);
     openExtraTools();
     expect(queryTool("image")).toBe(null);
-    expect(queryTool("frame")).not.toBe(null);
   });
 
-  it("badges tools with their letter shortcut", async () => {
-    await render(<Excalidraw />);
+  it("badges tools with their letter shortcut (full toolbar)", async () => {
+    await render(
+      <Excalidraw initialData={{ appState: { myocSimplifiedMode: false } }} />,
+    );
     const badge = (type: string) =>
       queryTool(type)?.querySelector(".ToolIcon__keybinding")?.textContent;
     expect(badge("selection")).toBe("V");

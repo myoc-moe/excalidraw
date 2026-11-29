@@ -54,11 +54,14 @@ describe("zoom menu", () => {
     const getItemText = (name: string) =>
       getMenu()!.querySelector(`[data-testid='zoom-menu-${name}']`)!
         .textContent;
-    expect(getItemText("zoomToFit")).toBe("Zoom to fitShift+1");
+    // MyOC regression: number keys are reserved for the host, so the zoom
+    // menu shows the user keymap (first key) and no Shift+digit
+    expect(getItemText("zoomIn")).toBe("Zoom inCtrl++");
+    expect(getItemText("zoomToFit")).toBe("Zoom to fit");
     expect(getItemText("zoomToFitSelectionInViewport")).toBe(
-      "Zoom to selectionShift+2",
+      "Zoom to selection",
     );
-    expect(getItemText("resetZoom")).toBe("Reset zoomShift+0");
+    expect(getItemText("resetZoom")).toBe("Reset zoomCtrl+0");
 
     fireEvent.click(
       getMenu()!.querySelector("[data-testid='zoom-menu-zoomIn']")!,

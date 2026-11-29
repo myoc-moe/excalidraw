@@ -727,6 +727,27 @@ describe("keymap: live key labels", () => {
     );
   };
 
+  // the zoom keys: in the zoom menu (upstream, with the minimap), else on the
+  // zoom buttons (`aria-keyshortcuts`, the first key)
+  const getZoomMenuItemShortcut = (name: "zoomIn" | "zoomOut") => {
+    const trigger = document.querySelector<HTMLElement>(
+      "[data-testid='zoom-menu-trigger']",
+    );
+    if (!trigger) {
+      const button = document.querySelector(
+        name === "zoomIn" ? ".zoom-in-button" : ".zoom-out-button",
+      );
+      expect(button).not.toBe(null);
+      return button!.getAttribute("aria-keyshortcuts") ?? "";
+    }
+    fireEvent.click(trigger);
+    const item = document.querySelector(`[data-testid='zoom-menu-${name}']`);
+    const shortcut =
+      item?.querySelector(".dropdown-menu-item__shortcut")?.textContent ?? "";
+    fireEvent.click(trigger);
+    return shortcut;
+  };
+
   const getWelcomeShortcuts = () =>
     [...document.querySelectorAll(".welcome-screen-menu-item__shortcut")].map(
       (el) => el.textContent,
@@ -734,12 +755,8 @@ describe("keymap: live key labels", () => {
 
   it("keeps the default texts without a keymap", async () => {
     await renderWithWelcome();
-    expect(
-      document.querySelector(".zoom-in-button")?.getAttribute("title"),
-    ).toBe("Zoom in — Ctrl++");
-    expect(
-      document.querySelector(".zoom-out-button")?.getAttribute("title"),
-    ).toBe("Zoom out — Ctrl+-");
+    expect(getZoomMenuItemShortcut("zoomIn")).toBe("Ctrl++");
+    expect(getZoomMenuItemShortcut("zoomOut")).toBe("Ctrl+-");
     expect(getByTestId("toolbar-lock")?.getAttribute("title")).toBe(
       "Keep selected tool active after drawing — Q",
     );
@@ -757,9 +774,7 @@ describe("keymap: live key labels", () => {
       "action:toggleShortcuts": ["Mod+H"],
       "action:loadScene": ["Mod+L"],
     });
-    expect(
-      document.querySelector(".zoom-in-button")?.getAttribute("title"),
-    ).toBe("Zoom in — Alt+J");
+    expect(getZoomMenuItemShortcut("zoomIn")).toBe("Alt+J");
     expect(getByTestId("toolbar-lock")?.getAttribute("title")).toBe(
       "Keep selected tool active after drawing — Shift+K",
     );
@@ -774,9 +789,7 @@ describe("keymap: live key labels", () => {
     expect(getByTestId("toolbar-rectangle")?.getAttribute("title")).toBe(
       "Rectangle — R",
     );
-    expect(
-      document.querySelector(".zoom-in-button")?.getAttribute("title"),
-    ).toBe("Zoom in — Ctrl++");
+    expect(getZoomMenuItemShortcut("zoomIn")).toBe("Ctrl++");
 
     // no other state changes
     GlobalTestState.renderResult.rerender(
@@ -792,9 +805,7 @@ describe("keymap: live key labels", () => {
     expect(getByTestId("toolbar-rectangle")?.getAttribute("title")).toBe(
       "Rectangle — J",
     );
-    expect(
-      document.querySelector(".zoom-in-button")?.getAttribute("title"),
-    ).toBe("Zoom in — Alt+J");
+    expect(getZoomMenuItemShortcut("zoomIn")).toBe("Alt+J");
   });
 
   it("shows no key for an unbound command", async () => {
@@ -805,9 +816,7 @@ describe("keymap: live key labels", () => {
       "action:toggleShortcuts": [],
       "action:loadScene": [],
     });
-    expect(
-      document.querySelector(".zoom-in-button")?.getAttribute("title"),
-    ).toBe("Zoom in");
+    expect(getZoomMenuItemShortcut("zoomIn")).toBe("");
     expect(getByTestId("toolbar-lock")?.getAttribute("title")).toBe(
       "Keep selected tool active after drawing",
     );

@@ -37,7 +37,8 @@ describe("Test <DropdownMenu/>", () => {
       const { container } = await render(<Excalidraw />);
       const trigger = container.querySelector<HTMLElement>(triggerSelector)!;
       const canvas = container.querySelector<HTMLCanvasElement>("canvas")!;
-      const toolbar = getByTestId(container, "toolbar-rectangle");
+      // MyOC: freedraw is on the simplified main toolbar (rectangle is not)
+      const toolbar = getByTestId(container, "toolbar-freedraw");
 
       for (const outsideTarget of [canvas, toolbar]) {
         for (const event of [fireEvent.pointerDown, fireEvent.touchStart]) {

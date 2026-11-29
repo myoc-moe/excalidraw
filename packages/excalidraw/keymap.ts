@@ -151,6 +151,24 @@ export const DEFAULT_BINDINGS = defineBindings({
     labelKey: "labels.ungroup",
     group: "edit",
   },
+  // the state conditions of the actions' upstream key tests
+  "action:toggleWrap": {
+    keys: ["W"],
+    labelKey: "labels.toggleWrap",
+    group: "edit",
+    guard: (appState, _elements, app) =>
+      app.scene.getSelectedElements(appState).length > 0,
+  },
+  "action:autoResize": {
+    keys: ["Alt+W"],
+    labelKey: "labels.toggleAutoResize",
+    group: "edit",
+    // free texts only: a container's label wraps at the container
+    guard: (appState, _elements, app) =>
+      app.scene
+        .getSelectedElements(appState)
+        .some((element) => isTextElement(element) && !element.containerId),
+  },
   "action:hyperlink": {
     keys: ["Mod+K"],
     labelKey: "toolBar.link",
@@ -638,7 +656,27 @@ export const matchesBinding = (
   return resolveKeys(id, keymap, isMac).some((combo) => {
     const comboCodes = defaultKeys.includes(combo) ? codes[combo] : undefined;
     if (!comboCodes) {
-      return matchesCombo(normalizedEvent, combo, isMac);
+      if (matchesCombo(normalizedEvent, combo, isMac)) {
+        return true;
+      }
+      // a default Alt combo without codes: where Alt turns the letter into
+      // another character (macOS: Alt+W is "∑"), the letter goes by its
+      // (QWERTY) position, while a layout that keeps the letter (AZERTY) goes
+      // by the letter, above. User combos match by character only.
+      const parsed = parseCombo(combo, isMac);
+      return (
+        defaultKeys.includes(combo) &&
+        parsed !== null &&
+        event.altKey &&
+        /^[A-Z]$/.test(parsed.key) &&
+        typeof event.key === "string" &&
+        !/^[a-zA-Z]$/.test(event.key) &&
+        event.code === `Key${parsed.key}` &&
+        event.ctrlKey === parsed.ctrl &&
+        event.metaKey === parsed.meta &&
+        event.altKey === parsed.alt &&
+        event.shiftKey === parsed.shift
+      );
     }
     const parsed = parseCombo(combo, isMac);
     return (

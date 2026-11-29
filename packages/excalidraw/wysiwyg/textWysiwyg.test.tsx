@@ -1016,27 +1016,41 @@ describe("textWysiwyg", () => {
       expect(textElement.fontSize).toBe(origFontSize);
     });
 
-    it.each([
-      { label: "Cmd/Ctrl+S", shiftKey: false },
-      { label: "Cmd/Ctrl+Shift+S", shiftKey: true },
-    ])("should commit text before saving via $label", ({ shiftKey }) => {
-      let editingWhenSaved: unknown = "not saved";
+    it("MyOC regression: Cmd/Ctrl+S saves nothing (save to the active file has no key)", () => {
       const saveSpy = vi
         .spyOn(dataModule, "saveAsJSON")
-        .mockImplementation((async () => {
-          editingWhenSaved = h.state.editingTextElement;
-          return { fileHandle: null };
-        }) as unknown as typeof dataModule.saveAsJSON);
-
+        .mockImplementation((async () => ({
+          fileHandle: null,
+        })) as unknown as typeof dataModule.saveAsJSON);
       try {
-        fireEvent.keyDown(textarea, { key: KEYS.S, ctrlKey: true, shiftKey });
-
-        expect(saveSpy).toHaveBeenCalledTimes(1);
-        expect(editingWhenSaved).toBe(null);
+        fireEvent.keyDown(textarea, { key: KEYS.S, ctrlKey: true });
+        expect(saveSpy).not.toHaveBeenCalled();
       } finally {
         saveSpy.mockRestore();
       }
     });
+
+    it.each([{ label: "Cmd/Ctrl+Shift+S", shiftKey: true }])(
+      "should commit text before saving via $label",
+      ({ shiftKey }) => {
+        let editingWhenSaved: unknown = "not saved";
+        const saveSpy = vi
+          .spyOn(dataModule, "saveAsJSON")
+          .mockImplementation((async () => {
+            editingWhenSaved = h.state.editingTextElement;
+            return { fileHandle: null };
+          }) as unknown as typeof dataModule.saveAsJSON);
+
+        try {
+          fireEvent.keyDown(textarea, { key: KEYS.S, ctrlKey: true, shiftKey });
+
+          expect(saveSpy).toHaveBeenCalledTimes(1);
+          expect(editingWhenSaved).toBe(null);
+        } finally {
+          saveSpy.mockRestore();
+        }
+      },
+    );
 
     it("zooming via keyboard should zoom canvas", () => {
       expect(h.state.zoom.value).toBe(1);
@@ -1847,7 +1861,7 @@ describe("textWysiwyg", () => {
       expect(diamond.height).toBe(70);
     });
 
-    it("should bind text to container when using the text tool inside of the transparent container", async () => {
+    it("should bind text to container when double clicked inside of the transparent container", async () => {
       const rectangle = API.createElement({
         type: "rectangle",
         x: 10,
@@ -1858,8 +1872,7 @@ describe("textWysiwyg", () => {
       });
       API.setElements([rectangle]);
 
-      UI.clickTool("text");
-      mouse.clickAt(rectangle.x + 10, rectangle.y + 10);
+      mouse.doubleClickAt(rectangle.x + 10, rectangle.y + 10);
       expect(h.elements.length).toBe(2);
       let text = h.elements[1] as ExcalidrawTextElementWithContainer;
       expect(text.type).toBe("text");
@@ -1868,8 +1881,7 @@ describe("textWysiwyg", () => {
       let editor = await getTextEditor();
       Keyboard.exitTextEditor(editor);
 
-      UI.clickTool("text");
-      mouse.clickAt(
+      mouse.doubleClickAt(
         rectangle.x + rectangle.width / 2,
         rectangle.y + rectangle.height / 2,
       );
@@ -3800,7 +3812,7 @@ describe("textWysiwyg", () => {
       { layout: "macOS", w: { key: "∑", code: "KeyW" } },
       { layout: "macOS", z: { key: "Ω", code: "KeyZ" } },
     ])(
-      "tells Alt+W from Alt+Z (zen mode) on $layout ($w.key$z.key)",
+      "MyOC regression: tells Alt+W from Alt+Z on $layout ($w.key$z.key), with zen mode staying off",
       ({ w, z }) => {
         API.setElements([wrappedText()]);
         API.setAppState({ selectedElementIds: { text: true } });
@@ -3808,7 +3820,8 @@ describe("textWysiwyg", () => {
         fireEvent.keyDown(document, { ...(w ?? z), altKey: true });
 
         expect((h.elements[0] as ExcalidrawTextElement).autoResize).toBe(!!w);
-        expect(h.state.zenModeEnabled).toBe(!!z);
+        // the fork has no zen mode
+        expect(h.state.zenModeEnabled).toBe(false);
       },
     );
 

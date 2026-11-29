@@ -198,9 +198,10 @@ const getHints = ({
     });
   }
 
-  const toggleTextAutoResize = t("hints.toggleTextAutoResize", {
-    shortcut: getTaggedShortcutKey(["Alt", "W"]),
-  });
+  const autoResizeKey = getBindingTaggedKey("action:autoResize", keymap);
+  const toggleTextAutoResize = autoResizeKey
+    ? t("hints.toggleTextAutoResize", { shortcut: autoResizeKey })
+    : null;
 
   // (before the selected text: one just created is selected while edited)
   if (appState.editingTextElement) {
@@ -211,7 +212,9 @@ const getHints = ({
     // (a label follows its container)
     return appState.editingTextElement.containerId
       ? finishEditing
-      : [finishEditing, toggleTextAutoResize];
+      : toggleTextAutoResize
+      ? [finishEditing, toggleTextAutoResize]
+      : finishEditing;
   }
 
   if (selectedElements.length === 1 && isTextElement(selectedElements[0])) {
@@ -219,7 +222,7 @@ const getHints = ({
       shortcut: getTaggedShortcutKey("Enter"),
     });
     // a wrapped text: its handle unwraps it too, but only on desktop
-    return selectedElements[0].autoResize
+    return selectedElements[0].autoResize || !toggleTextAutoResize
       ? editText
       : [editText, toggleTextAutoResize];
   }

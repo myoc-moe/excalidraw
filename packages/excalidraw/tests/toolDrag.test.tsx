@@ -40,7 +40,14 @@ const liveNotes = () =>
 
 describe("dragging a tool out of the toolbar", () => {
   beforeEach(async () => {
-    await render(<Excalidraw handleKeyboardGlobally={true} />);
+    // MyOC: the sticky note is on the main toolbar only in the full toolbar
+    // (the simplified one lists it in the more-tools menu)
+    await render(
+      <Excalidraw
+        handleKeyboardGlobally={true}
+        initialData={{ appState: { myocSimplifiedMode: false } }}
+      />,
+    );
     API.setAppState({ width: 1000, height: 800 });
   });
 

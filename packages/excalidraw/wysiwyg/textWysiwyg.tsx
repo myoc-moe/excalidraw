@@ -71,10 +71,7 @@ import {
   parseDataTransferEvent,
   parseDataTransferEventMimeTypes,
 } from "../clipboard";
-import {
-  actionTextAutoResize,
-  isTextAutoResizeShortcut,
-} from "../actions/actionTextAutoResize";
+import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import {
   actionDecreaseFontSize,
   actionIncreaseFontSize,
@@ -1011,7 +1008,7 @@ export const textWysiwyg = ({
       );
       updateWysiwygStyle();
     } else if (
-      isTextAutoResizeShortcut(event) &&
+      matchesBinding(event, "action:autoResize", keymap) &&
       !isBoundToContainer(element)
     ) {
       event.preventDefault();
