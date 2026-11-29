@@ -57,6 +57,8 @@ export type ShortcutName =
       | "toggleShortcuts"
       | "wrapSelectionInFrame"
       | "arrangeElements"
+      | "toggleWrap"
+      | "autoResize"
     >
   | "saveScene"
   | "imageExport"
@@ -112,6 +114,8 @@ const FIXED_SHORTCUTS: Partial<Record<ShortcutName, string[]>> = {
   flipViewpointHorizontal: [getShortcutKey("Shift+R")],
   flipViewpointVertical: [getShortcutKey("Alt+Shift+R")],
   saveToActiveFile: [getShortcutKey("CtrlOrCmd+S")],
+  toggleWrap: [getShortcutKey("W")],
+  autoResize: [getShortcutKey("Alt+W")],
 };
 
 const SHORTCUT_NAMES: Record<ShortcutName, true> = {
@@ -154,6 +158,8 @@ const SHORTCUT_NAMES: Record<ShortcutName, true> = {
   toggleShortcuts: true,
   wrapSelectionInFrame: true,
   arrangeElements: true,
+  toggleWrap: true,
+  autoResize: true,
   saveScene: true,
   imageExport: true,
   searchMenu: true,

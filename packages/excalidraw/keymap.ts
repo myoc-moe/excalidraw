@@ -93,6 +93,11 @@ export const DEFAULT_BINDINGS = defineBindings({
     group: "tools",
   },
   "tool:text": { keys: ["T"], labelKey: "toolBar.text", group: "tools" },
+  "tool:stickynote": {
+    keys: ["N"],
+    labelKey: "toolBar.stickynote",
+    group: "tools",
+  },
   "tool:eraser": { keys: ["E"], labelKey: "toolBar.eraser", group: "tools" },
   // smart zoom takes F first, so the frame tool has no default key
   "tool:frame": { keys: [], labelKey: "toolBar.frame", group: "tools" },

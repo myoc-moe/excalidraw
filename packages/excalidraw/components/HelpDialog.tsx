@@ -472,6 +472,14 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
                 shortcuts={keysOf("action:ungroup")}
               />
               <Shortcut
+                label={t("labels.toggleWrap")}
+                shortcuts={[getShortcutKey("W")]}
+              />
+              <Shortcut
+                label={t("labels.toggleAutoResize")}
+                shortcuts={[getShortcutKey("Alt+W")]}
+              />
+              <Shortcut
                 label={t("labels.flipHorizontal")}
                 shortcuts={keysOf("action:flipHorizontal")}
               />

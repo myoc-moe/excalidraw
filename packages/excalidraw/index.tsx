@@ -40,6 +40,7 @@ import type {
   AppState,
   ExcalidrawImperativeAPI,
   ExcalidrawProps,
+  UIConfig,
 } from "./types";
 
 polyfill();
@@ -68,6 +69,8 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
   const {
     onExport,
     className,
+    ownerDocument = document,
+    renderEnvironment,
     onChange,
     onThemeChange,
     onIncrement,
@@ -213,14 +216,14 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
       }
     };
 
-    document.addEventListener("touchmove", handleTouchMove, {
+    ownerDocument.addEventListener("touchmove", handleTouchMove, {
       passive: false,
     });
 
     return () => {
-      document.removeEventListener("touchmove", handleTouchMove);
+      ownerDocument.removeEventListener("touchmove", handleTouchMove);
     };
-  }, [browserZoomAllowed]);
+  }, [browserZoomAllowed, ownerDocument]);
 
   return (
     <EditorJotaiProvider store={editorJotaiStore}>
@@ -228,6 +231,8 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
         <App
           onExport={onExport}
           className={className}
+          ownerDocument={ownerDocument}
+          renderEnvironment={renderEnvironment}
           onChange={onChange}
           onThemeChange={onThemeChange}
           onIncrement={onIncrement}
@@ -294,6 +299,22 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
       </InitializeApp>
     </EditorJotaiProvider>
   );
+};
+
+/** Same form (`enabled` or `disabled`), with the same controls in it. */
+const isUIConfigSame = (prev: UIConfig, next: UIConfig) => {
+  const getControls = (config: UIConfig) =>
+    ("enabled" in config ? config.enabled : config.disabled) as
+      | Record<string, boolean | undefined>
+      | undefined;
+  if ("enabled" in prev !== "enabled" in next) {
+    return false;
+  }
+  const prevControls = getControls(prev) ?? {};
+  const nextControls = getControls(next) ?? {};
+  return [
+    ...new Set([...Object.keys(prevControls), ...Object.keys(nextControls)]),
+  ].every((control) => !!prevControls[control] === !!nextControls[control]);
 };
 
 const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
@@ -367,9 +388,7 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
       prevUI !== null &&
       typeof nextUI === "object" &&
       nextUI !== null &&
-      !!prevUI.enabled?.zoom === !!nextUI.enabled?.zoom &&
-      !!prevUI.enabled?.scrollBackToContent ===
-        !!nextUI.enabled?.scrollBackToContent);
+      isUIConfigSame(prevUI, nextUI));
 
   if (!isUISame) {
     return false;
@@ -463,12 +482,19 @@ export {
 
 export { reconcileElements } from "./data/reconcile";
 
+export { exportScene, exportToClipboard } from "./scene/export";
+// MyOC: the object-style export functions, over `exportScene` (deprecated)
 export {
-  exportToCanvas,
   exportToBlob,
+  exportToCanvas,
   exportToSvg,
-  exportToClipboard,
-} from "@excalidraw/utils/export";
+} from "./scene/exportLegacy";
+
+export type {
+  ExportSceneData,
+  ExportSceneConfig,
+  ExportSceneOptions,
+} from "./scene/export";
 
 export { serializeAsJSON } from "./data/json";
 export { loadFromBlob } from "./data/blob";
@@ -526,7 +552,11 @@ export { Stats } from "./components/Stats";
 
 export { DefaultSidebar } from "./components/DefaultSidebar";
 
-export type { ViewportStatusFrame } from "./types";
+export type {
+  ViewportStatusFrame,
+  ElementRenderOverride,
+  ElementRenderOverrides,
+} from "./types";
 
 export { zoomToFitBounds, DEFAULT_OVERSCROLL } from "./viewport";
 
@@ -549,6 +579,7 @@ export {
 } from "./fonts/googleFonts";
 
 export { setCustomTextMetricsProvider } from "@excalidraw/element";
+export type { RenderEnvironment } from "@excalidraw/element";
 
 export type { EditorInterface } from "@excalidraw/common";
 

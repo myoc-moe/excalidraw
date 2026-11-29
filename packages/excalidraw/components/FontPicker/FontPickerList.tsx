@@ -35,6 +35,7 @@ import {
 import { PropertiesPopover } from "../PropertiesPopover";
 import { QuickSearch } from "../QuickSearch";
 import { ScrollableList } from "../ScrollableList";
+import { TopPicksTip } from "../TopPicksDnD/TopPicksTip";
 import DropdownMenuGroup from "../dropdownMenu/DropdownMenuGroup";
 import {
   DropDownMenuItemBadgeType,
@@ -52,6 +53,7 @@ import {
   searchIcon,
 } from "../icons";
 
+import { useFontPickerDnD } from "./fontTopPicksDnD";
 import { fontPickerKeyHandler } from "./keyboardNavHandlers";
 
 import type { GoogleFontsConfig } from "../../types";
@@ -85,9 +87,13 @@ interface FontPickerListProps {
   onLeave: () => void;
   onOpen: () => void;
   onClose: () => void;
+  /** present only while the top picks are customized */
+  onResetTopPicks?: () => void;
 }
 
-const getFontFamilyIcon = (fontFamily: FontFamilyValues): JSX.Element => {
+export const getFontFamilyIcon = (
+  fontFamily: FontFamilyValues,
+): JSX.Element => {
   switch (fontFamily) {
     case FONT_FAMILY.Excalifont:
     case FONT_FAMILY.Virgil:
@@ -105,7 +111,7 @@ const getFontFamilyIcon = (fontFamily: FontFamilyValues): JSX.Element => {
   }
 };
 
-const getFontFamilyLabel = (
+export const getFontFamilyLabel = (
   fontFamily: FontFamilyValues,
   fontFaces: ExcalidrawFontFace[],
 ) => {
@@ -132,6 +138,7 @@ export const FontPickerList = React.memo(
     onLeave,
     onOpen,
     onClose,
+    onResetTopPicks,
   }: FontPickerListProps) => {
     const { container } = useExcalidrawContainer();
     const app = useApp();
@@ -139,6 +146,8 @@ export const FontPickerList = React.memo(
     const { showDeprecatedFonts } = useAppProps();
     const canManageLibrary = !!googleFonts && !app.state.viewModeEnabled;
     const stylesPanelMode = useStylesPanelMode();
+    // present only when the top picks are customizable
+    const dnd = useFontPickerDnD();
 
     const [searchTerm, setSearchTerm] = useState("");
     const inputRef = useRef<HTMLInputElement>(null);
@@ -455,10 +464,20 @@ export const FontPickerList = React.memo(
               }
             }}
             onMouseMove={() => {
-              if (!disabled && hoveredFont?.value !== font.value) {
+              // don't live-preview fonts the dragged one merely passes over
+              if (
+                !disabled &&
+                !dnd?.dragState &&
+                hoveredFont?.value !== font.value
+              ) {
                 handleHover(font.value);
               }
             }}
+            onPointerDown={
+              dnd && !disabled
+                ? (event) => dnd.startSourceDrag(event, font.value)
+                : undefined
+            }
           >
             <MenuItemContent
               icon={font.icon}
@@ -598,6 +617,14 @@ export const FontPickerList = React.memo(
         >
           {groups.length ? groups : null}
         </ScrollableList>
+        {dnd && (
+          <TopPicksTip
+            className="FontPicker__tip"
+            tip={t("fontList.topPicksTip")}
+            onReset={onResetTopPicks}
+            resetTitle={t("fontList.resetTopPicks")}
+          />
+        )}
         {googleFonts?.upgradeAction && (
           <div className="FontPicker__upgrade-action">
             {googleFonts.upgradeAction}
@@ -609,5 +636,6 @@ export const FontPickerList = React.memo(
   (prev, next) =>
     prev.googleFonts === next.googleFonts &&
     prev.selectedFontFamily === next.selectedFontFamily &&
-    prev.hoveredFontFamily === next.hoveredFontFamily,
+    prev.hoveredFontFamily === next.hoveredFontFamily &&
+    !!prev.onResetTopPicks === !!next.onResetTopPicks,
 );

@@ -72,6 +72,7 @@ const alignSelectedElements = (
     alignment,
     app.scene,
     appState,
+    app.renderEnvironment,
     {
       stacking: align.stacking,
       gap: arrange.gap,

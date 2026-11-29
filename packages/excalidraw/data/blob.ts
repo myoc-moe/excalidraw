@@ -7,6 +7,8 @@ import {
   isPromiseLike,
 } from "@excalidraw/common";
 
+import { getRenderEnvironment } from "@excalidraw/element/renderEnvironment";
+
 import type { ValueOf } from "@excalidraw/common/utility-types";
 import type { ExcalidrawElement, FileId } from "@excalidraw/element/types";
 
@@ -152,18 +154,19 @@ export const loadFromBlob = async (
       throw error;
     }
     if (isValidExcalidrawData(data)) {
+      const elements = restoreElements(data.elements, localElements, {
+        repairBindings: true,
+        deleteInvisibleElements: true,
+      });
       return {
-        elements: restoreElements(data.elements, localElements, {
-          repairBindings: true,
-          deleteInvisibleElements: true,
-        }),
+        elements,
         appState: restoreAppState(
           {
             theme: localAppState?.theme,
             fileHandle: fileHandle || blob.handle || null,
             ...cleanAppStateForExport(data.appState || {}),
             ...(localAppState
-              ? getScrollToContentState(data.elements || [], localAppState)
+              ? getScrollToContentState(elements, localAppState)
               : {}),
           },
           localAppState,
@@ -273,7 +276,7 @@ const getImageFileDimensions = async (file: File) => {
   }
 
   return new Promise<{ width: number; height: number }>((resolve, reject) => {
-    const image = new Image();
+    const image = getRenderEnvironment().createImage();
 
     const cleanup = () => {
       image.onload = null;

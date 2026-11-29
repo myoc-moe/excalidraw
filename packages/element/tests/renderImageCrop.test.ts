@@ -79,6 +79,7 @@ const renderImage = (
   const elementsMap = arrayToMap([element]);
   const renderConfig: StaticCanvasRenderConfig = {
     canvasBackgroundColor: "#ffffff",
+    scale: 1,
     imageCache,
     imageTransitionDuration: opts.imageTransitionDuration,
     renderGrid: false,
