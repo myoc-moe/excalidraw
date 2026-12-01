@@ -134,6 +134,7 @@ const renderImages = (
   const elementsMap = arrayToMap(elements);
   const renderConfig: StaticCanvasRenderConfig = {
     canvasBackgroundColor: "#ffffff",
+    scale: 1,
     imageCache,
     imageTransitionDuration: opts.imageTransitionDuration,
     spoiler: spoileredFiles && {

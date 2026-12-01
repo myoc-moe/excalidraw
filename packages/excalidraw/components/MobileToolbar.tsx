@@ -39,6 +39,7 @@ import {
   magnetIcon,
   UnlockedIcon,
   eyeDropperIcon,
+  stickyNoteToolIcon,
 } from "./icons";
 
 import "./ToolIcon.scss";
@@ -134,6 +135,7 @@ export const MobileToolbar = ({
   const laserToolSelected = activeTool.type === "laser";
   const embeddableToolSelected = activeTool.type === "embeddable";
   const bucketFillToolSelected = activeTool.type === "bucketfill";
+  const stickyNoteToolSelected = activeTool.type === "stickynote";
 
   const SHAPE_TOOLS = (["rectangle", "diamond", "ellipse"] as const).map(
     (type) => ({
@@ -175,6 +177,7 @@ export const MobileToolbar = ({
       : ([
           "text",
           "image",
+          "stickynote",
           "frame",
           "embeddable",
           "laser",
@@ -208,6 +211,8 @@ export const MobileToolbar = ({
       ? ImageIcon
       : activeTool.type === "frame"
       ? frameToolIcon
+      : activeTool.type === "stickynote"
+      ? stickyNoteToolIcon
       : activeTool.type === "embeddable"
       ? EmbedIcon
       : activeTool.type === "laser"
@@ -439,6 +444,19 @@ export const MobileToolbar = ({
               {t("toolBar.image")}
             </DropdownMenu.Item>
           )}
+          {!isMyocSimplifiedMode && (
+            <DropdownMenu.Item
+              onSelect={() => app.setActiveTool({ type: "stickynote" })}
+              icon={stickyNoteToolIcon}
+              shortcut={getToolShortcut("stickynote", keymap)}
+              data-testid="toolbar-stickynote"
+              selected={stickyNoteToolSelected}
+              disabled={isToolButtonDisabled(app, "stickynote")}
+            >
+              {t("toolBar.stickynote")}
+            </DropdownMenu.Item>
+          )}
+
           {!isMyocSimplifiedMode && !showFrameToolOutside && (
             <DropdownMenu.Item
               onSelect={() => app.setActiveTool({ type: "frame" })}

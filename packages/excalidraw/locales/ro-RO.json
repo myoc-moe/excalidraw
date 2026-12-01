@@ -2,6 +2,7 @@
   "labels": {
     "signUp": "Înscrie-te",
     "signIn": "Conectează-te",
+    "upgrade": "Treci la un plan superior",
     "paste": "Lipire",
     "pasteAsPlaintext": "Inserare ca text simplu",
     "pasteCharts": "Lipire diagrame",
@@ -27,6 +28,7 @@
     "copyStyles": "Copiere stiluri",
     "pasteStyles": "Lipire stiluri",
     "stroke": "Contur",
+    "textColor": "Culoare text",
     "changeStroke": "Modificare culoare contur",
     "background": "Fundal",
     "changeBackground": "Modificare culoare de contur",
@@ -113,6 +115,8 @@
     "collaborators": "Colaboratori",
     "you": "Tu",
     "toggleGrid": "Comutare grilă",
+    "minimap": "Minihartă",
+    "zoom": "Apropiere/mărire",
     "loadingScene": "Se încarcă scena…",
     "loadScene": "Încărcare scenă din fișier",
     "align": "Aliniere",
@@ -173,11 +177,14 @@
     "zoomToFit": "Transfocare pentru a cuprinde toate elementele",
     "installPWA": "Instalează Excalidraw la nivel local (PWA)",
     "autoResize": "Activare autoredimensionare text",
+    "toggleAutoResize": "Comutare autoredimensionare text",
     "imageCropping": "Decupare imagine",
     "unCroppedDimension": "Dimensiune nedecupată",
     "copyElementLink": "Copiere link către obiect",
     "linkToElement": "Link către obiect",
     "wrapSelectionInFrame": "Încapsulare selecție în cadru",
+    "removeFrame": "Eliminare cadru",
+    "toggleWrap": "Încadrare sau dezîncadrare selecție",
     "tab": "Filă",
     "shapeSwitch": "Comutare formă",
     "preferences": "Preferințe",
@@ -186,7 +193,11 @@
     "boxSelectionContain": "Încapsulare",
     "boxSelectionOverlap": "Suprapunere",
     "arrowBinding": "Legare săgeată",
-    "midpointSnapping": "Ancorare la punctele medii"
+    "midpointSnapping": "Ancorare la punctele medii",
+    "showHints": "Sugestii din bara de instrumente",
+    "inputDevice": "Intrare",
+    "inputDeviceTrackpad": "Trackpad",
+    "inputDeviceMouse": "Maus"
   },
   "elementLink": {
     "title": "Link către obiect",
@@ -219,11 +230,13 @@
     "zoomIn": "Apropiere",
     "zoomOut": "Depărtare",
     "resetZoom": "Resetare transfocare",
+    "zoomToFit": "Încadrare pentru potrivire",
     "menu": "Meniu",
     "done": "Efectuat",
     "edit": "Editare",
     "undo": "Anulare",
     "redo": "Refacere",
+    "reset": "Resetare",
     "createNewRoom": "Creare cameră nouă",
     "fullScreen": "Ecran complet",
     "darkMode": "Mod întunecat",
@@ -295,6 +308,7 @@
     "link": "Adăugare/actualizare link pentru o formă selectată",
     "eraser": "Radieră",
     "frame": "Instrument cadru",
+    "stickynote": "Notă adezivă",
     "embeddable": "Încorporare web",
     "laser": "Indicator laser",
     "autoshape": "Desenează la formă",
@@ -318,6 +332,7 @@
     "image": "Imagine",
     "group": "Grup",
     "frame": "Cadru",
+    "stickynote": "Notă adezivă",
     "embeddable": "Încorporare web",
     "selection": "Selecție",
     "iframe": "iFrame"
@@ -336,13 +351,16 @@
     "freeDraw": "Dă clic pe pânză și glisează cursorul, apoi eliberează-l când ai terminat",
     "text": "Sfat: poți adăuga text și dând dublu clic oriunde cu instrumentul de selecție",
     "embeddable": "Dă clic și trage pentru a crea un cod de încorporare de pagină web",
+    "stickynote": "Dă clic pentru a plasa o notă sau trage pentru a o dimensiona",
     "autoshape": "Desenează dreptunghiuri, cercuri, romburi, linii și săgeți",
     "text_selected": "Dă dublu clic sau apasă {{shortcut}} pentru a edita textul",
     "text_editing": "Apasă {{shortcut_1}} sau {{shortcut_2}} pentru a finaliza editarea",
+    "toggleTextAutoResize": "{{shortcut}} pentru comutarea autoredimensionării textului",
     "linearElementMulti": "Dă clic pe ultimul punct sau apasă {{shortcut_1}} sau {{shortcut_2}} pentru a finaliza",
     "lockAngle": "Poți constrânge unghiul prin ținerea apăsată a {{shortcut}}",
     "resize": "Poți constrânge proporțiile, ținând apăsat {{shortcut_1}} în timp ce redimensionezi,\nține apăsat {{shortcut_2}} pentru a redimensiona de la centru",
     "resizeImage": "Poți constrânge proporțiile, ținând apăsat {{shortcut_1}},\nține apăsat {{shortcut_2}} pentru a redimensiona de la centru",
+    "resizeStickyNote": "ține apăsat {{shortcut_1}} pentru redimensionare liberă, {{shortcut_2}} pentru redimensionare de la centru",
     "rotate": "Poți constrânge unghiurile, ținând apăsat {{shortcut}} în timp ce rotești",
     "toggleArrowhead": "Dă dublu clic pentru a comuta săgeta",
     "lineEditor_info": "Ține apăsat {{shortcut_1}} și dă dublu clic sau apasă {{shortcut_2}} pentru a edita punctele",
@@ -352,6 +370,7 @@
     "bindTextToElement": "{{shortcut}} pentru a adăuga text",
     "createFlowchart": "{{shortcut}} pentru a crea o schemă logică",
     "deepBoxSelect": "Ține apăsat {{shortcut}} pentru a efectua selectarea de adâncime și pentru a preveni glisarea",
+    "cycleSelection": "{{shortcut}}-clic pentru selectare ciclu sau trage pentru a duplica",
     "eraserRevert": "Ține apăsat {{shortcut}} pentru a anula elementele marcate pentru ștergere",
     "firefox_clipboard_write": "Această caracteristică poate fi probabil activată prin setarea preferinței „dom.events.asyncClipboard.clipboardItem” ca „true”. Pentru a schimba preferințele navigatorului în Firefox, accesează pagina „about:config”.",
     "disableSnapping": "Ține apăsat {{shortcut}} pentru a dezactiva ancorarea",
@@ -572,6 +591,15 @@
       }
     }
   },
+  "fileDrop": {
+    "replace": "Plasează pentru a înlocui conținutul",
+    "add": "Plasează pentru a adăuga la pânză",
+    "importLibrary": "Plasează pentru a importa biblioteca",
+    "replaceHint": "Ține apăsată tasta <shift>Shift</shift> pentru a păstra conținutul existent",
+    "keepHint": "Conținutul tău existent va fi păstrat",
+    "libraryHint": "Fișierele bibliotecii vor fi anexate",
+    "replacedToast": "Conținut înlocuit. Apasă {{shortcut}} pentru a anula"
+  },
   "quickSearch": {
     "placeholder": "Căutare rapidă"
   },
@@ -581,7 +609,9 @@
     },
     "sceneFonts": "În această scenă",
     "availableFonts": "Fonturi disponibile",
-    "empty": "Niciun font găsit"
+    "empty": "Niciun font găsit",
+    "topPicksTip": "Sfat: trage orice font la alegerile tale principale pentru a-l fixa",
+    "resetTopPicks": "Resetare la alegerile principale implicite"
   },
   "userList": {
     "empty": "Niciun utilizator găsit",
@@ -604,5 +634,16 @@
     "spacebar": "Space",
     "delete": "Delete",
     "mmb": "Rotiță maus"
+  },
+  "promoBanner": {
+    "presentations": "Prezentări",
+    "mcp": "Desen cu IA",
+    "comments": "Scrie comentarii",
+    "teams": "Lucru în echipă",
+    "voiceChat": "Apeluri vocale",
+    "withExcalidrawPlus": "cu Excalidraw+",
+    "excalidrawPlusMcp": "Excalidraw+ MCP",
+    "cli": "Excalidraw CLI",
+    "cliTagline": "pentru tine și IA"
   }
 }

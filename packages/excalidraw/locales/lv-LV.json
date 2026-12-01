@@ -2,6 +2,7 @@
   "labels": {
     "signUp": "",
     "signIn": "",
+    "upgrade": "",
     "paste": "Ielīmēt",
     "pasteAsPlaintext": "Ielīmēt kā vienkāršu tekstu",
     "pasteCharts": "Ielīmēt grafikus",
@@ -27,6 +28,7 @@
     "copyStyles": "Kopēt stilus",
     "pasteStyles": "Ielīmēt stilus",
     "stroke": "Svītras krāsa",
+    "textColor": "",
     "changeStroke": "",
     "background": "Fona krāsa",
     "changeBackground": "",
@@ -113,6 +115,8 @@
     "collaborators": "Dalībnieki",
     "you": "",
     "toggleGrid": "",
+    "minimap": "",
+    "zoom": "",
     "loadingScene": "Ielādē ainu…",
     "loadScene": "",
     "align": "Līdzināt",
@@ -173,11 +177,14 @@
     "zoomToFit": "",
     "installPWA": "",
     "autoResize": "",
+    "toggleAutoResize": "",
     "imageCropping": "",
     "unCroppedDimension": "",
     "copyElementLink": "",
     "linkToElement": "",
     "wrapSelectionInFrame": "",
+    "removeFrame": "",
+    "toggleWrap": "",
     "tab": "",
     "shapeSwitch": "",
     "preferences": "",
@@ -186,7 +193,11 @@
     "boxSelectionContain": "",
     "boxSelectionOverlap": "",
     "arrowBinding": "",
-    "midpointSnapping": ""
+    "midpointSnapping": "",
+    "showHints": "",
+    "inputDevice": "",
+    "inputDeviceTrackpad": "",
+    "inputDeviceMouse": ""
   },
   "elementLink": {
     "title": "",
@@ -219,11 +230,13 @@
     "zoomIn": "Tuvināt",
     "zoomOut": "Tālināt",
     "resetZoom": "Atiestatīt tuvinājumu",
+    "zoomToFit": "",
     "menu": "Izvēlne",
     "done": "Gatavs",
     "edit": "Rediģēt",
     "undo": "Atsaukt",
     "redo": "Atcelt atsaukšanu",
+    "reset": "",
     "createNewRoom": "Izveidot jaunu telpu",
     "fullScreen": "Pilnekrāna režīms",
     "darkMode": "Tumšais režīms",
@@ -295,6 +308,7 @@
     "link": "",
     "eraser": "Dzēšgumija",
     "frame": "",
+    "stickynote": "",
     "embeddable": "",
     "laser": "",
     "autoshape": "",
@@ -318,6 +332,7 @@
     "image": "",
     "group": "",
     "frame": "",
+    "stickynote": "",
     "embeddable": "",
     "selection": "",
     "iframe": ""
@@ -336,13 +351,16 @@
     "freeDraw": "Spiediet un velciet; atlaidiet, kad pabeidzat",
     "text": "Ieteikums: lai pievienotu tekstu, varat arī jebkur dubultklikšķināt ar atlases rīku",
     "embeddable": "",
+    "stickynote": "",
     "autoshape": "",
     "text_selected": "",
     "text_editing": "",
+    "toggleTextAutoResize": "",
     "linearElementMulti": "",
     "lockAngle": "",
     "resize": "",
     "resizeImage": "",
+    "resizeStickyNote": "",
     "rotate": "",
     "toggleArrowhead": "",
     "lineEditor_info": "",
@@ -352,6 +370,7 @@
     "bindTextToElement": "",
     "createFlowchart": "",
     "deepBoxSelect": "",
+    "cycleSelection": "",
     "eraserRevert": "",
     "firefox_clipboard_write": "Šis iestatījums var tikt ieslēgts ar \"dom.events.asyncClipboard.clipboardItem\" marķieri pārslēgtu uz \"true\". Lai mainītu pārlūka marķierus Firefox, apmeklē \"about:config\" lapu.",
     "disableSnapping": "",
@@ -572,6 +591,15 @@
       }
     }
   },
+  "fileDrop": {
+    "replace": "",
+    "add": "",
+    "importLibrary": "",
+    "replaceHint": "",
+    "keepHint": "",
+    "libraryHint": "",
+    "replacedToast": ""
+  },
   "quickSearch": {
     "placeholder": ""
   },
@@ -581,7 +609,9 @@
     },
     "sceneFonts": "",
     "availableFonts": "",
-    "empty": ""
+    "empty": "",
+    "topPicksTip": "",
+    "resetTopPicks": ""
   },
   "userList": {
     "empty": "",
@@ -604,5 +634,16 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
+  },
+  "promoBanner": {
+    "presentations": "Prezentācijas",
+    "mcp": "Zīmē ar MI",
+    "comments": "Komentē",
+    "teams": "Darbs komandā",
+    "voiceChat": "Balss zvani",
+    "withExcalidrawPlus": "ar Excalidraw+",
+    "excalidrawPlusMcp": "Excalidraw+ MCP",
+    "cli": "Excalidraw CLI",
+    "cliTagline": "cilvēkiem un MI"
   }
 }

@@ -12,7 +12,7 @@ import {
 } from "../../tests/test-utils";
 
 describe("Test <DropdownMenu/>", () => {
-  it("should", async () => {
+  it("closes on Escape", async () => {
     const { container } = await render(
       <Excalidraw compressImageFile={async (file) => file} />,
     );
@@ -27,4 +27,36 @@ describe("Test <DropdownMenu/>", () => {
       expect(window.h.state.openMenu).toBe(null);
     });
   });
+
+  it.each([
+    ["main menu", '[data-testid="main-menu-trigger"]'],
+    ["more tools", ".App-toolbar__extra-tools-trigger"],
+  ])(
+    "closes %s on outside pointer and touch events after reopening",
+    async (_, triggerSelector) => {
+      const { container } = await render(<Excalidraw />);
+      const trigger = container.querySelector<HTMLElement>(triggerSelector)!;
+      const canvas = container.querySelector<HTMLCanvasElement>("canvas")!;
+      // MyOC: freedraw is on the simplified main toolbar (rectangle is not)
+      const toolbar = getByTestId(container, "toolbar-freedraw");
+
+      for (const outsideTarget of [canvas, toolbar]) {
+        for (const event of [fireEvent.pointerDown, fireEvent.touchStart]) {
+          fireEvent.click(trigger);
+          await waitFor(() => {
+            expect(
+              container.querySelector('[data-testid="dropdown-menu"]'),
+            ).not.toBeNull();
+          });
+
+          event(outsideTarget);
+          await waitFor(() => {
+            expect(
+              container.querySelector('[data-testid="dropdown-menu"]'),
+            ).toBeNull();
+          });
+        }
+      }
+    },
+  );
 });

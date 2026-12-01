@@ -15,6 +15,7 @@ import type {
   BinaryFiles,
 } from "@excalidraw/excalidraw/types";
 
+import { getRenderEnvironment } from "./renderEnvironment";
 import { isInitializedImageElement } from "./typeChecks";
 import { decodeGifFramesQueued, getDataURLByteLength } from "./gif";
 
@@ -101,9 +102,13 @@ export const getThumbHashPlaceholder = (thumbHash: string) => {
   }
 };
 
-export const loadHTMLImageElement = (dataURL: DataURL) => {
+export const loadHTMLImageElement = (
+  dataURL: DataURL,
+  createImage: () => HTMLImageElement = () =>
+    getRenderEnvironment().createImage(),
+) => {
   return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
+    const image = createImage();
     image.onload = () => {
       resolve(image);
     };
@@ -123,6 +128,7 @@ export const updateImageCache = async ({
   onImageCacheUpdate,
   gifAutoDecodeMaxFileSizeBytes = DEFAULT_GIF_AUTO_DECODE_MAX_FILE_SIZE_BYTES,
   forceGifDecode = false,
+  createImage,
 }: {
   fileIds: FileId[];
   files: BinaryFiles;
@@ -130,6 +136,9 @@ export const updateImageCache = async ({
   onImageCacheUpdate?: (fileId: FileId) => void;
   gifAutoDecodeMaxFileSizeBytes?: number;
   forceGifDecode?: boolean;
+  /** creates images in the owner window so cross-document scenes keep
+   * runtime ownership of their HTMLImageElements */
+  createImage?: () => HTMLImageElement;
 }) => {
   const updatedFiles = new Map<FileId, true>();
   const erroredFiles = new Map<FileId, true>();
@@ -156,7 +165,10 @@ export const updateImageCache = async ({
                   ? previousCacheEntry.image
                   : undefined;
               const isGif = fileData.mimeType === MIME_TYPES.gif;
-              const imagePromise = loadHTMLImageElement(fileData.dataURL);
+              const imagePromise = loadHTMLImageElement(
+                fileData.dataURL,
+                createImage,
+              );
               const data = {
                 image: imagePromise,
                 mimeType: fileData.mimeType,

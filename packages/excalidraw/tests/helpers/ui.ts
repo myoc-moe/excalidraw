@@ -497,6 +497,14 @@ export class UI {
     throw new Error(`No tool found for "${toolName}"`);
   };
 
+  /** clicks a tool that lives in the extra-tools dropdown, opening it first */
+  static clickExtraTool = (toolName: ToolType) => {
+    fireEvent.click(
+      document.querySelector(".App-toolbar__extra-tools-trigger")!,
+    );
+    UI.clickTool(toolName);
+  };
+
   static clickLabeledElement = (label: string) => {
     const element = document.querySelector(`[aria-label='${label}']`);
     if (!element) {
@@ -680,7 +688,7 @@ export class UI {
       naturalHeight,
       clientX + mouseMove[0],
       clientY + mouseMove[1],
-      keepAspectRatio ? element.width / element.height : undefined,
+      { shouldMaintainAspectRatio: keepAspectRatio },
     );
 
     API.updateElement(element, mutations);

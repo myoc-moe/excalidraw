@@ -34,11 +34,7 @@ import { actionToggleCropEditor } from "../actions/actionCropEditor";
 import { clearAppStateForLocalStorage } from "../appState";
 import { serializeAsJSON } from "../data/json";
 import { Excalidraw } from "../index";
-import {
-  decodeSvgBase64Payload,
-  exportToCanvas as exportToCanvasScene,
-  exportToSvg as exportToSvgScene,
-} from "../scene/export";
+import { decodeSvgBase64Payload, exportScene } from "../scene/export";
 import * as StaticScene from "../renderer/staticScene";
 
 import { API } from "./helpers/api";
@@ -3140,16 +3136,15 @@ describe("export with spoileredFileIds", () => {
         files: BinaryFiles,
         spoileredFileIds?: FileId[],
       ) =>
-        exportToCanvasScene(
-          elements as never,
-          { ...h.state, exportScale: 1 },
-          files,
-          {
-            exportBackground: true,
-            viewBackgroundColor: "#ffffff",
+        exportScene({
+          type: "canvas",
+          data: { elements: elements as never, files },
+          config: {
+            canvasBackgroundColor: "#ffffff",
+            scale: 1,
             spoileredFileIds,
           },
-        ),
+        }),
     ],
     [
       "utils exportToCanvas",
@@ -3323,42 +3318,46 @@ describe("export with spoileredFileIds", () => {
         width: 20,
         height: 10,
       });
-      await exportToCanvasScene(
-        [small] as never,
-        { ...h.state, exportScale: 2 },
-        createFiles(),
-        {
-          exportBackground: false,
-          viewBackgroundColor: "#ffffff",
+      await exportScene({
+        type: "canvas",
+        data: { elements: [small] as never, files: createFiles() },
+        config: {
+          canvasBackgroundColor: false,
+          scale: 2,
           spoileredFileIds: [A],
         },
-      );
+      });
       expect(getDrawn()).toEqual(["blur:file-a"]);
       expectNoOverlay();
     });
 
     it("draws no overlay in the dark theme", async () => {
-      await exportToCanvasScene(
-        [createImage("a", A, 0)] as never,
-        { ...h.state, exportScale: 1, exportWithDarkMode: true },
-        createFiles(),
-        {
-          exportBackground: false,
-          viewBackgroundColor: "#ffffff",
+      await exportScene({
+        type: "canvas",
+        data: {
+          elements: [createImage("a", A, 0)] as never,
+          files: createFiles(),
+        },
+        config: {
+          canvasBackgroundColor: false,
+          scale: 1,
+          theme: "dark",
           spoileredFileIds: [A],
         },
-      );
+      });
       expect(getDrawn()).toEqual(["blur:file-a"]);
       expectNoOverlay();
     });
 
     it("draws the real image of a file with no ThumbHash and no listing", async () => {
-      await exportToCanvasScene(
-        [createImage("a", A, 0, { thumbHash: null })] as never,
-        { ...h.state, exportScale: 1 },
-        createFiles(),
-        { exportBackground: false, viewBackgroundColor: "#ffffff" },
-      );
+      await exportScene({
+        type: "canvas",
+        data: {
+          elements: [createImage("a", A, 0, { thumbHash: null })] as never,
+          files: createFiles(),
+        },
+        config: { canvasBackgroundColor: false, scale: 1 },
+      });
       expect(getDrawn()).toEqual(["real:file-a"]);
     });
   });
@@ -3374,17 +3373,21 @@ describe("export with spoileredFileIds", () => {
       opts: { reuseImages?: boolean; dark?: boolean; embed?: boolean } = {},
     ) => {
       if (path === "scene") {
-        return exportToSvgScene(
-          elements as never,
-          {
-            exportBackground: false,
-            viewBackgroundColor: "#ffffff",
-            exportWithDarkMode: opts.dark,
-            exportEmbedScene: opts.embed,
+        return exportScene({
+          type: "svg",
+          data: {
+            elements: elements as never,
+            appState: { viewBackgroundColor: "#ffffff" } as never,
+            files,
           },
-          files,
-          { spoileredFileIds, reuseImages: opts.reuseImages },
-        );
+          config: {
+            canvasBackgroundColor: false,
+            theme: opts.dark ? "dark" : "light",
+            embedScene: opts.embed,
+            spoileredFileIds,
+            reuseImages: opts.reuseImages,
+          },
+        });
       }
       return exportToSvgUtils({
         elements: elements as never,

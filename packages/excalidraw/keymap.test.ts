@@ -333,6 +333,7 @@ describe("parity with the tools", () => {
       line: ["L"],
       freedraw: ["P"],
       text: ["T"],
+      stickynote: ["N"],
       image: [],
       eraser: ["E"],
       // smart zoom takes F first
@@ -425,6 +426,8 @@ const ACTION_DEFAULT_KEYS: readonly (readonly [
   ["action:duplicateSelection", ["Mod+D"], ["Mod+D"]],
   ["action:group", ["Mod+G"], ["Mod+G"]],
   ["action:ungroup", ["Mod+Shift+G"], ["Mod+Shift+G"]],
+  ["action:toggleWrap", ["W"], ["W"]],
+  ["action:autoResize", ["Alt+W"], ["Alt+W"]],
   ["action:hyperlink", ["Mod+K"], ["Mod+K"]],
   ["action:toggleElementLock", ["Mod+Shift+L"], ["Mod+Shift+L"]],
   ["action:flipHorizontal", ["Shift+H"], ["Shift+H"]],

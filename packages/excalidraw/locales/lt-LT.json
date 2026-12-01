@@ -2,6 +2,7 @@
   "labels": {
     "signUp": "",
     "signIn": "",
+    "upgrade": "",
     "paste": "Įklijuoti",
     "pasteAsPlaintext": "Įklijuoti kaip paprastą tekstą",
     "pasteCharts": "Įklijuoti diagramas",
@@ -27,6 +28,7 @@
     "copyStyles": "Kopijuoti stilius",
     "pasteStyles": "Įklijuoti stilius",
     "stroke": "Linija",
+    "textColor": "",
     "changeStroke": "",
     "background": "Fonas",
     "changeBackground": "",
@@ -113,6 +115,8 @@
     "collaborators": "Bendradarbiautojai",
     "you": "",
     "toggleGrid": "",
+    "minimap": "",
+    "zoom": "",
     "loadingScene": "",
     "loadScene": "",
     "align": "Lygiuoti",
@@ -173,11 +177,14 @@
     "zoomToFit": "",
     "installPWA": "",
     "autoResize": "",
+    "toggleAutoResize": "",
     "imageCropping": "",
     "unCroppedDimension": "",
     "copyElementLink": "",
     "linkToElement": "",
     "wrapSelectionInFrame": "",
+    "removeFrame": "",
+    "toggleWrap": "",
     "tab": "",
     "shapeSwitch": "",
     "preferences": "",
@@ -186,7 +193,11 @@
     "boxSelectionContain": "",
     "boxSelectionOverlap": "",
     "arrowBinding": "",
-    "midpointSnapping": ""
+    "midpointSnapping": "",
+    "showHints": "",
+    "inputDevice": "",
+    "inputDeviceTrackpad": "",
+    "inputDeviceMouse": ""
   },
   "elementLink": {
     "title": "",
@@ -219,11 +230,13 @@
     "zoomIn": "Priartinti",
     "zoomOut": "Nutolinti",
     "resetZoom": "",
+    "zoomToFit": "",
     "menu": "Meniu",
     "done": "",
     "edit": "Redaguoti",
     "undo": "Anuliuoti",
     "redo": "",
+    "reset": "",
     "createNewRoom": "Sukurti naują kambarį",
     "fullScreen": "Visas ekranas",
     "darkMode": "Tamsus režimas",
@@ -295,6 +308,7 @@
     "link": "",
     "eraser": "Trintukas",
     "frame": "",
+    "stickynote": "",
     "embeddable": "",
     "laser": "",
     "autoshape": "",
@@ -318,6 +332,7 @@
     "image": "",
     "group": "",
     "frame": "",
+    "stickynote": "",
     "embeddable": "",
     "selection": "",
     "iframe": ""
@@ -336,13 +351,16 @@
     "freeDraw": "Spausk ir tempk, paleisk kai norėsi pabaigti",
     "text": "Užuomina: tekstą taip pat galima pridėti bet kur su dvigubu pelės paspaudimu, kol parinkas žymėjimo įrankis",
     "embeddable": "",
+    "stickynote": "",
     "autoshape": "",
     "text_selected": "",
     "text_editing": "",
+    "toggleTextAutoResize": "",
     "linearElementMulti": "",
     "lockAngle": "",
     "resize": "",
     "resizeImage": "",
+    "resizeStickyNote": "",
     "rotate": "",
     "toggleArrowhead": "",
     "lineEditor_info": "",
@@ -352,6 +370,7 @@
     "bindTextToElement": "",
     "createFlowchart": "",
     "deepBoxSelect": "",
+    "cycleSelection": "",
     "eraserRevert": "",
     "firefox_clipboard_write": "",
     "disableSnapping": "",
@@ -572,6 +591,15 @@
       }
     }
   },
+  "fileDrop": {
+    "replace": "",
+    "add": "",
+    "importLibrary": "",
+    "replaceHint": "",
+    "keepHint": "",
+    "libraryHint": "",
+    "replacedToast": ""
+  },
   "quickSearch": {
     "placeholder": ""
   },
@@ -581,7 +609,9 @@
     },
     "sceneFonts": "",
     "availableFonts": "",
-    "empty": ""
+    "empty": "",
+    "topPicksTip": "",
+    "resetTopPicks": ""
   },
   "userList": {
     "empty": "",
@@ -604,5 +634,16 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
+  },
+  "promoBanner": {
+    "presentations": "Pristatymai",
+    "mcp": "Pieškite su DI",
+    "comments": "Komentuokite",
+    "teams": "Dirbkite kartu",
+    "voiceChat": "Balso pokalbis",
+    "withExcalidrawPlus": "su Excalidraw+",
+    "excalidrawPlusMcp": "Excalidraw+ MCP",
+    "cli": "Excalidraw CLI",
+    "cliTagline": "žmonėms ir DI"
   }
 }

@@ -55,7 +55,9 @@ export type ActionName =
   | "objectsSnapMode"
   | "arrowBinding"
   | "midpointSnapping"
+  | "showHints"
   | "stats"
+  | "minimap"
   | "changeStrokeColor"
   | "changeBackgroundColor"
   | "changeBucketFillBackgroundColor"
@@ -138,6 +140,7 @@ export type ActionName =
   | "wrapSelectionInFrame"
   | "smartZoom"
   | "toggleLassoTool"
+  | "toggleWrap"
   | "toggleShapeSwitch"
   | "togglePolygon";
 

@@ -2,6 +2,7 @@
   "labels": {
     "signUp": "",
     "signIn": "",
+    "upgrade": "",
     "paste": "අලවන්න",
     "pasteAsPlaintext": "සරල පෙළ ලෙස අලවන්න",
     "pasteCharts": "ප්‍රස්ථාරය",
@@ -27,6 +28,7 @@
     "copyStyles": "ශෛලීන් පිටපත් කරන්න",
     "pasteStyles": "ශෛලීන් අලවන්න",
     "stroke": "පහර",
+    "textColor": "",
     "changeStroke": "",
     "background": "පසුබිම",
     "changeBackground": "",
@@ -113,6 +115,8 @@
     "collaborators": "සහයෝගිකයන්",
     "you": "",
     "toggleGrid": "",
+    "minimap": "",
+    "zoom": "",
     "loadingScene": "දර්ශනය පූරණය වෙමින්",
     "loadScene": "",
     "align": "පෙළගැස්වීම",
@@ -173,11 +177,14 @@
     "zoomToFit": "",
     "installPWA": "",
     "autoResize": "",
+    "toggleAutoResize": "",
     "imageCropping": "",
     "unCroppedDimension": "",
     "copyElementLink": "",
     "linkToElement": "",
     "wrapSelectionInFrame": "",
+    "removeFrame": "",
+    "toggleWrap": "",
     "tab": "",
     "shapeSwitch": "",
     "preferences": "",
@@ -186,7 +193,11 @@
     "boxSelectionContain": "",
     "boxSelectionOverlap": "",
     "arrowBinding": "",
-    "midpointSnapping": ""
+    "midpointSnapping": "",
+    "showHints": "",
+    "inputDevice": "",
+    "inputDeviceTrackpad": "",
+    "inputDeviceMouse": ""
   },
   "elementLink": {
     "title": "",
@@ -219,11 +230,13 @@
     "zoomIn": "විශාලනය",
     "zoomOut": "කුඩාකිරීම",
     "resetZoom": "විශාලනය යළි සකසන්න",
+    "zoomToFit": "",
     "menu": "මෙනුව",
     "done": "සම්පූර්ණයි",
     "edit": "සංස්කරණය",
     "undo": "පසුගමන",
     "redo": "නැවත කරන්න",
+    "reset": "",
     "createNewRoom": "නව කාමරයක් සාදන්න",
     "fullScreen": "පූර්ණ තිරය",
     "darkMode": "අඳුරු මාදිලිය",
@@ -295,6 +308,7 @@
     "link": "සබැඳිය",
     "eraser": "මකනය",
     "frame": "රාමුව",
+    "stickynote": "",
     "embeddable": "බිහිදැමිය හැකි",
     "laser": "ලේසර්",
     "autoshape": "",
@@ -318,6 +332,7 @@
     "image": "",
     "group": "",
     "frame": "",
+    "stickynote": "",
     "embeddable": "",
     "selection": "",
     "iframe": ""
@@ -336,13 +351,16 @@
     "freeDraw": "නිදහස් ඇඳීම",
     "text": "පෙළ",
     "embeddable": "බිහිදැමිය හැකි",
+    "stickynote": "",
     "autoshape": "",
     "text_selected": "",
     "text_editing": "",
+    "toggleTextAutoResize": "",
     "linearElementMulti": "",
     "lockAngle": "",
     "resize": "",
     "resizeImage": "",
+    "resizeStickyNote": "",
     "rotate": "",
     "toggleArrowhead": "",
     "lineEditor_info": "",
@@ -352,6 +370,7 @@
     "bindTextToElement": "",
     "createFlowchart": "",
     "deepBoxSelect": "",
+    "cycleSelection": "",
     "eraserRevert": "",
     "firefox_clipboard_write": "Firefox ක්ලිප්බෝඩ් ලිවීම",
     "disableSnapping": "",
@@ -572,6 +591,15 @@
       }
     }
   },
+  "fileDrop": {
+    "replace": "",
+    "add": "",
+    "importLibrary": "",
+    "replaceHint": "",
+    "keepHint": "",
+    "libraryHint": "",
+    "replacedToast": ""
+  },
   "quickSearch": {
     "placeholder": ""
   },
@@ -581,7 +609,9 @@
     },
     "sceneFonts": "",
     "availableFonts": "",
-    "empty": ""
+    "empty": "",
+    "topPicksTip": "",
+    "resetTopPicks": ""
   },
   "userList": {
     "empty": "",
@@ -604,5 +634,16 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
+  },
+  "promoBanner": {
+    "presentations": "",
+    "mcp": "",
+    "comments": "",
+    "teams": "",
+    "voiceChat": "",
+    "withExcalidrawPlus": "",
+    "excalidrawPlusMcp": "",
+    "cli": "",
+    "cliTagline": ""
   }
 }

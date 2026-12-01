@@ -8,6 +8,9 @@ import checker from "vite-plugin-checker";
 import { createHtmlPlugin } from "vite-plugin-html";
 import Sitemap from "vite-plugin-sitemap";
 import { woff2BrowserPlugin } from "../scripts/woff2/woff2-vite-plugins";
+
+import { APP_ROUTES } from "./app_routes";
+
 export default defineConfig(({ mode }) => {
   // To load .env variables
   const envVars = loadEnv(mode, `../`);
@@ -112,6 +115,18 @@ export default defineConfig(({ mode }) => {
           // app precache. en.json and percentages.json are needed for first load
           // or fallback hence not clubbing with locales so first load followed by offline mode works fine. This is how CRA used to work too.
           manualChunks(id) {
+            // Bundler runtime helpers (dynamic import preloading, CJS interop)
+            // would otherwise live in the main bundle, and every lazy chunk
+            // importing them would get a new file name with each deploy. Tabs
+            // still running the previous version would then fail to load
+            // non-precached lazy chunks after a deploy.
+            if (
+              id === "\0vite/preload-helper.js" ||
+              id === "\0commonjsHelpers.js"
+            ) {
+              return "bundler-helpers";
+            }
+
             if (
               id.includes("packages/excalidraw/locales") &&
               id.match(/en.json|percentages.json/) === null
@@ -135,6 +150,7 @@ export default defineConfig(({ mode }) => {
       Sitemap({
         hostname: "https://excalidraw.com",
         outDir: "build",
+        exclude: ["/404"],
         changefreq: "monthly",
         // its static in public folder
         generateRobotsTxt: false,
@@ -162,8 +178,19 @@ export default defineConfig(({ mode }) => {
         },
 
         workbox: {
+          // Serve the cached app shell only for the paths the app lives on
+          // (matched against pathname + search). Anything else goes to the
+          // network, so that unknown paths get the server's 404.
+          // To add a path, add it to APP_ROUTES.
+          navigateFallbackAllowlist: [
+            /^\/(\?|$)/,
+            ...Object.values(APP_ROUTES).map(
+              (route) => new RegExp(`^${route}(\\?|$)`),
+            ),
+          ],
           // don't precache fonts, locales and separate chunks
           globIgnores: [
+            "404.html",
             "fonts.css",
             "**/locales/**",
             "service-worker.js",
@@ -173,6 +200,9 @@ export default defineConfig(({ mode }) => {
             // via a static import from the main bundle, defeating lazy
             // loading. So we exclude it by name instead.
             "**/CodeMirrorEditor-*.js",
+            // lazy-loaded Firebase SDK, only needed for collab/sharing, which
+            // require network anyway
+            "**/firebaseSDK-*.js",
           ],
           runtimeCaching: [
             {
@@ -222,6 +252,17 @@ export default defineConfig(({ mode }) => {
                 },
               },
             },
+            {
+              urlPattern: new RegExp("/assets/[^/]+\\.js$"),
+              handler: "CacheFirst",
+              options: {
+                cacheName: "lazy-chunks",
+                expiration: {
+                  maxEntries: 200,
+                  maxAgeSeconds: 60 * 60 * 24 * 90, // <== 90 days
+                },
+              },
+            },
           ],
           maximumFileSizeToCacheInBytes: 2.3 * 1024 ** 2, // 2.3MB
         },
@@ -265,23 +306,6 @@ export default defineConfig(({ mode }) => {
               },
             },
           ],
-          share_target: {
-            action: "/web-share-target",
-            method: "POST",
-            enctype: "multipart/form-data",
-            params: {
-              files: [
-                {
-                  name: "file",
-                  accept: [
-                    "application/vnd.excalidraw+json",
-                    "application/json",
-                    ".excalidraw",
-                  ],
-                },
-              ],
-            },
-          },
           screenshots: [
             {
               src: "/screenshots/virtual-whiteboard.png",

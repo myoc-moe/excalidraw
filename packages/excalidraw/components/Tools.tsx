@@ -31,6 +31,7 @@ import {
   handIcon,
   frameToolIcon,
   EmbedIcon,
+  stickyNoteToolIcon,
 } from "./icons";
 
 import type { Keymap } from "../keymap";
@@ -98,6 +99,9 @@ export const TOOLS = defineTools({
   text: {
     icon: TextIcon,
   },
+  stickynote: {
+    icon: stickyNoteToolIcon,
+  },
   image: {
     icon: ImageIcon,
   },
@@ -144,6 +148,7 @@ export const MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES = [
   "ellipse",
   "arrow",
   "line",
+  "stickynote",
 ] as const;
 
 /**
@@ -281,6 +286,11 @@ export const createToolButton = (
         aria-label={label}
         aria-keyshortcuts={ariaShortcut}
         data-testid={`toolbar-${type}`}
+        onPointerDown={(event) => {
+          // a draggable tool can be dragged out onto the canvas; a press that
+          // stays put is still a click (`onSelect`)
+          app.toolDrag.handleButtonPointerDown(type, event.nativeEvent);
+        }}
         onSelect={({ pointerType }) => {
           if (!app.state.penDetected && pointerType === "pen") {
             app.togglePenMode(true);
@@ -313,6 +323,7 @@ export const ArrowToolButton = createToolButton("arrow");
 export const LineToolButton = createToolButton("line");
 export const FreedrawToolButton = createToolButton("freedraw");
 export const TextToolButton = createToolButton("text");
+export const StickyNoteToolButton = createToolButton("stickynote");
 export const ImageToolButton = createToolButton("image");
 export const EraserToolButton = createToolButton("eraser");
 export const FrameToolButton = createToolButton("frame");

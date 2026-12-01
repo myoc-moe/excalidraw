@@ -2,6 +2,7 @@
   "labels": {
     "signUp": "",
     "signIn": "",
+    "upgrade": "",
     "paste": "Pegar",
     "pasteAsPlaintext": "Pegar en tèxt brut",
     "pasteCharts": "Pegar los grafics",
@@ -27,6 +28,7 @@
     "copyStyles": "Copiar los estiles",
     "pasteStyles": "Pegar los estils",
     "stroke": "Contorn",
+    "textColor": "",
     "changeStroke": "Modificar la color d’emplenament",
     "background": "Rèireplan",
     "changeBackground": "Modificar la color de rèireplan",
@@ -113,6 +115,8 @@
     "collaborators": "Collaborators",
     "you": "",
     "toggleGrid": "",
+    "minimap": "",
+    "zoom": "",
     "loadingScene": "Cargament de la scèna…",
     "loadScene": "Cargar una scèna d’un fichièr",
     "align": "Alinhament",
@@ -173,11 +177,14 @@
     "zoomToFit": "",
     "installPWA": "",
     "autoResize": "",
+    "toggleAutoResize": "",
     "imageCropping": "Talhatge d’imatge",
     "unCroppedDimension": "",
     "copyElementLink": "Copiar lo ligam cap a l’objècte",
     "linkToElement": "Ligam cap a l’objècte",
     "wrapSelectionInFrame": "",
+    "removeFrame": "",
+    "toggleWrap": "",
     "tab": "Onglet",
     "shapeSwitch": "",
     "preferences": "",
@@ -186,7 +193,11 @@
     "boxSelectionContain": "",
     "boxSelectionOverlap": "",
     "arrowBinding": "",
-    "midpointSnapping": ""
+    "midpointSnapping": "",
+    "showHints": "",
+    "inputDevice": "",
+    "inputDeviceTrackpad": "",
+    "inputDeviceMouse": ""
   },
   "elementLink": {
     "title": "",
@@ -219,11 +230,13 @@
     "zoomIn": "Zoom avant",
     "zoomOut": "Zoom arrièr",
     "resetZoom": "Tirar lo zoom",
+    "zoomToFit": "",
     "menu": "Menú",
     "done": "Acabat",
     "edit": "Modificar",
     "undo": "Anullar",
     "redo": "Restablir",
+    "reset": "",
     "createNewRoom": "Crear sala novèla",
     "fullScreen": "Ecran complèt",
     "darkMode": "Mòde escur",
@@ -295,6 +308,7 @@
     "link": "",
     "eraser": "Goma",
     "frame": "Esplech quadre",
+    "stickynote": "",
     "embeddable": "Integracion Web",
     "laser": "Puntador laser",
     "autoshape": "",
@@ -318,6 +332,7 @@
     "image": "Imatge",
     "group": "Grop",
     "frame": "Quadre",
+    "stickynote": "",
     "embeddable": "",
     "selection": "Seleccion",
     "iframe": ""
@@ -336,13 +351,16 @@
     "freeDraw": "Clicatz e lisatz, relargatz un còp acabat",
     "text": "Astúcia : podètz tanben apondre de tèxt en doble clicant ont que siá amb l’aisina de seleccion",
     "embeddable": "",
+    "stickynote": "",
     "autoshape": "",
     "text_selected": "",
     "text_editing": "",
+    "toggleTextAutoResize": "",
     "linearElementMulti": "",
     "lockAngle": "",
     "resize": "",
     "resizeImage": "",
+    "resizeStickyNote": "",
     "rotate": "",
     "toggleArrowhead": "",
     "lineEditor_info": "",
@@ -352,6 +370,7 @@
     "bindTextToElement": "{{shortcut}} per apondre un tèxt",
     "createFlowchart": "",
     "deepBoxSelect": "",
+    "cycleSelection": "",
     "eraserRevert": "",
     "firefox_clipboard_write": "",
     "disableSnapping": "",
@@ -572,6 +591,15 @@
       }
     }
   },
+  "fileDrop": {
+    "replace": "",
+    "add": "",
+    "importLibrary": "",
+    "replaceHint": "",
+    "keepHint": "",
+    "libraryHint": "",
+    "replacedToast": ""
+  },
   "quickSearch": {
     "placeholder": "Recèrca rapida"
   },
@@ -581,7 +609,9 @@
     },
     "sceneFonts": "Dins aquesta scèna",
     "availableFonts": "Polissas disponiblas",
-    "empty": "Cap de polissa pas trobada"
+    "empty": "Cap de polissa pas trobada",
+    "topPicksTip": "",
+    "resetTopPicks": ""
   },
   "userList": {
     "empty": "Cap d’utilizaire pas trobat",
@@ -604,5 +634,16 @@
     "spacebar": "Espaci",
     "delete": "Suprimir",
     "mmb": "Clic rodeta"
+  },
+  "promoBanner": {
+    "presentations": "Presentacions",
+    "mcp": "L’IA dessenha",
+    "comments": "Comentaris",
+    "teams": "En equipa",
+    "voiceChat": "Apèls vocals",
+    "withExcalidrawPlus": "amb Excalidraw+",
+    "excalidrawPlusMcp": "MCP Excalidraw+",
+    "cli": "Excalidraw CLI",
+    "cliTagline": "pels umans e l’IA"
   }
 }

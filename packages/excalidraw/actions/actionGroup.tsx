@@ -19,7 +19,6 @@ import { randomId, arrayToMap } from "@excalidraw/common";
 import {
   getSelectedGroupIds,
   selectGroup,
-  selectGroupsForSelectedElements,
   getElementsInGroup,
   addToGroup,
   removeFromSelectedGroups,
@@ -43,6 +42,8 @@ import { useKeymap } from "../components/App";
 import { t } from "../i18n";
 
 import { isSomeElementSelected } from "../scene";
+
+import { selectGroupsForSelectedElements } from "../components/App.selection";
 
 import { getTitleWithShortcut } from "./shortcuts";
 

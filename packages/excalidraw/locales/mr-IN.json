@@ -2,6 +2,7 @@
   "labels": {
     "signUp": "",
     "signIn": "",
+    "upgrade": "",
     "paste": "चिटकवा",
     "pasteAsPlaintext": "साधा मजकूर च्या रुपात पेस्ट करा",
     "pasteCharts": "चार्ट चिकटवा",
@@ -27,6 +28,7 @@
     "copyStyles": "शैली कॉपी करा",
     "pasteStyles": "कॉपी केलेली शैली वापरा",
     "stroke": "रेघे चा रंग",
+    "textColor": "",
     "changeStroke": "रेषेचा रंग बदला",
     "background": "पार्श्वभूमी",
     "changeBackground": "पार्श्वभूमीचा रंग बदला",
@@ -113,6 +115,8 @@
     "collaborators": "Sahayog",
     "you": "",
     "toggleGrid": "जाळी ऑन ऑफ़ करा",
+    "minimap": "",
+    "zoom": "",
     "loadingScene": "दृश्य लोड होत आहे…",
     "loadScene": "फ़ाइल पासून दृश्य लोड करा",
     "align": "संरेखित करा",
@@ -127,7 +131,7 @@
     "flipHorizontal": "आडवं फ्लिप करा",
     "flipVertical": "उभं फ्लिप करा",
     "viewMode": "पहायची पद्धत",
-    "share": "सामायिक करा",
+    "share": "शेअर करा",
     "showStroke": "रेघ रंग निवड यंत्र दाखवा",
     "showBackground": "पार्श्वभूमि: रंग निवड यंत्र दाखवा",
     "showFonts": "लिपि निवड़क दाखवा",
@@ -173,11 +177,14 @@
     "zoomToFit": "सर्व तत्व दिसतील असे दृश्यरूप आकार करा",
     "installPWA": "एक्षकाली ड्रॉ स्थानीय स्वरूपात इंस्टॉल करावे (PWA)",
     "autoResize": "स्वयं आकार पुनः निर्धारण",
+    "toggleAutoResize": "",
     "imageCropping": "प्रतिमा कापणे",
     "unCroppedDimension": "कापण्या पूर्विचे परिमाण",
     "copyElementLink": "वस्तू ह्याचा दुवा कॉपी करावे",
     "linkToElement": "वस्तू ह्याचा दुवा",
     "wrapSelectionInFrame": "चौकटित निवडलेले गुंडाळा",
+    "removeFrame": "",
+    "toggleWrap": "",
     "tab": "",
     "shapeSwitch": "",
     "preferences": "",
@@ -186,7 +193,11 @@
     "boxSelectionContain": "",
     "boxSelectionOverlap": "",
     "arrowBinding": "",
-    "midpointSnapping": ""
+    "midpointSnapping": "",
+    "showHints": "",
+    "inputDevice": "",
+    "inputDeviceTrackpad": "",
+    "inputDeviceMouse": ""
   },
   "elementLink": {
     "title": "वस्तू ह्याचा दुवा",
@@ -219,11 +230,13 @@
     "zoomIn": "मोठं करून पहा",
     "zoomOut": "छोटं करून पहा",
     "resetZoom": "छोटं मोठं करणं बंद करा",
+    "zoomToFit": "",
     "menu": "यादि",
     "done": "झालं",
     "edit": "संपादित करा",
     "undo": "पूर्ववत करा",
     "redo": "पुन्हा करा(&R)",
+    "reset": "",
     "createNewRoom": "एक नवी खोली बनवा",
     "fullScreen": "पूर्ण दृश्यपटल",
     "darkMode": "अंधार स्थिथि",
@@ -295,6 +308,7 @@
     "link": "निवडलेल्या आकारासाठी दुवा जोडा/बदल करा",
     "eraser": "खोड रबर",
     "frame": "चौकट यंत्र",
+    "stickynote": "",
     "embeddable": "वेब रुतवा",
     "laser": "लेसर टॉर्च",
     "autoshape": "",
@@ -318,6 +332,7 @@
     "image": "प्रतिमा",
     "group": "गट",
     "frame": "चौकट",
+    "stickynote": "",
     "embeddable": "वेब रुतवा",
     "selection": "निवड",
     "iframe": "आयफ़्रेम"
@@ -336,13 +351,16 @@
     "freeDraw": "क्लिक आणि ड्रैग करा, झालं तेव्हा सोडा",
     "text": "टीप: तुम्हीं निवड यंत्रानी कोठेही दुहेरी क्लिक करून टेक्स्ट जोडू शकता",
     "embeddable": "वेबसाइट रुतोण्या साठी दाबून-खेचा (क्लिक-ड्रैग करा)",
+    "stickynote": "",
     "autoshape": "",
     "text_selected": "",
     "text_editing": "",
+    "toggleTextAutoResize": "",
     "linearElementMulti": "",
     "lockAngle": "",
     "resize": "",
     "resizeImage": "",
+    "resizeStickyNote": "",
     "rotate": "",
     "toggleArrowhead": "",
     "lineEditor_info": "",
@@ -352,6 +370,7 @@
     "bindTextToElement": "",
     "createFlowchart": "",
     "deepBoxSelect": "",
+    "cycleSelection": "",
     "eraserRevert": "",
     "firefox_clipboard_write": "हे वैशिष्ट्य \"dom.events.asyncClipboard.clipboardItem\" फ्लॅग \"सत्य\" वर सेट करून शक्यतो सक्षम केले जाऊ शकते. Firefox मध्ये ब्राउझर फ्लॅग बदलण्यासाठी, \"about:config\" पृष्ठावर जा.",
     "disableSnapping": "",
@@ -572,6 +591,15 @@
       }
     }
   },
+  "fileDrop": {
+    "replace": "",
+    "add": "",
+    "importLibrary": "",
+    "replaceHint": "",
+    "keepHint": "",
+    "libraryHint": "",
+    "replacedToast": ""
+  },
   "quickSearch": {
     "placeholder": "जलद शोध"
   },
@@ -581,7 +609,9 @@
     },
     "sceneFonts": "ह्या दृश्या मधे",
     "availableFonts": "उपलब्ध लीपीं",
-    "empty": "लिपि सपडली नाहीं"
+    "empty": "लिपि सपडली नाहीं",
+    "topPicksTip": "",
+    "resetTopPicks": ""
   },
   "userList": {
     "empty": "वापरकर्ते सापडले नाहीत",
@@ -604,5 +634,16 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
+  },
+  "promoBanner": {
+    "presentations": "सादरीकरणे",
+    "mcp": "AI ने चित्र काढा",
+    "comments": "टिप्पणी करा",
+    "teams": "एकत्र काम करा",
+    "voiceChat": "व्हॉइस चॅट",
+    "withExcalidrawPlus": "Excalidraw+ सह",
+    "excalidrawPlusMcp": "Excalidraw+ MCP",
+    "cli": "Excalidraw CLI",
+    "cliTagline": "मानव व AI साठी"
   }
 }

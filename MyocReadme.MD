@@ -138,6 +138,8 @@ Preserve these Myoc UI removals when merging upstream Excalidraw:
 - Preserve the Myoc simplified toolbar shape after upstream toolbar merges:
   - main toolbar tools are selection/lasso selector, freedraw, text, stroke eyedropper, image, and eraser
   - draw-to-shape belongs in the more-tools menu above rectangle, diamond, ellipse, arrow, and line
+  - upstream's sticky note tool belongs in the more-tools menu after line (simplified toolbar); the full toolbar shows it after text, as upstream does
+  - the image tool stays on the main toolbar (upstream moved it into the more-tools menu)
   - snap-to-objects remains a top-level magnet button to the right of the more-tools menu
   - lock active tool belongs in the more-tools menu
   - smart zoom remains visible in the lower-left controls
@@ -157,15 +159,23 @@ Preserve these Myoc UI removals when merging upstream Excalidraw:
   - `Alt+S` toggles snap-to-objects
   - `Q` toggles lock active tool
   - with no selection, plain left/right arrows cycle through individual images with Smart Zoom in spatial reading order (top-to-bottom, then left-to-right), regardless of grouping
-  - `wheelZoomsOnDefault` should make plain mousewheel zoom by default, including while the eyedropper is active
+  - `wheelZoomsOnDefault` should make plain mousewheel zoom by default, including while the eyedropper is active. It is implemented as the default of upstream's input-device preference: `resolveInputDevice("auto", wheelZoomsOnDefault)` is `"mouse"`, upstream's wheel code is used unchanged, and a Mouse/Trackpad choice in Preferences overrides it. Shift+wheel pans horizontally as upstream does.
+  - every action with a key is a keymap binding (`DEFAULT_BINDINGS` in `keymap.ts`), so users can rebind it: when upstream adds a `keyTest`, add a binding with the key test's state conditions as its `guard` (e.g. `action:toggleWrap` `W`, `action:autoResize` `Alt+W`) and read labels from the keymap, not hard-coded keys. A default Alt+letter combo matches by letter, and by physical key where Alt yields a non-Latin character (macOS)
+  - the zoom menu and other upstream key labels show the user keymap; no number-key labels (e.g. upstream's `Shift+0` / `Shift+1`)
+  - save to the active file has no key (Ctrl+S is left to the host), also while editing text
 - Keep Excalidraw's app-level end-to-end encryption shield and tooltip out of the Myoc UI.
 - Preserve Myoc alignment behavior: the shared Stacking editor preference defaults off, so left/right/top/bottom alignment compacts selected groups without bounding-box overlap using the Arrange gap; enabling Stacking restores exact-edge overlap, while center alignment remains unchanged.
+- Library, Mermaid and AI stay out of upstream additions too: e.g. the file-drop overlay has no "library" kind or library hints, the drop handler has no library import, and Mermaid build plumbing (lazy chunk caching) is not kept in the app.
+- Image paste and drop keep working in view mode (see `viewModeImageInsertBehavior`): the paste listener is attached in view mode too, and the drop handler is attached whenever the editor is interactive, filtering to images in view mode.
+- Exports: the object-style `exportToCanvas` / `exportToBlob` / `exportToSvg` stay exported from `@myoc/excalidraw` and `@myoc/utils` as deprecated wrappers over upstream's `exportScene` (`scene/exportLegacy.ts`). `spoileredFileIds` is an `exportScene` config option. `getDimensions` only sets the scale. The default canvas background is transparent, so exports paint no background unless one is set.
+- Viewpoint flip: when upstream adds code that positions DOM over the canvas, pans by pointer deltas, or picks a resize cursor, apply the flip (`getViewpointFlipSign`, `getViewpointAwareResizeCursor` in `App.cursor.ts`); the text editor mirrors with `scale(flipX, flipY)` before its rotation.
 - Label tests that protect fork-specific toolbar or shortcut behavior with `MyOC regression:` so future upstream merges do not mistake them for generic upstream expectations.
 
 Merge validation rules:
 
 - Do not treat a conflict-free tree as mergeable by itself. Whole-file resolutions in central contracts like `packages/excalidraw/types.ts`, `packages/excalidraw/components/App.tsx`, `packages/excalidraw/index.tsx`, `packages/excalidraw/appState.ts`, and element types can silently combine callers from one branch with contracts from the other.
 - Before choosing upstream or fork behavior for disputed symbols, verify ownership with history, for example `git log -S<symbol>` plus ancestry checks. Myoc-owned image placeholder/compression behavior, including `thumbHash` / blur / smooth-blur APIs from commit `9ab00a057`, should be preserved unless proven obsolete.
+- Upstream now splits `App.tsx` into `App.*.ts` modules (clipboard, pan, wheel, selectionTool, text, textTool, …). A merge conflict where upstream's side of an `App.tsx` hunk is empty usually means the code moved: port the fork's diff of that hunk (base → fork) into the module instead of keeping the old code in `App.tsx`.
 - Before committing or publishing a merge, run `yarn workspace @myoc/excalidraw gen:types`. This validates the package declarations at `dist/types/excalidraw/index.d.ts`; if it fails, the checkout is not safe for future builds even if existing published consumers are unaffected.
 
 ## Before Finishing a Release

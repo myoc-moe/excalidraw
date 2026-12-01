@@ -57,6 +57,8 @@ export type ShortcutName =
       | "toggleShortcuts"
       | "wrapSelectionInFrame"
       | "arrangeElements"
+      | "toggleWrap"
+      | "autoResize"
     >
   | "saveScene"
   | "imageExport"
@@ -154,6 +156,8 @@ const SHORTCUT_NAMES: Record<ShortcutName, true> = {
   toggleShortcuts: true,
   wrapSelectionInFrame: true,
   arrangeElements: true,
+  toggleWrap: true,
+  autoResize: true,
   saveScene: true,
   imageExport: true,
   searchMenu: true,

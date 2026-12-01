@@ -1,5 +1,6 @@
 import {
   FONT_FAMILY,
+  DEFAULT_FONT_FAMILY,
   FONT_FAMILY_FALLBACKS,
   CJK_HAND_DRAWN_FALLBACK_FONT,
   WINDOWS_EMOJI_FALLBACK_FONT,
@@ -90,9 +91,16 @@ const warnOnGoogleWeightFallback = (
   );
 };
 
+/** warned once per process, not per export (e.g. on a server) */
+let warnedNoFontFaceSet = false;
+
+/** a worker's own font set (`WorkerGlobalScope.fonts`), if this is one */
+const getWorkerFontFaceSet = (): FontFaceSet | null =>
+  typeof self !== "undefined" && "fonts" in self
+    ? (self as unknown as { fonts: FontFaceSet }).fonts
+    : null;
+
 export class Fonts {
-  // it's ok to track fonts across multiple instances only once, so let's use
-  // a static member to reduce memory footprint
   public static readonly loadedFontsCache = new Set<string>();
 
   private static readonly googleFontPromises = new Map<
@@ -141,9 +149,12 @@ export class Fonts {
   }
 
   private readonly scene: Scene;
+  private readonly ownerDocument: Document;
+  private readonly loadedFonts = new Set<string>();
 
-  constructor(scene: Scene) {
+  constructor(scene: Scene, ownerDocument: Document = document) {
     this.scene = scene;
+    this.ownerDocument = ownerDocument;
   }
 
   /**
@@ -162,17 +173,19 @@ export class Fonts {
    * of the supplied fontFaces has not already been processed.
    */
   public onLoaded = (fontFaces: readonly FontFace[]): void => {
-    // bail if all fonts with have been processed. We're checking just a
-    // subset of the font properties (though it should be enough), so it
-    // can technically bail on a false positive.
+    // bail if all fonts with have been processed by THIS instance. We're
+    // checking just a subset of the font properties (though it should be
+    // enough), so it can technically bail on a false positive.
     let shouldBail = true;
 
     for (const fontFace of fontFaces) {
       const sig = `${fontFace.family}-${fontFace.style}-${fontFace.weight}-${fontFace.unicodeRange}`;
 
       // make sure to update our cache with all the loaded font faces
-      if (!Fonts.loadedFontsCache.has(sig)) {
-        Fonts.loadedFontsCache.add(sig);
+      Fonts.loadedFontsCache.add(sig);
+
+      if (!this.loadedFonts.has(sig)) {
+        this.loadedFonts.add(sig);
         shouldBail = false;
       }
     }
@@ -208,13 +221,25 @@ export class Fonts {
   /**
    * Load font faces for a given scene and trigger scene update.
    */
-  public loadSceneFonts = async (): Promise<FontFace[]> => {
-    const sceneFamilies = this.getSceneFamilies();
-    const charsPerFamily = Fonts.getCharsPerFamily(
-      this.scene.getNonDeletedElements(),
-    );
+  public loadSceneFonts = async (
+    defaultFontFamily: ExcalidrawTextElement["fontFamily"] = DEFAULT_FONT_FAMILY,
+  ): Promise<FontFace[]> => {
+    const elements = this.scene.getNonDeletedElements();
+    const sceneFamilies = Fonts.getUniqueFamilies(elements);
+    const charsPerFamily = Fonts.getCharsPerFamily(elements);
 
-    return Fonts.loadFontFaces(sceneFamilies, charsPerFamily);
+    // prewarm the default font so that the first text element is not
+    // rendered with a fallback font
+    if (!sceneFamilies.includes(defaultFontFamily)) {
+      sceneFamilies.push(defaultFontFamily);
+      charsPerFamily.set(defaultFontFamily, new Set("Excalidraw"));
+    }
+
+    return Fonts.loadFontFaces(
+      sceneFamilies,
+      charsPerFamily,
+      this.ownerDocument.fonts,
+    );
   };
 
   /** Load a family for picker previews and invalidate text rendered with a fallback. */
@@ -225,21 +250,54 @@ export class Fonts {
     const charsPerFamily: CharsPerFamily = new Map([
       [fontFamily, new Set(Array.from(characters))],
     ]);
-    const fontFaces = await Fonts.loadFontFaces([fontFamily], charsPerFamily);
+    const fontFaces = await Fonts.loadFontFaces(
+      [fontFamily],
+      charsPerFamily,
+      this.ownerDocument.fonts,
+    );
     this.onLoaded(fontFaces);
     return fontFaces;
   };
 
   /**
    * Load font faces for passed elements - use when the scene is unavailable (i.e. export).
+   *
+   * Loads into the document's font set, or in a worker into the worker's own
+   * (`self.fonts`, what an `OffscreenCanvas` there measures with). Where there
+   * is neither -- e.g. a DOM shim without `FontFaceSet` (`linkedom`), or Node
+   * -- nothing is loaded: the host makes the fonts available itself, and is
+   * warned once if the elements use fonts that would need loading.
    */
   public static loadElementsFonts = async (
     elements: readonly ExcalidrawElement[],
+    ownerDocument?: Document,
   ): Promise<FontFace[]> => {
+    const fontFaceSet =
+      (ownerDocument ?? (typeof document !== "undefined" ? document : null))
+        ?.fonts ?? getWorkerFontFaceSet();
+
     const fontFamilies = Fonts.getUniqueFamilies(elements);
+
+    if (!fontFaceSet) {
+      // local fonts (e.g. Helvetica) are never loaded anyway
+      if (
+        !warnedNoFontFaceSet &&
+        fontFamilies.some((family) => !FONT_METADATA[family]?.local)
+      ) {
+        warnedNoFontFaceSet = true;
+        console.warn(
+          "Excalidraw: there is no font set (`document.fonts`, or a worker's " +
+            "`self.fonts`) to load the exported fonts into, so text is " +
+            "measured and drawn with whatever fonts this environment has. " +
+            "Load them yourself in `config.environment.loadFonts`.",
+        );
+      }
+      return [];
+    }
+
     const charsPerFamily = Fonts.getCharsPerFamily(elements);
 
-    return Fonts.loadFontFaces(fontFamilies, charsPerFamily);
+    return Fonts.loadFontFaces(fontFamilies, charsPerFamily, fontFaceSet);
   };
 
   /**
@@ -274,7 +332,13 @@ export class Fonts {
     // don't trigger hundreds of concurrent requests (each performing fetch, creating a worker, etc.),
     // instead go three requests at a time, in a controlled manner, without completely blocking the main thread
     // and avoiding potential issues such as rate limits
-    await Fonts.loadFontFaces(families, charsPerFamily);
+    // MyOC: register (and load) Google fonts first, so their faces are known
+    const fontFaceSet =
+      (typeof document !== "undefined" ? document.fonts : null) ??
+      getWorkerFontFaceSet();
+    if (fontFaceSet) {
+      await Fonts.loadFontFaces(families, charsPerFamily, fontFaceSet);
+    }
     const iterator = Fonts.fontFacesStylesGenerator(families, charsPerFamily);
     const concurrency = 3;
     const fontFaces = await new PromisePool(iterator, concurrency).all();
@@ -286,6 +350,7 @@ export class Fonts {
   private static async loadFontFaces(
     fontFamilies: Array<ExcalidrawTextElement["fontFamily"]>,
     charsPerFamily: CharsPerFamily,
+    fontFaceSet: FontFaceSet,
   ) {
     await Promise.all(
       fontFamilies.filter(isGoogleFontFamily).map(async (fontFamily) => {
@@ -300,7 +365,7 @@ export class Fonts {
       }),
     );
 
-    // add all registered font faces into the `document.fonts` (if not added already)
+    // add all registered font faces into the font set (if not added already)
     for (const { fontFaces, metadata } of Fonts.registered.values()) {
       // skip registering font faces for local fonts (i.e. Helvetica)
       if (metadata.local) {
@@ -308,14 +373,18 @@ export class Fonts {
       }
 
       for (const { fontFace } of fontFaces) {
-        if (!window.document.fonts.has(fontFace)) {
-          window.document.fonts.add(fontFace);
+        if (!fontFaceSet.has(fontFace)) {
+          fontFaceSet.add(fontFace);
         }
       }
     }
 
     // loading 10 font faces at a time, in a controlled manner
-    const iterator = Fonts.fontFacesLoader(fontFamilies, charsPerFamily);
+    const iterator = Fonts.fontFacesLoader(
+      fontFamilies,
+      charsPerFamily,
+      fontFaceSet,
+    );
     const concurrency = 10;
     const fontFaces = await new PromisePool(iterator, concurrency).all();
     return fontFaces.flat().filter(Boolean);
@@ -324,6 +393,7 @@ export class Fonts {
   private static *fontFacesLoader(
     fontFamilies: Array<ExcalidrawTextElement["fontFamily"]>,
     charsPerFamily: CharsPerFamily,
+    fontFaceSet: FontFaceSet,
   ): Generator<Promise<void | readonly [number, FontFace[]]>> {
     for (const [index, fontFamily] of fontFamilies.entries()) {
       const font = getFontString({
@@ -335,7 +405,7 @@ export class Fonts {
       // instead, we are always checking chars used in the family, so that no required font faces remain unloaded
       const text = Fonts.getCharacters(charsPerFamily, fontFamily);
 
-      if (!window.document.fonts.check(font, text)) {
+      if (!fontFaceSet.check(font, text)) {
         yield promiseTry(async () => {
           try {
             return await Fonts.loadFontFacesForFamily(
@@ -343,6 +413,7 @@ export class Fonts {
               font,
               text,
               index,
+              fontFaceSet,
             );
           } catch (e) {
             if (isGoogleFontFamily(fontFamily)) {
@@ -366,6 +437,7 @@ export class Fonts {
     font: string,
     text: string,
     index: number,
+    fontFaceSet: FontFaceSet,
   ): Promise<readonly [number, FontFace[]]> {
     // a failing Google source is marked failed for the session, then the load
     // is retried with the next source until none remains
@@ -373,7 +445,7 @@ export class Fonts {
       try {
         // WARN: browser prioritizes loading only font faces with unicode ranges for characters which are present in the document (html & canvas), other font faces could stay unloaded
         // we might want to retry here, i.e.  in case CDN is down, but so far I didn't experience any issues - maybe it handles retry-like logic under the hood
-        const fontFaces = await window.document.fonts.load(font, text);
+        const fontFaces = await fontFaceSet.load(font, text);
 
         if (isGoogleFontFamily(fontFamily)) {
           warnOnGoogleWeightFallback(fontFamily, fontFaces);
@@ -397,7 +469,7 @@ export class Fonts {
         await Fonts.registerGoogleFont(fontFamily);
         for (const { fontFace } of Fonts.registered.get(fontFamily)
           ?.fontFaces ?? []) {
-          window.document.fonts.add(fontFace);
+          fontFaceSet.add(fontFace);
         }
       }
     }

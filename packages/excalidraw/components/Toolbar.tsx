@@ -44,7 +44,6 @@ import {
   FreedrawToolButton,
   getToolShortcut,
   HandToolButton,
-  ImageToolButton,
   isToolButtonDisabled,
   LassoToolButton,
   LineToolButton,
@@ -52,6 +51,8 @@ import {
   RectangleToolButton,
   SelectionToolButton,
   SelectionToolPopover,
+  ImageToolButton,
+  StickyNoteToolButton,
   TextToolButton,
   TOOLS,
 } from "./Tools";
@@ -583,6 +584,7 @@ export const Toolbar = ({
               <FreedrawToolButton {...toolProps} />
             )}
             <TextToolButton {...toolProps} />
+            <StickyNoteToolButton {...toolProps} />
             {UIOptions.tools?.image !== false && (
               <ImageToolButton {...toolProps} />
             )}
