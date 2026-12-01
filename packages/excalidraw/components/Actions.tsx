@@ -232,6 +232,7 @@ export const SelectedShapeActions = ({
             {renderAction("ungroup")}
             {predicates.link && renderAction("hyperlink")}
             {predicates.cropEditor && renderAction("cropEditor")}
+            {renderAction("toggleImageGreyscale")}
             {predicates.lineEditor && renderAction("toggleLinearEditor")}
             {renderAction("smartZoom")}
           </div>
@@ -595,6 +596,7 @@ const CombinedExtraActions = ({
                   {renderAction("ungroup")}
                   {predicates.linkSingleOnly && renderAction("hyperlink")}
                   {predicates.cropEditor && renderAction("cropEditor")}
+                  {renderAction("toggleImageGreyscale")}
                   {renderAction("smartZoom")}
                   {showDuplicate && renderAction("duplicateSelection")}
                   {showDelete && renderAction("deleteSelectedElements")}

@@ -445,6 +445,7 @@ const ACTION_DEFAULT_KEYS: readonly (readonly [
   ["action:loadScene", ["Mod+O"], ["Mod+O"]],
   ["action:saveFileToDisk", ["Mod+Shift+S"], ["Mod+Shift+S"]],
   ["action:arrangeElements", ["Shift+A"], ["Shift+A"]],
+  ["action:toggleImageGreyscale", [], []],
   ["action:alignTop", ["Mod+Shift+ArrowUp"], ["Mod+Shift+ArrowUp"]],
   ["action:alignBottom", ["Mod+Shift+ArrowDown"], ["Mod+Shift+ArrowDown"]],
   ["action:alignLeft", ["Mod+Shift+ArrowLeft"], ["Mod+Shift+ArrowLeft"]],

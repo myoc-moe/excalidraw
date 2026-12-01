@@ -228,6 +228,7 @@ export class API {
       : never;
     scale?: T extends "image" ? ExcalidrawImageElement["scale"] : never;
     status?: T extends "image" ? ExcalidrawImageElement["status"] : never;
+    greyscale?: T extends "image" ? boolean : never;
     startBinding?: T extends "arrow"
       ? ExcalidrawArrowElement["startBinding"] | ExcalidrawElbowArrowElement["startBinding"]
       : never;
@@ -406,6 +407,7 @@ export class API {
           gifPlayback: rest.gifPlayback ?? null,
           status: rest.status || "saved",
           scale: rest.scale || [1, 1],
+          greyscale: rest.greyscale,
         });
         break;
       case "frame":

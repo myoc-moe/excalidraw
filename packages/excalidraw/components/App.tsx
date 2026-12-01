@@ -258,6 +258,7 @@ import {
   actionGroup,
   actionArrangeElements,
   actionNormaliseElements,
+  actionToggleImageGreyscale,
   actionSelectAll,
   actionSendBackward,
   actionSendToBack,
@@ -12176,7 +12177,11 @@ class App extends React.Component<AppProps, AppState> {
       selectedElements.every((element) => isImageElement(element)) &&
       (!hitElement || this.state.selectedElementIds[hitElement.id])
     ) {
-      return [actionArrangeElements, actionNormaliseElements];
+      return [
+        actionArrangeElements,
+        actionNormaliseElements,
+        actionToggleImageGreyscale,
+      ];
     }
 
     return [];

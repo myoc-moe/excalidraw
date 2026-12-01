@@ -699,6 +699,7 @@ export const newImageElement = (
     scale?: ExcalidrawImageElement["scale"];
     crop?: ExcalidrawImageElement["crop"];
     gifPlayback?: ExcalidrawImageElement["gifPlayback"];
+    greyscale?: ExcalidrawImageElement["greyscale"];
   } & ElementConstructorOpts,
 ): NonDeleted<ExcalidrawImageElement> => {
   return {
@@ -713,5 +714,6 @@ export const newImageElement = (
     scale: opts.scale ?? [1, 1],
     crop: opts.crop ?? null,
     gifPlayback: opts.gifPlayback ?? null,
+    greyscale: opts.greyscale ?? false,
   };
 };
