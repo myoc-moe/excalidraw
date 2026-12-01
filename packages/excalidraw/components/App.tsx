@@ -392,7 +392,7 @@ import { AppText } from "./App.text";
 import { AppTextTool } from "./App.textTool";
 import { AppBucketFill } from "./App.bucketFill";
 import { AppToolDrag, TOOL_DRAG_PREVIEW_OPACITY } from "./App.toolDrag";
-import { AppCursor } from "./App.cursor";
+import { AppCursor, getViewpointAwareResizeCursor } from "./App.cursor";
 import { AppDrawShape } from "./App.drawshape";
 import { AppDuplicate } from "./App.duplicate";
 import { AppFlowchart } from "./App.flowchart";
@@ -619,22 +619,6 @@ const GOOGLE_DRIVE_AUTOPLAYED = new WeakSet<HTMLIFrameElement>();
 const MAX_EMBEDDABLE_VIEWPORT_SCALE = 4;
 // MyOC: A quick F release zooms the whole scene; holding F enables item zoom.
 const SMART_ZOOM_KEY_RELEASE_TIMEOUT = 300;
-
-const getViewpointAwareResizeCursor = (
-  cursor: string,
-  viewpointFlip: AppState["viewpointFlip"],
-) => {
-  if (viewpointFlip.horizontal === viewpointFlip.vertical) {
-    return cursor;
-  }
-  if (cursor === "nwse-resize") {
-    return "nesw-resize";
-  }
-  if (cursor === "nesw-resize") {
-    return "nwse-resize";
-  }
-  return cursor;
-};
 
 const gesture: Gesture = {
   pointers: new Map(),

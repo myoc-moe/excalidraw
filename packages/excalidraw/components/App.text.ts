@@ -76,6 +76,8 @@ import {
 import { scrollBoundsIntoView } from "../viewport";
 import { textWysiwyg } from "../wysiwyg/textWysiwyg";
 
+import { getViewpointAwareResizeCursor } from "./App.cursor";
+
 import type App from "./App";
 import type { AppState, Offsets, ViewportUIName } from "../types";
 
@@ -643,10 +645,13 @@ export class AppText {
 
     if (toSide < toTopOrBottom) {
       this.app.cursor.set(
-        getCursorForResizingElement({
-          element,
-          transformHandleType: toLeft < toRight ? "w" : "e",
-        }),
+        getViewpointAwareResizeCursor(
+          getCursorForResizingElement({
+            element,
+            transformHandleType: toLeft < toRight ? "w" : "e",
+          }),
+          this.app.state.viewpointFlip,
+        ),
       );
     } else {
       this.app.cursor.reset();
