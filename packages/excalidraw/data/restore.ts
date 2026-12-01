@@ -621,6 +621,8 @@ export const restoreElement = (
         scale: element.scale || [1, 1],
         crop: element.crop ?? null,
         gifPlayback: restoreGifPlayback(element.gifPlayback),
+        // MyOC: scenes from before the greyscale toggle load in colour
+        greyscale: element.greyscale === true,
       });
     case "line":
     // @ts-ignore LEGACY type

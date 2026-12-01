@@ -224,6 +224,12 @@ export const DEFAULT_BINDINGS = defineBindings({
     labelKey: "labels.arrangeElements",
     group: "arrange",
   },
+  // MyOC: no default key; users can bind one
+  "action:toggleImageGreyscale": {
+    keys: [],
+    labelKey: "labels.toggleImageGreyscale",
+    group: "arrange",
+  },
   "action:alignTop": {
     keys: ALIGN_ARROW_KEYS("ArrowUp"),
     labelKey: "labels.alignTop",

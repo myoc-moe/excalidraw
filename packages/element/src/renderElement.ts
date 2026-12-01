@@ -229,6 +229,8 @@ export interface ExcalidrawElementWithCanvas {
   canvasOffsetX: number;
   canvasOffsetY: number;
   imageCrop: ExcalidrawImageElement["crop"] | null;
+  /** MyOC: `greyscale` of an image, baked into `canvas` */
+  imageGreyscale: boolean;
   containingFrameOpacity: number;
   /** MyOC: the spoiler overlay state baked into `canvas`, or null */
   spoilerOverlayKey: string | null;
@@ -424,6 +426,7 @@ const generateElementCanvas = (
     containingFrameOpacity:
       getContainingFrame(element, elementsMap)?.opacity || 100,
     imageCrop: isImageElement(element) ? element.crop : null,
+    imageGreyscale: isImageElement(element) && element.greyscale === true,
     spoilerOverlayKey: getSpoilerOverlayKey(spoilerOverlay),
   };
 };
@@ -450,27 +453,178 @@ const getImageSourceSize = (image: HTMLImageElement | HTMLCanvasElement) =>
 
 /** draws `image` into the element box, with the element crop scaled to the
  * pixel size of `image` */
+/** MyOC: the CSS filter of a greyscale image (`element.greyscale`) */
+export const IMAGE_GREYSCALE_FILTER = "grayscale(100%)";
+
+/** MyOC: the filters an image source is drawn with */
+type ImageSourceFilter = {
+  /** `element.greyscale` */
+  greyscale: boolean;
+  /** the dark theme inversion of an SVG file */
+  invert: boolean;
+};
+
+/** MyOC: the CSS filter for `filter`, or null for none */
+export const getImageSourceCSSFilter = ({
+  greyscale,
+  invert,
+}: ImageSourceFilter): string | null =>
+  [greyscale && IMAGE_GREYSCALE_FILTER, invert && DARK_THEME_FILTER]
+    .filter(Boolean)
+    .join(" ") || null;
+
+/** the temp canvas of the pixel path: the drawn size in device pixels,
+ * within the canvas limits */
+const getFilteredImageCanvasSize = (
+  element: ExcalidrawImageElement,
+  context: CanvasRenderingContext2D,
+  fallbackScale: number,
+) => {
+  const transform =
+    typeof context.getTransform === "function" ? context.getTransform() : null;
+  const pixelScale = transform
+    ? Math.max(
+        Math.hypot(transform.a, transform.b),
+        Math.hypot(transform.c, transform.d),
+      ) || fallbackScale
+    : fallbackScale;
+  let width = Math.max(1, Math.ceil(Math.abs(element.width) * pixelScale));
+  let height = Math.max(1, Math.ceil(Math.abs(element.height) * pixelScale));
+  const AREA_LIMIT = 16777216;
+  const WIDTH_HEIGHT_LIMIT = 16384;
+  const shrink = Math.min(
+    1,
+    WIDTH_HEIGHT_LIMIT / width,
+    WIDTH_HEIGHT_LIMIT / height,
+    Math.sqrt(AREA_LIMIT / (width * height)),
+  );
+  width = Math.max(1, Math.floor(width * shrink));
+  height = Math.max(1, Math.floor(height * shrink));
+  return { width, height };
+};
+
+/**
+ * MyOC: draws `sourceRect` of `source` (the file, a GIF frame,
+ * the progressive thumbnail or a ThumbHash) over the element box, greyscaled
+ * and/or inverted per `filter`. Safari has no canvas `filter`, so there the
+ * pixels go through a temp canvas.
+ */
+const drawFilteredImageSource = (
+  element: ExcalidrawImageElement,
+  context: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  sourceRect: { x: number; y: number; width: number; height: number },
+  filter: ImageSourceFilter,
+  env: RenderEnvironment,
+  fallbackScale: number,
+) => {
+  const cssFilter = getImageSourceCSSFilter(filter);
+  if (!cssFilter) {
+    context.drawImage(
+      source,
+      sourceRect.x,
+      sourceRect.y,
+      sourceRect.width,
+      sourceRect.height,
+      0 /* hardcoded for the selection box*/,
+      0,
+      element.width,
+      element.height,
+    );
+    return;
+  }
+
+  if (isSafari) {
+    const { width, height } = getFilteredImageCanvasSize(
+      element,
+      context,
+      fallbackScale,
+    );
+    const tempCanvas = env.createCanvas();
+    tempCanvas.width = width;
+    tempCanvas.height = height;
+    const tempContext = tempCanvas.getContext("2d");
+    if (!tempContext) {
+      return;
+    }
+    tempContext.drawImage(
+      source,
+      sourceRect.x,
+      sourceRect.y,
+      sourceRect.width,
+      sourceRect.height,
+      0,
+      0,
+      width,
+      height,
+    );
+    const imageData = tempContext.getImageData(0, 0, width, height);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      let r = data[i];
+      let g = data[i + 1];
+      let b = data[i + 2];
+      if (filter.greyscale) {
+        r = g = b = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+      if (filter.invert) {
+        r = 255 - r;
+        g = 255 - g;
+        b = 255 - b;
+      }
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
+    }
+    tempContext.putImageData(imageData, 0, 0);
+    context.drawImage(
+      tempCanvas,
+      0,
+      0,
+      width,
+      height,
+      0,
+      0,
+      element.width,
+      element.height,
+    );
+    return;
+  }
+
+  const prevFilter = context.filter;
+  context.filter = cssFilter;
+  context.drawImage(
+    source,
+    sourceRect.x,
+    sourceRect.y,
+    sourceRect.width,
+    sourceRect.height,
+    0 /* hardcoded for the selection box*/,
+    0,
+    element.width,
+    element.height,
+  );
+  context.filter = prevFilter;
+};
+
+/** MyOC: draws a placeholder source (the progressive-load ThumbHash or the
+ * cover blur) cropped like the image, greyscaled with the element */
 const drawCroppedImage = (
   element: ExcalidrawImageElement,
   context: CanvasRenderingContext2D,
   image: HTMLImageElement | HTMLCanvasElement,
+  env: RenderEnvironment,
+  fallbackScale: number,
 ) => {
   const size = getImageSourceSize(image);
-  const { x, y, width, height } = getImageCropSourceRect(
-    element.crop,
-    size.width,
-    size.height,
-  );
-  context.drawImage(
+  drawFilteredImageSource(
+    element,
+    context,
     image,
-    x,
-    y,
-    width,
-    height,
-    0,
-    0,
-    element.width,
-    element.height,
+    getImageCropSourceRect(element.crop, size.width, size.height),
+    { greyscale: element.greyscale === true, invert: false },
+    env,
+    fallbackScale,
   );
 };
 
@@ -480,10 +634,12 @@ const drawImageCover = (
   element: ExcalidrawImageElement,
   context: CanvasRenderingContext2D,
   theme: StaticCanvasRenderConfig["theme"],
+  env: RenderEnvironment,
+  fallbackScale: number,
 ) => {
   const cover = getImageCover(element, theme);
   if (cover.type === "thumbHash") {
-    drawCroppedImage(element, context, cover.canvas);
+    drawCroppedImage(element, context, cover.canvas, env, fallbackScale);
   } else {
     context.fillStyle = cover.color;
     context.fillRect(0, 0, element.width, element.height);
@@ -525,8 +681,12 @@ const drawImagePlaceholder = (
   context: CanvasRenderingContext2D,
   theme: StaticCanvasRenderConfig["theme"],
   env: RenderEnvironment,
+  fallbackScale: number,
 ) => {
-  if (drawImageCover(element, context, theme).type === "thumbHash") {
+  if (
+    drawImageCover(element, context, theme, env, fallbackScale).type ===
+    "thumbHash"
+  ) {
     return;
   }
 
@@ -720,7 +880,14 @@ const drawElementOnCanvas = (
           element: ExcalidrawImageElement,
           context: CanvasRenderingContext2D,
           theme: StaticCanvasRenderConfig["theme"],
-        ) => drawImagePlaceholder(element, context, theme, env);
+        ) =>
+          drawImagePlaceholder(
+            element,
+            context,
+            theme,
+            env,
+            renderConfig.scale || 1,
+          );
         const cacheEntry =
           element.fileId !== null
             ? renderConfig.imageCache.get(element.fileId)
@@ -734,7 +901,13 @@ const drawElementOnCanvas = (
         if (isImageSpoilerHidden(element, renderConfig.spoiler)) {
           // the cover keeps the rounded corners of the shown image
           clipImageToRoundness(element, context);
-          drawImageCover(element, context, renderConfig.theme);
+          drawImageCover(
+            element,
+            context,
+            renderConfig.theme,
+            env,
+            renderConfig.scale || 1,
+          );
         } else if (
           cacheEntry?.gifDecodeStatus === "pending" &&
           !cacheEntry.gif?.frames.length
@@ -766,6 +939,8 @@ const drawElementOnCanvas = (
                     element,
                     context,
                     cacheEntry.placeholderImage,
+                    env,
+                    renderConfig.scale || 1,
                   );
                 } else {
                   drawPlaceholder(element, context, renderConfig.theme);
@@ -801,72 +976,19 @@ const drawElementOnCanvas = (
             renderConfig.theme === THEME.DARK &&
             cacheEntry?.mimeType === MIME_TYPES.svg;
 
-          if (shouldInvertImage && isSafari) {
-            const devicePixelRatio = renderConfig.scale || 1;
-            const tempCanvas = env.createCanvas();
-            tempCanvas.width = element.width * devicePixelRatio;
-            tempCanvas.height = element.height * devicePixelRatio;
-            const tempContext = tempCanvas.getContext("2d");
-
-            if (tempContext) {
-              tempContext.scale(devicePixelRatio, devicePixelRatio);
-              tempContext.drawImage(
-                imageForRender,
-                x,
-                y,
-                width,
-                height,
-                0,
-                0,
-                element.width,
-                element.height,
-              );
-
-              const imageData = tempContext.getImageData(
-                0,
-                0,
-                tempCanvas.width,
-                tempCanvas.height,
-              );
-
-              const data = imageData.data;
-
-              for (let i = 0; i < data.length; i += 4) {
-                data[i] = 255 - data[i];
-                data[i + 1] = 255 - data[i + 1];
-                data[i + 2] = 255 - data[i + 2];
-              }
-
-              tempContext.putImageData(imageData, 0, 0);
-              context.drawImage(
-                tempCanvas,
-                0,
-                0,
-                tempCanvas.width,
-                tempCanvas.height,
-                0,
-                0,
-                element.width,
-                element.height,
-              );
-            }
-          } else {
-            if (shouldInvertImage) {
-              context.filter = DARK_THEME_FILTER;
-            }
-
-            context.drawImage(
-              imageForRender,
-              x,
-              y,
-              width,
-              height,
-              0 /* hardcoded for the selection box*/,
-              0,
-              element.width,
-              element.height,
-            );
-          }
+          // MyOC: greyscale and the SVG dark theme inversion share one path
+          drawFilteredImageSource(
+            element,
+            context,
+            imageForRender,
+            { x, y, width, height },
+            {
+              greyscale: element.greyscale === true,
+              invert: shouldInvertImage,
+            },
+            env,
+            renderConfig.scale || 1,
+          );
         } else {
           drawPlaceholder(element, context, renderConfig.theme);
         }
@@ -959,6 +1081,7 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.zoomValue !== zoom.value &&
     !appState?.shouldCacheIgnoreZoom;
   const imageCrop = isImageElement(element) ? element.crop : null;
+  const imageGreyscale = isImageElement(element) && element.greyscale === true;
   // MyOC: a hidden file draws no cross-fade, so it needs no new canvas
   const hasActiveImageTransition =
     isInitializedImageElement(element) &&
@@ -977,6 +1100,7 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.deviceScale !== renderConfig.scale ||
     prevElementWithCanvas.environment !== renderEnvironment ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
+    prevElementWithCanvas.imageGreyscale !== imageGreyscale ||
     hasActiveImageTransition ||
     prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
     prevElementWithCanvas.spoilerOverlayKey !==

@@ -627,13 +627,15 @@ describe("contextMenu element", () => {
       clientY: 50,
     });
 
-    expect(getContextMenuItems().slice(0, 7)).toEqual([
+    // MyOC: the greyscale toggle is the only image action for one image
+    expect(getContextMenuItems().slice(0, 8)).toEqual([
       "smartZoom",
       "flipViewpointHorizontal",
       "flipViewpointVertical",
       "cut",
       "copy",
       "paste",
+      "toggleImageGreyscale",
       "wrapSelectionInFrame",
     ]);
   });
