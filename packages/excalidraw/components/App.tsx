@@ -92,6 +92,8 @@ import {
   oneOf,
   getStrokeWidthByKey,
   getViewpointFlipSign,
+  getCanvasContext2D,
+  setCanvasColorSpace,
 } from "@excalidraw/common";
 
 import {
@@ -256,6 +258,7 @@ import {
   actionGroup,
   actionArrangeElements,
   actionNormaliseElements,
+  actionToggleImageGreyscale,
   actionSelectAll,
   actionSendBackward,
   actionSendToBack,
@@ -1163,7 +1166,11 @@ class App extends React.Component<AppProps, AppState> {
     );
     this.scene = new Scene();
 
+    // MyOC: the color space is fixed by the canvas's first context, which
+    // must be created before rough's (it asks for a default one)
+    setCanvasColorSpace(props.canvasColorSpace ?? "auto");
     this.canvas = this.ownerDocument.createElement("canvas");
+    getCanvasContext2D(this.canvas);
     this.rc = rough.canvas(this.canvas);
     this.renderer = new Renderer(this.scene);
     this.visibleElements = [];
@@ -12170,7 +12177,11 @@ class App extends React.Component<AppProps, AppState> {
       selectedElements.every((element) => isImageElement(element)) &&
       (!hitElement || this.state.selectedElementIds[hitElement.id])
     ) {
-      return [actionArrangeElements, actionNormaliseElements];
+      return [
+        actionArrangeElements,
+        actionNormaliseElements,
+        actionToggleImageGreyscale,
+      ];
     }
 
     return [];

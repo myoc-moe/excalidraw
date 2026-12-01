@@ -7,6 +7,7 @@ import type {
   EditorInterface,
   StrokeWidthKey,
   ViewpointFlip,
+  CanvasColorSpaceSetting,
 } from "@excalidraw/common";
 
 import type { LinearElementEditor } from "@excalidraw/element";
@@ -1334,6 +1335,14 @@ export interface ExcalidrawProps {
   googleFonts?: GoogleFontsConfig;
   showDeprecatedFonts?: boolean;
   wheelZoomsOnDefault?: boolean;
+  /**
+   * MyOC: the color space the scene is drawn and exported (PNG/JPEG, and
+   * images copied as PNG) in. `"auto"` (the default) uses Display P3 on a
+   * wide-gamut display where the browser supports it, so wide-gamut images
+   * (e.g. phone photos) aren't clipped to sRGB; else sRGB. Element colors
+   * are sRGB either way. Read when the editor mounts.
+   */
+  canvasColorSpace?: CanvasColorSpaceSetting;
   strokeColorTopPicks?: ColorTuple;
   backgroundColorTopPicks?: ColorTuple;
   renderScrollbars?: boolean;

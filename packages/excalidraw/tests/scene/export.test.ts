@@ -413,9 +413,10 @@ describe("exportToCanvas", () => {
 
     // only the first getContext() call's options take effect
     const firstCall = getContextSpy.mock.contexts.indexOf(canvas);
+    // (MyOC: in the canvas color space, sRGB here)
     expect(getContextSpy.mock.calls[firstCall]).toEqual([
       "2d",
-      { willReadFrequently: true },
+      { willReadFrequently: true, colorSpace: "srgb" },
     ]);
     getContextSpy.mockRestore();
   });

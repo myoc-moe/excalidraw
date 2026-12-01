@@ -68,6 +68,7 @@ export {
 
 export { actionArrangeElements } from "./actionArrange";
 export { actionNormaliseElements } from "./actionNormalise";
+export { actionToggleImageGreyscale } from "./actionToggleImageGreyscale";
 
 export { actionFlipHorizontal, actionFlipVertical } from "./actionFlip";
 export {

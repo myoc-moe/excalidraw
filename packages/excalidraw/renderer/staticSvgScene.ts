@@ -4,7 +4,6 @@ import {
   MAX_DECIMALS_FOR_SVG_EXPORT,
   SVG_NS,
   THEME,
-  DARK_THEME_FILTER,
   getFontFamilyString,
   isRTL,
   isTestEnv,
@@ -22,7 +21,10 @@ import {
   hashString,
   isImageSpoilerHidden,
 } from "@excalidraw/element";
-import { getUncroppedWidthAndHeight } from "@excalidraw/element";
+import {
+  getImageSourceCSSFilter,
+  getUncroppedWidthAndHeight,
+} from "@excalidraw/element";
 import {
   createPlaceholderEmbeddableLabel,
   getEmbedLink,
@@ -706,8 +708,14 @@ const renderElementToSvg = (
 
         const g = svgRoot.ownerDocument.createElementNS(SVG_NS, "g");
 
-        if (renderConfig.theme === THEME.DARK && isSvgFile) {
-          g.setAttribute("filter", DARK_THEME_FILTER);
+        // MyOC: greyscale covers the file and the spoiler cover alike, and
+        // sits on the element's <g>, so the shared symbol stays in colour
+        const imageFilter = getImageSourceCSSFilter({
+          greyscale: element.greyscale === true,
+          invert: renderConfig.theme === THEME.DARK && isSvgFile,
+        });
+        if (imageFilter) {
+          g.setAttribute("filter", imageFilter);
         }
 
         if (element.crop) {

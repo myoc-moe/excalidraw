@@ -111,6 +111,7 @@ export type ActionName =
   | "distributeVertically"
   | "arrangeElements"
   | "normaliseElements"
+  | "toggleImageGreyscale"
   | "flipHorizontal"
   | "flipVertical"
   | "flipViewpointHorizontal"

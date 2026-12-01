@@ -186,6 +186,9 @@ export type ExcalidrawImageElement = _ExcalidrawElementBase &
     /** whether an element is cropped */
     crop: ImageCrop | null;
     gifPlayback: ExcalidrawGifPlayback | null;
+    /** MyOC: whether the image (and its placeholders and spoiler cover) is
+     * drawn in greyscale. Per element, so copies of one file can differ. */
+    greyscale: boolean;
   }>;
 
 export type InitializedExcalidrawImageElement = MarkNonNullable<

@@ -1,4 +1,9 @@
-import { COLOR_WHITE, THEME, applyDarkModeFilter } from "@excalidraw/common";
+import {
+  COLOR_WHITE,
+  THEME,
+  applyDarkModeFilter,
+  getCanvasContext2D,
+} from "@excalidraw/common";
 
 import type { StaticCanvasRenderConfig } from "../scene/types";
 import type { AppState, StaticCanvasAppState } from "../types";
@@ -87,7 +92,8 @@ export const bootstrapCanvas = ({
   isExporting?: StaticCanvasRenderConfig["isExporting"];
   viewBackgroundColor?: StaticCanvasAppState["viewBackgroundColor"];
 }): CanvasRenderingContext2D => {
-  const context = canvas.getContext("2d")!;
+  // MyOC: in the scene's color space (Display P3 on wide-gamut displays)
+  const context = getCanvasContext2D(canvas)!;
 
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.scale(scale, scale);
