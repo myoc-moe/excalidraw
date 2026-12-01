@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 
 import {
   EVENT,
+  getImageDataInSRGB,
   isColorDark,
   KEYS,
   MIME_TYPES,
@@ -111,7 +112,10 @@ export const EyeDropper: React.FC<{
       clientX: number;
       clientY: number;
     }) => {
-      const pixel = ctx.getImageData(
+      // MyOC: in sRGB, which colors are stored in, whatever the canvas's
+      // color space (Display P3 on wide-gamut displays)
+      const pixel = getImageDataInSRGB(
+        ctx,
         (clientX - appState.offsetLeft) * ownerWindow.devicePixelRatio,
         (clientY - appState.offsetTop) * ownerWindow.devicePixelRatio,
         1,

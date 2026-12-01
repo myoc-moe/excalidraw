@@ -17,6 +17,10 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
+- Add the `canvasColorSpace` prop (`"auto"` by default, `"srgb"`, `"display-p3"`). On a wide-gamut display the scene, PNG/JPEG exports and images copied as PNG use Display P3 where the browser supports it, so wide-gamut images (e.g. phone photos) are no longer clipped to sRGB; exported PNGs carry the color profile. Element colors stay sRGB hex and look the same; the eye dropper still picks sRGB colors.
+
+- Merge upstream Excalidraw up to `a0d99e7`: minimap and zoom menu, sticky notes, text auto-resize (`Alt+W`) and wrap (`W`), multiline paste as one text, file drop overlay, right-click to pan, and the `exportScene` export API (with a `spoileredFileIds` option). `exportToCanvas`, `exportToBlob` and `exportToSvg` stay as deprecated wrappers over `exportScene`; their `getDimensions` now only sets the scale.
+
 - Add the spoiler API for images: `markFileSpoilered`, `setSpoileredFileVisibility`, `setAllSpoileredFilesVisibility` and `getSpoileredFiles` on the imperative API, the `onSpoileredFilesChange` prop, a "Show spoiler" button on hidden images, "Show spoiler" and "Hide spoiler" context menu items, and the `spoileredFileIds` option of `exportToCanvas`, `exportToBlob` and `exportToSvg` [#14](https://github.com/myoc-moe/excalidraw/pull/14)
 
 - Add ability to turn off compression for files that are smaller than a given size

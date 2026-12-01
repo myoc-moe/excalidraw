@@ -123,6 +123,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     googleFonts,
     showDeprecatedFonts,
     wheelZoomsOnDefault,
+    canvasColorSpace,
     strokeColorTopPicks,
     backgroundColorTopPicks,
     renderScrollbars,
@@ -285,6 +286,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           googleFonts={googleFonts}
           showDeprecatedFonts={showDeprecatedFonts}
           wheelZoomsOnDefault={wheelZoomsOnDefault}
+          canvasColorSpace={canvasColorSpace}
           strokeColorTopPicks={strokeColorTopPicks}
           backgroundColorTopPicks={backgroundColorTopPicks}
           renderScrollbars={renderScrollbars}
@@ -533,6 +535,7 @@ export {
   ExcalidrawToolbarHint,
   ExcalidrawToolbarItem,
 } from "./components/ExcalidrawToolbarItem";
+export type { CanvasColorSpaceSetting } from "@excalidraw/common";
 export type { ExcalidrawToolbarItemName } from "./components/ExcalidrawToolbarItem";
 export type { ExcalidrawToolbarOverflowItemName } from "./components/Toolbar";
 export * from "./components/icons";

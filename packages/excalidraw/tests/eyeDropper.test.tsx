@@ -63,6 +63,36 @@ describe("eye dropper", () => {
     expect(preview.style.top).toBe("225px");
   });
 
+  it("MyOC regression: picks colors in sRGB from a Display P3 canvas", async () => {
+    await render(<Excalidraw autoFocus={true} handleKeyboardGlobally={true} />);
+
+    const ctx = h.app.canvas.getContext("2d")!;
+    const getImageData = vi.spyOn(ctx, "getImageData").mockReturnValue({
+      data: new Uint8ClampedArray([255, 0, 0, 255]),
+    } as ImageData);
+
+    Keyboard.keyPress(KEYS.I);
+    const eyeDropperContainer = await waitFor(() => {
+      const element =
+        GlobalTestState.renderResult.container.querySelector<HTMLDivElement>(
+          ".excalidraw-eye-dropper-backdrop",
+        );
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    fireEvent.pointerUp(eyeDropperContainer, { clientX: 50, clientY: 50 });
+
+    // the stored colors are sRGB hex, whatever the canvas's color space
+    expect(getImageData).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.any(Number),
+      1,
+      1,
+      { colorSpace: "srgb" },
+    );
+    expect(h.state.currentItemStrokeColor).toBe("#ff0000");
+  });
+
   it("MyOC regression: applies the I eyedropper to stroke in dark mode", async () => {
     await render(
       <Excalidraw

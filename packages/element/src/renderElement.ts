@@ -30,6 +30,7 @@ import {
   STICKY_NOTE_FOOTER,
   STICKY_NOTE_SHADOW_OPACITY,
   DEFAULT_ZOOM,
+  getCanvasContext2D,
 } from "@excalidraw/common";
 
 import type { ViewpointFlip } from "@excalidraw/common";
@@ -355,7 +356,8 @@ const generateElementCanvas = (
 ): ExcalidrawElementWithCanvas | null => {
   const environment = getRenderEnvironment(renderConfig.renderEnvironment);
   const canvas = environment.createCanvas();
-  const context = canvas.getContext("2d")!;
+  // MyOC: cached element bitmaps (images among them) keep the scene's gamut
+  const context = getCanvasContext2D(canvas)!;
   const padding = getCanvasPadding(element);
 
   const { width, height, scale } = cappedElementCanvasSize(

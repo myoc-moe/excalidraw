@@ -3,6 +3,7 @@ import {
   EXPORT_DATA_TYPES,
   MIME_TYPES,
   arrayToMap,
+  getCanvasContext2D,
   isMemberOf,
   isPromiseLike,
   EVENT,
@@ -208,7 +209,8 @@ const convertImageFileToPNG = async (file: File): Promise<Blob> => {
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
 
-    const context = canvas.getContext("2d");
+    // MyOC: keeps a wide-gamut image's colors in the PNG
+    const context = getCanvasContext2D(canvas);
     if (!context) {
       throw new Error("Could not create a canvas context for clipboard image");
     }
