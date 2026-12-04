@@ -15,7 +15,11 @@ import type {
 import * as blobModule from "../data/blob";
 import * as filesystemModule from "../data/filesystem";
 import { Excalidraw } from "../index";
-import { renderImageErrorIcon } from "../renderer/interactiveScene";
+import {
+  clipOutOccludersAbove,
+  getImageOverlayOccluders,
+  renderImageErrorIcon,
+} from "../renderer/interactiveScene";
 
 import { createPasteEvent } from "../clipboard";
 
@@ -1524,5 +1528,61 @@ describe("renderImageErrorIcon", () => {
 
     expect(count("fill")).toBe(3);
     expect(count("fillText")).toBe(0);
+  });
+});
+
+describe("image status overlay occlusion", () => {
+  const clips = (
+    elements: NonDeletedExcalidrawElement[],
+    imageIndex: number,
+  ) => {
+    const elementsMap = new Map(elements.map((el) => [el.id, el]));
+    const context = {
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      ellipse: vi.fn(),
+      closePath: vi.fn(),
+      clip: vi.fn(),
+    };
+    clipOutOccludersAbove(
+      context as unknown as CanvasRenderingContext2D,
+      elements[imageIndex],
+      imageIndex,
+      getImageOverlayOccluders(elements, elementsMap as any),
+      elementsMap as any,
+      { scrollX: 0, scrollY: 0, zoom: { value: 1 } } as any,
+    );
+    return context.clip.mock.calls.length;
+  };
+
+  const image = (x: number, y: number) =>
+    API.createElement({ type: "image", x, y, width: 100, height: 100 });
+
+  it("hides the overlay under images stacked above", () => {
+    expect(clips([image(0, 0), image(50, 50)], 0)).toBe(1);
+  });
+
+  it("keeps the overlay of the topmost or uncovered image", () => {
+    expect(clips([image(0, 0), image(50, 50)], 1)).toBe(0);
+    expect(clips([image(0, 0), image(500, 500)], 0)).toBe(0);
+  });
+
+  it("only treats opaque shapes as covering", () => {
+    const shape = (backgroundColor: string, opacity = 100) =>
+      API.createElement({
+        type: "rectangle",
+        x: 20,
+        y: 20,
+        width: 50,
+        height: 50,
+        fillStyle: "solid",
+        backgroundColor,
+        opacity,
+      });
+    expect(clips([image(0, 0), shape("#ffffff")], 0)).toBe(1);
+    expect(clips([image(0, 0), shape("transparent")], 0)).toBe(0);
+    expect(clips([image(0, 0), shape("#ffffff", 50)], 0)).toBe(0);
   });
 });

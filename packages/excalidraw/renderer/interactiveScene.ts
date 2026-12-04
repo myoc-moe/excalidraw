@@ -20,6 +20,7 @@ import {
   shouldRotateWithDiscreteAngle,
   THEME,
   applyDarkModeFilter,
+  isTransparent,
 } from "@excalidraw/common";
 
 import {
@@ -53,7 +54,11 @@ import {
 
 import { renderSelectionElement } from "@excalidraw/element";
 
-import { getCommonBounds, getElementAbsoluteCoords } from "@excalidraw/element";
+import {
+  getCommonBounds,
+  getElementAbsoluteCoords,
+  getElementBounds,
+} from "@excalidraw/element";
 import {
   getGlobalFixedPointForBindableElement,
   isFocusPointVisible,
@@ -1621,13 +1626,39 @@ const renderImageStatusOverlays = (
   appState: InteractiveCanvasAppState,
   selectionColor: InteractiveCanvasRenderConfig["selectionColor"],
 ) => {
-  for (const element of visibleElements) {
+  // the overlays are drawn on the interactive canvas, above every element,
+  // so each one is clipped against the opaque elements stacked above its
+  // image (lazily collected, only once an image actually has an overlay)
+  let occluders: ImageOverlayOccluder[] | null = null;
+
+  for (let index = 0; index < visibleElements.length; index++) {
+    const element = visibleElements[index];
     if (!isImageElement(element) || !element.fileId) {
       continue;
     }
 
     const imageStatus = app.imageStatus.get(element.fileId);
     const hasError = !!imageStatus?.downloadError;
+    const progress = hasError
+      ? undefined
+      : app.imageLoadingProgress.get(element.fileId);
+    const uploadProgress = imageStatus?.uploadProgress;
+
+    if (!hasError && progress === undefined && !uploadProgress) {
+      continue;
+    }
+
+    occluders ??= getImageOverlayOccluders(visibleElements, elementsMap);
+
+    context.save();
+    clipOutOccludersAbove(
+      context,
+      element,
+      index,
+      occluders,
+      elementsMap,
+      appState,
+    );
 
     if (hasError) {
       const icon = getImageStatusOverlayPosition(
@@ -1646,31 +1677,27 @@ const renderImageStatusOverlays = (
           imageStatus?.downloadError ?? undefined,
         );
       }
-    } else {
-      const progress = app.imageLoadingProgress.get(element.fileId);
-      if (progress !== undefined) {
-        const icon = getImageStatusOverlayPosition(
-          element,
-          elementsMap,
+    } else if (progress !== undefined) {
+      const icon = getImageStatusOverlayPosition(
+        element,
+        elementsMap,
+        appState,
+        "center",
+      );
+      if (icon) {
+        renderImageProgressCircle(
+          context,
+          icon.centerX + appState.scrollX,
+          icon.centerY + appState.scrollY,
+          icon.radius,
+          icon.lineWidth,
+          progress,
           appState,
-          "center",
+          selectionColor,
         );
-        if (icon) {
-          renderImageProgressCircle(
-            context,
-            icon.centerX + appState.scrollX,
-            icon.centerY + appState.scrollY,
-            icon.radius,
-            icon.lineWidth,
-            progress,
-            appState,
-            selectionColor,
-          );
-        }
       }
     }
 
-    const uploadProgress = imageStatus?.uploadProgress;
     if (uploadProgress) {
       const icon = getImageStatusOverlayPosition(
         element,
@@ -1691,6 +1718,141 @@ const renderImageStatusOverlays = (
         );
       }
     }
+
+    context.restore();
+  }
+};
+
+type ImageOverlayOccluder = {
+  element: NonDeletedExcalidrawElement;
+  /** z-index within the visible elements */
+  index: number;
+  bounds: readonly [number, number, number, number];
+};
+
+/** Elements that hide what lies below them: images and solid shapes. */
+const isImageOverlayOccluder = (element: NonDeletedExcalidrawElement) => {
+  if (isImageElement(element)) {
+    return true;
+  }
+  return (
+    (element.type === "rectangle" ||
+      element.type === "diamond" ||
+      element.type === "ellipse") &&
+    element.fillStyle === "solid" &&
+    element.opacity >= 100 &&
+    !isTransparent(element.backgroundColor)
+  );
+};
+
+export const getImageOverlayOccluders = (
+  visibleElements: readonly NonDeletedExcalidrawElement[],
+  elementsMap: ElementsMap,
+): ImageOverlayOccluder[] => {
+  const occluders: ImageOverlayOccluder[] = [];
+  visibleElements.forEach((element, index) => {
+    if (isImageOverlayOccluder(element)) {
+      occluders.push({
+        element,
+        index,
+        bounds: getElementBounds(element, elementsMap),
+      });
+    }
+  });
+  return occluders;
+};
+
+/** Traces the element's outline (with scroll applied) as a closed subpath. */
+const traceOccluderOutline = (
+  context: CanvasRenderingContext2D,
+  element: NonDeletedExcalidrawElement,
+  elementsMap: ElementsMap,
+  appState: InteractiveCanvasAppState,
+) => {
+  const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+    element,
+    elementsMap,
+  );
+  const center = pointFrom<GlobalPoint>(cx, cy);
+
+  if (element.type === "ellipse") {
+    context.moveTo(
+      cx + appState.scrollX + ((x2 - x1) / 2) * Math.cos(element.angle),
+      cy + appState.scrollY + ((x2 - x1) / 2) * Math.sin(element.angle),
+    );
+    context.ellipse(
+      cx + appState.scrollX,
+      cy + appState.scrollY,
+      (x2 - x1) / 2,
+      (y2 - y1) / 2,
+      element.angle,
+      0,
+      Math.PI * 2,
+    );
+    context.closePath();
+    return;
+  }
+
+  const corners =
+    element.type === "diamond"
+      ? [
+          pointFrom<GlobalPoint>(cx, y1),
+          pointFrom<GlobalPoint>(x2, cy),
+          pointFrom<GlobalPoint>(cx, y2),
+          pointFrom<GlobalPoint>(x1, cy),
+        ]
+      : [
+          pointFrom<GlobalPoint>(x1, y1),
+          pointFrom<GlobalPoint>(x2, y1),
+          pointFrom<GlobalPoint>(x2, y2),
+          pointFrom<GlobalPoint>(x1, y2),
+        ];
+
+  corners.forEach((corner, i) => {
+    const [x, y] = pointRotateRads(corner, center, element.angle);
+    if (i === 0) {
+      context.moveTo(x + appState.scrollX, y + appState.scrollY);
+    } else {
+      context.lineTo(x + appState.scrollX, y + appState.scrollY);
+    }
+  });
+  context.closePath();
+};
+
+/**
+ * Restricts drawing to what is not covered by the occluders stacked above
+ * the image at `index`, so its status overlay does not show through them.
+ */
+export const clipOutOccludersAbove = (
+  context: CanvasRenderingContext2D,
+  image: NonDeletedExcalidrawElement,
+  index: number,
+  occluders: readonly ImageOverlayOccluder[],
+  elementsMap: ElementsMap,
+  appState: InteractiveCanvasAppState,
+) => {
+  const [ix1, iy1, ix2, iy2] = getElementBounds(image, elementsMap);
+
+  for (const occluder of occluders) {
+    if (occluder.index <= index) {
+      continue;
+    }
+    const [ox1, oy1, ox2, oy2] = occluder.bounds;
+    if (ox2 < ix1 || ox1 > ix2 || oy2 < iy1 || oy1 > iy2) {
+      continue;
+    }
+
+    // a rectangle around both, minus the occluder (even-odd)
+    const margin = Math.max(ix2 - ix1, iy2 - iy1, 1000 / appState.zoom.value);
+    const left = Math.min(ix1, ox1) - margin + appState.scrollX;
+    const top = Math.min(iy1, oy1) - margin + appState.scrollY;
+    const right = Math.max(ix2, ox2) + margin + appState.scrollX;
+    const bottom = Math.max(iy2, oy2) + margin + appState.scrollY;
+
+    context.beginPath();
+    context.rect(left, top, right - left, bottom - top);
+    traceOccluderOutline(context, occluder.element, elementsMap, appState);
+    context.clip("evenodd");
   }
 };
 
