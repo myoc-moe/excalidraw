@@ -17,6 +17,8 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
+- MyOC: add the `onBeforeInsertFiles` prop. The editor calls it before image files go into the scene (drop, paste, image tool, pasted image elements, Shift-drop scene merge, library insert, `addImageElementsToScene`) with the final file ids, the source and the scene position, and waits for it. `false` cancels the insert with no element, no file and no undo entry, and keeps view mode for a paste or drop in view mode. `addImageElementsToScene` now resolves to `false` when no image was inserted. The editor now compresses and hashes image files before it creates their placeholders. An image paste or drop in view mode now keeps view mode when the host `onPaste` vetoes it or when no file can be prepared.
+
 - Add the spoiler API for images: `markFileSpoilered`, `setSpoileredFileVisibility`, `setAllSpoileredFilesVisibility` and `getSpoileredFiles` on the imperative API, the `onSpoileredFilesChange` prop, a "Show spoiler" button on hidden images, "Show spoiler" and "Hide spoiler" context menu items, and the `spoileredFileIds` option of `exportToCanvas`, `exportToBlob` and `exportToSvg` [#14](https://github.com/myoc-moe/excalidraw/pull/14)
 
 - Add ability to turn off compression for files that are smaller than a given size

@@ -452,6 +452,8 @@ import type {
   AppClassProperties,
   AppProps,
   AppState,
+  BeforeInsertFilesRequest,
+  BeforeInsertFilesSource,
   ElementRenderOffsets,
   ElementRenderOverrides,
   BinaryFileData,
@@ -2899,7 +2901,7 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   public onInsertElements = (elements: readonly ExcalidrawElement[]) => {
-    this.addElementsFromPasteOrLibrary({
+    void this.addElementsAfterInsertCheck("library", {
       elements,
       position: "center",
       files: null,
@@ -4542,9 +4544,11 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   /**
-   * MyOC: whether an image pasted or dropped in view mode is inserted. It
-   * leaves view mode unless the editor is `viewModeOnly` or the host rejects
-   * it (`viewModeImageInsertBehavior="reject"`).
+   * MyOC: whether an image pasted or dropped in view mode is inserted. It is,
+   * unless the editor is `viewModeOnly` or the host rejects it
+   * (`viewModeImageInsertBehavior="reject"`). It does not leave view mode:
+   * the insert does that (`leaveViewModeForInsert`) once
+   * `onBeforeInsertFiles` allows it, so a cancel keeps view mode.
    */
   public shouldInsertImageInViewMode({
     source,
@@ -4574,11 +4578,113 @@ class App extends React.Component<AppProps, AppState> {
       return false;
     }
 
-    flushSync(() => {
-      this.setState({ viewModeEnabled: false });
-    });
     return true;
   }
+
+  /**
+   * MyOC: leaves view mode for an allowed image paste or drop (see
+   * `shouldInsertImageInViewMode`).
+   */
+  public leaveViewModeForInsert = (exitViewMode: boolean) => {
+    if (
+      exitViewMode &&
+      this.state.viewModeEnabled &&
+      !this.state.viewModeOnly
+    ) {
+      flushSync(() => {
+        this.setState({ viewModeEnabled: false });
+      });
+    }
+  };
+
+  /**
+   * MyOC: asks the host (`onBeforeInsertFiles`) whether files may go into
+   * the scene. `false` or a rejected promise cancels the insert.
+   */
+  private confirmInsertFiles = async (
+    request: BeforeInsertFilesRequest,
+  ): Promise<boolean> => {
+    const { onBeforeInsertFiles } = this.props;
+    if (!onBeforeInsertFiles) {
+      return true;
+    }
+    try {
+      return (await onBeforeInsertFiles(request)) !== false;
+    } catch (error: any) {
+      console.error(error);
+      return false;
+    }
+  };
+
+  /**
+   * MyOC: adds pasted, merged or library elements, but first asks the host
+   * (`onBeforeInsertFiles`) when they hold images. The insert goes to the
+   * scene position the gesture had before the hook. With no hook or no
+   * image, the elements go in at once.
+   *
+   * @returns false if the host cancelled the insert
+   */
+  public addElementsAfterInsertCheck = async (
+    source: Extract<
+      BeforeInsertFilesSource,
+      "pasteElements" | "sceneMerge" | "library"
+    >,
+    opts: Parameters<App["addElementsFromPasteOrLibrary"]>[0],
+    exitViewMode = false,
+  ): Promise<boolean> => {
+    const fileIds = Array.from(
+      new Set(
+        opts.elements.flatMap((element) =>
+          isImageElement(element) && element.fileId && !element.isDeleted
+            ? [element.fileId]
+            : [],
+        ),
+      ),
+    );
+    if (!fileIds.length || !this.props.onBeforeInsertFiles) {
+      this.leaveViewModeForInsert(exitViewMode);
+      this.addElementsFromPasteOrLibrary(opts);
+      return true;
+    }
+
+    const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
+      this.getInsertClientCoords(opts.position),
+      this.state,
+    );
+    if (!(await this.confirmInsertFiles({ fileIds, source, sceneX, sceneY }))) {
+      return false;
+    }
+    this.leaveViewModeForInsert(exitViewMode);
+
+    // the viewport can have changed while the host decided
+    const { x: clientX, y: clientY } = sceneCoordsToViewportCoords(
+      { sceneX, sceneY },
+      this.state,
+    );
+    this.addElementsFromPasteOrLibrary({
+      ...opts,
+      position: { clientX, clientY },
+    });
+    return true;
+  };
+
+  private getInsertClientCoords = (
+    position: { clientX: number; clientY: number } | "cursor" | "center",
+  ) => {
+    const clientX =
+      typeof position === "object"
+        ? position.clientX
+        : position === "cursor"
+        ? this.viewport.lastPosition.x
+        : this.state.width / 2 + this.state.offsetLeft;
+    const clientY =
+      typeof position === "object"
+        ? position.clientY
+        : position === "cursor"
+        ? this.viewport.lastPosition.y
+        : this.state.height / 2 + this.state.offsetTop;
+    return { clientX, clientY };
+  };
 
   addElementsFromPasteOrLibrary = (opts: {
     elements: readonly ExcalidrawElement[];
@@ -4591,18 +4697,7 @@ class App extends React.Component<AppProps, AppState> {
     const elements = restoreElements(opts.elements, null, {
       deleteInvisibleElements: true,
     });
-    const clientX =
-      typeof opts.position === "object"
-        ? opts.position.clientX
-        : opts.position === "cursor"
-        ? this.viewport.lastPosition.x
-        : this.state.width / 2 + this.state.offsetLeft;
-    const clientY =
-      typeof opts.position === "object"
-        ? opts.position.clientY
-        : opts.position === "cursor"
-        ? this.viewport.lastPosition.y
-        : this.state.height / 2 + this.state.offsetTop;
+    const { clientX, clientY } = this.getInsertClientCoords(opts.position);
 
     const duplication = this.duplicate.duplicateAtSceneCoords(
       elements,
@@ -5008,11 +5103,12 @@ class App extends React.Component<AppProps, AppState> {
         );
       }
 
-      await this.insertImages(
+      return this.insertImages(
         normalizedImageFiles.map(({ file }) => file),
         sceneX,
         sceneY,
         normalizedImageFiles.map(({ customData }) => customData),
+        { source: "api" },
       );
     };
 
@@ -11123,22 +11219,19 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
-  private initializeImage = async (
-    placeholderImageElement: ExcalidrawImageElement,
+  /**
+   * MyOC: prepares an image file before it is inserted: SVG normalization or
+   * compression, the final file id (`generateIdForFile`) and the size check.
+   * It runs before `onBeforeInsertFiles`, so the host gets the final ids.
+   */
+  private prepareImageFile = async (
     imageFile: File,
-  ) => {
-    // at this point this should be guaranteed image file, but we do this check
-    // to satisfy TS down the line
+  ): Promise<{ file: File; fileId: FileId }> => {
+    imageFile = await normalizeFile(imageFile);
+
     if (!isSupportedImageFile(imageFile)) {
       throw new Error(t("errors.unsupportedFileType"));
     }
-
-    this.cursor.set("wait");
-
-    const placeholderGifFileId = this.gifPlayback.createPlaceholderDecodeState(
-      placeholderImageElement,
-      imageFile,
-    );
 
     if (imageFile.type === MIME_TYPES.svg) {
       try {
@@ -11163,9 +11256,6 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    const mimeType = imageFile.type as BinaryFileData["mimeType"];
-    const isGif = mimeType === MIME_TYPES.gif;
-
     const fileId = await ((this.props.generateIdForFile?.(
       imageFile,
     ) as Promise<FileId>) || generateIdFromFile(imageFile));
@@ -11189,6 +11279,23 @@ class App extends React.Component<AppProps, AppState> {
         );
       }
     }
+
+    return { file: imageFile, fileId };
+  };
+
+  private initializeImage = async (
+    placeholderImageElement: ExcalidrawImageElement,
+    { file: imageFile, fileId }: { file: File; fileId: FileId },
+  ) => {
+    this.cursor.set("wait");
+
+    const placeholderGifFileId = this.gifPlayback.createPlaceholderDecodeState(
+      placeholderImageElement,
+      imageFile,
+    );
+
+    const mimeType = imageFile.type as BinaryFileData["mimeType"];
+    const isGif = mimeType === MIME_TYPES.gif;
 
     const dataURL =
       this.files[fileId]?.dataURL || (await getDataURL(imageFile));
@@ -11320,6 +11427,20 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   private onImageToolbarButtonClick = async () => {
+    const resetImageTool = () => {
+      this.setState(
+        {
+          newElement: null,
+          activeTool: updateActiveTool(this.state, {
+            type: this.state.preferredSelectionTool.type,
+          }),
+        },
+        () => {
+          this.actionManager.executeAction(actionFinalize);
+        },
+      );
+    };
+
     try {
       const clientX = this.state.width / 2 + this.state.offsetLeft;
       const clientY = this.state.height / 2 + this.state.offsetTop;
@@ -11337,24 +11458,21 @@ class App extends React.Component<AppProps, AppState> {
         multiple: true,
       });
 
-      this.insertImages(imageFiles, x, y);
+      if (
+        !(await this.insertImages(imageFiles, x, y, undefined, {
+          source: "imageTool",
+        }))
+      ) {
+        // MyOC: a cancelled insert resets the tool as a cancelled picker does
+        resetImageTool();
+      }
     } catch (error: any) {
       if (error.name !== "AbortError") {
         console.error(error);
       } else {
         console.warn(error);
       }
-      this.setState(
-        {
-          newElement: null,
-          activeTool: updateActiveTool(this.state, {
-            type: this.state.preferredSelectionTool.type,
-          }),
-        },
-        () => {
-          this.actionManager.executeAction(actionFinalize);
-        },
-      );
+      resetImageTool();
     }
   };
 
@@ -11613,20 +11731,76 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
+  /**
+   * MyOC: prepares the files (final ids), asks the host
+   * (`onBeforeInsertFiles`), then creates the placeholders and initializes
+   * the images. One call is all or nothing for the host's answer.
+   *
+   * `exitViewMode` leaves view mode once the host allows the insert (image
+   * paste or drop in view mode).
+   *
+   * @returns false if no image was inserted (host cancel, or no file could
+   * be prepared)
+   */
   public insertImages = async (
     imageFiles: File[],
     sceneX: number,
     sceneY: number,
     imageMetadata?: DragImageMetadata[],
-  ) => {
+    {
+      source = "api",
+      exitViewMode = false,
+    }: { source?: BeforeInsertFilesSource; exitViewMode?: boolean } = {},
+  ): Promise<boolean> => {
+    this.cursor.set("wait");
+
+    const prepared = (
+      await Promise.all(
+        imageFiles.map(async (imageFile, index) => {
+          try {
+            return {
+              ...(await this.prepareImageFile(imageFile)),
+              customData: imageMetadata?.[index],
+            };
+          } catch (error: any) {
+            this.setState({
+              errorMessage: error.message || t("errors.imageInsertError"),
+            });
+            return null;
+          }
+        }),
+      )
+    ).filter((preparedFile) => preparedFile !== null);
+
+    if (!prepared.length) {
+      this.cursor.reset();
+      return false;
+    }
+
+    // no busy cursor over the host's dialog
+    this.cursor.reset();
+    if (
+      !(await this.confirmInsertFiles({
+        fileIds: Array.from(new Set(prepared.map(({ fileId }) => fileId))),
+        source,
+        sceneX,
+        sceneY,
+      }))
+    ) {
+      this.cursor.reset();
+      return false;
+    }
+    this.cursor.set("wait");
+    this.leaveViewModeForInsert(exitViewMode);
+
     const gridPadding = 50 / this.state.zoom.value;
     // Create, position, and insert placeholders
     const placeholders = positionElementsOnGrid(
-      imageFiles.map((_, index) =>
+      prepared.map(({ customData }) =>
         this.newImagePlaceholder({
           sceneX,
           sceneY,
-          customData: imageMetadata?.[index],
+          customData,
         }),
       ),
       sceneX,
@@ -11639,10 +11813,7 @@ class App extends React.Component<AppProps, AppState> {
     const initialized = await Promise.all(
       placeholders.map(async (placeholder, i) => {
         try {
-          return await this.initializeImage(
-            placeholder,
-            await normalizeFile(imageFiles[i]),
-          );
+          return await this.initializeImage(placeholder, prepared[i]);
         } catch (error: any) {
           this.setState({
             errorMessage: error.message || t("errors.imageInsertError"),
@@ -11682,6 +11853,7 @@ class App extends React.Component<AppProps, AppState> {
       // actionFinalize after all state values have been updated
       this.actionManager.executeAction(actionFinalize);
     });
+    return true;
   };
 
   private handleAppOnDrop = async (event: React.DragEvent<HTMLDivElement>) => {
@@ -11719,7 +11891,7 @@ class App extends React.Component<AppProps, AppState> {
         return;
       }
 
-      return this.insertImages(
+      await this.insertImages(
         imageFiles,
         sceneX,
         sceneY,
@@ -11728,7 +11900,9 @@ class App extends React.Component<AppProps, AppState> {
           imageFiles.length,
           dragDataSnapshot,
         ),
+        { source: "drop", exitViewMode: true },
       );
+      return;
     }
 
     if (fileItems.length === 1) {
@@ -11754,7 +11928,7 @@ class App extends React.Component<AppProps, AppState> {
         }
         if (scene) {
           if (insertPosition) {
-            this.addElementsFromPasteOrLibrary({
+            await this.addElementsAfterInsertCheck("sceneMerge", {
               elements: scene.elements,
               files: scene.files,
               position: insertPosition,
@@ -11779,7 +11953,7 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     if (imageFiles.length > 0 && this.isToolSupported("image")) {
-      return this.insertImages(
+      await this.insertImages(
         imageFiles,
         sceneX,
         sceneY,
@@ -11788,7 +11962,9 @@ class App extends React.Component<AppProps, AppState> {
           imageFiles.length,
           dragDataSnapshot,
         ),
+        { source: "drop" },
       );
+      return;
     }
     if (fileItems.length > 0) {
       const { file, fileHandle } = fileItems[0];
@@ -11864,7 +12040,7 @@ class App extends React.Component<AppProps, AppState> {
       {
         // shift-drop merges the scene into the current one
         if (insertPosition) {
-          this.addElementsFromPasteOrLibrary({
+          await this.addElementsAfterInsertCheck("sceneMerge", {
             elements: ret.elements,
             files: ret.files,
             position: insertPosition,

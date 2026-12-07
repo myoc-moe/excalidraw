@@ -76,7 +76,8 @@ type AppClipboardDependencies = {
  * pasted data parsed (`pasteFromClipboard`) and inserted as whatever it is
  * (`insertClipboardContent`): images or SVG code, elements, a Mermaid
  * definition, embeddable URLs, a spreadsheet (as a chart), mixed content,
- * or text. Pasted elements go in through `app.addElementsFromPasteOrLibrary`,
+ * or text. Pasted elements go in through `app.addElementsAfterInsertCheck`
+ * (`app.addElementsFromPasteOrLibrary` once the host allows their images),
  * as a library item or a drop does.
  */
 export class AppClipboard {
@@ -128,6 +129,7 @@ export class AppClipboard {
     data: ClipboardData,
     dataTransferFiles: ParsedDataTransferFile[],
     isPlainPaste: boolean,
+    exitViewMode = false,
   ) {
     const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
       {
@@ -149,6 +151,7 @@ export class AppClipboard {
         isPlainPaste,
         sceneX,
         sceneY,
+        exitViewMode,
       });
       return;
     }
@@ -158,6 +161,8 @@ export class AppClipboard {
     if (!isPlainPaste && data.text) {
       const result = tryParseSpreadsheet(data.text);
       if (result.ok) {
+        // MyOC: the chart goes in after the dialog, in edit mode
+        this.app.leaveViewModeForInsert(exitViewMode);
         this.app.setState({
           openDialog: {
             name: "charts",
@@ -183,16 +188,21 @@ export class AppClipboard {
           : data.elements
       ) as readonly ExcalidrawElement[];
       // TODO: remove formatting from elements if isPlainPaste
-      this.app.addElementsFromPasteOrLibrary({
-        elements,
-        files: data.files || null,
-        position:
-          this.app.editorInterface.formFactor === "desktop"
-            ? "cursor"
-            : "center",
-        retainSeed: isPlainPaste,
-        preserveFrameChildrenOrder: true,
-      });
+      // MyOC: the host is asked first when the elements hold images
+      await this.app.addElementsAfterInsertCheck(
+        "pasteElements",
+        {
+          elements,
+          files: data.files || null,
+          position:
+            this.app.editorInterface.formFactor === "desktop"
+              ? "cursor"
+              : "center",
+          retainSeed: isPlainPaste,
+          preserveFrameChildrenOrder: true,
+        },
+        exitViewMode,
+      );
       return;
     }
 
@@ -210,7 +220,10 @@ export class AppClipboard {
 
     if (imageFiles.length > 0) {
       if (this.app.isToolSupported("image")) {
-        await this.app.insertImages(imageFiles, sceneX, sceneY);
+        await this.app.insertImages(imageFiles, sceneX, sceneY, undefined, {
+          source: "paste",
+          exitViewMode,
+        });
       } else {
         this.app.setState({ errorMessage: t("errors.imageToolNotSupported") });
       }
@@ -392,9 +405,11 @@ export class AppClipboard {
         }
       }
 
-      // MyOC: in view mode only an image paste goes through, which leaves
-      // view mode unless the host rejects it
-      if (this.app.state.viewModeEnabled) {
+      // MyOC: in view mode only an image paste goes through. It leaves view
+      // mode only when the insert is allowed (`exitViewMode`), unless the
+      // host rejects it here
+      const exitViewMode = this.app.state.viewModeEnabled;
+      if (exitViewMode) {
         if (!this.containsImagePaste(data, filesList, isPlainPaste)) {
           return;
         }
@@ -428,7 +443,12 @@ export class AppClipboard {
         }
       }
 
-      await this.insertClipboardContent(data, filesList, isPlainPaste);
+      await this.insertClipboardContent(
+        data,
+        filesList,
+        isPlainPaste,
+        exitViewMode,
+      );
 
       this.app.setActiveTool(
         { type: this.app.state.preferredSelectionTool.type },
@@ -446,7 +466,13 @@ export class AppClipboard {
       isPlainPaste,
       sceneX,
       sceneY,
-    }: { isPlainPaste: boolean; sceneX: number; sceneY: number },
+      exitViewMode,
+    }: {
+      isPlainPaste: boolean;
+      sceneX: number;
+      sceneY: number;
+      exitViewMode: boolean;
+    },
   ) {
     if (
       !isPlainPaste &&
@@ -475,7 +501,10 @@ export class AppClipboard {
       const imageFiles = responses
         .filter((response): response is { file: File } => !!response.file)
         .map((response) => response.file);
-      await this.app.insertImages(imageFiles, sceneX, sceneY);
+      await this.app.insertImages(imageFiles, sceneX, sceneY, undefined, {
+        source: "paste",
+        exitViewMode,
+      });
       const error = responses.find((response) => !!response.errorMessage);
       if (error && error.errorMessage) {
         this.app.setState({ errorMessage: error.errorMessage });
@@ -483,6 +512,7 @@ export class AppClipboard {
     } else {
       const textNodes = mixedContent.filter((node) => node.type === "text");
       if (textNodes.length) {
+        this.app.leaveViewModeForInsert(exitViewMode);
         this.addTextFromPaste(
           textNodes.map((node) => node.value).join("\n\n"),
           isPlainPaste,

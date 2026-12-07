@@ -12,6 +12,7 @@ All `props` are _optional_.
 | [`onPointerDown`](#onpointerdown) | `function` | \_ | This prop if passed gets triggered on pointer down events |
 | [`onScrollChange`](#onscrollchange) | `function` | \_ | This prop if passed gets triggered when scrolling the canvas. |
 | [`onPaste`](#onpaste) | `function` | \_ | Callback to be triggered if passed when something is pasted into the scene |
+| [`onBeforeInsertFiles`](#onbeforeinsertfiles) | `function` | \_ | Called before image files go into the scene; return `false` to cancel the insert |
 | [`onLibraryChange`](#onlibrarychange) | `function` | \_ | The callback if supplied is triggered when the library is updated and receives the library items. |
 | [`generateLinkForSelection`](#generatelinkforselection) | `function` | \_ | Allows you to override `url` generation when linking to Excalidraw elements. |
 | [`onLinkOpen`](#onlinkopen) | `function` | \_ | The callback if supplied is triggered when any link is opened. |
@@ -129,6 +130,34 @@ This callback is triggered if passed when something is pasted into the scene. Yo
 This callback must return a `boolean` value or a [promise](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/Promise) which resolves to a boolean value.
 
 In case you want to prevent the excalidraw paste action you must return `false`, it will stop the native excalidraw clipboard management flow (nothing will be pasted into the scene).
+
+### onBeforeInsertFiles
+
+MyOC: called before image files go into the scene, once per insert, with the final file ids. The insert waits for the answer, so the host can check the files or ask the user first.
+
+```ts
+(request: {
+  fileIds: FileId[];
+  source:
+    | "drop"
+    | "paste"
+    | "imageTool"
+    | "pasteElements"
+    | "sceneMerge"
+    | "library"
+    | "api";
+  sceneX: number;
+  sceneY: number;
+}) => boolean | Promise<boolean>
+```
+
+- `fileIds` are the ids that the inserted images get: the editor compresses or normalizes the files and runs [`generateIdForFile`](#generateidforfile) before it calls the hook. Duplicate ids are removed.
+- `source` is the editor path: an OS file drop, a paste of image files or image data, the image tool (file picker), a paste of copied elements that hold images, a Shift-drop scene merge (`.excalidraw`, or PNG/SVG with an embedded scene), a library insert (`onInsertElements`), or `addImageElementsToScene`.
+- `sceneX` and `sceneY` are the scene position of the insert, read before the hook. If the user pans or zooms while the hook waits, the insert still goes to this position.
+
+Return `false` (or reject) to cancel the whole insert: the editor creates no element, adds no file and records no undo entry. When the image tool is cancelled, the active tool goes back to the selection tool. A cancelled paste or drop in view mode keeps view mode. `addImageElementsToScene` resolves to `false` when the insert is cancelled. Return `true` to insert as usual.
+
+The hook runs after the view-mode check (`viewModeImageInsertBehavior`). An image paste or drop in view mode leaves view mode only after the hook allows the insert. It is not called when a file replaces the scene, or when pasted, merged or library elements hold no image. Without the prop, inserts work as before.
 
 ### onLibraryChange
 

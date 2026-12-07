@@ -102,6 +102,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     onPaste,
     viewModeImageInsertBehavior,
     onViewModeImageInsertRejected,
+    onBeforeInsertFiles,
     detectScroll = true,
     handleKeyboardGlobally = false,
     autoFocus = false,
@@ -265,6 +266,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           onPaste={onPaste}
           viewModeImageInsertBehavior={viewModeImageInsertBehavior}
           onViewModeImageInsertRejected={onViewModeImageInsertRejected}
+          onBeforeInsertFiles={onBeforeInsertFiles}
           detectScroll={detectScroll}
           handleKeyboardGlobally={handleKeyboardGlobally}
           autoFocus={autoFocus}
@@ -589,6 +591,8 @@ export type { BindingId, Keymap, KeymapEntry, KeymapGroup } from "./keymap";
 export type {
   AlignPreferences,
   ArrangePreferences,
+  BeforeInsertFilesRequest,
+  BeforeInsertFilesSource,
   CompressImageFile,
   CompressImageFileOpts,
   ExcalidrawCommandCatalogEntry,
