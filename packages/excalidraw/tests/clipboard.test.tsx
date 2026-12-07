@@ -18,6 +18,7 @@ import {
 import type {
   ExcalidrawArrowElement,
   ExcalidrawTextElement,
+  FileId,
 } from "@excalidraw/element/types";
 
 import {
@@ -31,6 +32,7 @@ import { Excalidraw } from "../index";
 import { API } from "./helpers/api";
 import { Pointer, Keyboard } from "./helpers/ui";
 import {
+  act,
   fireEvent,
   render,
   waitFor,
@@ -38,7 +40,7 @@ import {
   unmountComponent,
 } from "./test-utils";
 
-import type { DataURL, NormalizedZoomValue } from "../types";
+import type { DataURL, ExcalidrawProps, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
@@ -1328,5 +1330,127 @@ describe("paste routing", () => {
         "hello\n\nworld",
       ]);
     });
+  });
+});
+
+describe("MyOC regression: onBeforeInsertFiles for pasted elements", () => {
+  const imageClipboard = (fileId: string) => {
+    const image = API.createElement({
+      type: "image",
+      fileId: fileId as FileId,
+      status: "saved",
+      width: 100,
+      height: 80,
+    });
+    const files = {
+      [fileId]: {
+        id: fileId as FileId,
+        mimeType: MIME_TYPES.png,
+        fileName: "pasted.png",
+        dataURL: "data:image/png;base64,AA==" as DataURL,
+        created: Date.now(),
+      },
+    };
+    return serializeAsClipboardJSON({ elements: [image], files });
+  };
+
+  const renderWithHook = async (
+    onBeforeInsertFiles: ExcalidrawProps["onBeforeInsertFiles"],
+  ) => {
+    unmountComponent();
+    await render(
+      <Excalidraw
+        autoFocus={true}
+        handleKeyboardGlobally={true}
+        onBeforeInsertFiles={onBeforeInsertFiles}
+        initialData={{
+          appState: { zoom: { value: 1 as NormalizedZoomValue } },
+        }}
+      />,
+    );
+  };
+
+  const pasteClipboardJSON = (clipboardJSON: string) => {
+    document.dispatchEvent(
+      createPasteEvent({
+        types: { [MIME_TYPES.excalidrawClipboard]: clipboardJSON },
+      }),
+    );
+  };
+
+  it("asks with the image file ids and inserts at the original position after a late answer", async () => {
+    let allow: (value: boolean) => void = () => {};
+    const onBeforeInsertFiles = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          allow = resolve;
+        }),
+    );
+    await renderWithHook(onBeforeInsertFiles);
+
+    pasteClipboardJSON(imageClipboard("pasted-image"));
+
+    await waitFor(() => {
+      expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+    });
+    expect(onBeforeInsertFiles).toHaveBeenCalledWith({
+      fileIds: ["pasted-image"],
+      source: "pasteElements",
+      sceneX: expect.any(Number),
+      sceneY: expect.any(Number),
+    });
+    const [{ sceneX, sceneY }] = onBeforeInsertFiles.mock.calls[0] as any;
+    await sleep(50);
+    expect(h.elements).toEqual([]);
+
+    // the user pans while the host decides
+    API.setAppState({ scrollX: h.state.scrollX + 400, scrollY: 250 });
+    await act(async () => {
+      allow(true);
+    });
+
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({ type: "image", fileId: "pasted-image" }),
+      ]);
+    });
+    const [minX, minY, maxX, maxY] = getCommonBounds(h.elements);
+    expect((minX + maxX) / 2).toBeCloseTo(sceneX);
+    expect((minY + maxY) / 2).toBeCloseTo(sceneY);
+    expect(h.app.files["pasted-image" as FileId]).toBeDefined();
+  });
+
+  it("a cancel leaves no element, no file and no undo entry", async () => {
+    const onBeforeInsertFiles = vi.fn(async () => false);
+    await renderWithHook(onBeforeInsertFiles);
+
+    pasteClipboardJSON(imageClipboard("pasted-image"));
+
+    await waitFor(() => {
+      expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+    });
+    await sleep(50);
+    expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+    expect(h.app.files).toEqual({});
+    expect(API.getUndoStack()).toHaveLength(0);
+  });
+
+  it("does not ask for pasted elements without images", async () => {
+    const onBeforeInsertFiles = vi.fn(async () => false);
+    await renderWithHook(onBeforeInsertFiles);
+
+    pasteClipboardJSON(
+      serializeAsClipboardJSON({
+        elements: [API.createElement({ type: "rectangle" })],
+        files: null,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({ type: "rectangle" }),
+      ]);
+    });
+    expect(onBeforeInsertFiles).not.toHaveBeenCalled();
   });
 });

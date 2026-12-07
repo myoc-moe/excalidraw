@@ -828,6 +828,41 @@ export type CompressImageFile = (
   opts: CompressImageFileOpts,
 ) => Promise<File>;
 
+/**
+ * MyOC: the editor path that wants to insert image files
+ * (`onBeforeInsertFiles`).
+ *
+ * - `drop`: an OS file drop.
+ * - `paste`: a paste of image files, image data, SVG code or image URLs.
+ * - `imageTool`: the image tool (file picker).
+ * - `pasteElements`: a paste of copied elements that holds images.
+ * - `sceneMerge`: a Shift-drop of a scene (`.excalidraw`, or PNG/SVG with
+ *   an embedded scene) merged into the current one.
+ * - `library`: elements inserted through `onInsertElements` (a library
+ *   insert).
+ * - `api`: `ExcalidrawImperativeAPI.addImageElementsToScene`.
+ */
+export type BeforeInsertFilesSource =
+  | "drop"
+  | "paste"
+  | "imageTool"
+  | "pasteElements"
+  | "sceneMerge"
+  | "library"
+  | "api";
+
+export type BeforeInsertFilesRequest = {
+  /**
+   * The final ids of the files to insert (after compression or SVG
+   * normalization and `generateIdForFile`), without duplicates.
+   */
+  fileIds: FileId[];
+  source: BeforeInsertFilesSource;
+  /** Scene position of the insert, read before the hook runs. */
+  sceneX: number;
+  sceneY: number;
+};
+
 export type InteractionConfig = {
   /**
    * Interactions that stay enabled while the editor is otherwise
@@ -1144,6 +1179,17 @@ export interface ExcalidrawProps {
     data?: ClipboardData;
     event: ClipboardEvent | React.DragEvent<HTMLDivElement> | null;
   }) => void;
+  /**
+   * MyOC: called before image files go into the scene, once per gesture,
+   * with the final file ids. The insert waits for the returned promise.
+   * Return `false` (or reject) to cancel the whole insert: no element, no
+   * file and no undo entry is created. Not called when a scene is loaded
+   * (it replaces the canvas), or when pasted, merged or library elements
+   * hold no image.
+   */
+  onBeforeInsertFiles?: (
+    request: BeforeInsertFilesRequest,
+  ) => boolean | Promise<boolean>;
   /**
    * Called when element(s) are duplicated so you can listen or modify as
    * needed.
@@ -1816,11 +1862,15 @@ export interface ExcalidrawImperativeAPI {
     progress: number | "pending" | "error" | null,
     status?: Omit<ImageUploadProgressStatus, "progress"> | null,
   ) => void;
+  /**
+   * Resolves to `false` when no image was inserted, e.g. when
+   * `onBeforeInsertFiles` cancelled the insert.
+   */
   addImageElementsToScene: (
     imageFiles: { file: File; customData: Record<string, any> }[],
     sceneX: number,
     sceneY: number,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   id: string;
   setActiveTool: InstanceType<typeof App>["setActiveTool"];
   setCursor: InstanceType<typeof App>["cursor"]["set"];

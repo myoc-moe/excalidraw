@@ -1,9 +1,13 @@
+import { createHash, webcrypto } from "node:crypto";
+
 import {
   MIME_TYPES,
   randomId,
   reseed,
   sceneCoordsToViewportCoords,
+  viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
+
 import { hasActiveGifDecode } from "@excalidraw/element";
 import { decodeAnimated } from "@discourse/gif";
 
@@ -14,6 +18,8 @@ import type {
 
 import * as blobModule from "../data/blob";
 import * as filesystemModule from "../data/filesystem";
+import { serializeAsJSON } from "../data/json";
+import { encodePngMetadata } from "../data/image";
 import { Excalidraw } from "../index";
 import { renderImageErrorIcon } from "../renderer/interactiveScene";
 
@@ -40,9 +46,12 @@ import type { MockInstance } from "vitest";
 
 import type { UnsupportedImageFileTypeError } from "../errors";
 
-import type { DataURL, ExcalidrawProps } from "../types";
+import type { BinaryFiles, DataURL, ExcalidrawProps } from "../types";
 
 const { h } = window;
+
+// captured before any test stubs it
+const realGenerateIdFromFile = blobModule.generateIdFromFile;
 
 vi.mock("@discourse/gif", () => ({
   decodeAnimated: vi.fn(async () => [
@@ -1455,6 +1464,646 @@ describe("image insertion", () => {
       expect(h.state.errorMessage).toBe(
         "File is too big. Maximum allowed size is 1MB.",
       );
+    });
+  });
+
+  describe("MyOC regression: onBeforeInsertFiles", () => {
+    type InsertBy = (files: File[]) => Promise<void> | void;
+
+    const insertBy: Record<"drop" | "paste" | "imageTool" | "api", InsertBy> = {
+      drop: (files) => API.drop(files.map((file) => ({ kind: "file", file }))),
+      paste: (files) => {
+        document.dispatchEvent(createPasteEvent({ files }));
+      },
+      imageTool: (files) => {
+        vi.spyOn(filesystemModule, "fileOpen").mockImplementation(
+          async () => files as any,
+        );
+        UI.clickExtraTool("image");
+      },
+      api: async (files) => {
+        await act(async () => {
+          await h.app.api.addImageElementsToScene(
+            files.map((file) => ({ file, customData: {} })),
+            100,
+            100,
+          );
+        });
+      },
+    };
+
+    const setupHook = async (
+      onBeforeInsertFiles?: ExcalidrawProps["onBeforeInsertFiles"],
+    ) => {
+      const generateIdForFile = vi.fn(async (file: File) => `id-${file.name}`);
+      await setupImageTest([DEER_IMAGE_DIMENSIONS, SMILEY_IMAGE_DIMENSIONS], {
+        generateIdForFile,
+        onBeforeInsertFiles,
+      });
+      const files = await Promise.all([
+        API.loadFile("./fixtures/deer.png"),
+        API.loadFile("./fixtures/smiley.png"),
+      ]);
+      return { generateIdForFile, files };
+    };
+
+    const flush = () =>
+      act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+
+    it.each(Object.keys(insertBy) as (keyof typeof insertBy)[])(
+      "calls the hook from %s with the final file ids before it inserts",
+      async (source) => {
+        const onBeforeInsertFiles = vi.fn(async () => {
+          // nothing is placed before the host answers
+          expect(h.elements).toEqual([]);
+          return true;
+        });
+        const { generateIdForFile, files } = await setupHook(
+          onBeforeInsertFiles,
+        );
+
+        await insertBy[source](files);
+
+        await waitFor(() => {
+          expect(h.elements).toEqual([
+            expect.objectContaining({
+              ...INITIALIZED_IMAGE_PROPS,
+              fileId: "id-deer.png",
+            }),
+            expect.objectContaining({
+              ...INITIALIZED_IMAGE_PROPS,
+              fileId: "id-smiley.png",
+            }),
+          ]);
+        });
+        expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith({
+          fileIds: ["id-deer.png", "id-smiley.png"],
+          source,
+          sceneX: expect.any(Number),
+          sceneY: expect.any(Number),
+        });
+        // the ids are generated once, before the hook
+        expect(generateIdForFile).toHaveBeenCalledTimes(2);
+        expect(Object.keys(h.app.files).sort()).toEqual([
+          "id-deer.png",
+          "id-smiley.png",
+        ]);
+      },
+    );
+
+    it.each(Object.keys(insertBy) as (keyof typeof insertBy)[])(
+      "a cancel from %s leaves no element, no file and no undo entry",
+      async (source) => {
+        const onBeforeInsertFiles = vi.fn(async () => false);
+        const { files } = await setupHook(onBeforeInsertFiles);
+
+        await insertBy[source](files);
+
+        await waitFor(() => {
+          expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        });
+        await flush();
+
+        expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+        expect(h.app.files).toEqual({});
+        expect(API.getUndoStack()).toHaveLength(0);
+        if (source === "imageTool") {
+          // reset as a cancelled file picker does
+          expect(h.state.activeTool.type).toBe("selection");
+        }
+      },
+    );
+
+    it("a rejected hook cancels the insert", async () => {
+      const onBeforeInsertFiles = vi.fn(async () => {
+        throw new Error("host failed");
+      });
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      const { files } = await setupHook(onBeforeInsertFiles);
+
+      await insertBy.drop(files);
+
+      await waitFor(() => {
+        expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+      });
+      await flush();
+
+      expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+      expect(h.app.files).toEqual({});
+      expect(API.getUndoStack()).toHaveLength(0);
+      consoleError.mockRestore();
+    });
+
+    it("an async hook that answers later inserts at the original scene position", async () => {
+      let allow: (value: boolean) => void = () => {};
+      const onBeforeInsertFiles = vi.fn(
+        () =>
+          new Promise<boolean>((resolve) => {
+            allow = resolve;
+          }),
+      );
+      await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+        generateIdForFile: async (file: File) => `id-${file.name}`,
+        onBeforeInsertFiles,
+      });
+
+      await API.drop([
+        { kind: "file", file: await API.loadFile("./fixtures/deer.png") },
+      ]);
+      await waitFor(() => {
+        expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+      });
+      const [{ sceneX, sceneY }] = onBeforeInsertFiles.mock.calls[0] as any;
+      await flush();
+      expect(h.elements).toEqual([]);
+
+      // the user pans while the host decides
+      API.setAppState({ scrollX: h.state.scrollX + 500, scrollY: 300 });
+      await act(async () => {
+        allow(true);
+      });
+
+      await waitFor(() => {
+        expect(h.elements).toEqual([
+          expect.objectContaining({
+            ...INITIALIZED_IMAGE_PROPS,
+            ...DEER_IMAGE_DIMENSIONS,
+            fileId: "id-deer.png",
+          }),
+        ]);
+      });
+      const [image] = h.elements;
+      expect(image.x + image.width / 2).toBeCloseTo(sceneX);
+      expect(image.y + image.height / 2).toBeCloseTo(sceneY);
+      expect(API.getUndoStack()).toHaveLength(1);
+    });
+
+    it("with no hook, inserts as before with the generated ids", async () => {
+      const { generateIdForFile, files } = await setupHook();
+
+      await insertBy.drop(files);
+
+      await waitFor(() => {
+        expect(h.elements).toEqual([
+          expect.objectContaining({
+            ...INITIALIZED_IMAGE_PROPS,
+            fileId: "id-deer.png",
+          }),
+          expect.objectContaining({
+            ...INITIALIZED_IMAGE_PROPS,
+            fileId: "id-smiley.png",
+          }),
+        ]);
+      });
+      expect(generateIdForFile).toHaveBeenCalledTimes(2);
+    });
+
+    const imageElementWithFile = async (fileId: string) => {
+      const image = API.createElement({
+        type: "image",
+        fileId: fileId as FileId,
+        status: "saved",
+        width: DEER_IMAGE_DIMENSIONS.width,
+        height: DEER_IMAGE_DIMENSIONS.height,
+      });
+      const files: BinaryFiles = {
+        [fileId]: {
+          id: fileId as FileId,
+          mimeType: MIME_TYPES.png,
+          fileName: "deer.png",
+          dataURL: await blobModule.getDataURL(
+            await API.loadFile("./fixtures/deer.png"),
+          ),
+          created: Date.now(),
+        },
+      };
+      return { image, files };
+    };
+
+    const shiftDrop = (file: File, clientX = 200, clientY = 200) => {
+      const event = new h.app.ownerWindow.MouseEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        clientX,
+        clientY,
+        shiftKey: true,
+      });
+      Object.defineProperty(event, "dataTransfer", {
+        value: {
+          dropEffect: "none",
+          types: ["Files"],
+          files: [file],
+          items: [{ kind: "file", type: file.type, getAsFile: () => file }],
+        },
+      });
+      fireEvent(GlobalTestState.interactiveCanvas, event);
+    };
+
+    it.each([true, false])(
+      "asks before a Shift-drop scene merge with images (answer %s)",
+      async (answer) => {
+        const onBeforeInsertFiles = vi.fn(async () => answer);
+        await setupImageTest([DEER_IMAGE_DIMENSIONS], { onBeforeInsertFiles });
+        const { image, files } = await imageElementWithFile("merged-image");
+        const sceneFile = new h.app.ownerWindow.File(
+          [serializeAsJSON([image], h.state, files, "local")],
+          "scene.excalidraw",
+          { type: MIME_TYPES.json },
+        );
+        const expected = viewportCoordsToSceneCoords(
+          { clientX: 200, clientY: 200 },
+          h.state,
+        );
+
+        shiftDrop(sceneFile);
+
+        await waitFor(() => {
+          expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        });
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith({
+          fileIds: ["merged-image"],
+          source: "sceneMerge",
+          sceneX: expected.x,
+          sceneY: expected.y,
+        });
+        await flush();
+
+        if (answer) {
+          expect(h.elements).toEqual([
+            expect.objectContaining({ type: "image", fileId: "merged-image" }),
+          ]);
+          expect(Object.keys(h.app.files)).toEqual(["merged-image"]);
+        } else {
+          expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+          expect(h.app.files).toEqual({});
+          expect(API.getUndoStack()).toHaveLength(0);
+        }
+      },
+    );
+
+    it("does not ask before a Shift-drop scene merge without images", async () => {
+      const onBeforeInsertFiles = vi.fn(async () => false);
+      await setupImageTest([], { onBeforeInsertFiles });
+      const sceneFile = new h.app.ownerWindow.File(
+        [
+          serializeAsJSON(
+            [API.createElement({ type: "ellipse" })],
+            h.state,
+            {},
+            "local",
+          ),
+        ],
+        "scene.excalidraw",
+        { type: MIME_TYPES.json },
+      );
+
+      shiftDrop(sceneFile);
+
+      await waitFor(() => {
+        expect(h.elements).toEqual([
+          expect.objectContaining({ type: "ellipse" }),
+        ]);
+      });
+      expect(onBeforeInsertFiles).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])(
+      "asks before a library insert with images (answer %s)",
+      async (answer) => {
+        const onBeforeInsertFiles = vi.fn(async () => answer);
+        await setupImageTest([DEER_IMAGE_DIMENSIONS], { onBeforeInsertFiles });
+        const { image } = await imageElementWithFile("library-image");
+
+        act(() => {
+          h.app.onInsertElements([image]);
+        });
+
+        await waitFor(() => {
+          expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        });
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith({
+          fileIds: ["library-image"],
+          source: "library",
+          sceneX: expect.any(Number),
+          sceneY: expect.any(Number),
+        });
+        await flush();
+
+        if (answer) {
+          expect(h.elements).toEqual([
+            expect.objectContaining({ type: "image", fileId: "library-image" }),
+          ]);
+        } else {
+          expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+          expect(API.getUndoStack()).toHaveLength(0);
+        }
+      },
+    );
+
+    describe("in view mode", () => {
+      const insertInViewMode: Record<"drop" | "paste", InsertBy> = {
+        drop: insertBy.drop,
+        paste: insertBy.paste,
+      };
+
+      const viewModeCases: [keyof typeof insertInViewMode, boolean][] = [
+        ["drop", true],
+        ["drop", false],
+        ["paste", true],
+        ["paste", false],
+      ];
+
+      it.each(viewModeCases)(
+        "a %s in view mode leaves view mode only when the hook allows it (answer %s)",
+        async (source, answer) => {
+          const onBeforeInsertFiles = vi.fn(async () => {
+            // still in view mode while the host decides
+            expect(h.state.viewModeEnabled).toBe(true);
+            return answer;
+          });
+          const { files } = await setupHook(onBeforeInsertFiles);
+          API.setAppState({ viewModeEnabled: true });
+
+          await insertInViewMode[source]([files[0]]);
+
+          await waitFor(() => {
+            expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+          });
+          expect(onBeforeInsertFiles).toHaveBeenCalledWith(
+            expect.objectContaining({ fileIds: ["id-deer.png"], source }),
+          );
+
+          if (answer) {
+            await waitFor(() => {
+              expect(h.elements).toEqual([
+                expect.objectContaining({
+                  ...INITIALIZED_IMAGE_PROPS,
+                  fileId: "id-deer.png",
+                }),
+              ]);
+            });
+            expect(h.state.viewModeEnabled).toBe(false);
+          } else {
+            await flush();
+            expect(h.state.viewModeEnabled).toBe(true);
+            expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+            expect(h.app.files).toEqual({});
+          }
+        },
+      );
+    });
+
+    it("a spreadsheet paste in view mode leaves view mode and opens the charts dialog", async () => {
+      const onBeforeInsertFiles = vi.fn(async () => true);
+      const { files } = await setupHook(onBeforeInsertFiles);
+      API.setAppState({ viewModeEnabled: true });
+
+      // spreadsheet apps put an image of the cells next to the TSV
+      document.dispatchEvent(
+        createPasteEvent({
+          types: { "text/plain": "time\tvalue\n1\t10\n2\t20\n3\t30" },
+          files: [files[0]],
+        }),
+      );
+
+      await waitFor(() => {
+        expect(h.state.openDialog?.name).toBe("charts");
+      });
+      expect(h.state.viewModeEnabled).toBe(false);
+      expect(h.elements).toEqual([]);
+    });
+
+    it("asks before a paste of SVG code, with the id of the normalized SVG file", async () => {
+      // jsdom's Blob has no text(); the SVG normalization reads it
+      const blobText = Object.getOwnPropertyDescriptor(Blob.prototype, "text");
+      Object.defineProperty(Blob.prototype, "text", {
+        configurable: true,
+        value(this: Blob) {
+          return new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsText(this);
+          });
+        },
+      });
+
+      try {
+        const onBeforeInsertFiles = vi.fn(async () => true);
+        const generateIdForFile = vi.fn(async () => "svg-id");
+        await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+          generateIdForFile,
+          onBeforeInsertFiles,
+        });
+
+        document.dispatchEvent(
+          createPasteEvent({
+            types: {
+              "text/plain":
+                '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>',
+            },
+          }),
+        );
+
+        await waitFor(() => {
+          expect(h.elements).toEqual([
+            expect.objectContaining({ type: "image", fileId: "svg-id" }),
+          ]);
+        });
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith(
+          expect.objectContaining({ fileIds: ["svg-id"], source: "paste" }),
+        );
+        expect(generateIdForFile).toHaveBeenCalledTimes(1);
+        expect(generateIdForFile).toHaveBeenCalledWith(
+          expect.objectContaining({ type: MIME_TYPES.svg }),
+        );
+      } finally {
+        if (blobText) {
+          Object.defineProperty(Blob.prototype, "text", blobText);
+        } else {
+          Reflect.deleteProperty(Blob.prototype, "text");
+        }
+      }
+    });
+
+    it.each([true, false])(
+      "asks before a paste of image URLs in mixed content (answer %s)",
+      async (answer) => {
+        const deer = await API.loadFile("./fixtures/deer.png");
+        const fetchMock = vi.fn(async () => ({
+          ok: true,
+          blob: async () => deer,
+        }));
+        vi.stubGlobal("fetch", fetchMock);
+        const onBeforeInsertFiles = vi.fn(async () => answer);
+        await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+          generateIdForFile: async () => "url-image-id",
+          onBeforeInsertFiles,
+        });
+
+        document.dispatchEvent(
+          createPasteEvent({
+            types: {
+              "text/html": '<img src="https://example.com/deer.png" />',
+            },
+          }),
+        );
+
+        await waitFor(() => {
+          expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        });
+        expect(fetchMock).toHaveBeenCalledWith("https://example.com/deer.png");
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith(
+          expect.objectContaining({
+            fileIds: ["url-image-id"],
+            source: "paste",
+          }),
+        );
+
+        if (answer) {
+          await waitFor(() => {
+            expect(h.elements).toEqual([
+              expect.objectContaining({
+                ...INITIALIZED_IMAGE_PROPS,
+                fileId: "url-image-id",
+              }),
+            ]);
+          });
+        } else {
+          await flush();
+          expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+          expect(h.app.files).toEqual({});
+        }
+      },
+    );
+
+    it.each([true, false])(
+      "asks before a Shift-drop of a PNG with an embedded scene with images (answer %s)",
+      async (answer) => {
+        const onBeforeInsertFiles = vi.fn(async () => answer);
+        await setupImageTest([DEER_IMAGE_DIMENSIONS], { onBeforeInsertFiles });
+        const { image, files } = await imageElementWithFile("embedded-image");
+        const pngFile = new h.app.ownerWindow.File(
+          [
+            await encodePngMetadata({
+              blob: await API.loadFile("./fixtures/smiley.png"),
+              metadata: serializeAsJSON([image], h.state, files, "local"),
+            }),
+          ],
+          "scene.png",
+          { type: MIME_TYPES.png },
+        );
+
+        shiftDrop(pngFile);
+
+        await waitFor(() => {
+          expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        });
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith(
+          expect.objectContaining({
+            fileIds: ["embedded-image"],
+            source: "sceneMerge",
+          }),
+        );
+        await flush();
+
+        if (answer) {
+          expect(h.elements).toEqual([
+            expect.objectContaining({
+              type: "image",
+              fileId: "embedded-image",
+            }),
+          ]);
+        } else {
+          expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+          expect(h.app.files).toEqual({});
+          expect(API.getUndoStack()).toHaveLength(0);
+        }
+      },
+    );
+
+    it("without generateIdForFile, the hook gets the generateIdFromFile id of the compressed file", async () => {
+      // the real id function (the suite stubs it with random ids)
+      vi.mocked(blobModule.generateIdFromFile).mockImplementation(
+        realGenerateIdFromFile,
+      );
+      // jsdom's FileReader ArrayBuffers are not accepted by Node's
+      // SubtleCrypto; copy the bytes first
+      const digest = webcrypto.subtle.digest.bind(webcrypto.subtle);
+      const digestSpy = vi
+        .spyOn(window.crypto.subtle, "digest")
+        .mockImplementation((algorithm, data) =>
+          digest(
+            algorithm as string,
+            Uint8Array.from(new Uint8Array(data as ArrayBuffer)),
+          ),
+        );
+      const compressedFile = new File(["compressed"], "compressed.png", {
+        type: MIME_TYPES.png,
+      });
+      const onBeforeInsertFiles = vi.fn(async () => true);
+      await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+        compressImageFile: async () => compressedFile,
+        onBeforeInsertFiles,
+      });
+      const expectedId = createHash("sha1").update("compressed").digest("hex");
+
+      await API.drop([
+        { kind: "file", file: await API.loadFile("./fixtures/deer.png") },
+      ]);
+
+      await waitFor(() => {
+        expect(h.elements).toEqual([
+          expect.objectContaining({ type: "image", fileId: expectedId }),
+        ]);
+      });
+      expect(onBeforeInsertFiles).toHaveBeenCalledWith(
+        expect.objectContaining({ fileIds: [expectedId], source: "drop" }),
+      );
+      digestSpy.mockRestore();
+    });
+
+    it("addImageElementsToScene resolves to the insert result", async () => {
+      const answers = [false, true];
+      const onBeforeInsertFiles = vi.fn(async () => answers.shift()!);
+      const { files } = await setupHook(onBeforeInsertFiles);
+
+      let results: boolean[] = [];
+      await act(async () => {
+        results = [
+          await h.app.api.addImageElementsToScene(
+            [{ file: files[0], customData: {} }],
+            100,
+            100,
+          ),
+          await h.app.api.addImageElementsToScene(
+            [{ file: files[0], customData: {} }],
+            100,
+            100,
+          ),
+        ];
+      });
+
+      expect(results).toEqual([false, true]);
+    });
+
+    it("inserts library elements without images at once, with no hook call", async () => {
+      const onBeforeInsertFiles = vi.fn(async () => false);
+      await setupImageTest([], { onBeforeInsertFiles });
+
+      act(() => {
+        h.app.onInsertElements([API.createElement({ type: "rectangle" })]);
+      });
+
+      expect(h.elements).toEqual([
+        expect.objectContaining({ type: "rectangle" }),
+      ]);
+      expect(onBeforeInsertFiles).not.toHaveBeenCalled();
     });
   });
 });
