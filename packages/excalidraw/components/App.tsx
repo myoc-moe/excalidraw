@@ -374,6 +374,7 @@ import {
 import { getActionShortcut } from "../actions/shortcuts";
 
 import { getImageStatusOverlayPosition } from "../renderer/interactiveScene";
+import { resolveDotGridStyle } from "../renderer/staticScene";
 
 import {
   getColorTargetAppStateUpdates,
@@ -1204,6 +1205,25 @@ class App extends React.Component<AppProps, AppState> {
     props: Pick<AppProps, "interaction"> = this.props,
   ): boolean {
     return props.interaction !== false && typeof props.interaction !== "object";
+  }
+
+  /**
+   * MyOC: the dot grid fields of the static canvas render config. The style
+   * is flattened so the canvas memo compares it by value.
+   */
+  private getDotGridRenderConfig() {
+    const dotGrid = this.props.dotGrid;
+    const style = resolveDotGridStyle(dotGrid?.style, this.state.theme);
+    return {
+      renderDotGrid: (dotGrid?.enabled ?? true) && !isGridModeEnabled(this),
+      dotGridStrength: dotGrid?.strength,
+      dotGridSpacing: style.spacing,
+      dotGridBoldEvery: style.boldEvery,
+      dotGridRadius: style.radius,
+      dotGridBoldRadius: style.boldRadius,
+      dotGridColor: style.color,
+      dotGridBoldColor: style.boldColor,
+    };
   }
 
   /**
@@ -2761,6 +2781,7 @@ class App extends React.Component<AppProps, AppState> {
                               scale: this.ownerWindow.devicePixelRatio,
                               renderEnvironment: this.renderEnvironment,
                               renderGrid: isGridModeEnabled(this),
+                              ...this.getDotGridRenderConfig(),
                               renderLinks: this.isLinksEnabled(),
                               imageTransitionDuration:
                                 this.props.imageOptions
@@ -2799,6 +2820,7 @@ class App extends React.Component<AppProps, AppState> {
                                 scale: this.ownerWindow.devicePixelRatio,
                                 renderEnvironment: this.renderEnvironment,
                                 renderGrid: false,
+                                renderDotGrid: false,
                                 canvasBackgroundColor:
                                   this.state.viewBackgroundColor,
                                 embedsValidationStatus:

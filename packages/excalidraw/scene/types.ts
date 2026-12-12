@@ -87,6 +87,20 @@ export type StaticCanvasRenderConfig = {
    files (the App always sets it). */
   spoiler?: StaticCanvasSpoilerConfig;
   renderGrid: boolean;
+  /** MyOC: canvas dots. @default false */
+  renderDotGrid?: boolean;
+  /** MyOC: multiplies the alpha of the dot colors, 0-1. @default 1 */
+  dotGridStrength?: number;
+  /** MyOC: the resolved `dotGrid.style` (flat, so the canvas memo compares it
+   * by value). Unset fields use `DEFAULT_DOT_GRID_STYLE`. */
+  dotGridSpacing?: number;
+  dotGridBoldEvery?: number;
+  dotGridRadius?: number;
+  dotGridBoldRadius?: number;
+  /** MyOC: dot colors (CSS colors with alpha): the style's, else the CSS vars
+   * `--color-dot-grid` and `--color-dot-grid-bold` */
+  dotGridColor?: string;
+  dotGridBoldColor?: string;
   /** whether to render link icons on elements with links (never rendered
    when exporting). @default true */
   renderLinks?: boolean;

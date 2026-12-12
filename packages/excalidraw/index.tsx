@@ -91,6 +91,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     ui,
     activeTool,
     gridModeEnabled,
+    dotGrid,
     theme,
     renderCustomizations,
     name,
@@ -254,6 +255,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           ui={ui}
           activeTool={activeTool}
           gridModeEnabled={gridModeEnabled}
+          dotGrid={dotGrid}
           theme={theme}
           renderCustomizations={renderCustomizations}
           name={name}
@@ -332,6 +334,7 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
     interaction: prevInteraction,
     ui: prevUI,
     activeTool: prevActiveTool,
+    dotGrid: prevDotGrid,
     ...prev
   } = prevProps;
   const {
@@ -341,6 +344,7 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
     interaction: nextInteraction,
     ui: nextUI,
     activeTool: nextActiveTool,
+    dotGrid: nextDotGrid,
     ...next
   } = nextProps;
 
@@ -353,6 +357,24 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
         (nextActiveTool?.type === "custom" ? nextActiveTool.customType : null));
 
   if (!isActiveToolSame) {
+    return false;
+  }
+
+  // compare `dotGrid` by value so that hosts inlining the object
+  // (`dotGrid={{ strength: 0.5 }}`) don't bust the memo every render. A
+  // `style` function is compared by reference.
+  const prevDotGridStyle = prevDotGrid?.style;
+  const nextDotGridStyle = nextDotGrid?.style;
+  const isDotGridSame =
+    prevDotGrid === nextDotGrid ||
+    ((prevDotGrid?.enabled ?? true) === (nextDotGrid?.enabled ?? true) &&
+      prevDotGrid?.strength === nextDotGrid?.strength &&
+      (prevDotGridStyle === nextDotGridStyle ||
+        (typeof prevDotGridStyle === "object" &&
+          typeof nextDotGridStyle === "object" &&
+          isShallowEqual(prevDotGridStyle, nextDotGridStyle))));
+
+  if (!isDotGridSame) {
     return false;
   }
 
@@ -483,6 +505,11 @@ export {
 } from "./data/restore";
 
 export { reconcileElements } from "./data/reconcile";
+
+export {
+  DEFAULT_DOT_GRID_STYLE,
+  DEFAULT_DOT_GRID_COLORS,
+} from "./renderer/staticScene";
 
 export { exportScene, exportToClipboard } from "./scene/export";
 // MyOC: the object-style export functions, over `exportScene` (deprecated)

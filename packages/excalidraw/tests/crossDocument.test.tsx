@@ -16,6 +16,35 @@ import { useColorTopPicksDnD } from "../components/ColorPicker/colorTopPicksDnD"
 
 import type { ExcalidrawImperativeAPI } from "../types";
 
+/**
+ * The main realm's mocked `getContext` for another realm's canvases. The
+ * canvas mock type-checks `createPattern` sources against the main realm's
+ * classes; per spec a canvas accepts image sources from any realm, so a
+ * canvas of `ownerWindow` (the dot grid's pattern tiles, MyOC) is passed on
+ * as a main-realm canvas.
+ */
+const crossRealmGetContext = (ownerWindow: Window & typeof globalThis) => {
+  const patternStandIn = document.createElement("canvas");
+  return function (this: HTMLCanvasElement, ...args: [string, ...unknown[]]) {
+    const context = (
+      window.HTMLCanvasElement.prototype.getContext as (
+        ...args: unknown[]
+      ) => RenderingContext | null
+    ).apply(this, args);
+    if (context instanceof CanvasRenderingContext2D) {
+      const createPattern = context.createPattern.bind(context);
+      context.createPattern = (image, repetition) =>
+        createPattern(
+          image instanceof ownerWindow.HTMLCanvasElement
+            ? patternStandIn
+            : image,
+          repetition,
+        );
+    }
+    return context;
+  };
+};
+
 const mountEditorInOwnDocument = (currentItemFontFamily?: FontFamilyValues) => {
   const iframe = document.createElement("iframe");
   document.body.append(iframe);
@@ -46,7 +75,7 @@ const mountEditorInOwnDocument = (currentItemFontFamily?: FontFamilyValues) => {
   });
   Object.defineProperty(ownerDocument, "defaultView", { value: ownerWindow });
   Object.defineProperty(ownerWindow.HTMLCanvasElement.prototype, "getContext", {
-    value: window.HTMLCanvasElement.prototype.getContext,
+    value: crossRealmGetContext(ownerWindow),
   });
 
   let api: ExcalidrawImperativeAPI | null = null;
@@ -234,7 +263,7 @@ describe("cross-document rendering", () => {
       ownerWindow.HTMLCanvasElement.prototype,
       "getContext",
       {
-        value: window.HTMLCanvasElement.prototype.getContext,
+        value: crossRealmGetContext(ownerWindow),
       },
     );
     const addDocumentEventListener = vi.spyOn(

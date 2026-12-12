@@ -58,6 +58,16 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       .getPropertyValue("--color-grid-regular")
       .trim();
 
+    // MyOC: a color from `dotGrid.style` wins over the CSS vars
+    const dotGridColor =
+      currentProps.renderConfig.dotGridColor ||
+      getComputedStyle(wrapper).getPropertyValue("--color-dot-grid").trim();
+    const dotGridBoldColor =
+      currentProps.renderConfig.dotGridBoldColor ||
+      getComputedStyle(wrapper)
+        .getPropertyValue("--color-dot-grid-bold")
+        .trim();
+
     renderStaticScene(
       {
         canvas: currentProps.canvas,
@@ -71,6 +81,8 @@ const StaticCanvas = (props: StaticCanvasProps) => {
           ...currentProps.renderConfig,
           gridColorBold,
           gridColorRegular,
+          dotGridColor,
+          dotGridBoldColor,
         },
       },
       isRenderThrottlingEnabled(),
