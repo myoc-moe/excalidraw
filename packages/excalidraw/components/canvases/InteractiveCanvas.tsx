@@ -20,7 +20,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { t } from "../../i18n";
-import { getSelectionColor } from "../../renderer/helpers";
+import { getSelectionColorAndStyle } from "../../renderer/helpers";
 import { renderInteractiveScene } from "../../renderer/interactiveScene";
 
 import { AnimationController } from "../../renderer/animation";
@@ -179,7 +179,8 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       remotePointerButton.set(socketId, user.button);
     });
 
-    const selectionColor = getSelectionColor(props.containerRef?.current);
+    const { color: selectionColor, style: selectionStyle } =
+      getSelectionColorAndStyle(props.containerRef?.current);
 
     rendererParams.current = {
       app: props.app,
@@ -197,6 +198,7 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
         remotePointerUsernames,
         remotePointerUserStates,
         selectionColor,
+        selectionStyle,
         renderScrollbars: props.renderScrollbars,
         // NOTE not memoized on so we don't rerender on cursor move
         lastViewportPosition: props.app.viewport.lastPosition,
