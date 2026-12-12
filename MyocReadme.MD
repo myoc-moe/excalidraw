@@ -213,7 +213,9 @@ git add yarn.lock
 
 ## Dot grid
 
-- The static canvas draws a dot grid behind the scene. The host controls it with the `dotGrid?: { enabled?: boolean; strength?: number }` prop. Defaults: `enabled: true`, `strength: 0.5`. The fork clamps `strength` to 0.1-1; it is the alpha of the dots.
-- The dots are 12 scene units apart and zoom with the canvas. When 12 × zoom is less than 6 screen px, the dots do not show.
-- The dot color comes from the CSS var `--color-dot-grid` on `.excalidraw` (default `#c4c4c4` light, `#3d3d3d` dark). A host sets its own color inside its `.excalidraw` styles.
+- The static canvas draws a dot grid behind the scene, with the floref lander's values by default: a dot every 20 scene units, and a bold dot every 5th step (100 units) drawn on top, as the lander stacks its two gradients. The dots are aligned to scene 0,0 and move and zoom with the canvas; their radius stays in screen px (1.2, bold 1.5: the middle of the lander's 1.1-1.3 and 1.4-1.6 px gradient edges).
+- The host controls it with `dotGrid?: { enabled?: boolean; strength?: number; style?: DotGridStyleInput }`. Defaults: `enabled: true`, `strength: 1`. `strength` multiplies the alpha of the dot colors (clamped to 0-1, 0 draws nothing).
+- `style` is a `Partial<DotGridStyle>` (`spacing`, `boldEvery` (0 = no bold dots), `radius`, `boldRadius`, `color`, `boldColor`) or a function `(theme) => Partial<DotGridStyle>`. A host keeps its values in one function (e.g. a definition it shares with its website) and changes them with no fork release. Keep the function stable (not inline): a new function renders the canvas again; a style object is compared by value. Unset fields use `DEFAULT_DOT_GRID_STYLE`.
+- Colors carry their alpha. Without a style color the fork reads the CSS vars `--color-dot-grid` and `--color-dot-grid-bold` on `.excalidraw` (Light `rgba(28, 30, 32, 0.12)` / `0.2`, Dark `rgba(241, 238, 232, 0.09)` / `0.16`, the lander's values).
+- A layer of dots does not show when its step × zoom is less than 6 screen px, so when zoomed far out only the bold dots stay.
 - The dots do not show while the Excalidraw line grid shows (`gridModeEnabled`), and they never go into an export.

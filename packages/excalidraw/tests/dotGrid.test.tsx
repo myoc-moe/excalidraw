@@ -6,8 +6,7 @@ import { newElement } from "@excalidraw/element";
 import type { NonDeletedSceneElementsMap } from "@excalidraw/element/types";
 
 import * as staticSceneModule from "../renderer/staticScene";
-import { getDefaultAppState } from "../appState";
-import { exportToCanvas } from "../scene/export";
+import { exportScene } from "../scene/export";
 import { Excalidraw } from "../index";
 
 import { render, waitFor } from "./test-utils";
@@ -24,10 +23,17 @@ vi.mock("../renderer/staticScene", async (importOriginal) => {
   return { ...actual, renderStaticScene: vi.fn(actual.renderStaticScene) };
 });
 
-const { clampDotGridStrength, renderStaticScene } = staticSceneModule;
+const {
+  clampDotGridStrength,
+  renderStaticScene,
+  resolveDotGridStyle,
+  DEFAULT_DOT_GRID_COLORS,
+} = staticSceneModule;
 
 // MyOC: the canvas dot grid of the static scene. The tests use a mock
-// context. The dots are one `CanvasPattern` that fills the viewport once.
+// context. Each layer of dots (regular, then bold every 5th step) is one
+// `CanvasPattern` that fills the viewport once. Most tests turn the bold
+// layer off (`dotGridBoldEvery: 0`) to look at one layer.
 
 /** the canvas size in css px: it does not change with the zoom */
 const WIDTH = 240;
@@ -113,6 +119,9 @@ const render2d = (
       elementsPendingErasure: new Set(),
       pendingFlowchartNodes: null,
       theme: THEME.LIGHT,
+      // one layer of dots 12 units apart, unless a test sets the style
+      dotGridSpacing: 12,
+      dotGridBoldEvery: 0,
       ...renderConfigOverrides,
     } as StaticCanvasRenderConfig,
   });
@@ -122,12 +131,13 @@ const render2d = (
   const dotFills = fillRect.mock.calls.filter(
     (_, i) => typeof fillStyles[i] === "object",
   );
+  const dotAlphas = alphas.filter((_, i) => typeof fillStyles[i] === "object");
   return {
     createPattern,
     fillRect,
     arc,
     transforms,
-    alphas,
+    alphas: dotAlphas,
     rectTransforms,
     dotFills,
   };
@@ -162,24 +172,26 @@ describe("canvas dot grid", () => {
     ).not.toHaveBeenCalled();
   });
 
-  it("draws no dots in the default config of exportToCanvas", async () => {
+  it("draws no dots in an export", async () => {
     const createPattern = vi.spyOn(
       CanvasRenderingContext2D.prototype,
       "createPattern",
     );
-    const canvas = await exportToCanvas(
-      [newElement({ type: "rectangle", x: 0, y: 0, width: 100, height: 100 })],
-      {
-        ...getDefaultAppState(),
-        width: 800,
-        height: 600,
-        offsetTop: 0,
-        offsetLeft: 0,
-        exportScale: 1,
+    const canvas = await exportScene({
+      type: "canvas",
+      data: {
+        elements: [
+          newElement({
+            type: "rectangle",
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+          }),
+        ],
       },
-      {},
-      { exportBackground: true, viewBackgroundColor: "#ffffff" },
-    );
+      config: { canvasBackgroundColor: "#ffffff" },
+    });
     expect(canvas.width).toBeGreaterThan(0);
     expect(createPattern).not.toHaveBeenCalled();
     createPattern.mockRestore();
@@ -208,8 +220,8 @@ describe("canvas dot grid", () => {
     });
     expect(createPattern).not.toHaveBeenCalled();
     expect(arc).toHaveBeenCalledTimes(1);
-    // the radius is 0.9 screen px
-    expect(arc.mock.calls[0]).toEqual([0, 0, 0.9 / 30, 0, Math.PI * 2]);
+    // the default radius is 1.2 screen px
+    expect(arc.mock.calls[0]).toEqual([0, 0, 1.2 / 30, 0, Math.PI * 2]);
   });
 
   it("aligns the arcs to scene 0,0 at a high zoom with a scroll", () => {
@@ -303,26 +315,140 @@ describe("canvas dot grid", () => {
     expect(matrix.e).toBe(WIDTH);
   });
 
-  it("draws the dots with the strength as the alpha", () => {
+  it("multiplies the alpha of the dot colors by the strength", () => {
     expect(
       render2d({ renderDotGrid: true, dotGridStrength: 0.8 }).alphas,
-    ).toContain(0.8);
-    expect(render2d({ renderDotGrid: true }).alphas).toContain(0.5);
+    ).toEqual([0.8]);
+    // the colors carry the alpha: the default strength keeps it as is
+    expect(render2d({ renderDotGrid: true }).alphas).toEqual([1]);
   });
 
-  it("clamps the strength to 0.1-1", () => {
-    expect(clampDotGridStrength(0)).toBe(0.1);
-    expect(clampDotGridStrength(-3)).toBe(0.1);
+  it("clamps the strength to 0-1 and draws nothing at 0", () => {
+    expect(clampDotGridStrength(-3)).toBe(0);
     expect(clampDotGridStrength(5)).toBe(1);
     expect(clampDotGridStrength(0.3)).toBe(0.3);
-    expect(clampDotGridStrength(undefined)).toBe(0.5);
-    expect(clampDotGridStrength(NaN)).toBe(0.5);
+    expect(clampDotGridStrength(undefined)).toBe(1);
+    expect(clampDotGridStrength(NaN)).toBe(1);
     expect(
       render2d({ renderDotGrid: true, dotGridStrength: 9 }).alphas,
-    ).toContain(1);
+    ).toEqual([1]);
     expect(
-      render2d({ renderDotGrid: true, dotGridStrength: 0 }).alphas,
-    ).toContain(0.1);
+      render2d({ renderDotGrid: true, dotGridStrength: 0 }).createPattern,
+    ).not.toHaveBeenCalled();
+  });
+});
+
+describe("canvas dot grid: the lander's values", () => {
+  /** the lander's values: no spacing or bold step from the test helper */
+  const lander = { dotGridSpacing: undefined, dotGridBoldEvery: undefined };
+
+  it("draws dots every 20 units and bold dots every 100 units", () => {
+    const { transforms, dotFills } = render2d({
+      renderDotGrid: true,
+      ...lander,
+    });
+    // the regular layer, then the bold layer on top
+    expect(dotFills).toHaveLength(2);
+    expect(transforms[0].a).toBeCloseTo(20 / 20);
+    expect([transforms[0].e, transforms[0].f]).toEqual([-10, -10]);
+    expect(transforms[1].a).toBeCloseTo(100 / 100);
+    expect([transforms[1].e, transforms[1].f]).toEqual([-50, -50]);
+  });
+
+  it("keeps only the bold dots when zoomed far out", () => {
+    // 20 x 0.2 = 4 px is below 6; 100 x 0.2 = 20 px is not
+    expect(
+      render2d({ renderDotGrid: true, zoom: 0.2, ...lander }).dotFills,
+    ).toHaveLength(1);
+    // 100 x 0.05 = 5 px: no dots at all
+    expect(
+      render2d({ renderDotGrid: true, zoom: 0.05, ...lander }).dotFills,
+    ).toHaveLength(0);
+  });
+
+  it("draws one layer for `boldEvery: 0`", () => {
+    expect(
+      render2d({ renderDotGrid: true, dotGridBoldEvery: 0 }).dotFills,
+    ).toHaveLength(1);
+  });
+
+  it("uses the theme's default colors, with the alpha in the color", () => {
+    const tileColors = (theme: typeof THEME[keyof typeof THEME]) => {
+      const fillStyles: string[] = [];
+      const arc = vi
+        .spyOn(CanvasRenderingContext2D.prototype, "arc")
+        .mockImplementation(function (this: CanvasRenderingContext2D) {
+          fillStyles.push(this.fillStyle as string);
+        });
+      // tiles are cached by size and color: a new size each time
+      render2d({ renderDotGrid: true, theme, ...lander, zoom: 1.37 });
+      arc.mockRestore();
+      return fillStyles;
+    };
+    const normalize = (color: string) => {
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.fillStyle = color;
+      return context.fillStyle;
+    };
+    expect(tileColors(THEME.LIGHT)).toEqual(
+      [
+        DEFAULT_DOT_GRID_COLORS.light.color,
+        DEFAULT_DOT_GRID_COLORS.light.boldColor,
+      ].map(normalize),
+    );
+    expect(tileColors(THEME.DARK)).toEqual(
+      [
+        DEFAULT_DOT_GRID_COLORS.dark.color,
+        DEFAULT_DOT_GRID_COLORS.dark.boldColor,
+      ].map(normalize),
+    );
+  });
+
+  it("draws with the style's spacing, radius and colors", () => {
+    const { transforms, arc } = render2d({
+      renderDotGrid: true,
+      dotGridSpacing: 16,
+      dotGridBoldEvery: 4,
+      dotGridRadius: 2,
+      dotGridBoldRadius: 3,
+      dotGridColor: "#ff0000",
+      dotGridBoldColor: "#00ff00",
+    });
+    expect(transforms[0].e).toBe(-8);
+    expect(transforms[1].e).toBe(-32);
+    // the scene context gets no arc: the dots are in the tiles
+    expect(arc).not.toHaveBeenCalled();
+  });
+
+  it("uses the lander's values for invalid style numbers", () => {
+    const { transforms } = render2d({
+      renderDotGrid: true,
+      dotGridSpacing: -4,
+      dotGridBoldEvery: NaN,
+    });
+    expect(transforms[0].e).toBe(-10);
+    expect(transforms[1].e).toBe(-50);
+  });
+});
+
+describe("resolveDotGridStyle", () => {
+  it("returns a style object as is, and an empty style for none", () => {
+    expect(resolveDotGridStyle({ spacing: 16 }, THEME.DARK)).toEqual({
+      spacing: 16,
+    });
+    expect(resolveDotGridStyle(undefined, THEME.DARK)).toEqual({});
+  });
+
+  it("calls a style function with the theme", () => {
+    const style = vi.fn((theme: string) => ({
+      color: theme === THEME.DARK ? "white" : "black",
+    }));
+    expect(resolveDotGridStyle(style, THEME.LIGHT)).toEqual({
+      color: "black",
+    });
+    expect(resolveDotGridStyle(style, THEME.DARK)).toEqual({
+      color: "white",
+    });
   });
 });
 
@@ -372,6 +498,51 @@ describe("<Excalidraw dotGrid />", () => {
     const callsBefore = vi.mocked(renderStaticScene).mock.calls.length;
 
     rerender(<Excalidraw dotGrid={{ strength: 0.3 }} />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(vi.mocked(renderStaticScene).mock.calls.length).toBe(callsBefore);
+  });
+
+  it("passes a style object to the render config", async () => {
+    await render(
+      <Excalidraw
+        dotGrid={{ style: { spacing: 16, boldEvery: 0, color: "red" } }}
+      />,
+    );
+    await waitFor(() => expect(renderStaticScene).toHaveBeenCalled());
+    expect(lastRenderConfig()).toMatchObject({
+      dotGridSpacing: 16,
+      dotGridBoldEvery: 0,
+      // a style color wins over the CSS var
+      dotGridColor: "red",
+    });
+  });
+
+  it("calls a style function with the theme", async () => {
+    const style = vi.fn((theme: string) => ({
+      boldColor: theme === THEME.DARK ? "white" : "black",
+    }));
+    const { rerender } = await render(
+      <Excalidraw theme={THEME.LIGHT} dotGrid={{ style }} />,
+    );
+    await waitFor(() =>
+      expect(lastRenderConfig().dotGridBoldColor).toBe("black"),
+    );
+    rerender(<Excalidraw theme={THEME.DARK} dotGrid={{ style }} />);
+    await waitFor(() =>
+      expect(lastRenderConfig().dotGridBoldColor).toBe("white"),
+    );
+    expect(style).toHaveBeenCalledWith(THEME.DARK);
+  });
+
+  it("does not render again for a new style object with the same values", async () => {
+    const { rerender } = await render(
+      <Excalidraw dotGrid={{ style: { spacing: 16 } }} />,
+    );
+    await waitFor(() => expect(renderStaticScene).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const callsBefore = vi.mocked(renderStaticScene).mock.calls.length;
+
+    rerender(<Excalidraw dotGrid={{ style: { spacing: 16 } }} />);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(vi.mocked(renderStaticScene).mock.calls.length).toBe(callsBefore);
   });

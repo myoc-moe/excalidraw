@@ -1079,6 +1079,27 @@ export type ExcalidrawUILayout = {
   mobile?: ExcalidrawUIFormFactorLayout;
 };
 
+/** MyOC: the values of the canvas dot grid */
+export type DotGridStyle = {
+  /** scene units between dots. @default 20 */
+  spacing: number;
+  /** a bold dot every n-th step, 0 for none. @default 5 */
+  boldEvery: number;
+  /** dot radius in screen px. @default 1.2 */
+  radius: number;
+  /** bold dot radius in screen px. @default 1.5 */
+  boldRadius: number;
+  /** CSS color with alpha. @default var(--color-dot-grid) */
+  color: string;
+  /** CSS color with alpha. @default var(--color-dot-grid-bold) */
+  boldColor: string;
+};
+
+/** MyOC: `DotGridStyle` values, or a function of the theme that returns them */
+export type DotGridStyleInput =
+  | Partial<DotGridStyle>
+  | ((theme: Theme) => Partial<DotGridStyle>);
+
 export interface ExcalidrawProps {
   /**
    * Host-controlled placement and visibility for editor UI. Each form factor
@@ -1298,14 +1319,21 @@ export interface ExcalidrawProps {
   gridModeEnabled?: boolean;
   /**
    * MyOC: dots on the canvas, hidden while the line grid shows and never in
-   * exports. Dots are on by default.
-   * @default { enabled: true, strength: 0.5 }
+   * exports. Dots are on by default, with the floref lander's values.
+   * @default { enabled: true, strength: 1 }
    */
   dotGrid?: {
     /** @default true */
     enabled?: boolean;
-    /** dot opacity, clamped to 0.1-1. @default 0.5 */
+    /** multiplies the alpha of the dot colors, clamped to 0-1. @default 1 */
     strength?: number;
+    /**
+     * the dot values, or a function of the theme that returns them. Unset
+     * fields use the lander's values (`DEFAULT_DOT_GRID_STYLE`, and the CSS
+     * vars `--color-dot-grid` / `--color-dot-grid-bold` for the colors). Keep
+     * a function stable (not inline) so the canvas does not render again.
+     */
+    style?: DotGridStyleInput;
   };
   objectsSnapModeEnabled?: boolean;
   theme?: Theme;
