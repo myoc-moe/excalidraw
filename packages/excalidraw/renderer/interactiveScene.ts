@@ -114,6 +114,7 @@ import type {
   InteractiveSceneRenderConfig,
   RenderableElementsMap,
 } from "../scene/types";
+import type { SelectionStyle } from "./helpers";
 
 // The interactive canvas used to be inverted in dark mode via a CSS filter
 // (`invert(93%) hue-rotate(180deg)`), which is prohibitively slow in browsers
@@ -917,6 +918,8 @@ type ElementSelectionBorder = {
   cy: number;
   activeEmbeddable: boolean;
   padding?: number;
+  /** MyOC: set only for this client's solid selection of an element */
+  selectionStyle?: SelectionStyle;
 };
 
 const renderSelectionBorder = (
@@ -935,6 +938,7 @@ const renderSelectionBorder = (
     cy,
     dashed,
     activeEmbeddable,
+    selectionStyle,
   } = elementProperties;
   const elementWidth = x2 - x1;
   const elementHeight = y2 - y1;
@@ -942,13 +946,37 @@ const renderSelectionBorder = (
   const padding =
     elementProperties.padding ?? DEFAULT_TRANSFORM_HANDLE_SPACING * 2;
 
-  const linePadding = padding / appState.zoom.value;
+  // MyOC: a set offset puts the outline's inner edge `offset` px from the
+  // box; with no offset the outline stays centred on the padding as before
+  const outlineWidth = activeEmbeddable ? 4 : selectionStyle?.width ?? 1;
+  const linePadding =
+    (selectionStyle?.offset !== undefined
+      ? selectionStyle.offset + outlineWidth / 2
+      : padding) / appState.zoom.value;
   const lineWidth = 8 / appState.zoom.value;
   const spaceWidth = 4 / appState.zoom.value;
 
   context.save();
   context.translate(appState.scrollX, appState.scrollY);
-  context.lineWidth = (activeEmbeddable ? 4 : 1) / appState.zoom.value;
+
+  // MyOC: the ring fills the gap from the box outward, under the outline
+  if (selectionStyle?.ringColor && selectionStyle.ringWidth > 0) {
+    const ringPadding = selectionStyle.ringWidth / 2 / appState.zoom.value;
+    context.lineWidth = selectionStyle.ringWidth / appState.zoom.value;
+    context.strokeStyle = selectionStyle.ringColor;
+    strokeRectWithRotation_simple(
+      context,
+      x1 - ringPadding,
+      y1 - ringPadding,
+      elementWidth + ringPadding * 2,
+      elementHeight + ringPadding * 2,
+      cx,
+      cy,
+      angle,
+    );
+  }
+
+  context.lineWidth = outlineWidth / appState.zoom.value;
 
   const count = selectionColors.length;
   for (let index = 0; index < count; ++index) {
@@ -2325,6 +2353,14 @@ const _renderInteractiveScene = ({
               element.id === appState.croppingElementId ||
               isImageElement(element)
                 ? 0
+                : undefined,
+            // MyOC: only this client's solid border takes the style; the
+            // cropping element keeps the old look
+            selectionStyle:
+              !remoteClients &&
+              !element.locked &&
+              element.id !== appState.croppingElementId
+                ? renderConfig.selectionStyle
                 : undefined,
           });
         }

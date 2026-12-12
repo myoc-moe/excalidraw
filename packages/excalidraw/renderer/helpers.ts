@@ -1,4 +1,9 @@
-import { COLOR_WHITE, THEME, applyDarkModeFilter } from "@excalidraw/common";
+import {
+  COLOR_WHITE,
+  THEME,
+  applyDarkModeFilter,
+  colorToHex,
+} from "@excalidraw/common";
 
 import type { StaticCanvasRenderConfig } from "../scene/types";
 import type { AppState, StaticCanvasAppState } from "../types";
@@ -14,6 +19,69 @@ export const getSelectionColor = (element: Element | null | undefined) =>
   (element &&
     getComputedStyle(element).getPropertyValue("--color-selection").trim()) ||
   DEFAULT_SELECTION_COLOR;
+
+/**
+ * MyOC: how the local selection border of an element is drawn. All sizes are
+ * in screen px (the renderer divides them by zoom).
+ */
+export type SelectionStyle = {
+  /** outline width (`--color-selection-width`) */
+  width: number;
+  /** gap between the element box and the outline
+   * (`--color-selection-offset`). Not set: the renderer's own padding. */
+  offset?: number;
+  /** colour of the ring in the gap (`--color-selection-ring`) */
+  ringColor?: string;
+  /** ring width from the element box outward
+   * (`--color-selection-ring-width`). 0 draws no ring. */
+  ringWidth: number;
+};
+
+export const DEFAULT_SELECTION_STYLE: SelectionStyle = {
+  width: 1,
+  ringWidth: 0,
+};
+
+/** a non-negative number of px (`2`, `1.5px`), else `undefined` */
+const parsePixels = (value: string): number | undefined => {
+  const match = /^(\d+(?:\.\d+)?|\.\d+)(?:px)?$/.exec(value.trim());
+  if (!match) {
+    return undefined;
+  }
+  const pixels = Number(match[1]);
+  return Number.isFinite(pixels) ? pixels : undefined;
+};
+
+/**
+ * Returns the selection style from the `--color-selection-width`,
+ * `--color-selection-offset`, `--color-selection-ring` and
+ * `--color-selection-ring-width` CSS variables, read from the same element as
+ * `getSelectionColor`. A missing or not valid variable gives the default,
+ * which keeps the look from before these variables.
+ */
+export const getSelectionStyle = (
+  element: Element | null | undefined,
+): SelectionStyle => {
+  if (!element) {
+    return DEFAULT_SELECTION_STYLE;
+  }
+  const style = getComputedStyle(element);
+  const read = (name: string) => style.getPropertyValue(name).trim();
+
+  const width = parsePixels(read("--color-selection-width"));
+  const offset = parsePixels(read("--color-selection-offset"));
+  const ringWidth = parsePixels(read("--color-selection-ring-width"));
+  const ringColor = read("--color-selection-ring");
+
+  return {
+    width:
+      width !== undefined && width > 0 ? width : DEFAULT_SELECTION_STYLE.width,
+    offset,
+    ringColor:
+      ringColor && colorToHex(ringColor) !== null ? ringColor : undefined,
+    ringWidth: ringWidth ?? DEFAULT_SELECTION_STYLE.ringWidth,
+  };
+};
 
 export const fillCircle = (
   context: CanvasRenderingContext2D,

@@ -219,3 +219,8 @@ git add yarn.lock
 - Colors carry their alpha. Without a style color the fork reads the CSS vars `--color-dot-grid` and `--color-dot-grid-bold` on `.excalidraw` (Light `rgba(28, 30, 32, 0.12)` / `0.2`, Dark `rgba(241, 238, 232, 0.09)` / `0.16`, the lander's values).
 - A layer of dots does not show when its step × zoom is less than 6 screen px, so when zoomed far out only the bold dots stay.
 - The dots do not show while the Excalidraw line grid shows (`gridModeEnabled`), and they never go into an export.
+
+## Selection style
+
+- The local selection border reads four CSS variables from the same element as `--color-selection` (`getSelectionStyle` in `renderer/helpers.ts`), all in screen px: `--color-selection-width` (outline width, default `1`), `--color-selection-offset` (gap between the element box and the inner edge of the outline; default: the old padding, 4, 0 for images, with the outline centred on it), `--color-selection-ring` (colour of a ring in the gap, default none) and `--color-selection-ring-width` (ring width from the element box outward, default `0`). A size is a number with or without `px`; a missing or not valid value gives the default, so with none set the border looks as before.
+- The ring is stroked first, then the outline. The style applies only to this client's solid border of each selected element (images included). Locked elements, remote collaborators' dashed selections, group boxes, the dashed multi-selection box, transform handles, crop handles, the cropping element and the lasso keep the old look.
