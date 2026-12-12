@@ -918,14 +918,16 @@ type ElementSelectionBorder = {
   cy: number;
   activeEmbeddable: boolean;
   padding?: number;
-  /** MyOC: set only for this client's solid selection of an element */
-  selectionStyle?: SelectionStyle;
+  /** MyOC: this client's solid border of an element that is not active
+   * (embeddable) or cropped: it takes the selection style */
+  styled?: boolean;
 };
 
 const renderSelectionBorder = (
   context: CanvasRenderingContext2D,
   appState: InteractiveCanvasAppState,
   elementProperties: ElementSelectionBorder,
+  selectionStyle?: SelectionStyle,
 ) => {
   const {
     angle,
@@ -938,7 +940,7 @@ const renderSelectionBorder = (
     cy,
     dashed,
     activeEmbeddable,
-    selectionStyle,
+    styled,
   } = elementProperties;
   const elementWidth = x2 - x1;
   const elementHeight = y2 - y1;
@@ -948,11 +950,11 @@ const renderSelectionBorder = (
 
   // MyOC: a set offset puts the outline's inner edge `offset` px from the
   // box; with no offset the outline stays centred on the padding as before
-  const outlineWidth = activeEmbeddable ? 4 : selectionStyle?.width ?? 1;
+  const style = styled ? selectionStyle : undefined;
+  const outlineWidth = activeEmbeddable ? 4 : style?.width ?? 1;
   const linePadding =
-    (selectionStyle?.offset !== undefined
-      ? selectionStyle.offset + outlineWidth / 2
-      : padding) / appState.zoom.value;
+    (style?.offset !== undefined ? style.offset + outlineWidth / 2 : padding) /
+    appState.zoom.value;
   const lineWidth = 8 / appState.zoom.value;
   const spaceWidth = 4 / appState.zoom.value;
 
@@ -960,10 +962,10 @@ const renderSelectionBorder = (
   context.translate(appState.scrollX, appState.scrollY);
 
   // MyOC: the ring fills the gap from the box outward, under the outline
-  if (selectionStyle?.ringColor && selectionStyle.ringWidth > 0) {
-    const ringPadding = selectionStyle.ringWidth / 2 / appState.zoom.value;
-    context.lineWidth = selectionStyle.ringWidth / appState.zoom.value;
-    context.strokeStyle = selectionStyle.ringColor;
+  if (style?.ring) {
+    const ringPadding = style.ring.width / 2 / appState.zoom.value;
+    context.lineWidth = style.ring.width / appState.zoom.value;
+    context.strokeStyle = style.ring.color;
     strokeRectWithRotation_simple(
       context,
       x1 - ringPadding,
@@ -2334,6 +2336,11 @@ const _renderInteractiveScene = ({
             elementsMap,
             true,
           );
+          const dashed = !!remoteClients || element.locked;
+          const activeEmbeddable =
+            appState.activeEmbeddable?.element === element &&
+            appState.activeEmbeddable.state === "active";
+          const isCroppingElement = element.id === appState.croppingElementId;
           selections.push({
             angle: element.angle,
             x1,
@@ -2343,25 +2350,13 @@ const _renderInteractiveScene = ({
             selectionColors: element.locked
               ? [lockedSelectionColor]
               : selectionColors,
-            dashed: !!remoteClients || element.locked,
+            dashed,
             cx,
             cy,
-            activeEmbeddable:
-              appState.activeEmbeddable?.element === element &&
-              appState.activeEmbeddable.state === "active",
+            activeEmbeddable,
             padding:
-              element.id === appState.croppingElementId ||
-              isImageElement(element)
-                ? 0
-                : undefined,
-            // MyOC: only this client's solid border takes the style; the
-            // cropping element keeps the old look
-            selectionStyle:
-              !remoteClients &&
-              !element.locked &&
-              element.id !== appState.croppingElementId
-                ? renderConfig.selectionStyle
-                : undefined,
+              isCroppingElement || isImageElement(element) ? 0 : undefined,
+            styled: !dashed && !activeEmbeddable && !isCroppingElement,
           });
         }
       }
@@ -2395,7 +2390,12 @@ const _renderInteractiveScene = ({
       }
 
       selections.forEach((selection) =>
-        renderSelectionBorder(context, appState, selection),
+        renderSelectionBorder(
+          context,
+          appState,
+          selection,
+          renderConfig.selectionStyle,
+        ),
       );
     }
     // Paint resize transformHandles

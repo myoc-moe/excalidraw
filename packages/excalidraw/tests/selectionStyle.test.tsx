@@ -3,8 +3,9 @@ import { vi } from "vitest";
 
 import { Excalidraw } from "../index";
 import {
+  DEFAULT_SELECTION_COLOR,
   DEFAULT_SELECTION_STYLE,
-  getSelectionStyle,
+  getSelectionColorAndStyle,
 } from "../renderer/helpers";
 
 import { API } from "./helpers/api";
@@ -88,60 +89,125 @@ const renderBorders = async (update: () => void) => {
   return calls.filter((call) => call.width > 30);
 };
 
-describe("getSelectionStyle", () => {
+/** the colours that the stubbed `CSS.supports` takes, as a browser does */
+const BROWSER_COLORS = new Set([
+  "#1c1e20",
+  "rgb(12 13 14 / .85)",
+  "oklch(70% 0.1 200)",
+  "color-mix(in srgb, #ffcc00 50%, transparent)",
+]);
+
+describe("getSelectionColorAndStyle", () => {
+  let element: HTMLDivElement;
+  const view = document.defaultView! as Window & { CSS?: unknown };
+  const originalCSS = view.CSS;
+
+  beforeEach(() => {
+    element = document.createElement("div");
+    document.body.appendChild(element);
+    // jsdom has no `CSS.supports`
+    view.CSS = {
+      supports: (property: string, value: string) =>
+        property === "color" && BROWSER_COLORS.has(value),
+    };
+  });
+
+  afterEach(() => {
+    element.remove();
+    view.CSS = originalCSS;
+  });
+
+  const getStyle = () => getSelectionColorAndStyle(element).style;
+
   it("returns the defaults with no element", () => {
-    expect(getSelectionStyle(null)).toEqual(DEFAULT_SELECTION_STYLE);
-    expect(getSelectionStyle(undefined)).toEqual(DEFAULT_SELECTION_STYLE);
+    for (const missing of [null, undefined]) {
+      expect(getSelectionColorAndStyle(missing)).toEqual({
+        color: DEFAULT_SELECTION_COLOR,
+        style: DEFAULT_SELECTION_STYLE,
+      });
+    }
   });
 
   it("returns the defaults when no variable is set", () => {
-    const element = document.createElement("div");
-    document.body.appendChild(element);
-    expect(getSelectionStyle(element)).toEqual({
-      width: 1,
-      offset: undefined,
-      ringColor: undefined,
-      ringWidth: 0,
+    expect(getSelectionColorAndStyle(element)).toEqual({
+      color: DEFAULT_SELECTION_COLOR,
+      style: { width: 1, offset: undefined, ring: undefined },
     });
-    element.remove();
+    expect(Object.isFrozen(DEFAULT_SELECTION_STYLE)).toBe(true);
   });
 
-  it("parses px values and the ring colour", () => {
-    const element = document.createElement("div");
-    document.body.appendChild(element);
+  it("reads the colour and the style from one element", () => {
     setVariables(element, {
+      "--color-selection": "#ffcc00",
       "--color-selection-width": "1.5px",
       "--color-selection-offset": " 2 ",
       "--color-selection-ring": "rgb(12 13 14 / .85)",
       "--color-selection-ring-width": "2px",
     });
-    expect(getSelectionStyle(element)).toEqual({
-      width: 1.5,
-      offset: 2,
-      ringColor: "rgb(12 13 14 / .85)",
-      ringWidth: 2,
+    expect(getSelectionColorAndStyle(element)).toEqual({
+      color: "#ffcc00",
+      style: {
+        width: 1.5,
+        offset: 2,
+        ring: { color: "rgb(12 13 14 / .85)", width: 2 },
+      },
     });
-    element.remove();
   });
 
-  it("returns the defaults for values that are not valid", () => {
-    const element = document.createElement("div");
-    document.body.appendChild(element);
+  it.each([
+    "oklch(70% 0.1 200)",
+    "color-mix(in srgb, #ffcc00 50%, transparent)",
+  ])("takes the ring colour %s that the browser supports", (color) => {
+    setVariables(element, {
+      "--color-selection-ring": color,
+      "--color-selection-ring-width": "2",
+    });
+    expect(getStyle().ring).toEqual({ color, width: 2 });
+  });
+
+  it("gives no ring for a colour that the browser does not support", () => {
+    setVariables(element, {
+      "--color-selection-ring": "redd",
+      "--color-selection-ring-width": "2",
+    });
+    expect(getStyle().ring).toBeUndefined();
+  });
+
+  it("takes any ring colour without CSS.supports", () => {
+    view.CSS = undefined;
+    setVariables(element, {
+      "--color-selection-ring": "redd",
+      "--color-selection-ring-width": "2",
+    });
+    expect(getStyle().ring).toEqual({ color: "redd", width: 2 });
+  });
+
+  it("gives no ring with no colour or a zero width", () => {
+    setVariables(element, { "--color-selection-ring-width": "2" });
+    expect(getStyle().ring).toBeUndefined();
+
+    setVariables(element, {
+      "--color-selection-ring": "#1c1e20",
+      "--color-selection-ring-width": "0",
+    });
+    expect(getStyle().ring).toBeUndefined();
+  });
+
+  it("returns the defaults for sizes that are not valid", () => {
     setVariables(element, {
       "--color-selection-width": "0",
       "--color-selection-offset": "-2px",
-      "--color-selection-ring": "not-a-colour",
+      "--color-selection-ring": "#1c1e20",
       "--color-selection-ring-width": "2em",
     });
-    expect(getSelectionStyle(element)).toEqual(DEFAULT_SELECTION_STYLE);
+    expect(getStyle()).toEqual(DEFAULT_SELECTION_STYLE);
 
     setVariables(element, {
       "--color-selection-width": "wide",
       "--color-selection-offset": "1e3",
       "--color-selection-ring-width": "px",
     });
-    expect(getSelectionStyle(element)).toEqual(DEFAULT_SELECTION_STYLE);
-    element.remove();
+    expect(getStyle()).toEqual(DEFAULT_SELECTION_STYLE);
   });
 });
 
@@ -388,6 +454,123 @@ describe("selection border style", () => {
     expect(
       borders.filter((border) => border.strokeStyle === "#1c1e20"),
     ).toHaveLength(0);
+  });
+
+  it("uses the same angle for the ring and the outline", async () => {
+    setVariables(getContainer(), SELECTION_VARIABLES);
+    const angle = Math.PI / 6;
+    const element = API.createElement({
+      type: "rectangle",
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 50,
+      angle,
+    });
+    API.setElements([element]);
+    const context = GlobalTestState.interactiveCanvas.getContext("2d")!;
+    const angles: number[] = [];
+    const rotate = vi
+      .spyOn(context, "rotate")
+      .mockImplementation((value: number) => {
+        angles.push(value);
+      });
+    const borderAngles: number[] = [];
+    const { calls, strokeRect } = spyStrokeRect();
+    strokeRect.mockImplementation((x, y, width) => {
+      if (width > 30) {
+        borderAngles.push(angles[angles.length - 1]);
+      }
+      calls.push({ x, y, width } as StrokeCall);
+    });
+    act(() => {
+      API.setSelectedElements([element]);
+    });
+    await waitFor(() => {
+      expect(borderAngles).toHaveLength(2);
+    });
+    rotate.mockRestore();
+    strokeRect.mockRestore();
+    expect(borderAngles).toEqual([angle, angle]);
+    expect(calls.filter((call) => call.width > 30)).toEqual([
+      expect.objectContaining({ x: -51, y: -26, width: 102 }),
+      expect.objectContaining({ x: -53, y: -28, width: 106 }),
+    ]);
+  });
+
+  it("does not style the cropping element", async () => {
+    setVariables(getContainer(), SELECTION_VARIABLES);
+    const element = image();
+    API.setElements([element]);
+    const borders = await renderBorders(() => {
+      API.setSelectedElements([element]);
+      API.setAppState({ croppingElementId: element.id });
+    });
+    expect(borders).toEqual([
+      expect.objectContaining({
+        x: -50,
+        y: -25,
+        width: 100,
+        height: 50,
+        lineWidth: 1,
+        dashed: false,
+      }),
+    ]);
+  });
+
+  it("does not style an active embeddable", async () => {
+    setVariables(getContainer(), SELECTION_VARIABLES);
+    const element = API.createElement({
+      type: "embeddable",
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 50,
+    });
+    API.setElements([element]);
+    const borders = await renderBorders(() => {
+      API.setSelectedElements([element]);
+      API.setAppState({
+        activeEmbeddable: { element, state: "active" },
+      });
+    });
+    expect(borders).toEqual([
+      expect.objectContaining({
+        x: -54,
+        y: -29,
+        width: 108,
+        height: 58,
+        lineWidth: 4,
+        dashed: false,
+      }),
+    ]);
+  });
+
+  it("does not change the dashed multi-selection box", async () => {
+    setVariables(getContainer(), SELECTION_VARIABLES);
+    const first = rectangle();
+    const second = API.createElement({
+      type: "rectangle",
+      x: 300,
+      y: 100,
+      width: 100,
+      height: 50,
+    });
+    API.setElements([first, second]);
+    const borders = await renderBorders(() => {
+      API.setSelectedElements([first, second]);
+    });
+    expect(borders.filter((border) => border.dashed)).toEqual([
+      {
+        x: -154,
+        y: -29,
+        width: 308,
+        height: 58,
+        lineWidth: 1,
+        strokeStyle: "#ffcc00",
+        dashed: true,
+      },
+    ]);
   });
 
   it("does not change the transform handles", async () => {

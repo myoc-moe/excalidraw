@@ -1,9 +1,4 @@
-import {
-  COLOR_WHITE,
-  THEME,
-  applyDarkModeFilter,
-  colorToHex,
-} from "@excalidraw/common";
+import { COLOR_WHITE, THEME, applyDarkModeFilter } from "@excalidraw/common";
 
 import type { StaticCanvasRenderConfig } from "../scene/types";
 import type { AppState, StaticCanvasAppState } from "../types";
@@ -21,65 +16,80 @@ export const getSelectionColor = (element: Element | null | undefined) =>
   DEFAULT_SELECTION_COLOR;
 
 /**
- * MyOC: how the local selection border of an element is drawn. All sizes are
- * in screen px (the renderer divides them by zoom).
+ * MyOC: how this client's solid selection border of an element is drawn.
+ * The CSS variables and their defaults are listed in `MyocReadme.MD`
+ * ("Selection style"). All sizes are in screen px (the renderer divides them
+ * by zoom).
  */
-export type SelectionStyle = {
-  /** outline width (`--color-selection-width`) */
+export type SelectionStyle = Readonly<{
+  /** outline width */
   width: number;
-  /** gap between the element box and the outline
-   * (`--color-selection-offset`). Not set: the renderer's own padding. */
+  /** gap between the element box and the inner edge of the outline. Not
+   * set: the outline stays centred on the renderer's own padding. */
   offset?: number;
-  /** colour of the ring in the gap (`--color-selection-ring`) */
-  ringColor?: string;
-  /** ring width from the element box outward
-   * (`--color-selection-ring-width`). 0 draws no ring. */
-  ringWidth: number;
-};
+  /** ring in the gap, from the element box outward. Not set: no ring. */
+  ring?: Readonly<{ color: string; width: number }>;
+}>;
 
-export const DEFAULT_SELECTION_STYLE: SelectionStyle = {
+export const DEFAULT_SELECTION_STYLE: SelectionStyle = Object.freeze({
   width: 1,
-  ringWidth: 0,
-};
+});
 
 /** a non-negative number of px (`2`, `1.5px`), else `undefined` */
 const parsePixels = (value: string): number | undefined => {
-  const match = /^(\d+(?:\.\d+)?|\.\d+)(?:px)?$/.exec(value.trim());
-  if (!match) {
-    return undefined;
-  }
-  const pixels = Number(match[1]);
-  return Number.isFinite(pixels) ? pixels : undefined;
+  const match = /^(\d+(?:\.\d+)?|\.\d+)(?:px)?$/.exec(value);
+  return match ? Number(match[1]) : undefined;
 };
 
-/**
- * Returns the selection style from the `--color-selection-width`,
- * `--color-selection-offset`, `--color-selection-ring` and
- * `--color-selection-ring-width` CSS variables, read from the same element as
- * `getSelectionColor`. A missing or not valid variable gives the default,
- * which keeps the look from before these variables.
- */
-export const getSelectionStyle = (
-  element: Element | null | undefined,
+/** whether the browser takes `value` as a CSS colour. Without
+ * `CSS.supports`, every non-empty value is taken. */
+const isCssColor = (value: string, view: Window) => {
+  // `CSS` is a property of the window, but the DOM types do not list it
+  const css = (view as Window & { CSS?: typeof CSS }).CSS;
+  return css?.supports ? css.supports("color", value) : true;
+};
+
+const parseSelectionStyle = (
+  style: CSSStyleDeclaration,
+  view: Window,
 ): SelectionStyle => {
-  if (!element) {
-    return DEFAULT_SELECTION_STYLE;
-  }
-  const style = getComputedStyle(element);
   const read = (name: string) => style.getPropertyValue(name).trim();
 
   const width = parsePixels(read("--color-selection-width"));
   const offset = parsePixels(read("--color-selection-offset"));
-  const ringWidth = parsePixels(read("--color-selection-ring-width"));
   const ringColor = read("--color-selection-ring");
+  const ringWidth = parsePixels(read("--color-selection-ring-width"));
 
   return {
     width:
       width !== undefined && width > 0 ? width : DEFAULT_SELECTION_STYLE.width,
     offset,
-    ringColor:
-      ringColor && colorToHex(ringColor) !== null ? ringColor : undefined,
-    ringWidth: ringWidth ?? DEFAULT_SELECTION_STYLE.ringWidth,
+    ring:
+      ringColor && ringWidth && isCssColor(ringColor, view)
+        ? { color: ringColor, width: ringWidth }
+        : undefined,
+  };
+};
+
+/**
+ * Returns the selection color (as `getSelectionColor`) and the selection
+ * style (the `--color-selection-*` variables) from one computed style of the
+ * element. A missing or not valid variable gives its default, which keeps the
+ * look from before these variables.
+ */
+export const getSelectionColorAndStyle = (
+  element: Element | null | undefined,
+): { color: string; style: SelectionStyle } => {
+  const view = element?.ownerDocument.defaultView ?? null;
+  if (!element || !view) {
+    return { color: DEFAULT_SELECTION_COLOR, style: DEFAULT_SELECTION_STYLE };
+  }
+  const computed = view.getComputedStyle(element);
+  return {
+    color:
+      computed.getPropertyValue("--color-selection").trim() ||
+      DEFAULT_SELECTION_COLOR,
+    style: parseSelectionStyle(computed, view),
   };
 };
 
