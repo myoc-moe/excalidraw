@@ -219,3 +219,16 @@ git add yarn.lock
 - Colors carry their alpha. Without a style color the fork reads the CSS vars `--color-dot-grid` and `--color-dot-grid-bold` on `.excalidraw` (Light `rgba(28, 30, 32, 0.12)` / `0.2`, Dark `rgba(241, 238, 232, 0.09)` / `0.16`, the lander's values).
 - A layer of dots does not show when its step × zoom is less than 6 screen px, so when zoomed far out only the bold dots stay.
 - The dots do not show while the Excalidraw line grid shows (`gridModeEnabled`), and they never go into an export.
+
+## Selection style
+
+This list is the one place for the variables and their defaults (`theme.scss` only points here).
+
+- The local selection border reads these CSS variables from the same element as `--color-selection`, in the same computed-style read (`getSelectionColorAndStyle` in `renderer/helpers.ts`). All sizes are in screen px, a number with or without `px`:
+  - `--color-selection-width`: outline width. Default `1`.
+  - `--color-selection-offset`: gap between the element box and the inner edge of the outline. Default: none, so the outline stays centred on the old padding (4, 0 for images). It has no upper limit.
+  - `--color-selection-ring`: colour of a ring in the gap. Default: none. Any value that `CSS.supports("color", value)` takes (e.g. `oklch(...)`, `color-mix(...)`, `rgb(r g b / a)`); where `CSS.supports` does not exist, any non-empty value.
+  - `--color-selection-ring-width`: ring width from the element box outward. Default `0` (no ring).
+- A missing or not valid value gives its default, so with none set the border looks as before. A ring needs both a colour and a width above 0.
+- The ring is stroked first, then the outline, with the element's angle. The style applies only to this client's solid border of each selected element (images included). Locked elements, remote collaborators' dashed selections, an active embeddable, the cropping element, group boxes, the dashed multi-selection box, transform handles, crop handles and the lasso keep the old look.
+- Transform handles do not move with `--color-selection-offset`: they stay on the old margin. Keep the offset small (the app uses 2px) so that the handles still sit across the outline.

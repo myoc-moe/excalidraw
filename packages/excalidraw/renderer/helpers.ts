@@ -15,6 +15,84 @@ export const getSelectionColor = (element: Element | null | undefined) =>
     getComputedStyle(element).getPropertyValue("--color-selection").trim()) ||
   DEFAULT_SELECTION_COLOR;
 
+/**
+ * MyOC: how this client's solid selection border of an element is drawn.
+ * The CSS variables and their defaults are listed in `MyocReadme.MD`
+ * ("Selection style"). All sizes are in screen px (the renderer divides them
+ * by zoom).
+ */
+export type SelectionStyle = Readonly<{
+  /** outline width */
+  width: number;
+  /** gap between the element box and the inner edge of the outline. Not
+   * set: the outline stays centred on the renderer's own padding. */
+  offset?: number;
+  /** ring in the gap, from the element box outward. Not set: no ring. */
+  ring?: Readonly<{ color: string; width: number }>;
+}>;
+
+export const DEFAULT_SELECTION_STYLE: SelectionStyle = Object.freeze({
+  width: 1,
+});
+
+/** a non-negative number of px (`2`, `1.5px`), else `undefined` */
+const parsePixels = (value: string): number | undefined => {
+  const match = /^(\d+(?:\.\d+)?|\.\d+)(?:px)?$/.exec(value);
+  return match ? Number(match[1]) : undefined;
+};
+
+/** whether the browser takes `value` as a CSS colour. Without
+ * `CSS.supports`, every non-empty value is taken. */
+const isCssColor = (value: string, view: Window) => {
+  // `CSS` is a property of the window, but the DOM types do not list it
+  const css = (view as Window & { CSS?: typeof CSS }).CSS;
+  return css?.supports ? css.supports("color", value) : true;
+};
+
+const parseSelectionStyle = (
+  style: CSSStyleDeclaration,
+  view: Window,
+): SelectionStyle => {
+  const read = (name: string) => style.getPropertyValue(name).trim();
+
+  const width = parsePixels(read("--color-selection-width"));
+  const offset = parsePixels(read("--color-selection-offset"));
+  const ringColor = read("--color-selection-ring");
+  const ringWidth = parsePixels(read("--color-selection-ring-width"));
+
+  return {
+    width:
+      width !== undefined && width > 0 ? width : DEFAULT_SELECTION_STYLE.width,
+    offset,
+    ring:
+      ringColor && ringWidth && isCssColor(ringColor, view)
+        ? { color: ringColor, width: ringWidth }
+        : undefined,
+  };
+};
+
+/**
+ * Returns the selection color (as `getSelectionColor`) and the selection
+ * style (the `--color-selection-*` variables) from one computed style of the
+ * element. A missing or not valid variable gives its default, which keeps the
+ * look from before these variables.
+ */
+export const getSelectionColorAndStyle = (
+  element: Element | null | undefined,
+): { color: string; style: SelectionStyle } => {
+  const view = element?.ownerDocument.defaultView ?? null;
+  if (!element || !view) {
+    return { color: DEFAULT_SELECTION_COLOR, style: DEFAULT_SELECTION_STYLE };
+  }
+  const computed = view.getComputedStyle(element);
+  return {
+    color:
+      computed.getPropertyValue("--color-selection").trim() ||
+      DEFAULT_SELECTION_COLOR,
+    style: parseSelectionStyle(computed, view),
+  };
+};
+
 export const fillCircle = (
   context: CanvasRenderingContext2D,
   cx: number,
