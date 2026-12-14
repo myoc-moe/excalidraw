@@ -86,11 +86,8 @@ export const renderRemoteCursors = ({
     return cssVariable ? readHostColor(cssVariable) : color;
   };
   const hostSurfaceColor = readHostColor("--app-paper");
-  const hostTextColor = hostSurfaceColor
-    ? readHostColor("--app-ink")
-    : "";
-  const defaultOutlineColor =
-    readHostColor("--app-rule") || COLOR_WHITE;
+  const hostTextColor = hostSurfaceColor ? readHostColor("--app-ink") : "";
+  const defaultOutlineColor = readHostColor("--app-rule") || COLOR_WHITE;
 
   // Paint remote pointers
   for (const [socketId, pointer] of renderConfig.remotePointerViewportCoords) {
