@@ -207,9 +207,9 @@ describe("renderRemoteCursors", () => {
 
     it("uses the host surface, divider and text colors when set", () => {
       setHostColors({
-        "--mui-palette-background-paper": "rgb(10, 20, 30)",
-        "--mui-palette-divider": "rgb(40, 50, 60)",
-        "--mui-palette-text-primary": "rgb(70, 80, 90)",
+        "--app-paper": "rgb(10, 20, 30)",
+        "--app-rule": "rgb(40, 50, 60)",
+        "--app-ink": "rgb(70, 80, 90)",
       });
       const { arrowFill, outline, nameText } = render({});
 
@@ -248,7 +248,7 @@ describe("renderRemoteCursors", () => {
     });
 
     it("draws the name text in the host surface color when there is one", () => {
-      setHostColors({ "--mui-palette-background-paper": "rgb(1, 2, 3)" });
+      setHostColors({ "--app-paper": "rgb(1, 2, 3)" });
       const { nameText } = render({ borderColor: "#ff0000" });
 
       expect(nameText!.fillStyle).toBe("rgb(1, 2, 3)");

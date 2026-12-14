@@ -85,12 +85,12 @@ export const renderRemoteCursors = ({
     const cssVariable = color && /^var\((--[\w-]+)\)$/.exec(color)?.[1];
     return cssVariable ? readHostColor(cssVariable) : color;
   };
-  const hostSurfaceColor = readHostColor("--mui-palette-background-paper");
+  const hostSurfaceColor = readHostColor("--app-paper");
   const hostTextColor = hostSurfaceColor
-    ? readHostColor("--mui-palette-text-primary")
+    ? readHostColor("--app-ink")
     : "";
   const defaultOutlineColor =
-    readHostColor("--mui-palette-divider") || COLOR_WHITE;
+    readHostColor("--app-rule") || COLOR_WHITE;
 
   // Paint remote pointers
   for (const [socketId, pointer] of renderConfig.remotePointerViewportCoords) {

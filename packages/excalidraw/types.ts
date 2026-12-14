@@ -96,7 +96,7 @@ export type Collaborator = Readonly<{
   };
   // Solid color of the collaborator's cursor and name label. The host app sets
   // it so it can show the same color elsewhere. Without it the cursor has a
-  // generated fill and an outline in the host's `--mui-palette-divider`, then
+  // generated fill and an outline in the host's `--app-rule`, then
   // white.
   borderColor?: string;
   // How a collaborator with a `borderColor` is drawn: "filled" (default) is a
@@ -107,7 +107,7 @@ export type Collaborator = Readonly<{
   cursorThickness?: number;
   // The other color of the cursor: the name text when filled, the fill when
   // outlined. A color, or `var(--name)` to read a CSS variable of the host.
-  // Defaults to the host's `--mui-palette-background-paper`, then white.
+  // Defaults to the host's `--app-paper`, then white.
   cursorSecondaryColor?: string;
   // Opacity of the cursor and the name label, 0 to 1 (default 1).
   cursorOpacity?: number;
