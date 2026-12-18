@@ -3,7 +3,7 @@ import React from "react";
 import { Excalidraw, MainMenu } from "../../index";
 import { render, queryAllByTestId } from "../../tests/test-utils";
 
-describe("Test internal component fallback rendering", () => {
+describe("MainMenu in more than one editor", () => {
   it("MyOC regression: renders only the host menu (custom menu first scenario)", async () => {
     const { container } = await render(
       <div>
