@@ -287,14 +287,6 @@ export default defineConfig(({ mode }) => {
           display: "standalone",
           theme_color: "#121212",
           background_color: "#ffffff",
-          file_handlers: [
-            {
-              action: "/",
-              accept: {
-                "application/vnd.excalidraw+json": [".excalidraw"],
-              },
-            },
-          ],
           screenshots: [
             {
               src: "/screenshots/virtual-whiteboard.png",
