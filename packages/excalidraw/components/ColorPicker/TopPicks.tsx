@@ -3,7 +3,6 @@ import clsx from "clsx";
 import {
   applyDarkModeFilter,
   COLOR_OUTLINE_CONTRAST_THRESHOLD,
-  DEFAULT_CANVAS_BACKGROUND_PICKS,
   DEFAULT_ELEMENT_BACKGROUND_PICKS,
   DEFAULT_ELEMENT_STROKE_PICKS,
   isColorDark,
@@ -55,10 +54,6 @@ export const TopPicks = ({
 
   if (type === "elementBackground") {
     colors = DEFAULT_ELEMENT_BACKGROUND_PICKS;
-  }
-
-  if (type === "canvasBackground") {
-    colors = DEFAULT_CANVAS_BACKGROUND_PICKS;
   }
 
   // this one can overwrite defaults

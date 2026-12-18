@@ -95,10 +95,8 @@
     "architect": "건축가",
     "artist": "예술가",
     "cartoonist": "만화가",
-    "fileTitle": "파일 이름",
     "colorPicker": "색상 선택기",
     "canvasColors": "캔버스에서 사용되었음",
-    "canvasBackground": "캔버스 배경",
     "drawingCanvas": "캔버스 그리기",
     "clearCanvas": "캔버스 지우기",
     "layers": "레이어",
@@ -136,7 +134,6 @@
     "showBackground": "배경 색상 선택기 열기",
     "showFonts": "글꼴 선택기 표시",
     "toggleTheme": "밝은 모드/다크 모드 전환",
-    "theme": "테마",
     "decreaseFontSize": "폰트 사이즈 줄이기",
     "increaseFontSize": "폰트 사이즈 키우기",
     "unbindText": "텍스트 분리",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "프레임의 모든 요소 선택",
     "removeAllElementsFromFrame": "프레임의 모든 요소 삭제",
     "eyeDropper": "캔버스에서 색상 고르기",
-    "followUs": "팔로우",
-    "discordChat": "Discord 채팅방",
     "zoomToFitViewport": "뷰포트에 맞게 확대/축소",
     "zoomToFitSelection": "선택 영역으로 확대/축소",
     "zoomToFit": "모든 요소가 보이도록 확대/축소",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "캔버스 초기화",
     "exportJSON": "파일로 내보내기",
-    "exportImage": "이미지 내보내기",
-    "export": "다른 이름으로 저장...",
     "copyToClipboard": "클립보드로 복사",
     "copyLink": "링크 복사",
-    "save": "현재 파일에 저장",
-    "saveAs": "다른 이름으로 저장",
     "load": "열기",
     "getShareableLink": "공유 가능한 링크 생성",
     "close": "닫기",
@@ -241,7 +232,6 @@
     "fullScreen": "전체화면",
     "darkMode": "다크 모드",
     "lightMode": "밝은 모드",
-    "systemMode": "시스템 모드",
     "zenMode": "젠 모드",
     "objectsSnapMode": "다른 요소들에 정렬시키기",
     "exitZenMode": "젠 모드 종료하기",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "자르기를 완료하려면 이미지 바깥을 클릭하거나 {{shortcut_1}} 또는 {{shortcut_2}} 키를 누르세요"
   },
   "canvasError": {
-    "cannotShowPreview": "미리보기를 볼 수 없습니다",
-    "canvasTooBig": "캔버스가 너무 큽니다.",
-    "canvasTooBigTip": "팁: 멀리 있는 요소들을 좀 더 가까이로 붙여 보세요."
+    "canvasTooBig": "캔버스가 너무 큽니다."
   },
   "errorSplash": {
     "headingMain": "오류가 발생했습니다. <button>페이지 새로고침</button>",
@@ -407,13 +395,9 @@
     "title": "오류"
   },
   "progressDialog": {
-    "title": "저장 중",
-    "defaultMessage": "저장 준비 중..."
+    "title": "저장 중"
   },
   "exportDialog": {
-    "disk_title": "디스크에 저장",
-    "disk_details": "나중에 다시 불러올 수 있도록 화면 데이터를 내보냅니다.",
-    "disk_button": "파일로 저장",
     "link_title": "공유 가능한 링크 생성",
     "link_details": "읽기 전용 링크로 내보냅니다.",
     "link_button": "링크로 내보내기",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "캔버스 지우기"
   },
-  "imageExportDialog": {
-    "header": "이미지 내보내기",
-    "label": {
-      "withBackground": "배경",
-      "onlySelected": "선택한 항목만",
-      "darkMode": "다크 모드",
-      "embedScene": "화면을 담기",
-      "scale": "크기",
-      "padding": "여백"
-    },
-    "tooltip": {
-      "embedScene": "화면 정보가 내보내는 PNG/SVG 파일에 저장되어 이후에 파일에서 화면을 복구할 수 있습니다. 파일 크기가 증가합니다."
-    },
-    "title": {
-      "exportToPng": "PNG로 내보내기",
-      "exportToSvg": "SVG로 내보내기",
-      "copyPngToClipboard": "클립보드로 PNG 복사"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "클립보드로 복사"
-    }
-  },
   "encrypted": {
     "tooltip": "그림은 종단 간 암호화되므로 Excalidraw의 서버는 절대로 내용을 알 수 없습니다.",
     "link": "Excalidraw의 종단 간 암호화에 대한 블로그 포스트"
@@ -507,8 +467,6 @@
     "copyToClipboard": "클립보드로 복사.",
     "copyToClipboardAsPng": "{{exportSelection}}를 클립보드에 PNG로 복사했습니다\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}}를 클립보드에 SVG로 복사했습니다\n({{exportColorScheme}})",
-    "fileSaved": "파일이 저장되었습니다.",
-    "fileSavedToFilename": "{filename} 로 저장되었습니다",
     "canvas": "캔버스",
     "selection": "선택한 요소",
     "pasteAsSingleElement": "단일 요소로 붙여넣거나, 기존 텍스트 에디터에 붙여넣으려면 {{shortcut}} 을 사용하세요.",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Hex 코드는 3, 4, 6 또는 8자리여야 합니다",
     "topPicksTip": "팁: 원하는 색상을 빠른 선택 목록으로 드래그하여 고정하세요",
     "resetTopPicks": "빠른 선택 목록을 기본값으로 초기화"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "이미지로 내보내기",
-        "button": "이미지로 내보내기",
-        "description": "나중에 다시 불러올 수 있도록 화면 데이터를 이미지로 내보냅니다."
-      },
-      "saveToDisk": {
-        "title": "디스크에 저장",
-        "button": "디스크에 저장",
-        "description": "나중에 다시 불러올 수 있도록 화면 데이터를 내보냅니다."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Excalidraw+로 내보내기",
-        "description": "화면을 당신의 Excalidraw+ 작업 공간으로 저장합니다."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "파일에서 불러오기",
-        "button": "파일에서 불러오기",
-        "description": "파일을 불러오면 <bold>현재 작성된 데이터를 덮어쓰게 됩니다</bold>.<br></br>다음 옵션 중 하나를 선택하여 작업물을 백업해 둘 수 있습니다."
-      },
-      "shareableLink": {
-        "title": "주소에서 불러오기",
-        "button": "컨텐츠를 덮어쓰기",
-        "description": "외부 작업물을 불러오면 <bold>현재 작성된 데이터를 덮어쓰게 됩니다</bold>.<br></br>다음 옵션 중 하나를 선택하여 작업물을 백업해 둘 수 있습니다."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "빠른 검색"

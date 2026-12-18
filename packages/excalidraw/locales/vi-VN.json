@@ -95,10 +95,8 @@
     "architect": "Kiến trúc sư",
     "artist": "Nghệ sỹ",
     "cartoonist": "Hoạt hình",
-    "fileTitle": "Tên tập tin",
     "colorPicker": "Chọn màu",
     "canvasColors": "Đã dùng trên canvas",
-    "canvasBackground": "Nền canvas",
     "drawingCanvas": "Canvas vẽ",
     "clearCanvas": "Xóa khung vẽ",
     "layers": "Lớp",
@@ -136,7 +134,6 @@
     "showBackground": "Hiện thị chọn màu nền",
     "showFonts": "Hiển thị bộ chọn phông chữ",
     "toggleTheme": "Chuyển đổi giao diện sáng/tối",
-    "theme": "Chủ đề",
     "decreaseFontSize": "Giảm cỡ chữ",
     "increaseFontSize": "Tăng cỡ chữ",
     "unbindText": "Bỏ liên kết văn bản",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Chọn tất cả phần tử trong khung",
     "removeAllElementsFromFrame": "Loại bỏ tất cả các phần tử trong khung",
     "eyeDropper": "Chọn màu từ vùng vẽ",
-    "followUs": "Theo dõi chúng tôi",
-    "discordChat": "Trò chuyện Discord",
     "zoomToFitViewport": "Thu phóng vừa với khung nhìn",
     "zoomToFitSelection": "Thu phóng vừa với vùng chọn",
     "zoomToFit": "Thu phóng để hiển thị toàn bộ các phần tử",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Reset canvas",
     "exportJSON": "Xuất ra tập tin",
-    "exportImage": "Xuất file ảnh...",
-    "export": "Lưu vào...",
     "copyToClipboard": "Sao chép vào bộ nhớ tạm",
     "copyLink": "Sao chép liên kết",
-    "save": "Lưu vào tập tin hiện tại",
-    "saveAs": "Lưu thành",
     "load": "Mở",
     "getShareableLink": "Tạo liên kết để chia sẻ",
     "close": "Đóng",
@@ -241,7 +232,6 @@
     "fullScreen": "Toàn màn hình",
     "darkMode": "Chế độ tối",
     "lightMode": "Chế độ sáng",
-    "systemMode": "Chế độ hệ thống",
     "zenMode": "Chế độ zen",
     "objectsSnapMode": "Căn chỉnh theo đối tượng",
     "exitZenMode": "Thoát chể độ zen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "Không thể xem trước",
-    "canvasTooBig": "Canvas này có thể hơi lớn.",
-    "canvasTooBigTip": "Mẹo: hãy thử di chuyển các elements nhất lại gần nhau hơn một chút."
+    "canvasTooBig": "Canvas này có thể hơi lớn."
   },
   "errorSplash": {
     "headingMain": "Đã xảy ra lỗi. Hãy thử <button>tải lại trang</button>.",
@@ -407,13 +395,9 @@
     "title": "Lỗi"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "Lưu về máy",
-    "disk_details": "",
-    "disk_button": "Lưu vào tệp tin",
     "link_title": "Liên kết có thể chia sẻ",
     "link_details": "Tạo liên kết chỉ xem",
     "link_button": "Tạo liên kết",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Dọn canvas"
   },
-  "imageExportDialog": {
-    "header": "Xuất thành hình ảnh",
-    "label": {
-      "withBackground": "Nền",
-      "onlySelected": "Chỉ phần tử đã lựa chọn",
-      "darkMode": "Chế độ tối",
-      "embedScene": "",
-      "scale": "Thu phóng",
-      "padding": "Phần đệm"
-    },
-    "tooltip": {
-      "embedScene": "Dữ liệu của bối cảnh sẽ được lưu dưới định dạng PNG/SVG vậy nên bối cảnh có thể khôi phục lại từ nó.\nSẽ tăng kích thước của tệp được lưu."
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": "Sao chép PNG vào bộ nhớ"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Sao chép vào bộ nhớ tạm"
-    }
-  },
   "encrypted": {
     "tooltip": "Bản vẽ của bạn được bảo mật bằng mã hóa đầu cuối, vì vậy máy chủ Excalidraw sẽ không thể xem chúng.",
     "link": "Bài blog về mã hóa đầu cuối trong Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Đã sao chép vào bộ nhớ tạm.",
     "copyToClipboardAsPng": "Đã sao chép {{exportSelection}} sang bộ nhớ tạm dưới định dạng PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "Đã sao chép {{exportSelection}} sang bộ nhớ tạm dưới định dạng SVG\n({{exportColorScheme}})",
-    "fileSaved": "Đã lưu tập tin",
-    "fileSavedToFilename": "",
     "canvas": "",
     "selection": "lựa chọn",
     "pasteAsSingleElement": "Sử dụng {{shortcut}} để dán như một phần tử riêng lẻ hoặc dán vào một bộ soạn thảo văn bản có sẵn",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

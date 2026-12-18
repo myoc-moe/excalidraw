@@ -95,10 +95,8 @@
     "architect": "معمار",
     "artist": "هنرمند",
     "cartoonist": "کارتونیست",
-    "fileTitle": "نام فایل",
     "colorPicker": "انتخابگر رنگ",
     "canvasColors": "اسنفاده شده در بوم",
-    "canvasBackground": "پس‌زمینه بوم",
     "drawingCanvas": "بوم نقاشی",
     "clearCanvas": "پاکسازی بوم",
     "layers": "لایه ها",
@@ -136,7 +134,6 @@
     "showBackground": "نمایش انتخاب کننده رنگ پس زمینه",
     "showFonts": "نمایش انتخاب فونت",
     "toggleTheme": "تغییر وضعیت پوسته روشن/تیره",
-    "theme": "پوسته",
     "decreaseFontSize": "کاهش اندازه فونت",
     "increaseFontSize": "افزایش دادن اندازه فونت",
     "unbindText": "بازکردن نوشته",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "همه آیتم های در فریم را انتخاب کنید",
     "removeAllElementsFromFrame": "حذف همه آیتم های داخل فریم",
     "eyeDropper": "انتخاب رنگ از بوم",
-    "followUs": "ما را دنبال کنید",
-    "discordChat": "چت دیسکورد",
     "zoomToFitViewport": "بزرگنمایی به اندازه نمایشگر",
     "zoomToFitSelection": "بزرگنمایی به اندازه قسمت انتخاب شده",
     "zoomToFit": "بزرگنمایی برای دیدن تمام آیتم ها",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "پاکسازی بوم نقاشی",
     "exportJSON": "خروجی در فایل",
-    "exportImage": "خروجی گرفتن از تصویر...",
-    "export": "ذخیره در...",
     "copyToClipboard": "کپی در حافظه موقت",
     "copyLink": "کپی لینک",
-    "save": "ذخیره در همین فایل",
-    "saveAs": "ذخیره با نام",
     "load": "باز کردن",
     "getShareableLink": "دریافت لینک قابل اشتراک",
     "close": "بستن",
@@ -241,7 +232,6 @@
     "fullScreen": "تمام‌صفحه",
     "darkMode": "حالت تیره",
     "lightMode": "حالت روشن",
-    "systemMode": "حالت سیستم",
     "zenMode": "حالت ذن",
     "objectsSnapMode": "به اشیاء بچسبد",
     "exitZenMode": "خروج از حالت تمرکز",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "برای پایان برش، بیرون از تصویر کلیک کنید یا {{shortcut_1}} یا {{shortcut_2}} را بزنید"
   },
   "canvasError": {
-    "cannotShowPreview": "پیش نمایش نشان داده نمی شود",
-    "canvasTooBig": "بوم نقاشی بسیار بزرگ است.",
-    "canvasTooBigTip": "نکته: سعی کنید دورترین عناصر را کمی به همدیگر نزدیک کنید."
+    "canvasTooBig": "بوم نقاشی بسیار بزرگ است."
   },
   "errorSplash": {
     "headingMain": "مشکلی رخ داده. امتحان کنید <button> بارگذاری مجدد صفحه </button>.",
@@ -407,13 +395,9 @@
     "title": "خطا"
   },
   "progressDialog": {
-    "title": "در حال ذخیره‌سازی",
-    "defaultMessage": "در حال آماده‌سازی برای ذخیره..."
+    "title": "در حال ذخیره‌سازی"
   },
   "exportDialog": {
-    "disk_title": "ذخیره در دیسک",
-    "disk_details": "داده های صحنه را به فایلی که بعداً می توانید از آن وارد کنید صادر کنید.",
-    "disk_button": "ذخیره در فایل",
     "link_title": "لینک قابل اشتراک‌گذاری",
     "link_details": "خروجی به عنوان یک پیوند فقط خواندنی.",
     "link_button": "خروجی در فایل",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "پاک کردن بوم"
   },
-  "imageExportDialog": {
-    "header": "خروجی گرفتن از تصویر",
-    "label": {
-      "withBackground": "پس زمینه",
-      "onlySelected": "فقط انتخاب شده ها",
-      "darkMode": "حالت تاریک",
-      "embedScene": "صحنه افزونه",
-      "scale": "نسبت",
-      "padding": "فاصله"
-    },
-    "tooltip": {
-      "embedScene": "داده های صحنه در فایل PNG/SVG صادر شده ذخیره می شود تا صحنه را بتوان از آن بازیابی کرد.\nاندازه فایل خروجی را افزایش می دهد."
-    },
-    "title": {
-      "exportToPng": "تبدیل به PNG",
-      "exportToSvg": "تبدیل به SVG",
-      "copyPngToClipboard": "کپی PNG در حافظه موقت"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "کپی در حافظه موقت"
-    }
-  },
   "encrypted": {
     "tooltip": "شما در یک محیط رمزگزاری شده دو طرفه در حال طراحی هستید پس Excalidraw هرگز طرح های شما را نمیبند.",
     "link": "پست وبلاگ در مورد رمزگذاری سرتاسر در Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "در کلیپ‌بورد کپی شد.",
     "copyToClipboardAsPng": "کپی {{exportSelection}} در حافظه موقت به عنوان PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}} در حافظه موقت به عنوان\n({{exportColorScheme}}) رونویسی شد",
-    "fileSaved": "فایل ذخیره شد.",
-    "fileSavedToFilename": "ذخیره در {filename}",
     "canvas": "بوم",
     "selection": "انتخاب",
     "pasteAsSingleElement": "از {{shortcut}} برای چسباندن به عنوان یک عنصر استفاده کنید،\nیا در یک ویرایشگر متن موجود جایگذاری کنید",
@@ -559,37 +517,6 @@
     "invalidHexLength": "کد هگز باید 3، 4، 6 یا 8 کاراکتر باشد",
     "topPicksTip": "نکته: برای سنجاق کردن هر رنگ، آن را روی رنگ‌های برگزیده‌تان بکشید",
     "resetTopPicks": "بازنشانی به رنگ‌های برگزیده پیش‌فرض"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "صادر کردن به عنوان تصاویر",
-        "button": "صادر کردن به عنوان تصاویر",
-        "description": "خروجی از داده های صحنه به عنوان تصویر که میتوانید بعدا بیافزایید."
-      },
-      "saveToDisk": {
-        "title": "ذخیره در دیسک",
-        "button": "ذخیره در دیسک",
-        "description": "خروجی از داده های صحنه را به عنوان فایل که بعدا می توانید بیافزایید."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+‎",
-        "button": "خروجی به Excalidraw+‎",
-        "description": "ذخیره صفحه در میز کار Excalidraw+‎."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "بارگذاری از فایل",
-        "button": "بارگذاری از فایل",
-        "description": "بارگذاری از فایل <bold>جایگزین بشه با محتوای موجود</bold>.<br></br> می توانید ابتدا با استفاده از یکی از گزینه های زیر از نقاشی خود نسخه پشتیبان تهیه کنید."
-      },
-      "shareableLink": {
-        "title": "بارگذاری از پیوند",
-        "button": "جایگزینی محتوای من",
-        "description": "بارگذاری از فایل <bold>جایگزین بشه با محتوای موجود</bold>.<br></br> می توانید ابتدا با استفاده از یکی از گزینه های زیر از نقاشی خود نسخه پشتیبان تهیه کنید."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "جستجو فوری"

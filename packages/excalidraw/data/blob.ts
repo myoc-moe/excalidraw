@@ -99,27 +99,6 @@ export const getMimeType = (blob: Blob | string): string => {
   return "";
 };
 
-export const getFileHandleType = (handle: FileSystemFileHandle | null) => {
-  if (!handle) {
-    return null;
-  }
-
-  return handle.name.match(/\.(json|excalidraw|png|svg|gif)$/)?.[1] || null;
-};
-
-export const isImageFileHandleType = (
-  type: string | null,
-): type is "png" | "svg" | "gif" => {
-  return type === "png" || type === "svg" || type === "gif";
-};
-
-export const isImageFileHandle = (
-  handle: FileSystemFileHandle | null,
-): handle is FileSystemFileHandle => {
-  const type = getFileHandleType(handle);
-  return type === "png" || type === "svg" || type === "gif";
-};
-
 export const isSupportedImageFileType = (type: string | null | undefined) => {
   return !!type && (Object.values(IMAGE_MIME_TYPES) as string[]).includes(type);
 };

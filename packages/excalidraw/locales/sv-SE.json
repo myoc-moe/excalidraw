@@ -95,10 +95,8 @@
     "architect": "Arkitekt",
     "artist": "Konstnär",
     "cartoonist": "Serietecknare",
-    "fileTitle": "Filnamn",
     "colorPicker": "Färgväljare",
     "canvasColors": "Används på canvas",
-    "canvasBackground": "Canvas-bakgrund",
     "drawingCanvas": "Ritar canvas",
     "clearCanvas": "Rensa canvas",
     "layers": "Lager",
@@ -136,7 +134,6 @@
     "showBackground": "Visa färgväljare för bakgrundsfärg",
     "showFonts": "Visa typsnittsväljare",
     "toggleTheme": "Växla ljus/mörkt tema",
-    "theme": "Tema",
     "decreaseFontSize": "Minska fontstorleken",
     "increaseFontSize": "Öka fontstorleken",
     "unbindText": "Koppla bort text",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Markera alla element i rutan",
     "removeAllElementsFromFrame": "Ta bort alla element från rutan",
     "eyeDropper": "Välj färg från canvas",
-    "followUs": "Följ oss",
-    "discordChat": "Discord chat",
     "zoomToFitViewport": "Zooma för att passa in i vyn",
     "zoomToFitSelection": "Zooma för att passa urval",
     "zoomToFit": "Zooma för att rymma alla element",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Återställ canvasen",
     "exportJSON": "Exportera till fil",
-    "exportImage": "Exportera bild...",
-    "export": "Spara till...",
     "copyToClipboard": "Kopiera till urklipp",
     "copyLink": "Kopiera länk",
-    "save": "Spara till aktuell fil",
-    "saveAs": "Spara som",
     "load": "Öppna",
     "getShareableLink": "Hämta delbar länk",
     "close": "Stäng",
@@ -241,7 +232,6 @@
     "fullScreen": "Helskärm",
     "darkMode": "Mörkt läge",
     "lightMode": "Ljust läge",
-    "systemMode": "Systemläge",
     "zenMode": "Zen-läge",
     "objectsSnapMode": "Fäst mot objekt",
     "exitZenMode": "Gå ur zen-läge",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Klicka utanför bilden eller tryck på {{shortcut_1}} eller {{shortcut_2}} för att avsluta beskärningen"
   },
   "canvasError": {
-    "cannotShowPreview": "Kan inte visa förhandsgranskning",
-    "canvasTooBig": "Canvasen kan vara för stor.",
-    "canvasTooBigTip": "Tips: prova att flytta de mest avlägsna elementen lite närmare varandra."
+    "canvasTooBig": "Canvasen kan vara för stor."
   },
   "errorSplash": {
     "headingMain": "Ett fel uppstod. Försök <button>med att läsa in sidan på nytt.</button>",
@@ -407,13 +395,9 @@
     "title": "Fel"
   },
   "progressDialog": {
-    "title": "Sparar",
-    "defaultMessage": "Förbereder att spara..."
+    "title": "Sparar"
   },
   "exportDialog": {
-    "disk_title": "Spara till disk",
-    "disk_details": "Exportera skissdata till en fil som du kan importera från senare.",
-    "disk_button": "Spara till fil",
     "link_title": "Delbar länk",
     "link_details": "Exportera som en skrivskyddad länk.",
     "link_button": "Exportera till länk",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Rensa canvas"
   },
-  "imageExportDialog": {
-    "header": "Exportera bild",
-    "label": {
-      "withBackground": "Bakgrund",
-      "onlySelected": "Endast markerade",
-      "darkMode": "Mörkt läge",
-      "embedScene": "Bädda in skiss",
-      "scale": "Skala",
-      "padding": "Utfyllnad"
-    },
-    "tooltip": {
-      "embedScene": "Skissdata kommer att sparas i den exporterade PNG/SVG-filen så att skissen kan återställas från den.\nKommer att öka exporterad filstorlek."
-    },
-    "title": {
-      "exportToPng": "Exportera till PNG",
-      "exportToSvg": "Exportera till SVG",
-      "copyPngToClipboard": "Kopiera PNG till urklipp"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopiera till urklipp"
-    }
-  },
   "encrypted": {
     "tooltip": "Dina skisser är krypterade från ände till ände så Excalidraws servrar kommer aldrig att se dem.",
     "link": "Blogginlägg om kryptering från ände till ände i Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Kopierad till urklipp.",
     "copyToClipboardAsPng": "Kopierade {{exportSelection}} till urklipp som PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "Kopierade {{exportSelection}} till urklipp som SVG\n({{exportColorScheme}})",
-    "fileSaved": "Fil sparad.",
-    "fileSavedToFilename": "Sparad till {filename}",
     "canvas": "arbetsyta",
     "selection": "markering",
     "pasteAsSingleElement": "Använd {{shortcut}} för att klistra in som ett enda element,\neller klistra in i en befintlig textredigerare",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Hex-koden måste vara 3, 4, 6 eller 8 tecken",
     "topPicksTip": "Tips: dra valfri färg på dina toppval för att fästa den",
     "resetTopPicks": "Återställ till standard toppval"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exportera som bild",
-        "button": "Exportera som bild",
-        "description": "Exportera scendata som en bild från vilken du kan importera senare."
-      },
-      "saveToDisk": {
-        "title": "Spara till disk",
-        "button": "Spara till disk",
-        "description": "Exportera scendata till en fil från vilken du kan importera senare."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportera till Excalidraw+",
-        "description": "Spara skissen till din Excalidraw+ arbetsyta."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Läs in från fil",
-        "button": "Läs in från fil",
-        "description": "Laddar från en fil kommer <bold>ersätta ditt befintliga innehåll</bold>.<br></br>Du kan säkerhetskopiera din ritning först med hjälp av ett av alternativen nedan."
-      },
-      "shareableLink": {
-        "title": "Läs in från länk",
-        "button": "Ersätt mitt innehåll",
-        "description": "Inläsning av en extern ritning kommer <bold>ersätta ditt befintliga innehåll</bold>.<br></br>Du kan säkerhetskopiera din ritning först genom att använda ett av alternativen nedan."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Snabbsök"

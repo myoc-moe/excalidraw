@@ -95,10 +95,8 @@
     "architect": "Architect",
     "artist": "Artiest",
     "cartoonist": "Cartoonist",
-    "fileTitle": "Bestandsnaam",
     "colorPicker": "Kleurenkiezer",
     "canvasColors": "Gebruikt op canvas",
-    "canvasBackground": "Canvas achtergrond",
     "drawingCanvas": "Canvas",
     "clearCanvas": "Canvas legen",
     "layers": "Lagen",
@@ -136,7 +134,6 @@
     "showBackground": "Toon achtergrondkleur kiezer",
     "showFonts": "Lettertype kiezer weergeven",
     "toggleTheme": "Licht-/donkerthema in-/uitschakelen",
-    "theme": "Thema",
     "decreaseFontSize": "Letters verkleinen",
     "increaseFontSize": "Letters vergroten",
     "unbindText": "Ontkoppel tekst",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Selecteer alle elementen in het kader",
     "removeAllElementsFromFrame": "Verwijder alle elementen in het kader",
     "eyeDropper": "Kies kleur van canvas",
-    "followUs": "Volg ons",
-    "discordChat": "Discord chat",
     "zoomToFitViewport": "Zoom om in het venster te laten passen",
     "zoomToFitSelection": "Zoom om in selectie te laten passen",
     "zoomToFit": "Zoom om alle element te laten passen",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Canvas opnieuw instellen",
     "exportJSON": "Exporteren naar bestand",
-    "exportImage": "Exporteer afbeelding...",
-    "export": "Opslaan in...",
     "copyToClipboard": "Kopieer",
     "copyLink": "Link kopiëren",
-    "save": "Opslaan naar huidige bestand",
-    "saveAs": "Opslaan als",
     "load": "Openen",
     "getShareableLink": "Maak een deelbare link",
     "close": "Sluiten",
@@ -241,7 +232,6 @@
     "fullScreen": "Volledig scherm",
     "darkMode": "Donkere modus",
     "lightMode": "Lichte modus",
-    "systemMode": "Systeemmodus",
     "zenMode": "Zen modus",
     "objectsSnapMode": "Uitlijnen op objecten",
     "exitZenMode": "Verlaat zen modus",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Klik buiten de afbeelding of druk op {{shortcut_1}} of {{shortcut_2}} om het bijsnijden te voltooien"
   },
   "canvasError": {
-    "cannotShowPreview": "Kan voorbeeld niet tonen",
-    "canvasTooBig": "Het canvas is mogelijk te groot.",
-    "canvasTooBigTip": "Tip: beweeg de verste elementen iets dichter bij elkaar."
+    "canvasTooBig": "Het canvas is mogelijk te groot."
   },
   "errorSplash": {
     "headingMain": "Fout opgetreden. Probeer <button>de pagina opnieuw laden.</button>",
@@ -407,13 +395,9 @@
     "title": "Fout"
   },
   "progressDialog": {
-    "title": "Bezig met opslaan",
-    "defaultMessage": "Voorbereiden om op te slaan..."
+    "title": "Bezig met opslaan"
   },
   "exportDialog": {
-    "disk_title": "Opslaan op schijf",
-    "disk_details": "De scènegegevens exporteren naar een bestand waaruit u later kunt importeren.",
-    "disk_button": "Opslaan naar bestand",
     "link_title": "Deelbare link",
     "link_details": "Exporteren als een alleen-lezen link.",
     "link_button": "Exporteer naar link",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Wis canvas"
   },
-  "imageExportDialog": {
-    "header": "Exporteer afbeelding",
-    "label": {
-      "withBackground": "Achtergrond",
-      "onlySelected": "Alleen geselecteerd",
-      "darkMode": "Donkere modus",
-      "embedScene": "Scène embedden",
-      "scale": "Schaal",
-      "padding": "Opvulling"
-    },
-    "tooltip": {
-      "embedScene": "Scènegegevens worden opgeslagen in het geëxporteerde PNG/SVG-bestand, zodat de scène hieruit kan worden hersteld.\nDit zal de geëxporteerde bestandsgrootte verhogen."
-    },
-    "title": {
-      "exportToPng": "Exporteer naar PNG",
-      "exportToSvg": "Exporteer naar SVG",
-      "copyPngToClipboard": "Kopieer PNG naar klembord"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopieer naar klembord"
-    }
-  },
   "encrypted": {
     "tooltip": "Je tekeningen zijn beveiligd met end-to-end encryptie, dus Excalidraw's servers zullen nooit zien wat je tekent.",
     "link": "Blog post over end-to-end versleuteling in Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Gekopieerd naar het klembord.",
     "copyToClipboardAsPng": "{{exportSelection}} naar klembord gekopieerd als PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}} gekopieerd naar klembord als SVG\n({{exportColorScheme}})",
-    "fileSaved": "Bestand opgeslagen.",
-    "fileSavedToFilename": "Opgeslagen als {filename}",
     "canvas": "canvas",
     "selection": "selectie",
     "pasteAsSingleElement": "Gebruik {{shortcut}} om te plakken als een enkel element,\nof plak in een bestaande teksteditor",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Hex code moet 3, 4, 6 of 8 tekens zijn",
     "topPicksTip": "Tip: sleep een kleur naar je topkiezer om deze vast te zetten",
     "resetTopPicks": "Standaard topkiezer herstellen"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exporteer als afbeelding",
-        "button": "Exporteer als afbeelding",
-        "description": "Exporteer de scènegegevens als een afbeelding die je later weer kunt importeren."
-      },
-      "saveToDisk": {
-        "title": "Opslaan op schijf",
-        "button": "Opslaan op schijf",
-        "description": "Exporteer de scènegegevens als bestand die je later weer kunt importeren."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exporteer naar Excalidraw+",
-        "description": "Sla de scène op in je Excalidraw+ werkruimte."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Laden uit bestand",
-        "button": "Laden uit bestand",
-        "description": "Het laden van een bestand zal <bold>je bestaande inhoud vervangen</bold>.<br></br>Je kunt eerst een back-up van je tekening maken via een van de onderstaande opties."
-      },
-      "shareableLink": {
-        "title": "Laden van link",
-        "button": "Vervang mijn inhoud",
-        "description": "Het laden van externe tekening zal <bold>je bestaande inhoud vervangen</bold>.<br></br>Je kunt eerst een back-up van je tekening maken via een van de onderstaande opties."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Snel Zoeken"

@@ -63,7 +63,6 @@ import type {
   ExcalidrawTextContainer,
 } from "@excalidraw/element/types";
 
-import { actionSaveFileToDisk, actionSaveToActiveFile } from "../actions";
 import { matchesBinding } from "../keymap";
 
 import {
@@ -1027,14 +1026,6 @@ export const textWysiwyg = ({
       event.preventDefault();
       submittedViaKeyboard = true;
       handleSubmit();
-    } else if (actionSaveToActiveFile.keyTest(event)) {
-      event.preventDefault();
-      handleSubmit();
-      app.actionManager.executeAction(actionSaveToActiveFile, "keyboard");
-    } else if (matchesKeymap("action:saveFileToDisk")) {
-      event.preventDefault();
-      handleSubmit();
-      app.actionManager.executeAction(actionSaveFileToDisk, "keyboard");
     } else if (event.key === KEYS.ENTER && event[KEYS.CTRL_OR_CMD]) {
       event.preventDefault();
       if (event.isComposing || event.keyCode === 229) {

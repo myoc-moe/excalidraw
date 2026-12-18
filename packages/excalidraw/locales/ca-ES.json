@@ -95,10 +95,8 @@
     "architect": "Arquitecte",
     "artist": "Artista",
     "cartoonist": "Dibuixant",
-    "fileTitle": "Nom del fitxer",
     "colorPicker": "Selector de colors",
     "canvasColors": "Usat al llenç",
-    "canvasBackground": "Fons del llenç",
     "drawingCanvas": "Llenç de dibuix",
     "clearCanvas": "Neteja el llenç",
     "layers": "Capes",
@@ -136,7 +134,6 @@
     "showBackground": "Mostra el selector de color de fons",
     "showFonts": "Mostra el selector tipogràfic",
     "toggleTheme": "Alternar tema clar i fosc",
-    "theme": "Tema",
     "decreaseFontSize": "Redueix la mida de la lletra",
     "increaseFontSize": "Augmenta la mida de la lletra",
     "unbindText": "Desvincular el text",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Selecciona tots els elements del marc",
     "removeAllElementsFromFrame": "Elimina tots els elements del marc",
     "eyeDropper": "Tria un color del llenç",
-    "followUs": "Seguiu-nos",
-    "discordChat": "Xat de Discord",
     "zoomToFitViewport": "Amplia per adaptar-se a la finestra",
     "zoomToFitSelection": "Zoom per veure la selecció",
     "zoomToFit": "Zoom per veure tots els elements",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Neteja el llenç",
     "exportJSON": "Exporta a un fitxer",
-    "exportImage": "Exporta la imatge...",
-    "export": "Guardar a...",
     "copyToClipboard": "Copia al porta-retalls",
     "copyLink": "Copia l'enllaç",
-    "save": "Desa al fitxer actual",
-    "saveAs": "Anomena i desa",
     "load": "Obrir",
     "getShareableLink": "Obté l'enllaç per a compartir",
     "close": "Tanca",
@@ -241,7 +232,6 @@
     "fullScreen": "Pantalla completa",
     "darkMode": "Mode fosc",
     "lightMode": "Mode clar",
-    "systemMode": "Mode del sistema",
     "zenMode": "Mode zen",
     "objectsSnapMode": "Ajusta als objectes",
     "exitZenMode": "Surt de mode zen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "No es pot mostrar la previsualització",
-    "canvasTooBig": "Pot ser que el llenç sigui massa gran.",
-    "canvasTooBigTip": "Consell: proveu d’acostar una mica els elements més allunyats."
+    "canvasTooBig": "Pot ser que el llenç sigui massa gran."
   },
   "errorSplash": {
     "headingMain": "S'ha produït un error. Proveu <button>recarregar la pàgina.</button>",
@@ -407,13 +395,9 @@
     "title": "Error"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "Desa al disc",
-    "disk_details": "Exporta les dades de l'escena a un fitxer que després podreu importar.",
-    "disk_button": "Desa en un fitxer",
     "link_title": "Enllaç per a compartir",
     "link_details": "Exporta com a un enllaç de només lectura.",
     "link_button": "Exporta a un enllaç",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Neteja el llenç"
   },
-  "imageExportDialog": {
-    "header": "Exporteu la imatge",
-    "label": {
-      "withBackground": "Fons",
-      "onlySelected": "Només seleccionat",
-      "darkMode": "Mode fosc",
-      "embedScene": "Incrusta escena",
-      "scale": "Escala",
-      "padding": "Marge intern (padding)"
-    },
-    "tooltip": {
-      "embedScene": "Les dades de l’escena es desaran al fitxer PNG/SVG de manera que es pugui restaurar l’escena.\nAixò farà augmentar la mida del fitxer exportat."
-    },
-    "title": {
-      "exportToPng": "Exporteu a PNG",
-      "exportToSvg": "Exporteu a SVG",
-      "copyPngToClipboard": "Copieu el PNG al porta-retalls"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copieu al porta-retalls"
-    }
-  },
   "encrypted": {
     "tooltip": "Els vostres dibuixos estan xifrats de punta a punta de manera que els servidors d’Excalidraw no els veuran mai.",
     "link": "Article del blog sobre encriptació d'extrem a extrem a Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "S'ha copiat al porta-retalls.",
     "copyToClipboardAsPng": "S'ha copiat {{exportSelection}} al porta-retalls en format PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "S'ha copiat {{exportSelection}} al porta-retalls com a SVG\n({{exportColorScheme}})",
-    "fileSaved": "S'ha desat el fitxer.",
-    "fileSavedToFilename": "S'ha desat a {filename}",
     "canvas": "el llenç",
     "selection": "la selecció",
     "pasteAsSingleElement": "Fer servir {{shortcut}} per enganxar com un sol element,\no enganxeu-lo en un editor de text existent",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exporteu com a imatge",
-        "button": "Exporteu com a imatge",
-        "description": "Exporta les dades de l'escena com una imatge des de la qual podràs importar-les més tard."
-      },
-      "saveToDisk": {
-        "title": "Deseu al disc",
-        "button": "Deseu al disc",
-        "description": "Exporta les dades de l'escena a un fitxer des del qual podràs importar-les més tard."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exporta a Excalidraw+",
-        "description": "Desa l'escena al teu espai de treball d'Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Carrega des d'un fitxer",
-        "button": "Carrega des d'un fitxer",
-        "description": "Carregar des d'un fitxer <bold>substituirà el contingut actual</bold>.<br></br>Podeu desar el vostre disseny abans fent servir una de les opcions més avall."
-      },
-      "shareableLink": {
-        "title": "Carrega des d'un enllaç",
-        "button": "Substitueix el contingut",
-        "description": "Carregar un disseny extern <bold>substituirà el contingut actual</bold>.<br></br>Podeu desar el vostre disseny abans fent servir una de les opcions més avall."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Cerca ràpida"

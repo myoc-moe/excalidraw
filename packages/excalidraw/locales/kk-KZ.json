@@ -95,10 +95,8 @@
     "architect": "",
     "artist": "",
     "cartoonist": "",
-    "fileTitle": "Файл атауы",
     "colorPicker": "",
     "canvasColors": "",
-    "canvasBackground": "",
     "drawingCanvas": "",
     "clearCanvas": "",
     "layers": "",
@@ -136,7 +134,6 @@
     "showBackground": "",
     "showFonts": "",
     "toggleTheme": "",
-    "theme": "",
     "decreaseFontSize": "",
     "increaseFontSize": "",
     "unbindText": "",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "",
     "exportJSON": "",
-    "exportImage": "",
-    "export": "",
     "copyToClipboard": "",
     "copyLink": "",
-    "save": "",
-    "saveAs": "",
     "load": "",
     "getShareableLink": "",
     "close": "Жабу",
@@ -241,7 +232,6 @@
     "fullScreen": "",
     "darkMode": "",
     "lightMode": "",
-    "systemMode": "",
     "zenMode": "",
     "objectsSnapMode": "",
     "exitZenMode": "",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "",
-    "canvasTooBig": "",
-    "canvasTooBigTip": ""
+    "canvasTooBig": ""
   },
   "errorSplash": {
     "headingMain": "",
@@ -407,13 +395,9 @@
     "title": "Қате"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "",
-    "disk_details": "Сахна деректерін кейін қайта импорттауға болатын файлға экспорттаңыз.",
-    "disk_button": "Файлға сақтау",
     "link_title": "Ортақ сілтеме",
     "link_details": "Тек оқуға арналған сілтеме ретінде экспорттау.",
     "link_button": "Сілтемеге экспорттау",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": ""
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "Сіздің сызбаларыңыз өтпелі шифрлеу арқылы шифрланған, сондықтан Excalidraw серверлері оларды ешқашан көрмейді.",
     "link": "Excalidraw қолданатын өтпелі шифрлеу туралы блог жазбасы"
@@ -507,8 +467,6 @@
     "copyToClipboard": "",
     "copyToClipboardAsPng": "",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "Файл сақталды.",
-    "fileSavedToFilename": "{filename} сақталды",
     "canvas": "",
     "selection": "таңдау",
     "pasteAsSingleElement": "",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

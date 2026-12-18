@@ -882,7 +882,7 @@ describe("ui={false} with host UI", () => {
       >
         <MainMenu>
           <MainMenu.Item onSelect={() => {}}>host menu item</MainMenu.Item>
-          <MainMenu.DefaultItems.SaveAsImage />
+          <MainMenu.DefaultItems.Help />
         </MainMenu>
         <Footer>
           <div data-testid="host-footer" />
@@ -901,9 +901,9 @@ describe("ui={false} with host UI", () => {
     // The internal fallback menu must not be composed.
     expect(queryContainer("[data-testid='load-button']")).toBe(null);
 
-    fireEvent.click(queryContainer("[data-testid='image-export-button']")!);
+    fireEvent.click(queryContainer("[data-testid='help-menu-item']")!);
     await waitFor(() => {
-      expect(document.querySelector(".ImageExportModal")).not.toBe(null);
+      expect(document.querySelector(".HelpDialog")).not.toBe(null);
     });
   });
 });

@@ -95,10 +95,8 @@
     "architect": "Архитектор",
     "artist": "Художник",
     "cartoonist": "Карикатурист",
-    "fileTitle": "Имя файла",
     "colorPicker": "Выбор цвета",
     "canvasColors": "Используется на холсте",
-    "canvasBackground": "Фон холста",
     "drawingCanvas": "Полотно",
     "clearCanvas": "Очистить холст",
     "layers": "Слои",
@@ -136,7 +134,6 @@
     "showBackground": "Показать выбор цвета фона",
     "showFonts": "Показать выбор шрифта",
     "toggleTheme": "Переключить светлую/тёмную тему",
-    "theme": "Тема",
     "decreaseFontSize": "Уменьшить шрифт",
     "increaseFontSize": "Увеличить шрифт",
     "unbindText": "Отвязать текст",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Выбрать все элементы фрейма",
     "removeAllElementsFromFrame": "Убрать все элементы из фрейма",
     "eyeDropper": "Взять образец цвета с холста",
-    "followUs": "Подписаться",
-    "discordChat": "Чат в Discord",
     "zoomToFitViewport": "Масштабировать до области просмотра",
     "zoomToFitSelection": "Увеличить до выделенного",
     "zoomToFit": "Приблизьте все элементы",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Очистить холст и сбросить цвет фона",
     "exportJSON": "Сохранить в",
-    "exportImage": "Экспортировать изображение...",
-    "export": "Сохранить как...",
     "copyToClipboard": "Скопировать в буфер обмена",
     "copyLink": "Скопировать ссылку",
-    "save": "Сохранить в текущий файл",
-    "saveAs": "Сохранить как",
     "load": "Открыть",
     "getShareableLink": "Получить доступ по ссылке",
     "close": "Закрыть",
@@ -241,7 +232,6 @@
     "fullScreen": "Полный экран",
     "darkMode": "Тёмная тема",
     "lightMode": "Светлая тема",
-    "systemMode": "Системный режим",
     "zenMode": "Режим «Дзен»",
     "objectsSnapMode": "Привязка к объектам",
     "exitZenMode": "Отключить режим «Дзен»",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Щёлкните за пределами изображения или нажмите {{shortcut_1}} или {{shortcut_2}}, чтобы завершить кадрирование"
   },
   "canvasError": {
-    "cannotShowPreview": "Не удалось отобразить предпросмотр",
-    "canvasTooBig": "Сцена слишком большая.",
-    "canvasTooBigTip": "Совет: попробуйте сблизить элементы рисунка."
+    "canvasTooBig": "Сцена слишком большая."
   },
   "errorSplash": {
     "headingMain": "Возникла ошибка. Попробуйте <button>перезагрузить страницу</button>.",
@@ -407,13 +395,9 @@
     "title": "Ошибка"
   },
   "progressDialog": {
-    "title": "Сохранение",
-    "defaultMessage": "Подготовка к сохранению..."
+    "title": "Сохранение"
   },
   "exportDialog": {
-    "disk_title": "Сохранить на диск",
-    "disk_details": "Экспортировать данные сцены в файл, из которого можно импортировать позже.",
-    "disk_button": "Сохранить в файл",
     "link_title": "Поделитесь ссылкой",
     "link_details": "Экспорт ссылки только для чтения.",
     "link_button": "Экспорт в ссылку",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Очистить холст"
   },
-  "imageExportDialog": {
-    "header": "Экспортировать изображение",
-    "label": {
-      "withBackground": "Фон",
-      "onlySelected": "Только выделенное",
-      "darkMode": "Тёмная тема",
-      "embedScene": "Встроить сцену",
-      "scale": "Масштаб",
-      "padding": "Отступ"
-    },
-    "tooltip": {
-      "embedScene": "Сцена будет сохранена в PNG/SVG файл так, чтобы всю сцену можно будет восстановить из этого файла. Это увеличит размер файла."
-    },
-    "title": {
-      "exportToPng": "Экспорт в PNG",
-      "exportToSvg": "Экспорт в SVG",
-      "copyPngToClipboard": "Скопировать PNG в буфер обмена"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Скопировать в буфер обмена"
-    }
-  },
   "encrypted": {
     "tooltip": "Ваши данные защищены сквозным (End-to-end) шифрованием. Серверы Excalidraw никогда не получат доступ к ним.",
     "link": "Запись блога о сквозном шифровании в Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Скопировано в буфер обмена.",
     "copyToClipboardAsPng": "{{exportSelection}} скопировано как PNG ({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}} скопировано в буфер обмена как SVG\n({{exportColorScheme}})",
-    "fileSaved": "Файл сохранён.",
-    "fileSavedToFilename": "Сохранено в {filename}",
     "canvas": "холст",
     "selection": "выделение",
     "pasteAsSingleElement": "Используйте {{shortcut}}, чтобы вставить один объект,\nили вставьте в существующий текстовый редактор",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Шестнадцатеричный код должен содержать 3, 4, 6 или 8 символов",
     "topPicksTip": "Совет: перетащите любой цвет в верхний ряд для закрепления",
     "resetTopPicks": "Сброс к верхнему ряду по умолчанию"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Экспортировать как изображение",
-        "button": "Экспортировать как изображение",
-        "description": "Экспортируйте данные сцены как изображение, из которого вы сможете импортировать позже."
-      },
-      "saveToDisk": {
-        "title": "Сохранить на диск",
-        "button": "Сохранить на диск",
-        "description": "Экспортировать данные сцены в файл, из которого можно импортировать позже."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Экспорт в Excalidraw+",
-        "description": "Сохраните сцену в ваше рабочее пространство Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Загрузить из файла",
-        "button": "Загрузить из файла",
-        "description": "Загрузка из файла <bold>заменит существующее содержимое</bold>.<br></br>Вы можете сначала создать резервную копию своего рисунка, используя один из приведённых ниже вариантов."
-      },
-      "shareableLink": {
-        "title": "Загрузить по ссылке",
-        "button": "Заменить содержимое",
-        "description": "Загрузка внешнего рисунка <bold>заменит существующее содержимое</bold>.<br></br>Вы можете сначала создать резервную копию своего рисунка, используя один из приведённых ниже вариантов."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Быстрый поиск"

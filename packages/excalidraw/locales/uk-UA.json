@@ -95,10 +95,8 @@
     "architect": "Архітектор",
     "artist": "Художник",
     "cartoonist": "Карикатурист",
-    "fileTitle": "Назва файла",
     "colorPicker": "Палітра кольорів",
     "canvasColors": "Використовується на полотні",
-    "canvasBackground": "Тло полотна",
     "drawingCanvas": "Полотно",
     "clearCanvas": "Прозоре полотно",
     "layers": "Шари",
@@ -136,7 +134,6 @@
     "showBackground": "Показати палітру для фону",
     "showFonts": "Показати засіб вибору шрифту",
     "toggleTheme": "Перемикати світлу/темну теми",
-    "theme": "Тема",
     "decreaseFontSize": "Зменшити розмір шрифту",
     "increaseFontSize": "Збільшити розмір шрифту",
     "unbindText": "Відв'язати текст",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Обрати всі елементи у фреймі",
     "removeAllElementsFromFrame": "Видалити всі елементи з фрейму",
     "eyeDropper": "Вибрати колір з полотна",
-    "followUs": "Підписатися",
-    "discordChat": "Чат в Discord",
     "zoomToFitViewport": "Збільшити до розміру перегляду",
     "zoomToFitSelection": "Збільшити, щоб відповідати виділенню",
     "zoomToFit": "Збільшити, щоб умістити всі елементи",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Очистити полотно",
     "exportJSON": "Експорт у файл",
-    "exportImage": "Експорт зображення...",
-    "export": "Зберегти як...",
     "copyToClipboard": "Скопіювати до буферу обміну",
     "copyLink": "Копіювати посилання",
-    "save": "Зберегти до поточного файлу",
-    "saveAs": "Зберегти як",
     "load": "Відкрити",
     "getShareableLink": "Отримати посилання",
     "close": "Закрити",
@@ -241,7 +232,6 @@
     "fullScreen": "Повноекранний режим",
     "darkMode": "Темна тема",
     "lightMode": "Світла тема",
-    "systemMode": "Системний режим",
     "zenMode": "Режим Дзен",
     "objectsSnapMode": "Прив'язати до об'єктів",
     "exitZenMode": "Вийти з дзен-режиму",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Клацніть поза зображенням або натисніть {{shortcut_1}} чи {{shortcut_2}}, щоб завершити обрізку"
   },
   "canvasError": {
-    "cannotShowPreview": "Не вдається показати попередній перегляд",
-    "canvasTooBig": "Полотно може бути завеликим.",
-    "canvasTooBigTip": "Порада: спробуйте підсунути найвіддаленіші елементи ближче один до одного."
+    "canvasTooBig": "Полотно може бути завеликим."
   },
   "errorSplash": {
     "headingMain": "Сталася помилка. Спробуйте <button>перезавантажити сторінку.</button>",
@@ -407,13 +395,9 @@
     "title": "Помилка"
   },
   "progressDialog": {
-    "title": "Збереження",
-    "defaultMessage": "Підготовка до збереження..."
+    "title": "Збереження"
   },
   "exportDialog": {
-    "disk_title": "Зберегти на диск",
-    "disk_details": "Експорт даних сцени в файл, з якого можна імпортувати пізніше.",
-    "disk_button": "Зберегти до файлу",
     "link_title": "Доступ за посиланням",
     "link_details": "Експортувати як посилання тільки для читання.",
     "link_button": "Експортувати у посилання",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Очистити полотно"
   },
-  "imageExportDialog": {
-    "header": "Експортувати зображення",
-    "label": {
-      "withBackground": "Тло",
-      "onlySelected": "Тільки вибране",
-      "darkMode": "Темний режим",
-      "embedScene": "Вбудована сцена",
-      "scale": "Масштабування",
-      "padding": "Відступ"
-    },
-    "tooltip": {
-      "embedScene": "Дані сцени будуть збережені в експортований файл PNG/SVG. Ця сцена може бути відновлена з нього, однак це збільшить розмір експортованого файлу."
-    },
-    "title": {
-      "exportToPng": "Експортувати в PNG",
-      "exportToSvg": "Експортувати у SVG",
-      "copyPngToClipboard": "Скопіювати PNG в буфер обміну"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Копіювати в буфер обміну"
-    }
-  },
   "encrypted": {
     "tooltip": "Ваші креслення захищені наскрізним шифруванням — сервери Excalidraw ніколи їх не побачать.",
     "link": "Допис у блозі на наскрізному шифруванні в Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Скопіювати до буферу обміну.",
     "copyToClipboardAsPng": "Скопійовано {{exportSelection}} до буфера обміну як PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "Скопійовано {{exportSelection}} до буфера обміну як SVG\n({{exportColorScheme}})",
-    "fileSaved": "Файл збережено.",
-    "fileSavedToFilename": "Збережено в {filename}",
     "canvas": "полотно",
     "selection": "виділення",
     "pasteAsSingleElement": "Використайте {{shortcut}} для вставки самостійного зразка або використайте в текстовому редакторі",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Код Hex має містити 3, 4, 6 або 8 символів",
     "topPicksTip": "Порада: перетягніть будь-який колір до обраних, щоб закріпити його",
     "resetTopPicks": "Скинути до стандартного набору кольорів"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Експортувати як зображення",
-        "button": "Експортувати як зображення",
-        "description": "Експорт даних сцени у вигляді зображення, з якого можна імпортувати пізніше."
-      },
-      "saveToDisk": {
-        "title": "Зберегти на диск",
-        "button": "Зберегти на диск",
-        "description": "Експорт даних сцени в файл, з якого можна імпортувати пізніше."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Експортувати до Excalidraw+",
-        "description": "Зберегти сцену до робочого простору Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Завантажити з файлу",
-        "button": "Завантажити з файлу",
-        "description": "Завантаження з файлу <bold>замінить наявний вміст</bold>.<br></br>Ви можете спочатку створити резервну копію малюнка, скориставшись одним із наведених нижче способів."
-      },
-      "shareableLink": {
-        "title": "Завантажити з посилання",
-        "button": "Замінити мій контент",
-        "description": "Завантаження зовнішнього малюнка <bold>замінить ваш наявний вміст</bold>.<br></br>Ви можете спочатку створити резервну копію малюнка, скориставшись одним із наведених нижче способів."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Швидкий пошук"

@@ -95,10 +95,8 @@
     "architect": "Arhitekts",
     "artist": "Mākslinieks",
     "cartoonist": "Karikatūrists",
-    "fileTitle": "Datnes nosaukums",
     "colorPicker": "Krāsu atlasītājs",
     "canvasColors": "Izmantots tāfelei",
-    "canvasBackground": "Ainas fons",
     "drawingCanvas": "Tāfele",
     "clearCanvas": "",
     "layers": "Slāņi",
@@ -136,7 +134,6 @@
     "showBackground": "Rādīt fona krāsas atlasītāju",
     "showFonts": "",
     "toggleTheme": "",
-    "theme": "",
     "decreaseFontSize": "Samazināt fonta izmēru",
     "increaseFontSize": "Palielināt fonta izmēru",
     "unbindText": "Atdalīt tekstu",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Atiestatīt tāfeli",
     "exportJSON": "Eksportēt kā failu",
-    "exportImage": "Eksportēt attēlu...",
-    "export": "Saglabāt uz...",
     "copyToClipboard": "Kopēt starpliktuvē",
     "copyLink": "",
-    "save": "Saglabāt pašreizējo datni",
-    "saveAs": "Saglabāt kā",
     "load": "Atvērt",
     "getShareableLink": "Iegūt kopīgošanas saiti",
     "close": "Aizvērt",
@@ -241,7 +232,6 @@
     "fullScreen": "Pilnekrāna režīms",
     "darkMode": "Tumšais režīms",
     "lightMode": "Gaišais režīms",
-    "systemMode": "",
     "zenMode": "Zen režīms",
     "objectsSnapMode": "",
     "exitZenMode": "Pamest Zen režīmu",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "Nevar rādīt priekšskatījumu",
-    "canvasTooBig": "Iespējams, tāfele ir par lielu.",
-    "canvasTooBigTip": "Ieteikums: mēģiniet satuvināt pašus tālākos elementus."
+    "canvasTooBig": "Iespējams, tāfele ir par lielu."
   },
   "errorSplash": {
     "headingMain": "Notikusi kļūda. Mēģiniet <button>pārlādēt lapu.</button>",
@@ -407,13 +395,9 @@
     "title": "Kļūda"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "Saglabāt diskā",
-    "disk_details": "Eksportēt ainas datus datnē, ko vēlāk varēsiet importēt.",
-    "disk_button": "Saglabāt datnē",
     "link_title": "Kopīgošanas saite",
     "link_details": "Eksportēt kā tikai lasāmu saiti.",
     "link_button": "Eksportēt kā saiti",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Notīrīt tāfeli"
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "Jūsu zīmējumi ir šifrēti no gala līdz galam; līdz ar to Excalidraw serveri tos nekad neredzēs.",
     "link": "Ieraksts par šifrēšanu no gala līdz galam Excalidraw blogā"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Nokopēja starpliktuvē.",
     "copyToClipboardAsPng": "Nokopēja {{exportSelection}} starpliktuvē kā PNG ({{exportColorScheme}})",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "Datne saglabāta.",
-    "fileSavedToFilename": "Saglabāts kā {filename}",
     "canvas": "tāfeli",
     "selection": "atlasi",
     "pasteAsSingleElement": "Izmantojiet {{shortcut}}, lai ielīmētu kā jaunu elementu, vai ielīmētu esošā teksta lauciņā",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

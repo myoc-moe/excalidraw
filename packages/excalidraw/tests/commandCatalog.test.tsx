@@ -105,12 +105,7 @@ describe("Excalidraw command catalog API", () => {
     expect(getCatalogEntry(api, "action:hostPanelOnlyAction")).toBeUndefined();
     expect(api.executeCommand("action:hostPanelOnlyAction")).toBe(false);
 
-    for (const id of [
-      "action:changeProjectName",
-      "action:changeExportScale",
-      "action:changeArrowhead",
-      "action:changeFontFamily",
-    ]) {
+    for (const id of ["action:changeArrowhead", "action:changeFontFamily"]) {
       expect(getCatalogEntry(api, id)).toBeUndefined();
       expect(api.executeCommand(id)).toBe(false);
     }
@@ -244,16 +239,22 @@ describe("Excalidraw command catalog API", () => {
     expect(perform).toHaveBeenCalledTimes(1);
   });
 
-  it("respects nested export options for the save-to-disk command", async () => {
-    const api = await renderEditor({
-      UIOptions: { canvasActions: { export: { saveFileToDisk: false } } },
-    });
+  it("MyOC regression: has no scene file or export commands", async () => {
+    const api = await renderEditor();
 
-    expect(getCatalogEntry(api, "action:saveFileToDisk")).toBeUndefined();
-    expect(api.executeCommand("action:saveFileToDisk")).toBe(false);
-
-    window.h.app.props.UIOptions.canvasActions.export.saveFileToDisk = true;
-    expect(getCatalogEntry(api, "action:saveFileToDisk")).toBeDefined();
+    for (const id of [
+      "action:saveFileToDisk",
+      "action:saveToActiveFile",
+      "action:changeProjectName",
+      "action:changeExportScale",
+      "action:changeExportBackground",
+      "action:changeExportEmbedScene",
+      "action:exportWithDarkMode",
+      "action:changeViewBackgroundColor",
+    ]) {
+      expect(getCatalogEntry(api, id)).toBeUndefined();
+      expect(api.executeCommand(id)).toBe(false);
+    }
   });
 });
 
@@ -290,9 +291,6 @@ describe("labels read the keymap", () => {
     expect(getCatalogEntry(api, "tool:rectangle")?.shortcut).toBe("R");
     // not in the legacy labels: no label without a user key
     expect(getCatalogEntry(api, "action:undo")?.shortcut).toBeUndefined();
-    expect(getCatalogEntry(api, "action:saveFileToDisk")?.shortcut).toBe(
-      getShortcutKey("CtrlOrCmd+Shift+S"),
-    );
     expect(
       document
         .querySelector('[data-testid="toolbar-freedraw"]')

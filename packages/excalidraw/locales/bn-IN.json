@@ -95,10 +95,8 @@
     "architect": "স্থপতি",
     "artist": "শিল্পী",
     "cartoonist": "চিত্রকার",
-    "fileTitle": "ফাইলের নাম",
     "colorPicker": "রং পছন্দ করুন",
     "canvasColors": "ক্যানভাসের রং",
-    "canvasBackground": "ক্যানভাসের পটভূমি",
     "drawingCanvas": "ব্যবহৃত ক্যানভাস",
     "clearCanvas": "পরিষ্কার ক্যানভাস",
     "layers": "মাত্রা",
@@ -136,7 +134,6 @@
     "showBackground": "পটভূমির রঙ নির্বাচনকারী অপশন দেখান",
     "showFonts": "",
     "toggleTheme": "",
-    "theme": "",
     "decreaseFontSize": "লেখনীর মাত্রা কমান",
     "increaseFontSize": "লেখনীর মাত্রা বাড়ান",
     "unbindText": "লেখার জোড় খুলুন",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "ফ্রেমের ভিতরের সব উপকরণ বাছাই করুন",
     "removeAllElementsFromFrame": "ফ্রেম থেকে সব উপকরণ মুছুন",
     "eyeDropper": "ক্যানভাস থেকে রঙ বাছাই করুন",
-    "followUs": "",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "ক্যানভাস সাফ করুন",
     "exportJSON": "জেসন নিবদ্ধ করুন",
-    "exportImage": "",
-    "export": "",
     "copyToClipboard": "ক্লিপবোর্ডে কপি করুন",
     "copyLink": "",
-    "save": "জমা করুন",
-    "saveAs": "অন্যভাবে জমা করুন",
     "load": "",
     "getShareableLink": "ভাগযোগ্য লিঙ্ক পান",
     "close": "বন্ধ করুন",
@@ -241,7 +232,6 @@
     "fullScreen": "পূর্ণস্ক্রীন",
     "darkMode": "ডার্ক মোড",
     "lightMode": "লাইট মোড",
-    "systemMode": "",
     "zenMode": "জেন মোড",
     "objectsSnapMode": "",
     "exitZenMode": "জেন মোড বন্ধ করুন",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "প্রিভিউ দেখাতে অপারগ",
-    "canvasTooBig": "ক্যানভাস অনেক বড়।",
-    "canvasTooBigTip": "বিশেষ্য: দূরতম উপাদানগুলোকে একটু কাছাকাছি নিয়ে যাওয়ার চেষ্টা করুন।"
+    "canvasTooBig": "ক্যানভাস অনেক বড়।"
   },
   "errorSplash": {
     "headingMain": "একটি ত্রুটির সম্মুখীন হয়েছে৷ চেষ্টা করুন <button>পৃষ্ঠাটি পুনরায় লোড করার।</button>",
@@ -407,13 +395,9 @@
     "title": "ত্রুটি"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "",
-    "disk_details": "",
-    "disk_button": "",
     "link_title": "",
     "link_details": "",
     "link_button": "",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": ""
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "",
     "link": ""
@@ -507,8 +467,6 @@
     "copyToClipboard": "ক্লিপবোর্ডে কপি করা হয়েছে।",
     "copyToClipboardAsPng": "",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "",
-    "fileSavedToFilename": "",
     "canvas": "",
     "selection": "বাছাই",
     "pasteAsSingleElement": "",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

@@ -95,10 +95,8 @@
     "architect": "Tervezői",
     "artist": "Művészi",
     "cartoonist": "Karikatúrás",
-    "fileTitle": "Fájlnév",
     "colorPicker": "Színválasztó",
     "canvasColors": "Rajzvászonon használt",
-    "canvasBackground": "Vászon háttérszíne",
     "drawingCanvas": "Rajzvászon",
     "clearCanvas": "Rajzfelület törlése",
     "layers": "Rétegek",
@@ -136,7 +134,6 @@
     "showBackground": "Háttérszín-választó megjelenítése",
     "showFonts": "Betűtípus-választó megjelenítése",
     "toggleTheme": "Világos/sötét háttér kapcsoló",
-    "theme": "Téma",
     "decreaseFontSize": "Betűméret csökkentése",
     "increaseFontSize": "Betűméret növelése",
     "unbindText": "Szövegkötés feloldása",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "A keret összes elemének kijelölése",
     "removeAllElementsFromFrame": "Az összes elem eltávolítása a keretből",
     "eyeDropper": "Szín kiválasztása a vászonról",
-    "followUs": "Kövess minket",
-    "discordChat": "Discord chat",
     "zoomToFitViewport": "Látótérbe illesztés",
     "zoomToFitSelection": "Nagyítás a kijelölés méretére",
     "zoomToFit": "Az összes elem látótérbe hozása",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Vászon törlése",
     "exportJSON": "Exportálás fájlba",
-    "exportImage": "Kép exportálása...",
-    "export": "Mentés másként...",
     "copyToClipboard": "Vágólapra másolás",
     "copyLink": "Link másolása",
-    "save": "Mentés az aktuális fájlba",
-    "saveAs": "Mentés másként",
     "load": "Megnyitás",
     "getShareableLink": "Megosztható link létrehozása",
     "close": "Bezárás",
@@ -241,7 +232,6 @@
     "fullScreen": "Teljes képernyő",
     "darkMode": "Sötét mód",
     "lightMode": "Világos mód",
-    "systemMode": "Rendszer mód",
     "zenMode": "Letisztult mód",
     "objectsSnapMode": "Objektumhoz illeszt",
     "exitZenMode": "Kilépés a letisztult módból",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "A kivágás befejezéséhez kattints a képen kívülre, vagy nyomd meg az {{shortcut_1}} vagy az {{shortcut_2}} billentyűt"
   },
   "canvasError": {
-    "cannotShowPreview": "Előnézet nem jeleníthető meg",
-    "canvasTooBig": "A vászon talán túl nagy.",
-    "canvasTooBigTip": "Tipp: próbáld meg a legtávolabbi elemeket közelebb hozni egy máshoz."
+    "canvasTooBig": "A vászon talán túl nagy."
   },
   "errorSplash": {
     "headingMain": "Hiba történt. Próbáld <button>újratölteni az oldalt.</button>",
@@ -407,13 +395,9 @@
     "title": "Hiba"
   },
   "progressDialog": {
-    "title": "Mentés folyamatban",
-    "defaultMessage": "Mentés előkészítése..."
+    "title": "Mentés folyamatban"
   },
   "exportDialog": {
-    "disk_title": "Mentés lemezre",
-    "disk_details": "Exportálja a jelenetadatokat egy fájlba, amelyből később importálhatja.",
-    "disk_button": "Mentés fájlba",
     "link_title": "Megosztható hivatkozás",
     "link_details": "Exportálás csak olvasható hivatkozásként.",
     "link_button": "Exportálás hivatkozásba",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Rajzvászon alaphelyzetbe"
   },
-  "imageExportDialog": {
-    "header": "Kép exportálása",
-    "label": {
-      "withBackground": "Háttér",
-      "onlySelected": "Csak a kijelölt",
-      "darkMode": "Sötét mód",
-      "embedScene": "Jelenet beágyazása",
-      "scale": "Nagyítás",
-      "padding": "Eltartás"
-    },
-    "tooltip": {
-      "embedScene": "A jelenetet leíró adatok hozzá lesznek adva a PNG/SVG fájlhoz, így a jelenetet vissza lehet majd tölteni belőle. Ez megnöveli a fájl méretét."
-    },
-    "title": {
-      "exportToPng": "Exportálás PNG-be",
-      "exportToSvg": "Exportálás SVG-be",
-      "copyPngToClipboard": "PNG másolása a vágólapra"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Vágólapra másolás"
-    }
-  },
   "encrypted": {
     "tooltip": "A rajzaidat végpontok közötti titkosítással tároljuk, tehát az Excalidraw szervereiről se tud más belenézni.",
     "link": "Blogbejegyzés a végpontok közötti titkosításról az Excalidraw-ban"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Vágólapra másolva.",
     "copyToClipboardAsPng": "Az {{exportSelection}} PNG formátumban a vágólapra másolva \n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "SVG formátumban a vágólapra másolva: {{exportSelection}}\n({{exportColorScheme}})",
-    "fileSaved": "Fájl elmentve.",
-    "fileSavedToFilename": "Mentve mint {filename}",
     "canvas": "rajzvászon",
     "selection": "kijelölés",
     "pasteAsSingleElement": "Egyetlen elemként való beillesztéshez használd a {{shortcut}} billentyűkombinációt,\nvagy illeszd be egy éppen szerkesztett szövegbe",
@@ -559,37 +517,6 @@
     "invalidHexLength": "A hexakódnak 3, 4, 6 vagy 8 karakterből kell állnia",
     "topPicksTip": "Tipp: a rögzítéshez húzz bármelyik színt a gyorsválasztók közé",
     "resetTopPicks": "Alapértelmezett gyorsválasztók visszaállítása"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exportálás képként",
-        "button": "Exportálás képként",
-        "description": "Exportáld a jelenet adatait egy képbe, amelyből később importálhatod."
-      },
-      "saveToDisk": {
-        "title": "Mentés lemezre",
-        "button": "Mentés lemezre",
-        "description": "Exportáld a jelenet adatait egy fájlba, amelyből később importálhatod."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportálás az Excalidraw+-ba",
-        "description": "Mentsd el a jelenetet az Excalidraw+ munkaterületedre."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Betöltés fájlból",
-        "button": "Betöltés fájlból",
-        "description": "A fájlból való betöltés <bold>lecseréli a meglévő tartalmat</bold>.<br></br>Előtte biztonsági mentést készíthetsz a rajzodról az alábbi lehetőségek egyikével."
-      },
-      "shareableLink": {
-        "title": "Betöltés hivatkozásból",
-        "button": "Tartalom lecserélése",
-        "description": "A külső rajz betöltése <bold>lecseréli a meglévő tartalmat</bold>.<br></br>Előtte biztonsági mentést készíthetsz a rajzodról az alábbi lehetőségek egyikével."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Gyorskeresés"

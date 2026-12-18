@@ -51,16 +51,12 @@ export type ShortcutName =
       | "zoomToFitSelectionInViewport"
       | "zoomToFitSelection"
       | "smartZoom"
-      | "saveFileToDisk"
-      | "saveToActiveFile"
       | "toggleShortcuts"
       | "wrapSelectionInFrame"
       | "arrangeElements"
       | "toggleWrap"
       | "autoResize"
     >
-  | "saveScene"
-  | "imageExport"
   | "searchMenu"
   | "toolLock";
 
@@ -101,8 +97,6 @@ export const joinLabels = (labels: readonly string[]) =>
 
 /** commands that have a fixed key, which the user cannot change */
 const FIXED_SHORTCUTS: Partial<Record<ShortcutName, string[]>> = {
-  saveScene: [getShortcutKey("CtrlOrCmd+S")],
-  imageExport: [getShortcutKey("CtrlOrCmd+Shift+E")],
   // the browser fires its copy, cut and paste events on these keys
   cut: [getShortcutKey("CtrlOrCmd+X")],
   copy: [getShortcutKey("CtrlOrCmd+C")],
@@ -112,7 +106,6 @@ const FIXED_SHORTCUTS: Partial<Record<ShortcutName, string[]>> = {
   deleteSelectedElements: [getShortcutKey("Delete")],
   flipViewpointHorizontal: [getShortcutKey("Shift+R")],
   flipViewpointVertical: [getShortcutKey("Alt+Shift+R")],
-  saveToActiveFile: [getShortcutKey("CtrlOrCmd+S")],
 };
 
 const SHORTCUT_NAMES: Record<ShortcutName, true> = {
@@ -149,15 +142,11 @@ const SHORTCUT_NAMES: Record<ShortcutName, true> = {
   zoomToFitSelectionInViewport: true,
   zoomToFitSelection: true,
   smartZoom: true,
-  saveFileToDisk: true,
-  saveToActiveFile: true,
   toggleShortcuts: true,
   wrapSelectionInFrame: true,
   arrangeElements: true,
   toggleWrap: true,
   autoResize: true,
-  saveScene: true,
-  imageExport: true,
   searchMenu: true,
   toolLock: true,
 };

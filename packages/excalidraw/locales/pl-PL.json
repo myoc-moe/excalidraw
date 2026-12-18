@@ -95,10 +95,8 @@
     "architect": "Dokładny",
     "artist": "Artystyczny",
     "cartoonist": "Rysunkowy",
-    "fileTitle": "Nazwa pliku",
     "colorPicker": "Paleta kolorów",
     "canvasColors": "Używane na płótnie",
-    "canvasBackground": "Kolor dokumentu",
     "drawingCanvas": "Obszar roboczy",
     "clearCanvas": "Wyczyść płótno",
     "layers": "Warstwy",
@@ -136,7 +134,6 @@
     "showBackground": "Pokaż próbnik koloru tła",
     "showFonts": "Pokaż selektor czcionek",
     "toggleTheme": "Przełącz motyw jasny / ciemny",
-    "theme": "Motyw",
     "decreaseFontSize": "Zmniejsz rozmiar czcionki",
     "increaseFontSize": "Zwiększ rozmiar czcionki",
     "unbindText": "Odłącz tekst od kontenera",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Zaznacz wszystkie elementy w ramce",
     "removeAllElementsFromFrame": "Usuń wszystkie elementy z ramki",
     "eyeDropper": "Wybierz kolor z płótna",
-    "followUs": "Obserwuj nas",
-    "discordChat": "Czat Discorda",
     "zoomToFitViewport": "Dopasuj widok do ekranu",
     "zoomToFitSelection": "Dopasuj widok do zaznaczenia",
     "zoomToFit": "Dopasuj widok do całej zawartości",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Wyczyść dokument i zresetuj kolor dokumentu",
     "exportJSON": "Eksportuj do pliku",
-    "exportImage": "Eksportuj obraz...",
-    "export": "Zapisz jako...",
     "copyToClipboard": "Skopiuj do schowka",
     "copyLink": "Kopiuj link",
-    "save": "Zapisz do bieżącego pliku",
-    "saveAs": "Zapisz jako",
     "load": "Otwórz",
     "getShareableLink": "Udostępnij",
     "close": "Zamknij",
@@ -241,7 +232,6 @@
     "fullScreen": "Pełny ekran",
     "darkMode": "Ciemny motyw",
     "lightMode": "Jasny motyw",
-    "systemMode": "Motyw systemowy",
     "zenMode": "Tryb Zen",
     "objectsSnapMode": "Przyciąganie do obiektów",
     "exitZenMode": "Wyjdź z trybu Zen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Kliknij obszar poza obrazem albo naciśnij {{shortcut_1}} lub {{shortcut_2}}, aby zakończyć przycinanie"
   },
   "canvasError": {
-    "cannotShowPreview": "Nie można wyświetlić podglądu",
-    "canvasTooBig": "Obszar roboczy może być za duży.",
-    "canvasTooBigTip": "Wskazówka: spróbuj nieco zbliżyć najdalej wysunięte elementy."
+    "canvasTooBig": "Obszar roboczy może być za duży."
   },
   "errorSplash": {
     "headingMain": "Wystąpił błąd. Spróbuj <button>odświeżyć stronę.</button>",
@@ -407,13 +395,9 @@
     "title": "Wystąpił błąd"
   },
   "progressDialog": {
-    "title": "Zapisywanie",
-    "defaultMessage": "Przygotowywanie do zapisu..."
+    "title": "Zapisywanie"
   },
   "exportDialog": {
-    "disk_title": "Zapisz na dysku",
-    "disk_details": "Eksportuj dane sceny do pliku, z którego możesz importować później.",
-    "disk_button": "Zapisz do pliku",
     "link_title": "Link do udostępnienia",
     "link_details": "Eksportuj jako link tylko do odczytu.",
     "link_button": "Wygeneruj link",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Wyczyść płótno"
   },
-  "imageExportDialog": {
-    "header": "Eksportuj obraz",
-    "label": {
-      "withBackground": "Tło",
-      "onlySelected": "Tylko wybrane",
-      "darkMode": "Tryb ciemny",
-      "embedScene": "Osadź scenę",
-      "scale": "Skala",
-      "padding": "Dopełnienie"
-    },
-    "tooltip": {
-      "embedScene": "Dane sceny zostaną zapisane w eksportowanym pliku PNG/SVG tak, aby scena mogła zostać z niego przywrócona.\nZwiększy to rozmiar eksportowanego pliku."
-    },
-    "title": {
-      "exportToPng": "Zapisz jako PNG",
-      "exportToSvg": "Zapisz jako SVG",
-      "copyPngToClipboard": "Skopiuj do schowka jako PNG"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Skopiuj do schowka"
-    }
-  },
   "encrypted": {
     "tooltip": "Twoje rysunki są zabezpieczone szyfrowaniem end-to-end, tak więc nawet w Excalidraw nie jesteśmy w stanie zobaczyć tego co tworzysz.",
     "link": "Wpis na blogu dotyczący szyfrowania end-to-end w Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Skopiowano do schowka.",
     "copyToClipboardAsPng": "Skopiowano {{exportSelection}} do schowka jako PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "Skopiowano {{exportSelection}} do schowka jako SVG\n({{exportColorScheme}})",
-    "fileSaved": "Zapisano plik.",
-    "fileSavedToFilename": "Zapisano jako {filename}",
     "canvas": "płótno",
     "selection": "zaznaczenie",
     "pasteAsSingleElement": "Użyj {{shortcut}}, aby wkleić jako pojedynczy element,\nlub wklej do istniejącego edytora tekstu",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Kod szesnastkowy musi mieć 3, 4, 6 lub 8 znaków",
     "topPicksTip": "Wskazówka: przeciągnij dowolny kolor na najczęściej wybierane, aby go przypiąć",
     "resetTopPicks": "Przywróć domyślne najczęściej wybierane"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Eksportuj jako obraz",
-        "button": "Eksportuj jako obraz",
-        "description": "Eksportuj zawartość sceny jako obraz z możliwością importowania."
-      },
-      "saveToDisk": {
-        "title": "Zapisz na dysku",
-        "button": "Zapisz na dysku",
-        "description": "Eksportuj zawartość sceny jako plik z możliwością importowania."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Eksportuj do Excalidraw+",
-        "description": "Zapisz scenę do swojego obszaru roboczego Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Wczytaj z pliku",
-        "button": "Wczytaj z pliku",
-        "description": "Wczytanie z pliku <bold>nadpisze istniejącą zawartość</bold>.<br></br>Możesz najpierw utworzyć kopię zapasową swojego rysunku, używając jednej z poniższych opcji."
-      },
-      "shareableLink": {
-        "title": "Wczytaj z linku",
-        "button": "Nadpisz moją zawartość",
-        "description": "Wczytanie zewnętrznego pliku <bold>nadpisze istniejącą zawartość</bold>.<br></br>Możesz najpierw utworzyć kopię zapasową swojego rysunku, używając jednej z poniższych opcji."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Szybkie wyszukiwanie"

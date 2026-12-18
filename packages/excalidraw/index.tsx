@@ -67,7 +67,6 @@ export const ExcalidrawAPIProvider = ({
 
 const ExcalidrawBase = (props: ExcalidrawProps) => {
   const {
-    onExport,
     className,
     ownerDocument = document,
     renderEnvironment,
@@ -150,12 +149,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     },
   };
 
-  if (canvasActions?.export) {
-    UIOptions.canvasActions.export.saveFileToDisk =
-      canvasActions.export?.saveFileToDisk ??
-      DEFAULT_UI_OPTIONS.canvasActions.export.saveFileToDisk;
-  }
-
   if (
     UIOptions.canvasActions.toggleTheme === null &&
     (theme == null || onThemeChange)
@@ -231,7 +224,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     <EditorJotaiProvider store={editorJotaiStore}>
       <InitializeApp langCode={langCode} theme={theme}>
         <App
-          onExport={onExport}
           className={className}
           ownerDocument={ownerDocument}
           renderEnvironment={renderEnvironment}
@@ -439,16 +431,6 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
         prevUIOptions.canvasActions!,
       ) as (keyof Partial<typeof DEFAULT_UI_OPTIONS.canvasActions>)[];
       return canvasOptionKeys.every((key) => {
-        if (
-          key === "export" &&
-          prevUIOptions?.canvasActions?.export &&
-          nextUIOptions?.canvasActions?.export
-        ) {
-          return (
-            prevUIOptions.canvasActions.export.saveFileToDisk ===
-            nextUIOptions.canvasActions.export.saveFileToDisk
-          );
-        }
         return (
           prevUIOptions?.canvasActions?.[key] ===
           nextUIOptions?.canvasActions?.[key]

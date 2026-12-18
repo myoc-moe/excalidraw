@@ -95,10 +95,8 @@
     "architect": "Architekt",
     "artist": "Künstler",
     "cartoonist": "Karikaturist",
-    "fileTitle": "Dateiname",
     "colorPicker": "Farbwähler",
     "canvasColors": "Auf Zeichenfläche verwendet",
-    "canvasBackground": "Zeichenflächenhintergrund",
     "drawingCanvas": "Zeichenfläche",
     "clearCanvas": "Zeichenfläche löschen",
     "layers": "Ebenen",
@@ -136,7 +134,6 @@
     "showBackground": "Hintergrundfarbe auswählen",
     "showFonts": "Schriftauswahl anzeigen",
     "toggleTheme": "Helles/dunkles Design umschalten",
-    "theme": "Design",
     "decreaseFontSize": "Schriftgröße verringern",
     "increaseFontSize": "Schriftgröße erhöhen",
     "unbindText": "Text lösen",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Alle Elemente im Rahmen auswählen",
     "removeAllElementsFromFrame": "Alle Elemente aus dem Rahmen entfernen",
     "eyeDropper": "Farbe von der Zeichenfläche auswählen",
-    "followUs": "Folge uns",
-    "discordChat": "Discord-Chat",
     "zoomToFitViewport": "Zoom auf Ansicht anpassen",
     "zoomToFitSelection": "Zoom auf Auswahl anpassen",
     "zoomToFit": "Zoom auf alle Elemente anpassen",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Zeichenfläche löschen & Hintergrundfarbe zurücksetzen",
     "exportJSON": "In Datei exportieren",
-    "exportImage": "Bild exportieren...",
-    "export": "Speichern als...",
     "copyToClipboard": "In Zwischenablage kopieren",
     "copyLink": "Link kopieren",
-    "save": "In aktueller Datei speichern",
-    "saveAs": "Speichern unter",
     "load": "Öffnen",
     "getShareableLink": "Teilbaren Link erhalten",
     "close": "Schließen",
@@ -241,7 +232,6 @@
     "fullScreen": "Vollbildanzeige",
     "darkMode": "Dunkles Design",
     "lightMode": "Helles Design",
-    "systemMode": "System-Modus",
     "zenMode": "Zen-Modus",
     "objectsSnapMode": "Einrasten an Objekten",
     "exitZenMode": "Zen-Modus verlassen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Klicke außerhalb des Bildes oder drücke {{shortcut_1}} oder {{shortcut_2}}, um das Zuschneiden abzuschließen"
   },
   "canvasError": {
-    "cannotShowPreview": "Vorschau kann nicht angezeigt werden",
-    "canvasTooBig": "Die Zeichenfläche ist möglicherweise zu groß.",
-    "canvasTooBigTip": "Tipp: Schiebe die am weitesten entfernten Elemente ein wenig näher zusammen."
+    "canvasTooBig": "Die Zeichenfläche ist möglicherweise zu groß."
   },
   "errorSplash": {
     "headingMain": "Es ist ein Fehler aufgetreten. Versuche <button>die Seite neu zu laden.</button>",
@@ -407,13 +395,9 @@
     "title": "Fehler"
   },
   "progressDialog": {
-    "title": "Speichern",
-    "defaultMessage": "Speicherung wird vorbereitet..."
+    "title": "Speichern"
   },
   "exportDialog": {
-    "disk_title": "Auf Festplatte speichern",
-    "disk_details": "Exportiere die Zeichnungsdaten in eine Datei, aus der du später importieren kannst.",
-    "disk_button": "Als Datei speichern",
     "link_title": "Teilbarer Link",
     "link_details": "Als schreibgeschützten Link exportieren.",
     "link_button": "Als Link exportieren",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Zeichenfläche löschen"
   },
-  "imageExportDialog": {
-    "header": "Bild exportieren",
-    "label": {
-      "withBackground": "Hintergrund",
-      "onlySelected": "Nur ausgewählte",
-      "darkMode": "Dunkler Modus",
-      "embedScene": "Szene einbetten",
-      "scale": "Skalierung",
-      "padding": "Abstand"
-    },
-    "tooltip": {
-      "embedScene": "Die Zeichnungsdaten werden in der exportierten PNG/SVG-Datei gespeichert, sodass die Szene daraus wiederhergestellt werden kann.\nDadurch wird die exportierte Datei größer."
-    },
-    "title": {
-      "exportToPng": "Als PNG exportieren",
-      "exportToSvg": "Als SVG exportieren",
-      "copyPngToClipboard": "PNG in die Zwischenablage kopieren"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "In Zwischenablage kopieren"
-    }
-  },
   "encrypted": {
     "tooltip": "Da deine Zeichnungen Ende-zu-Ende verschlüsselt werden, sehen auch unsere Excalidraw-Server sie niemals.",
     "link": "Blogbeitrag über Ende-zu-Ende-Verschlüsselung in Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "In die Zwischenablage kopiert.",
     "copyToClipboardAsPng": "{{exportSelection}} als PNG in die Zwischenablage kopiert\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}} als SVG in die Zwischenablage kopiert ({{exportColorScheme}})",
-    "fileSaved": "Datei gespeichert.",
-    "fileSavedToFilename": "Als {filename} gespeichert",
     "canvas": "Zeichenfläche",
     "selection": "Auswahl",
     "pasteAsSingleElement": "Verwende {{shortcut}} , um als einzelnes Element\neinzufügen oder in einen existierenden Texteditor einzufügen",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Hex-Code muss 3, 4, 6 oder 8 Zeichen lang sein",
     "topPicksTip": "Tipp: Ziehe eine Farbe auf deine Top Picks um sie anzupinnen",
     "resetTopPicks": "Zurücksetzen auf die Standard Top Picks"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Als Bild exportieren",
-        "button": "Als Bild exportieren",
-        "description": "Exportiere die Zeichnungsdaten als Bild, aus dem du später importieren kannst."
-      },
-      "saveToDisk": {
-        "title": "Auf Festplatte speichern",
-        "button": "Auf Festplatte speichern",
-        "description": "Exportiere die Zeichnungsdaten in eine Datei, aus der du später importieren kannst."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Export nach Excalidraw+",
-        "description": "Speichere die Szene in deinem Excalidraw+-Arbeitsbereich."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Aus Datei laden",
-        "button": "Aus Datei laden",
-        "description": "Das Laden aus einer Datei wird <bold>deinen vorhandenen Inhalt ersetzen</bold>.<br></br>Du kannst deine Zeichnung zuerst mit einer der folgenden Optionen sichern."
-      },
-      "shareableLink": {
-        "title": "Aus Link laden",
-        "button": "Meinen Inhalt ersetzen",
-        "description": "Das Laden einer externen Zeichnung wird <bold>deinen vorhandenen Inhalt ersetzen</bold>.<br></br>Du kannst deine Zeichnung zuerst mit einer der folgenden Optionen sichern."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Schnellsuche"

@@ -11,6 +11,7 @@ import {
   Excalidraw,
   ExcalidrawToolbarItem,
   Footer,
+  MainMenu,
 } from "../index";
 import { getUIFormFactorLayout } from "../components/UIRegionLayout";
 
@@ -270,30 +271,36 @@ describe("responsive UI layout", () => {
   });
 
   it("MyOC regression: honors independent built-in visibility and placement", async () => {
-    const { container } = await renderEditor("desktop", {
-      desktop: {
-        items: {
-          mainMenu: { region: "middleRight" },
-          sidebarTrigger: { visible: false },
-          toolbar: { region: "bottomCenter", orientation: "horizontal" },
-          undo: { visible: false },
-          redo: { visible: false },
-          smartZoom: { visible: false },
-          viewMode: { region: "topRight" },
-          zoom: { visible: false },
-          penMode: { visible: false },
-          help: { visible: false },
-        },
-        customItems: [
-          {
-            id: "hidden-custom",
-            region: "topRight",
-            visible: false,
-            render: () => <span data-testid="hidden-custom" />,
+    const { container } = await renderEditor(
+      "desktop",
+      {
+        desktop: {
+          items: {
+            mainMenu: { region: "middleRight" },
+            sidebarTrigger: { visible: false },
+            toolbar: { region: "bottomCenter", orientation: "horizontal" },
+            undo: { visible: false },
+            redo: { visible: false },
+            smartZoom: { visible: false },
+            viewMode: { region: "topRight" },
+            zoom: { visible: false },
+            penMode: { visible: false },
+            help: { visible: false },
           },
-        ],
+          customItems: [
+            {
+              id: "hidden-custom",
+              region: "topRight",
+              visible: false,
+              render: () => <span data-testid="hidden-custom" />,
+            },
+          ],
+        },
       },
-    });
+      <MainMenu>
+        <MainMenu.DefaultItems.Help />
+      </MainMenu>,
+    );
 
     expect(
       container

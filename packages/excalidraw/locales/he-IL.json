@@ -95,10 +95,8 @@
     "architect": "אדריכלות",
     "artist": "אמן",
     "cartoonist": "קריקטוריסט",
-    "fileTitle": "שם קובץ",
     "colorPicker": "בורר צבעים",
     "canvasColors": "בשימוש בקנבס",
-    "canvasBackground": "רקע קנבס",
     "drawingCanvas": "קנבס ציור",
     "clearCanvas": "ניקוי הקנבס",
     "layers": "שכבות",
@@ -136,7 +134,6 @@
     "showBackground": "הצגת בורר צבע רקע",
     "showFonts": "הצגת בורר הגופנים",
     "toggleTheme": "החלפת מצב מואר/חשוך",
-    "theme": "ערכת עיצוב",
     "decreaseFontSize": "הקטנת הכתב",
     "increaseFontSize": "הגדלת הכתב",
     "unbindText": "ביטול קיבוע הטקסט",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "בחירת כל הרכיבים במסגרת",
     "removeAllElementsFromFrame": "הסרת כל הרכיבים מהמסגרת",
     "eyeDropper": "בחירת צבע מתוך הקנבס",
-    "followUs": "לעקוב אחרינו",
-    "discordChat": "צ׳אט ב־Discord",
     "zoomToFitViewport": "שינוי מרחק התצוגה כך שיתאים לגודל המסך",
     "zoomToFitSelection": "שינוי מרחק התצוגה כך שיתאים לבחירה",
     "zoomToFit": "שינוי מרחק התצוגה כך שיוצגו כל הרכיבים",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "איפוס לוח הציור",
     "exportJSON": "ייצוא לקובץ",
-    "exportImage": "ייצוא התמונה…",
-    "export": "שמירה אל…",
     "copyToClipboard": "העתקה ללוח",
     "copyLink": "העתקת קישור",
-    "save": "שמירה לקובץ הנוכחי",
-    "saveAs": "שמירה בשם",
     "load": "פתיחה",
     "getShareableLink": "קבלת קישור לשיתוף",
     "close": "סגירה",
@@ -241,7 +232,6 @@
     "fullScreen": "מסך מלא",
     "darkMode": "מצב כהה",
     "lightMode": "מצב בהיר",
-    "systemMode": "מצב מערכת",
     "zenMode": "מצב ריכוז",
     "objectsSnapMode": "הצמדה לעצמים",
     "exitZenMode": "יציאה ממצב ריכוז",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "לחץ מחוץ לתמונה או לחץ על {{shortcut_1}} או {{shortcut_2}} כדי לסיים את החיתוך"
   },
   "canvasError": {
-    "cannotShowPreview": "לא ניתן להראות תצוגה מקדימה",
-    "canvasTooBig": "הקנבס עלול להיות גדול מדי.",
-    "canvasTooBigTip": "טיפ: נסה להזיז את הרכיבים הרחוקים ביותר מעט קרוב יותר האחד לשני."
+    "canvasTooBig": "הקנבס עלול להיות גדול מדי."
   },
   "errorSplash": {
     "headingMain": "התעוררה איזו שגיאה. נא לנסות <button>לרענן את העמוד</button>.",
@@ -407,13 +395,9 @@
     "title": "שגיאה"
   },
   "progressDialog": {
-    "title": "שמירה",
-    "defaultMessage": "בהכנות לשמירה..."
+    "title": "שמירה"
   },
   "exportDialog": {
-    "disk_title": "שמור לכונן",
-    "disk_details": "ייצא מידע של הקנבאס לקובץ שתוכל לייבא אחר כך.",
-    "disk_button": "שמירה לקובץ",
     "link_title": "קבל קישור לשיתוף",
     "link_details": "ייצוא כקישור לקריאה בלבד.",
     "link_button": "ייצוא לקישור",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "ניקוי הקנבס"
   },
-  "imageExportDialog": {
-    "header": "ייצוא תמונה",
-    "label": {
-      "withBackground": "רקע",
-      "onlySelected": "רק את מה שנבחר",
-      "darkMode": "מצב כהה",
-      "embedScene": "הטמעת סצנה",
-      "scale": "קנה מידה",
-      "padding": "ריפוד"
-    },
-    "tooltip": {
-      "embedScene": "הייצוא יבוצע לקובץ מסוג PNG/SVG כדי שהמידע על הסצנה ישמר בו וניתן יהיה לבצע שחזור ממנו.\nיגדיל את גודל הקובץ של הייצוא."
-    },
-    "title": {
-      "exportToPng": "ייצוא ל־PNG",
-      "exportToSvg": "ייצוא ל־SVG",
-      "copyPngToClipboard": "העתקת PNG ללוח"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "העתקה ללוח"
-    }
-  },
   "encrypted": {
     "tooltip": "הציורים שלך מוצפנים מקצה לקצה כך שהשרתים של Excalidraw לא יראו אותם לעולם.",
     "link": "פוסט בבלוג על הצפנה מקצה לקצב ב-Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "הועתק ללוח.",
     "copyToClipboardAsPng": "{{exportSelection}} הועתקה ללוח כ-PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}} הועתקה ללוח כ-SVG\n({{exportColorScheme}})",
-    "fileSaved": "קובץ נשמר.",
-    "fileSavedToFilename": "נשמר לקובץ {filename}",
     "canvas": "קנבאס",
     "selection": "בחירה",
     "pasteAsSingleElement": "השתמש ב- {{shortcut}} כדי להדביק כפריט יחיד,\nאו הדבק לתוך עורך טקסט קיים",
@@ -559,37 +517,6 @@
     "invalidHexLength": "הקוד ההקסדצימאלי חייב להיות בן 3, 4, 6 או 8 תווים",
     "topPicksTip": "טיפ: גררו כל צבע אל הבחירות המובילות שלכם כדי להצמיד אותו",
     "resetTopPicks": "איפוס לבחירות המומלצות כברירת מחדל"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "ייצוא כתמונה",
-        "button": "ייצוא כתמונה",
-        "description": "ייצוא נתוני הסצנה כתמונה אותה אפשר לייבא בהמשך."
-      },
-      "saveToDisk": {
-        "title": "שמירה לכונן",
-        "button": "שמירה לכונן",
-        "description": "ייצוא נתוני הסצנה לקובץ אותו אפשר לייבא בהמשך."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+‎",
-        "button": "ייצוא ל־Excalidraw+‎",
-        "description": "שמירת הסצנה לסביבת העבודה שלך ב־+Excalidraw."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "טעינה מקובץ",
-        "button": "טעינה מקובץ",
-        "description": "טעינת הקובץ <bold>תחליף את התוכן הקיים</bold>.<br></br>אתם יכולים לגבות את העבודה שלכם תחילה בעזרת האפשרויות שלהלן."
-      },
-      "shareableLink": {
-        "title": "טעינה מקישור",
-        "button": "החלפת התוכן שלי",
-        "description": "טעינת הקובץ <bold>תחליף את התוכן הקיים</bold>.<br></br>אתם יכולים לגבות את העבודה שלכם תחילה בעזרת האפשרויות שלהלן."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "חיפוש מהיר"

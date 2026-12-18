@@ -95,10 +95,8 @@
     "architect": "Architekt",
     "artist": "Umělec",
     "cartoonist": "Kartoonista",
-    "fileTitle": "Název souboru",
     "colorPicker": "Výběr barvy",
     "canvasColors": "Použito na plátně",
-    "canvasBackground": "Pozadí plátna",
     "drawingCanvas": "Kreslicí plátno",
     "clearCanvas": "Vyčistit plátno",
     "layers": "Vrstvy",
@@ -136,7 +134,6 @@
     "showBackground": "Zobrazit výběr barev pozadí",
     "showFonts": "Zobrazit výběr písma",
     "toggleTheme": "Přepnout světlý/tmavý motiv",
-    "theme": "Motiv",
     "decreaseFontSize": "Zmenšit písmo",
     "increaseFontSize": "Zvětšit písmo",
     "unbindText": "Zrušit vazbu textu",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Vybrat všechny objekty v orámování",
     "removeAllElementsFromFrame": "Odstranit všechny objekty z orámování",
     "eyeDropper": "Vyberte barvu z plátna",
-    "followUs": "Sledujte nás",
-    "discordChat": "Discord chat",
     "zoomToFitViewport": "Přiblížit na velikost zobrazení",
     "zoomToFitSelection": "Přiblížit na výběr",
     "zoomToFit": "Přiblížit na zobrazení všech objektů",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Resetovat plátno",
     "exportJSON": "Exportovat do souboru",
-    "exportImage": "Exportovat obrázek...",
-    "export": "Uložit jako...",
     "copyToClipboard": "Kopírovat do schránky",
     "copyLink": "Kopírovat odkaz",
-    "save": "Uložit do aktuálního souboru",
-    "saveAs": "Uložit jako",
     "load": "Otevřít",
     "getShareableLink": "Získat odkaz pro sdílení",
     "close": "Zavřít",
@@ -241,7 +232,6 @@
     "fullScreen": "Celá obrazovka",
     "darkMode": "Tmavý režim",
     "lightMode": "Světlý režim",
-    "systemMode": "Nastavení systému",
     "zenMode": "Zen mód",
     "objectsSnapMode": "Přichytávat k objektům",
     "exitZenMode": "Opustit zen mód",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Klikněte mimo obrázek nebo stiskněte {{shortcut_1}} či {{shortcut_2}} pro dokončení oříznutí"
   },
   "canvasError": {
-    "cannotShowPreview": "Náhled nelze zobrazit",
-    "canvasTooBig": "Plátno je možná příliš velké.",
-    "canvasTooBigTip": "Tip: zkus posunout nejvzdálenější objekty trochu blíže k sobě."
+    "canvasTooBig": "Plátno je možná příliš velké."
   },
   "errorSplash": {
     "headingMain": "Chyba. Zkuste <button>znovu načíst stránku</button>.",
@@ -407,13 +395,9 @@
     "title": "Chyba"
   },
   "progressDialog": {
-    "title": "Ukládání",
-    "defaultMessage": "Příprava ukládání..."
+    "title": "Ukládání"
   },
   "exportDialog": {
-    "disk_title": "Uložit na disk",
-    "disk_details": "Exportovat data scény do souboru, ze kterého můžete importovat později.",
-    "disk_button": "Uložit do souboru",
     "link_title": "Odkaz pro sdílení",
     "link_details": "Exportovat jako odkaz pouze pro čtení.",
     "link_button": "Exportovat do odkazu",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Vymazat plátno"
   },
-  "imageExportDialog": {
-    "header": "Exportovat obrázek",
-    "label": {
-      "withBackground": "Pozadí",
-      "onlySelected": "Pouze vybrané",
-      "darkMode": "Tmavý režim",
-      "embedScene": "Vložit scénu",
-      "scale": "Měřítko",
-      "padding": "Odsazení"
-    },
-    "tooltip": {
-      "embedScene": "Data scény budou uložena do exportovaného souboru PNG/SVG tak, aby z něj mohla být scéna obnovena.\nZvýší se velikost exportovaného souboru."
-    },
-    "title": {
-      "exportToPng": "Exportovat do PNG",
-      "exportToSvg": "Exportovat do SVG",
-      "copyPngToClipboard": "Kopírovat PNG do schránky"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopírovat do schránky"
-    }
-  },
   "encrypted": {
     "tooltip": "Vaše kresby jsou end-to-end šifrované, takže servery Excalidraw je nikdy neuvidí.",
     "link": "Blog příspěvek na end-to-end šifrování v Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Zkopírováno do schránky.",
     "copyToClipboardAsPng": "{{exportSelection}} zkopírován do schránky jako PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "Zkopírováno do schránky jako SVG: {{exportSelection}}\n({{exportColorScheme}})",
-    "fileSaved": "Soubor byl uložen.",
-    "fileSavedToFilename": "Uloženo do {filename}",
     "canvas": "plátno",
     "selection": "výběr",
     "pasteAsSingleElement": "Pomocí {{shortcut}} vložte jako jeden objekt,\nnebo vložte do existujícího textového editoru",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Hex kód musí mít 3, 4, 6 nebo 8 znaků",
     "topPicksTip": "Tip: libovolnou barvu připnete přetažením mezi oblíbené",
     "resetTopPicks": "Obnovit výchozí oblíbené barvy"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exportovat jako obrázek",
-        "button": "Exportovat jako obrázek",
-        "description": "Exportovat data scény jako obrázek, ze kterého můžete později importovat."
-      },
-      "saveToDisk": {
-        "title": "Uložit na disk",
-        "button": "Uložit na disk",
-        "description": "Exportovat data scény do souboru, ze kterého můžete později importovat."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportovat do Excalidraw+",
-        "description": "Uložit scénu do vašeho pracovního prostoru Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Načíst ze souboru",
-        "button": "Načíst ze souboru",
-        "description": "Načtení ze souboru <bold>nahradí váš existující obsah</bold>.<br></br>Svou kresbu můžete nejprve zálohovat pomocí jedné z níže uvedených možností."
-      },
-      "shareableLink": {
-        "title": "Načíst z odkazu",
-        "button": "Nahradit můj obsah",
-        "description": "Načtení externí kresby <bold>nahradí váš existující obsah</bold>.<br></br>Svou kresbu můžete nejprve zálohovat pomocí jedné z níže uvedených možností."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Rychlé vyhledávání"

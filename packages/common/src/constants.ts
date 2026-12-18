@@ -407,11 +407,7 @@ export const ACTIVE_THRESHOLD = 3_000;
 
 export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
   canvasActions: {
-    changeViewBackgroundColor: true,
-    export: { saveFileToDisk: true },
-    saveToActiveFile: true,
     toggleTheme: null,
-    saveAsImage: true,
   },
   tools: {
     image: true,

@@ -95,10 +95,8 @@
     "architect": "تەلارساز",
     "artist": "هونەرمەند",
     "cartoonist": "کارتۆنی",
-    "fileTitle": "ناوی فایل",
     "colorPicker": "ڕەنگ هەڵگر",
     "canvasColors": "بەکارهاتووە لەسەر تابلۆ",
-    "canvasBackground": "پاشبنەمای تابلۆ",
     "drawingCanvas": "کێشانی تابلۆ",
     "clearCanvas": "",
     "layers": "چینەکان",
@@ -136,7 +134,6 @@
     "showBackground": "ڕەنگهەڵگری باکگراوند نیشانبدە",
     "showFonts": "",
     "toggleTheme": "",
-    "theme": "",
     "decreaseFontSize": "کەمکردنەوەی قەبارەی فۆنت",
     "increaseFontSize": "زایدکردنی قەبارەی فۆنت",
     "unbindText": "دەقەکە جیابکەرەوە",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "هەموو توخمەکانی ناو چوارچێوەکە دیاری بکە",
     "removeAllElementsFromFrame": "هەموو توخمەکانی ناو چوارچێوەکە لابەرە",
     "eyeDropper": "ڕەنگێک لەسەر تابلۆکە هەڵبژێرە",
-    "followUs": "",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "تابلۆکە وەک سەرەتا لێبکەوە",
     "exportJSON": "هەناردەکردن بۆ فایل",
-    "exportImage": "وێنە هەناردە بکە...",
-    "export": "پاشەکەوت بکە بۆ...",
     "copyToClipboard": "له‌به‌ری بگره‌وه‌ بۆ ته‌خته‌نووس",
     "copyLink": "",
-    "save": "پاشەکەوت بکە بۆ فایلی بەردەست",
-    "saveAs": "پاشەکەوتکردن وەک",
     "load": "بکەرەوە",
     "getShareableLink": "بەستەری هاوبەشیپێکردن بەدەستبهێنە",
     "close": "داخستن",
@@ -241,7 +232,6 @@
     "fullScreen": "پڕ بە شاشە",
     "darkMode": "دۆخی تاریک",
     "lightMode": "دۆخی ڕووناک",
-    "systemMode": "",
     "zenMode": "دۆخی زێن",
     "objectsSnapMode": "",
     "exitZenMode": "بەجێهێشتنی دۆخی زێن",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "ناتوانرێ پێشبینین پیشان بدرێت",
-    "canvasTooBig": "تابلۆکە لەوانەیە زۆر گەورەبێت.",
-    "canvasTooBigTip": "زانیاری: هەوڵ بدە دوورترین توخمەکان کەمێک لە یەکتر نزیک بکەوە."
+    "canvasTooBig": "تابلۆکە لەوانەیە زۆر گەورەبێت."
   },
   "errorSplash": {
     "headingMain": "تووشی هەڵەیەک بوو. هەوڵ بدە <button>دووبارە بارکردنی لاپەڕەکە.</button>",
@@ -407,13 +395,9 @@
     "title": "هه‌ڵه‌ ڕوویدا"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "پاشەکەوت بکە لە دیسک",
-    "disk_details": "هەناردەکردنی داتای دیمەنەکە بۆ فایلێک کە دواتر دەتوانیت لێی هاوردە بکەیت.",
-    "disk_button": "پاشەکەوت بکە بۆ فایل",
     "link_title": "بەستەری هاوبەشیپێکردن",
     "link_details": "ناردن وەک بەستەری تەنها-خوێندنەوە.",
     "link_button": "هەناردەکردن بۆ بەستەر",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "تابلۆکە خاوێن بکەرەوە"
   },
-  "imageExportDialog": {
-    "header": "وێنە هەناردە بکە",
-    "label": {
-      "withBackground": "پاشبنەما",
-      "onlySelected": "تەنها دیاریکراوەکان",
-      "darkMode": "دۆخی تاریک",
-      "embedScene": "دیمەنەکە بەکاربهێنەرەوە",
-      "scale": "قەبارە",
-      "padding": "بۆشایی"
-    },
-    "tooltip": {
-      "embedScene": "داتاکانی دیمەنەکە لە فایلە هەناردەکراوەکەی PNG/SVG هەڵدەگیرێن بۆ ئەوەی دیمەنەکە لێیەوە بگەڕێتەوە.\nقەبارەی پەڕگەی هەناردەکراو زیاد دەکات."
-    },
-    "title": {
-      "exportToPng": "هەناردە بکە وەک PNG",
-      "exportToSvg": "هەناردە بکە وەک SVG",
-      "copyPngToClipboard": "لەبەربگرەوە بۆ سەر تەختەنوس"
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": "له‌به‌ری بگره‌وه‌ بۆ ته‌خته‌نووس"
-    }
-  },
   "encrypted": {
     "tooltip": "وێنەکێشانەکانت لە کۆتاییەوە بۆ کۆتایی کۆد کراون بۆیە سێرڤەرەکانی ئێکسکالیدرا هەرگیز نایانبینن.",
     "link": "بلۆگ پۆست لەسەر کۆدکردنی کۆتای بۆ کۆتای لە ئێکسکالیدرەو"
@@ -507,8 +467,6 @@
     "copyToClipboard": "لەبەرگیرایەوە بۆ تەختەنوس.",
     "copyToClipboardAsPng": "کۆپی کراوە {{exportSelection}} بۆ کلیپبۆرد وەک PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "فایل هەڵگیرا.",
-    "fileSavedToFilename": "هەڵگیراوە بۆ {filename}",
     "canvas": "تابلۆ",
     "selection": "دەستنیشانکراوەکان",
     "pasteAsSingleElement": "بۆ دانانەوە وەکو یەک توخم یان دانانەوە بۆ نێو دەسکاریکەرێکی دەق کە بوونی هەیە {{shortcut}} بەکاربهێنە",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

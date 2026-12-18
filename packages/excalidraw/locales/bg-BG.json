@@ -95,10 +95,8 @@
     "architect": "Архитект",
     "artist": "Художник",
     "cartoonist": "Карикатурист",
-    "fileTitle": "Име на файл",
     "colorPicker": "Избор на цвят",
     "canvasColors": "Използван на платно",
-    "canvasBackground": "Фон на платно",
     "drawingCanvas": "Платно за рисуване",
     "clearCanvas": "Изчисти платното",
     "layers": "Слоеве",
@@ -136,7 +134,6 @@
     "showBackground": "Покажи избора на цвят за фон",
     "showFonts": "",
     "toggleTheme": "Превключване на светла/тъмна тема",
-    "theme": "Тема",
     "decreaseFontSize": "Намали размера на шрифта",
     "increaseFontSize": "Увеличи размера на шрифта",
     "unbindText": "",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Избери всички елементи в рамка",
     "removeAllElementsFromFrame": "Премахни всички елементи от рамка",
     "eyeDropper": "Избери цвят от платното",
-    "followUs": "Последвайте ни",
-    "discordChat": "Дискорд чат",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "Приближи селекцията",
     "zoomToFit": "Приближи всички елементи",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Нулиране на платно",
     "exportJSON": "Изнасяна към файл",
-    "exportImage": "Изнеси изображение...",
-    "export": "Запази на...",
     "copyToClipboard": "Копиране в клипборда",
     "copyLink": "",
-    "save": "Запази към текущ файл",
-    "saveAs": "Запиши като",
     "load": "Отвори",
     "getShareableLink": "Получаване на връзка за споделяне",
     "close": "Затвори",
@@ -241,7 +232,6 @@
     "fullScreen": "На цял екран",
     "darkMode": "Тъмен режим",
     "lightMode": "Светъл режим",
-    "systemMode": "Системен режим",
     "zenMode": "Режим Zen",
     "objectsSnapMode": "Прилепване към обекти",
     "exitZenMode": "Спиране на режим Зен",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "Невъзможност за показване на preview",
-    "canvasTooBig": "Платното е твърде голямо.",
-    "canvasTooBigTip": "Подсказка: пробвайте да приближите далечните елементи по-близко."
+    "canvasTooBig": "Платното е твърде голямо."
   },
   "errorSplash": {
     "headingMain": "Среща грешка. Опитайте <button>презареждане на страницата.</button>",
@@ -407,13 +395,9 @@
     "title": "Грешка"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "Запази към диск",
-    "disk_details": "",
-    "disk_button": "Запази като файл",
     "link_title": "Връзка за споделяне",
     "link_details": "",
     "link_button": "",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Изчисти платното"
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "Фон",
-      "onlySelected": "Само избраното",
-      "darkMode": "Тъмен режим",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "Изнасяне в PNG",
-      "exportToSvg": "Изнасяне в SVG",
-      "copyPngToClipboard": "Копирай PNG в клипборда"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Копиране в клипборда"
-    }
-  },
   "encrypted": {
     "tooltip": "Вашите рисунки са криптирани от край до край, така че сървърите на Excalidraw няма да могат да ги виждат.",
     "link": ""
@@ -507,8 +467,6 @@
     "copyToClipboard": "Копирано в клипборда.",
     "copyToClipboardAsPng": "Копира {{exportSelection}} в клипборда като PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "Файлът е запазен.",
-    "fileSavedToFilename": "Запазен към {filename}",
     "canvas": "платно",
     "selection": "селекция",
     "pasteAsSingleElement": "",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Изнеси като изображение",
-        "button": "Изнеси като изображение",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "Запази към диск",
-        "button": "Запази към диск",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Експортирай към Excalidraw+",
-        "description": "Запази сцената към Excalidraw+ работното място."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Зареди от файл",
-        "button": "Зареди от файл",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "Зареди от линк",
-        "button": "Замени моето съдържание",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

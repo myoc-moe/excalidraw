@@ -95,10 +95,8 @@
     "architect": "Architecte",
     "artist": "Artiste",
     "cartoonist": "Caricaturiste",
-    "fileTitle": "Nom du fichier",
     "colorPicker": "Sélecteur de couleur",
     "canvasColors": "Utilisé sur la zone de dessin",
-    "canvasBackground": "Arrière-plan du canevas",
     "drawingCanvas": "Zone de dessin",
     "clearCanvas": "Effacer la zone de dessin",
     "layers": "Disposition",
@@ -136,7 +134,6 @@
     "showBackground": "Afficher le sélecteur de couleur de fond",
     "showFonts": "Afficher le sélecteur de polices",
     "toggleTheme": "Basculer mode clair/sombre",
-    "theme": "Thème",
     "decreaseFontSize": "Diminuer la taille de police",
     "increaseFontSize": "Augmenter la taille de la police",
     "unbindText": "Dissocier le texte",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Sélectionner tous les éléments du cadre",
     "removeAllElementsFromFrame": "Supprimer tous les éléments du cadre",
     "eyeDropper": "Choisir la couleur depuis le canevas",
-    "followUs": "Suivez-nous",
-    "discordChat": "Salon Discord",
     "zoomToFitViewport": "Zoomer pour tenir dans la fenêtre d'affichage",
     "zoomToFitSelection": "Zoomer pour s'adapter à la sélection",
     "zoomToFit": "Zoomer pour voir tous les éléments",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Réinitialiser le canevas",
     "exportJSON": "Exporter comme fichier",
-    "exportImage": "Exporter l'image...",
-    "export": "Enregistrer sous...",
     "copyToClipboard": "Copier dans le presse-papier",
     "copyLink": "Copier le lien",
-    "save": "Enregistrer dans le fichier actuel",
-    "saveAs": "Enregistrer sous",
     "load": "Ouvrir",
     "getShareableLink": "Obtenir un lien de partage",
     "close": "Fermer",
@@ -241,7 +232,6 @@
     "fullScreen": "Plein écran",
     "darkMode": "Mode sombre",
     "lightMode": "Mode clair",
-    "systemMode": "Mode système",
     "zenMode": "Mode zen",
     "objectsSnapMode": "Aimanter aux objets",
     "exitZenMode": "Quitter le mode zen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Cliquez à l'extérieur de l'image ou appuyez sur {{shortcut_1}} ou {{shortcut_2}} pour terminer le recadrage"
   },
   "canvasError": {
-    "cannotShowPreview": "Impossible d’afficher l’aperçu",
-    "canvasTooBig": "Le canevas est peut-être trop grand.",
-    "canvasTooBigTip": "Astuce : essayez de rapprocher un peu les éléments les plus éloignés."
+    "canvasTooBig": "Le canevas est peut-être trop grand."
   },
   "errorSplash": {
     "headingMain": "Une erreur est survenue. Essayez <button>de recharger la page.</button>",
@@ -407,13 +395,9 @@
     "title": "Erreur"
   },
   "progressDialog": {
-    "title": "Enregistrement",
-    "defaultMessage": "Préparation de l'enregistrement..."
+    "title": "Enregistrement"
   },
   "exportDialog": {
-    "disk_title": "Enregistrer sur le disque",
-    "disk_details": "Exporter les données de la scène comme un fichier que vous pourrez importer ultérieurement.",
-    "disk_button": "Enregistrer comme fichier",
     "link_title": "Lien partageable",
     "link_details": "Exporter comme un lien en lecture seule.",
     "link_button": "Exporter comme lien",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Effacer la zone de dessin"
   },
-  "imageExportDialog": {
-    "header": "Exporter l'image",
-    "label": {
-      "withBackground": "Fond",
-      "onlySelected": "Uniquement la sélection",
-      "darkMode": "Mode sombre",
-      "embedScene": "Intégrer la scène",
-      "scale": "Échelle",
-      "padding": "Marge interne"
-    },
-    "tooltip": {
-      "embedScene": "Les données de la scène seront sauvegardées dans le fichier PNG/SVG exporté afin que la scène puisse être restaurée depuis celui-ci.\nCela augmentera la taille du fichier exporté."
-    },
-    "title": {
-      "exportToPng": "Exporter en PNG",
-      "exportToSvg": "Exporter en SVG",
-      "copyPngToClipboard": "Copier le PNG dans le presse-papier"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copier dans le presse-papier"
-    }
-  },
   "encrypted": {
     "tooltip": "Vos dessins sont chiffrés de bout en bout, les serveurs d'Excalidraw ne les verront jamais.",
     "link": "Article de blog sur le chiffrement de bout en bout dans Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Copié dans le presse-papier.",
     "copyToClipboardAsPng": "{{exportSelection}} copié dans le presse-papier en PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}} copié dans le presse-papier en SVG\n({{exportColorScheme}})",
-    "fileSaved": "Fichier enregistré.",
-    "fileSavedToFilename": "Enregistré sous {filename}",
     "canvas": "canevas",
     "selection": "sélection",
     "pasteAsSingleElement": "Utiliser {{shortcut}} pour coller comme un seul élément,\nou coller dans un éditeur de texte existant",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Le code hexadécimal doit être de 3, 4, 6 ou 8 caractères",
     "topPicksTip": "Astuce : faites glisser une couleur sur vos couleurs favorites pour l'épingler",
     "resetTopPicks": "Rétablir les couleurs favorites par défaut"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exporter en image",
-        "button": "Exporter en image",
-        "description": "Exporter les données de la scène comme une image que vous pourrez importer ultérieurement."
-      },
-      "saveToDisk": {
-        "title": "Sauvegarder sur le disque",
-        "button": "Sauvegarder sur le disque",
-        "description": "Exporter les données de la scène comme un fichier que vous pourrez importer ultérieurement."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exporter vers Excalidraw+",
-        "description": "Enregistrer la scène dans votre espace de travail Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Charger depuis un fichier",
-        "button": "Charger depuis un fichier",
-        "description": "Charger depuis un fichier va <bold>remplacer votre contenu existant</bold>.<br></br>Vous pouvez d'abord sauvegarder votre dessin en utilisant l'une des options ci-dessous."
-      },
-      "shareableLink": {
-        "title": "Charger depuis un lien",
-        "button": "Remplacer mon contenu",
-        "description": "Charger un dessin externe va <bold>remplacer votre contenu existant</bold>.<br></br>Vous pouvez d'abord sauvegarder votre dessin en utilisant l'une des options ci-dessous."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Recherche rapide"

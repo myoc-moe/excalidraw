@@ -95,10 +95,8 @@
     "architect": "Amasdag",
     "artist": "Anaẓur",
     "cartoonist": "Amefɣul",
-    "fileTitle": "Isem n ufaylu",
     "colorPicker": "Amafran n yini",
     "canvasColors": "Yettwaseqdec di teɣzut n usuneɣ",
-    "canvasBackground": "Agilal n teɣzut n usuneɣ",
     "drawingCanvas": "Taɣzut n usuneɣ",
     "clearCanvas": "",
     "layers": "Tissiyin",
@@ -136,7 +134,6 @@
     "showBackground": "Beqqeḍ amelqaḍ n yini n ugilal",
     "showFonts": "",
     "toggleTheme": "",
-    "theme": "Asentel",
     "decreaseFontSize": "Senqes tiddi n tsefsit",
     "increaseFontSize": "Sali tiddi n tsefsit",
     "unbindText": "Serreḥ iweḍris",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "Ḍfeṛ-aɣ-d",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Ales awennez n teɣzut n usuneɣ",
     "exportJSON": "Sifeḍ afaylu",
-    "exportImage": "Sifeḍ tugna...",
-    "export": "Sekles di...",
     "copyToClipboard": "Nɣel ɣer tecfawit",
     "copyLink": "Nɣel asaɣ",
-    "save": "Sekles deg ufaylu amiran",
-    "saveAs": "Sekles am",
     "load": "Ldi",
     "getShareableLink": "Awi-d aseɣwen n beṭṭu",
     "close": "Mdel",
@@ -241,7 +232,6 @@
     "fullScreen": "Agdil aččuran",
     "darkMode": "Askar imsulles",
     "lightMode": "Askar afaw",
-    "systemMode": "",
     "zenMode": "Askar Zen",
     "objectsSnapMode": "",
     "exitZenMode": "Ffeɣ seg uskar Zen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "Ulamek abeqqeḍ n teskant",
-    "canvasTooBig": "Taɣzut n usuneɣ tezmer ad tili temeqqer aṭas.",
-    "canvasTooBigTip": "Tixidest: eɛreḍ ad tesqerbeḍ ciṭ iferdisen yembaɛaden."
+    "canvasTooBig": "Taɣzut n usuneɣ tezmer ad tili temeqqer aṭas."
   },
   "errorSplash": {
     "headingMain": "Teḍra-d tuccḍa. Eɛreḍ <button>asali n usebter tikkelt-nniḍen.</button>",
@@ -407,13 +395,9 @@
     "title": "Tuccḍa"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "Sekles deg uḍebsi",
-    "disk_details": "Sekles isefka n usayes deg ufaylu ansi ara tizmireḍ ad d-tketreḍ areḍqal.",
-    "disk_button": "Sekles deg ufaylu",
     "link_title": "Aseɣwen n beṭṭu",
     "link_details": "Sifeḍ am useɣwen n tɣuri kan.",
     "link_button": "Sifeḍ deg useɣwen",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Sfeḍ taɣzut n usuneɣ"
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "Unuɣen-inek (m) ttuwgelhnen seg yixef s ixef dɣa iqeddacen n Excalidraw werǧin ad ten-walin. ",
     "link": "Amagrad ɣef uwgelhen ixef s ixef di Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Yettwaɣel ɣer tecfawit.",
     "copyToClipboardAsPng": "{{exportSelection}} yettwanɣel ɣer tecfawit am PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "Afaylu yettwasekles.",
-    "fileSavedToFilename": "Yettwasekles di {filename}",
     "canvas": "taɣzut n usuneɣ",
     "selection": "tafrayt",
     "pasteAsSingleElement": "",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "Sekles ar uḍebsi",
-        "button": "Sekles ar uḍebsi",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

@@ -95,10 +95,8 @@
     "architect": "Arquitecto",
     "artist": "Artista",
     "cartoonist": "Caricatura",
-    "fileTitle": "Nombre del archivo",
     "colorPicker": "Selector de color",
     "canvasColors": "Usado en lienzo",
-    "canvasBackground": "Fondo del lienzo",
     "drawingCanvas": "Lienzo de dibujo",
     "clearCanvas": "Lona transparente",
     "layers": "Capas",
@@ -136,7 +134,6 @@
     "showBackground": "Mostrar el selector de color de fondo",
     "showFonts": "Mostrar selector de fuentes",
     "toggleTheme": "Cambiar tema claro/oscuro",
-    "theme": "Tema",
     "decreaseFontSize": "Disminuir tamaño de letra",
     "increaseFontSize": "Aumentar el tamaño de letra",
     "unbindText": "Desvincular texto",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Seleccionar todos los elementos en el marco",
     "removeAllElementsFromFrame": "Eliminar todos los elementos del marco",
     "eyeDropper": "Seleccionar un color del lienzo",
-    "followUs": "Síguenos",
-    "discordChat": "Chat de Discord",
     "zoomToFitViewport": "Zoom para encajar en la ventana",
     "zoomToFitSelection": "Zoom para ajustar la selección",
     "zoomToFit": "Zoom para mostrar todos los elementos",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Limpiar lienzo y reiniciar el color de fondo",
     "exportJSON": "Exportar a archivo",
-    "exportImage": "Exportar imagen...",
-    "export": "Guardar en...",
     "copyToClipboard": "Copiar al portapapeles",
     "copyLink": "Copiar enlace",
-    "save": "Guardar en archivo actual",
-    "saveAs": "Guardar como",
     "load": "Abrir",
     "getShareableLink": "Obtener enlace para compartir",
     "close": "Cerrar",
@@ -241,7 +232,6 @@
     "fullScreen": "Pantalla completa",
     "darkMode": "Modo oscuro",
     "lightMode": "Modo claro",
-    "systemMode": "Modo del sistema",
     "zenMode": "Modo Zen",
     "objectsSnapMode": "Ajustar a los objetos",
     "exitZenMode": "Salir del modo Zen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Haz clic fuera de la imagen o presiona {{shortcut_1}} o {{shortcut_2}} para terminar de recortar"
   },
   "canvasError": {
-    "cannotShowPreview": "No se puede mostrar la vista previa",
-    "canvasTooBig": "El lienzo podría ser demasiado grande.",
-    "canvasTooBigTip": "Sugerencia: intenta acercar un poco más los elementos más lejanos."
+    "canvasTooBig": "El lienzo podría ser demasiado grande."
   },
   "errorSplash": {
     "headingMain": "Se encontró un error. Intente <button>recargando la página.</button>",
@@ -407,13 +395,9 @@
     "title": "Error"
   },
   "progressDialog": {
-    "title": "Guardando",
-    "defaultMessage": "Preparando para guardar..."
+    "title": "Guardando"
   },
   "exportDialog": {
-    "disk_title": "Guardar en disco",
-    "disk_details": "Exportar los datos de la escena a un archivo desde el cual pueda importar más tarde.",
-    "disk_button": "Guardar en archivo",
     "link_title": "Enlace para compartir",
     "link_details": "Exportar como enlace de sólo lectura.",
     "link_button": "Exportar a Link",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Borrar lienzo"
   },
-  "imageExportDialog": {
-    "header": "Exportar imagen",
-    "label": {
-      "withBackground": "Fondo",
-      "onlySelected": "Solo seleccionados",
-      "darkMode": "Modo oscuro",
-      "embedScene": "Incrustar escena",
-      "scale": "Escalar",
-      "padding": "Espaciado"
-    },
-    "tooltip": {
-      "embedScene": "Los datos de la escena se guardarán en el archivo PNG/SVG exportado, así la escena puede ser restaurada desde la misma. Esto acción aumentará el tamaño del archivo exportado."
-    },
-    "title": {
-      "exportToPng": "Exportar a PNG",
-      "exportToSvg": "Exportar a SVG",
-      "copyPngToClipboard": "Copiar PNG al portapapeles"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiar al portapapeles"
-    }
-  },
   "encrypted": {
     "tooltip": "Tus dibujos están cifrados de punto a punto, por lo que los servidores de Excalidraw nunca los verán.",
     "link": "Entrada en el blog sobre cifrado de extremo a extremo"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Copiado en el portapapeles.",
     "copyToClipboardAsPng": "Copiado {{exportSelection}} al portapapeles como PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "Copiado {{exportSelection}} al portapapeles como PNG\n({{exportColorScheme}})",
-    "fileSaved": "Archivo guardado.",
-    "fileSavedToFilename": "Guardado en {filename}",
     "canvas": "lienzo",
     "selection": "selección",
     "pasteAsSingleElement": "Usa {{shortcut}} para pegar como un solo elemento,\no pegar en un editor de texto existente",
@@ -559,37 +517,6 @@
     "invalidHexLength": "El código hexadecimal debe tener 3, 4, 6 u 8 caracteres",
     "topPicksTip": "Consejo: arrastra cualquier color a tus favoritos para fijarlo",
     "resetTopPicks": "Restablecer los colores favoritos predeterminados"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exportar como imagen",
-        "button": "Exportar como imagen",
-        "description": "Exporta los datos de la escena como una imagen desde el cual podrás importarlo más tarde."
-      },
-      "saveToDisk": {
-        "title": "Guardar en el disco",
-        "button": "Guardar en el disco",
-        "description": "Exporta los datos de la escena a un archivo desde el cual podrás importar más tarde."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportar a Excalidraw+",
-        "description": "Guarda la escena en su espacio de trabajo de Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Cargar desde un archivo",
-        "button": "Cargar desde un archivo",
-        "description": "Cargando desde un archivo <bold>reemplazará tu contenido actual</bold> <br></br>Puedes primero hacer una copia de seguridad usando una de las siguientes opciones."
-      },
-      "shareableLink": {
-        "title": "Cargar desde un enlace",
-        "button": "Reemplazar mi contenido",
-        "description": "Cargar un dibujo externo <bold>reemplazará tu contenido existente</bold>.<br></br>Puedes primero hacer una copia de seguridad de tu dibujo usando una de las opciones de abajo."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Búsqueda rápida"

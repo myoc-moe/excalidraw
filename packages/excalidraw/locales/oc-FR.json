@@ -95,10 +95,8 @@
     "architect": "Arquitècte",
     "artist": "Artista",
     "cartoonist": "Dessenhaire",
-    "fileTitle": "Nom del fichièr",
     "colorPicker": "Selector de color",
     "canvasColors": "Utilizada suls canabassses",
-    "canvasBackground": "Rèireplan del canabàs",
     "drawingCanvas": "Zòna de dessenh",
     "clearCanvas": "Escafar canabàs",
     "layers": "Calques",
@@ -136,7 +134,6 @@
     "showBackground": "Mostrar lo selector de color de fons",
     "showFonts": "Mostrar lo selector de polissa",
     "toggleTheme": "",
-    "theme": "Tèma",
     "decreaseFontSize": "Reduire talha polissa",
     "increaseFontSize": "Aumentar talha polissa",
     "unbindText": "Dessociar lo tèxte",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Seleccionar totes los elements del quadre",
     "removeAllElementsFromFrame": "Tirar totes los elements d’al quadre",
     "eyeDropper": "Prendre la color a partir d’un canabàs",
-    "followUs": "Seguissètz-nos",
-    "discordChat": "Chat Discord",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Reïnicializar lo canabàs",
     "exportJSON": "Exportar en fichièr",
-    "exportImage": "Exportar imatges...",
-    "export": "Enregistrar dins...",
     "copyToClipboard": "Copiar al quichapapièrs",
     "copyLink": "Copiar ligam",
-    "save": "Salvar al fichièr actual",
-    "saveAs": "Enregistrar jos",
     "load": "Dobrir",
     "getShareableLink": "Obténer lo ligam de partatge",
     "close": "Tampar",
@@ -241,7 +232,6 @@
     "fullScreen": "Ecran complèt",
     "darkMode": "Mòde escur",
     "lightMode": "Mòde clar",
-    "systemMode": "Mòde sistèma",
     "zenMode": "Mòde escur",
     "objectsSnapMode": "Ancorar als objèctes",
     "exitZenMode": "Sortir del mòde zen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "Afichatge impossible de l’apercebut",
-    "canvasTooBig": "Lo canabàs pòt èsser tròp grand.",
-    "canvasTooBigTip": "Astúcia : ensajatz de sarrar los elements mai alonhats."
+    "canvasTooBig": "Lo canabàs pòt èsser tròp grand."
   },
   "errorSplash": {
     "headingMain": "Una error s’es producha. Ensajatz <button>recargament de la pagina.</button>",
@@ -407,13 +395,9 @@
     "title": "Error"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "Salvar al disc",
-    "disk_details": "Exportar las donadas de la scèna cap a un fichièr que podètz importar mai tard.",
-    "disk_button": "Salvar al fichièr",
     "link_title": "Ligam de partejar",
     "link_details": "Exportar coma un ligam de lectura sola.",
     "link_button": "Exportar en ligam",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Escafar canabàs"
   },
-  "imageExportDialog": {
-    "header": "Exportar imatges",
-    "label": {
-      "withBackground": "Rèireplan",
-      "onlySelected": "Seleccion sonque",
-      "darkMode": "Mòde escur",
-      "embedScene": "Embarcar la scèna",
-      "scale": "Escala",
-      "padding": "Espaçament"
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "Exportar en PNG",
-      "exportToSvg": "Exportar en SVG",
-      "copyPngToClipboard": "Copiar PNG al quichapapièrs"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiar al quichapapièrs"
-    }
-  },
   "encrypted": {
     "tooltip": "Vòstres dessenhs son chifrats del cap a la fin en consequéncia los servidors d’Excalidraw los veiràn pas jamai.",
     "link": "Article de blòg sul chiframent del cap a la fin dins Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Copiats al quichapapièrs.",
     "copyToClipboardAsPng": "{{exportSelection}} copiat coma PNG ({{exportColorScheme}})",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "Fichièr enregistrat.",
-    "fileSavedToFilename": "Enregistrat jos {filename}",
     "canvas": "canabàs",
     "selection": "seleccion",
     "pasteAsSingleElement": "",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exportar coma imatge",
-        "button": "Exportar coma imatge",
-        "description": "Exportar las donadas de la scèna coma un imatge que podètz importar mai tard."
-      },
-      "saveToDisk": {
-        "title": "Salvar al disc",
-        "button": "Salvar al disc",
-        "description": "Exportar las donadas de la scèna cap a un fichièr que podètz importar mai tard."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportar dins Excalidraw+",
-        "description": "Enregistrar la scèna dins vòstre espaci de trabalh Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Cargar d’un fichièr",
-        "button": "Cargar d’un fichièr",
-        "description": "Lo cargament dempuèi un fichièr <bold>remplaçarà vòstre contengut actual</bold>.<br></br>Podètz d'en primièr far una còpia de seguretat de vòstre dessenh en utilizant una de las opcions çaijós."
-      },
-      "shareableLink": {
-        "title": "Cargar d’un ligam",
-        "button": "Remplaçar mon contengut",
-        "description": "Lo cargament d'un dessenh extèrne <bold>remplaçarà vòstre contengut existent</bold>.<br></br>Podètz d'en primièr far una còpia de seguretat de vòstre dessenh en utilizant una de las opcions çaijós."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Recèrca rapida"

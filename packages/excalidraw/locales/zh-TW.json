@@ -95,10 +95,8 @@
     "architect": "精確",
     "artist": "藝術",
     "cartoonist": "卡通",
-    "fileTitle": "檔案名稱",
     "colorPicker": "色彩選擇工具",
     "canvasColors": "使用於畫布",
-    "canvasBackground": "Canvas 背景",
     "drawingCanvas": "繪圖 canvas",
     "clearCanvas": "清除畫布",
     "layers": "圖層",
@@ -136,7 +134,6 @@
     "showBackground": "顯示背景檢色器",
     "showFonts": "顯示字型選單",
     "toggleTheme": "切換淺色/深色主題",
-    "theme": "主題",
     "decreaseFontSize": "縮小文字",
     "increaseFontSize": "放大文字",
     "unbindText": "取消綁定文字",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "選取框架內的所有元素",
     "removeAllElementsFromFrame": "從框架內移除所有元素",
     "eyeDropper": "從畫布中選取顏色",
-    "followUs": "追蹤我們",
-    "discordChat": "Discord 聊天室",
     "zoomToFitViewport": "縮放至符合 viewport",
     "zoomToFitSelection": "縮放至符合選取區",
     "zoomToFit": "縮放至顯示所有元素",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "重設畫布",
     "exportJSON": "匯出至檔案",
-    "exportImage": "匯出圖片",
-    "export": "儲存至...",
     "copyToClipboard": "複製至剪貼簿",
     "copyLink": "複製連結",
-    "save": "儲存目前檔案",
-    "saveAs": "儲存為",
     "load": "開啟",
     "getShareableLink": "取得共享連結",
     "close": "關閉",
@@ -241,7 +232,6 @@
     "fullScreen": "全螢幕",
     "darkMode": "深色模式",
     "lightMode": "淺色模式",
-    "systemMode": "系統模式",
     "zenMode": "專注模式",
     "objectsSnapMode": "吸附至物件",
     "exitZenMode": "離開專注模式",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "點選圖片外部，或按下 {{shortcut_1}} 或 {{shortcut_2}} 以完成裁剪"
   },
   "canvasError": {
-    "cannotShowPreview": "無法顯示預覽",
-    "canvasTooBig": "畫布可能過大",
-    "canvasTooBigTip": "提示：可嘗試將最遠的元素移動至較集中的位置"
+    "canvasTooBig": "畫布可能過大"
   },
   "errorSplash": {
     "headingMain": "發生錯誤，嘗試<button>重新載入頁面。</button>",
@@ -407,13 +395,9 @@
     "title": "錯誤"
   },
   "progressDialog": {
-    "title": "儲存中",
-    "defaultMessage": "正在準備儲存..."
+    "title": "儲存中"
   },
   "exportDialog": {
-    "disk_title": "儲存至硬碟",
-    "disk_details": "將場景匯出為可供匯入之檔案",
-    "disk_button": "儲存至檔案",
     "link_title": "可共享連結",
     "link_details": "匯出為唯讀連結",
     "link_button": "匯出為連結",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "清除畫布"
   },
-  "imageExportDialog": {
-    "header": "匯出圖片",
-    "label": {
-      "withBackground": "背景",
-      "onlySelected": "僅選取物件",
-      "darkMode": "深色模式",
-      "embedScene": "嵌入場景",
-      "scale": "縮放比例",
-      "padding": "內間距"
-    },
-    "tooltip": {
-      "embedScene": "用於回復場景的場景資料會被包含在輸出的 PNG/SVG 檔案中。\n會增加輸出的檔案大小。"
-    },
-    "title": {
-      "exportToPng": "輸出成 PNG",
-      "exportToSvg": "輸出成 SVG",
-      "copyPngToClipboard": "複製 PNG 至剪貼簿"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "複製至剪貼簿"
-    }
-  },
   "encrypted": {
     "tooltip": "你的作品已使用 end-to-end 方式加密，Excalidraw 的伺服器也無法取得其內容。",
     "link": "Excalidraw 端到端加密的相關部落格文章"
@@ -507,8 +467,6 @@
     "copyToClipboard": "複製至剪貼簿。",
     "copyToClipboardAsPng": "以 PNG 格式將 {{exportSelection}} 複製至剪貼簿\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "以 SVG 格式將 {{exportSelection}} 複製至剪貼簿\n({{exportColorScheme}})",
-    "fileSaved": "已儲存檔案。",
-    "fileSavedToFilename": "儲存為 {filename}",
     "canvas": "畫布",
     "selection": "已選項目",
     "pasteAsSingleElement": "使用 {{shortcut}} 以做為單一物件貼上，\n或貼上至現有的文字編輯器",
@@ -559,37 +517,6 @@
     "invalidHexLength": "十六進位代碼必須為 3、4、6 或 8 個字元。",
     "topPicksTip": "提示：將任意顏色拖曳到你的收藏夾上即可固定。",
     "resetTopPicks": "重設為預設首選"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "匯出為圖片",
-        "button": "匯出為圖片",
-        "description": "將場景匯出為可供匯入的圖片檔案"
-      },
-      "saveToDisk": {
-        "title": "儲存至硬碟",
-        "button": "儲存至硬碟",
-        "description": "將場景匯出為可供匯入的檔案"
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "匯出至 Excalidraw+",
-        "description": "將此場景儲存至您的 Excalidraw+ 工作區"
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "從檔案載入",
-        "button": "從檔案載入",
-        "description": "從檔案載入將<bold>取代您目前的內容</bold>。<br></br>可先使用下方的選項備份您的繪圖。"
-      },
-      "shareableLink": {
-        "title": "從連結載入",
-        "button": "取代我的內容",
-        "description": "載入外部繪圖將<bold>取代您目前的內容</bold>。<br></br>可先使用下方的選項備份您的繪圖。"
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "快速搜尋"

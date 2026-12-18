@@ -353,8 +353,6 @@ const NOT_BINDABLE_ACTIONS: Record<string, string> = {
   deselect: "Escape with a state guard",
   finalize: "Escape and Enter with a state guard",
   deleteSelectedElements: "Delete and Backspace stay fixed",
-  // the `keyTest` always returns `false`
-  saveToActiveFile: "no key",
   // viewpoint keys stay fixed
   flipViewpointHorizontal: "viewpoint key",
   flipViewpointVertical: "viewpoint key",
@@ -442,7 +440,6 @@ const ACTION_DEFAULT_KEYS: readonly (readonly [
     ["Mod+Shift+>", "Mod+Shift+."],
     ["Mod+Shift+>", "Mod+Shift+."],
   ],
-  ["action:saveFileToDisk", ["Mod+Shift+S"], ["Mod+Shift+S"]],
   ["action:arrangeElements", ["Shift+A"], ["Shift+A"]],
   ["action:alignTop", ["Mod+Shift+ArrowUp"], ["Mod+Shift+ArrowUp"]],
   ["action:alignBottom", ["Mod+Shift+ArrowDown"], ["Mod+Shift+ArrowDown"]],

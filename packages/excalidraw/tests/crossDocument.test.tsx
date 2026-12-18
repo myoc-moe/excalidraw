@@ -343,7 +343,7 @@ describe("cross-document rendering", () => {
       ownerDocument.body.classList.add("excalidraw-animations-disabled");
       act(() => {
         api!.updateScene({
-          appState: { openDialog: { name: "imageExport" } },
+          appState: { openDialog: { name: "help" } },
         });
       });
 

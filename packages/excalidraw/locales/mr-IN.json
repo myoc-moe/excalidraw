@@ -95,10 +95,8 @@
     "architect": "वास्तुविद्याविशारद",
     "artist": "कलाकार",
     "cartoonist": "व्यंग्य चित्रकार",
-    "fileTitle": "फाईलचे नाव",
     "colorPicker": "रंग निवडक",
     "canvasColors": "कॅनवास वर वापरलेले",
-    "canvasBackground": "पटल पार्श्वभूमि",
     "drawingCanvas": "चित्र पटल",
     "clearCanvas": "पटल स्वच्छ करा",
     "layers": "स्तर",
@@ -136,7 +134,6 @@
     "showBackground": "पार्श्वभूमि: रंग निवड यंत्र दाखवा",
     "showFonts": "लिपि निवड़क दाखवा",
     "toggleTheme": "उजेड़ाची किव्हा अंधाराची प्रणाली बदला",
-    "theme": "संरचना पद्धति",
     "decreaseFontSize": "अक्षर आकार छोटा करा",
     "increaseFontSize": "अक्षर आकार मोठा करा",
     "unbindText": "लेखन संबंध संपवा",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "चौकटीतले सर्व तत्वांचे चयन करा",
     "removeAllElementsFromFrame": "चौकटीतून सर्व काढून टाका",
     "eyeDropper": "चित्रफलकातून रंग निवडा",
-    "followUs": "आमचं अनुकरण करा",
-    "discordChat": "डिस्कोर्ड संवाद",
     "zoomToFitViewport": "पूर्ण दृश्यरूप आकार",
     "zoomToFitSelection": "निवडी प्रयंत दृश्यरूप आकार करा",
     "zoomToFit": "सर्व तत्व दिसतील असे दृश्यरूप आकार करा",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "पटल पुसा",
     "exportJSON": "फ़ाइलमधे बाहेर ठेवा",
-    "exportImage": "प्रतिमा निर्यात करा...",
-    "export": "येथे सुरक्षित करा...",
     "copyToClipboard": "फळी वर कॉपी करा",
     "copyLink": "कड़ी ची कॉपी करावी",
-    "save": "वर्तमान फ़ाइल मधे जतन करा",
-    "saveAs": "ह्या नावाने जतन करा",
     "load": "उघडा",
     "getShareableLink": "सामायिके साठी दुवा प्राप्त करा",
     "close": "बंद करा",
@@ -241,7 +232,6 @@
     "fullScreen": "पूर्ण दृश्यपटल",
     "darkMode": "अंधार स्थिथि",
     "lightMode": "उजेड स्थिति",
-    "systemMode": "तांत्रिक पद्धत",
     "zenMode": "ध्यानग्र स्थिति",
     "objectsSnapMode": "वस्तूंपासून पकड़ा",
     "exitZenMode": "ध्यानग्र स्थितितून बाहेर",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "पूर्वावलोकन दाखवू शकत नाही",
-    "canvasTooBig": "पटल खूप जास्त मोठा असू शकतो.",
-    "canvasTooBigTip": "टीप: दूर चा तत्व थोडं जवळ आणण्याचा प्रयत्न करावा."
+    "canvasTooBig": "पटल खूप जास्त मोठा असू शकतो."
   },
   "errorSplash": {
     "headingMain": "त्रुटि आली. परत प्रयत्न करा <button>ह्या पानाला पुनः लोड करा.</button>",
@@ -407,13 +395,9 @@
     "title": "त्रुटि"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "डिस्क मधे जतन करा",
-    "disk_details": "सीन डेटा बाहेर एक फ़ाइल मधे जतन करा, त्या फ़ाइल मधुम तो डेटा नंतर परत आणु शकता.",
-    "disk_button": "फ़ाइल मधे जतन करा",
     "link_title": "सामायिके साठी दुवा",
     "link_details": "नुसतं वाचु देणारा दुवा चा स्वरूपे बाहेर ठेवा.",
     "link_button": "दुवा स्वरूपे बाहेर ठेवा",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "पटल स्वच्छ करा"
   },
-  "imageExportDialog": {
-    "header": "प्रतिमा निर्यात करा",
-    "label": {
-      "withBackground": "पार्श्वभूमि",
-      "onlySelected": "फक्त चयन केलेले",
-      "darkMode": "अंधारमय स्थिति",
-      "embedScene": "दृश्य रुतवा",
-      "scale": "क़िती पट",
-      "padding": "ग़ादी"
-    },
-    "tooltip": {
-      "embedScene": "दृश्य डेटा निर्यात केलेल्या पी-एन-जी किव्हा एस-वी-जी फ़ाईल मधे सुरक्षीत केला जाईल, त्याने दृश्य पुनः परत आणता येईल. निर्यात केलेली फ़ाईल चा आकार त्याने वाढेल."
-    },
-    "title": {
-      "exportToPng": "पी-एन-जी स्वरूपात बाहेर ठेवा",
-      "exportToSvg": "एस-वी-जी स्वरूपात बाहेर ठेवा",
-      "copyPngToClipboard": "पी-एन-जी रूपे फळी वर कॉपी करा"
-    },
-    "button": {
-      "exportToPng": "पीएनजी",
-      "exportToSvg": "एसविज़ी",
-      "copyPngToClipboard": "फळी वर कॉपी करा"
-    }
-  },
   "encrypted": {
     "tooltip": "तुमचे चित्रे या टोकापासून त्या टोकापर्यंत कूटबद्धतित आहेत, त्या कारणांनी ऐक्सकैलिड्रॉ सर्वर्स ह्यानां ते पहाणं कधीच जमणार नाही.",
     "link": "ब्लॉग पोस्ट ऐक्सकैलिड्रॉ मधे या टोकापासून त्या टोकापर्यंत कूटबद्धतित आहेत"
@@ -507,8 +467,6 @@
     "copyToClipboard": "फळी वर कॉपी झाली.",
     "copyToClipboardAsPng": "{{exportSelection}} फळी वर पी-एन-जी स्वरूपात कॉपी झाली\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}} फळी वर एस-वी-जी स्वरूपात कॉपी झाली\n({{exportColorScheme}})",
-    "fileSaved": "फ़ाइल जतन झाली.",
-    "fileSavedToFilename": "{filename} मधे जतन झाली",
     "canvas": "पटल",
     "selection": "निवड",
     "pasteAsSingleElement": "एक घटक म्हणून चिपकावण्या साठी {{shortcut}} वापरा,\nकिंवा विद्यमान मजकूर संपादकात चिपकवा",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "छवि स्वरूपे निर्यात करा",
-        "button": "छवि स्वरूपे निर्यात करा",
-        "description": "सीन डेटा बाहेर एक फ़ाइल मधे जतन करा, त्या फ़ाइल मधुन तो डेटा नंतर परत आणु शकता."
-      },
-      "saveToDisk": {
-        "title": "डिस्क मधे जतन करा",
-        "button": "डिस्क मधे जतन करा",
-        "description": "सीन डेटा बाहेर एक फ़ाइल मधे जतन करा, त्या फ़ाइल मधुन तो डेटा नंतर परत आणु शकता."
-      },
-      "excalidrawPlus": {
-        "title": "एक्षकालीड्रॉ +",
-        "button": "एक्षकाली ड्रॉ+ मधे निर्यात करा",
-        "description": "दृष्य तुमच्या एक्षकालीड्रॉ+ चा कार्यस्थल मधे जतन करा."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "फ़ाइल मधुन लोड करा",
-        "button": "फ़ाइल मधुन लोड करा",
-        "description": "फ़ाइल मधुन लोड केल्या वर ते <bold>तुमचा सध्याचा कामा ठिकाणि एईल </bold><br></br> तुम्हीं तुमचं चित्र एकाधं खाली दिलेलं विकल्प निवडुन पहले सुरक्षीत करु शकता."
-      },
-      "shareableLink": {
-        "title": "लिंक पासून लोड करा",
-        "button": "माझ सध्याचे कार्य बदला",
-        "description": "बाहरी चित्र लोड केल्या वर ते <bold>तुमचा सध्याचा कामा ठिकाणि एईल </bold><br></br> तुम्हीं तुमचं चित्र एकाधं खाली दिलेलं विकल्प निवडुन पहले सुरक्षीत करु शकता."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "जलद शोध"

@@ -95,10 +95,8 @@
     "architect": "Arhitekt",
     "artist": "Umetnik",
     "cartoonist": "Risar",
-    "fileTitle": "Ime datoteke",
     "colorPicker": "Izbor barve",
     "canvasColors": "Uporabljeno na platnu",
-    "canvasBackground": "Ozadje platna",
     "drawingCanvas": "Platno za risanje",
     "clearCanvas": "Počisti platno",
     "layers": "Plasti",
@@ -136,7 +134,6 @@
     "showBackground": "Prikaži izbirnik barv ozadja",
     "showFonts": "Pokaži izbirnik pisave",
     "toggleTheme": "Preklapljanje med svetlo/temno temo",
-    "theme": "Tema",
     "decreaseFontSize": "Zmanjšaj velikost pisave",
     "increaseFontSize": "Povečaj velikost pisave",
     "unbindText": "Veži besedilo",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Izberi vse elemente v okvirju",
     "removeAllElementsFromFrame": "Izbriši vse elemente v okvirju",
     "eyeDropper": "Izberi barvo s platna",
-    "followUs": "Sledi nas",
-    "discordChat": "Klepet v Discordu",
     "zoomToFitViewport": "Približaj na vidno polje",
     "zoomToFitSelection": "Približaj na izbor",
     "zoomToFit": "Približaj na vse elemente",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Ponastavi platno",
     "exportJSON": "Izvozi v datoteko",
-    "exportImage": "Izvozi sliko...",
-    "export": "Shrani v...",
     "copyToClipboard": "Kopiraj v odložišče",
     "copyLink": "Kopiraj povezavo",
-    "save": "Shrani v trenutno datoteko",
-    "saveAs": "Shrani kot",
     "load": "Odpri",
     "getShareableLink": "Pridobi povezavo za deljenje",
     "close": "Zapri",
@@ -241,7 +232,6 @@
     "fullScreen": "Celozaslonski način",
     "darkMode": "Temni način",
     "lightMode": "Svetli način",
-    "systemMode": "Sistemski način",
     "zenMode": "Način Zen",
     "objectsSnapMode": "Pripenjanje na predmete",
     "exitZenMode": "Zapri način Zen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Kliknite zunaj slike ali pritisnite {{shortcut_1}} ali {{shortcut_2}}, da dokončate obrezovanje"
   },
   "canvasError": {
-    "cannotShowPreview": "Predogleda ni bilo mogoče prikazati",
-    "canvasTooBig": "Morda je platno preveliko.",
-    "canvasTooBigTip": "Nasvet: poskusite premakniti najbolj oddaljene elemente nekoliko bližje skupaj."
+    "canvasTooBig": "Morda je platno preveliko."
   },
   "errorSplash": {
     "headingMain": "Prišlo je do napake. Poskusite <button>ponovno naložiti stran.</button>",
@@ -407,13 +395,9 @@
     "title": "Napaka"
   },
   "progressDialog": {
-    "title": "Shranjevanje",
-    "defaultMessage": "Priprava na shranjevanje..."
+    "title": "Shranjevanje"
   },
   "exportDialog": {
-    "disk_title": "Shrani na disk",
-    "disk_details": "Izvozite podatke scene v datoteko, iz katere jo lahko pozneje uvozite.",
-    "disk_button": "Shrani v datoteko",
     "link_title": "Povezava za deljenje",
     "link_details": "Izvoz kot povezava samo za branje.",
     "link_button": "Izvoz kot povezava",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Počisti platno"
   },
-  "imageExportDialog": {
-    "header": "Izvozi sliko",
-    "label": {
-      "withBackground": "Ozadje",
-      "onlySelected": "Samo izbor",
-      "darkMode": "Temni način",
-      "embedScene": "Vdelaj sceno",
-      "scale": "Povečava",
-      "padding": "Odmik"
-    },
-    "tooltip": {
-      "embedScene": "Podatki o sceni bodo shranjeni v izvoženo datoteko PNG/SVG, tako da bo sceno mogoče obnoviti iz nje.\nTo bo povečalo velikost izvožene datoteke."
-    },
-    "title": {
-      "exportToPng": "Izvozi v PNG",
-      "exportToSvg": "Izvozi v SVG",
-      "copyPngToClipboard": "Kopiraj PNG v odložišče"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopiraj v odložišče"
-    }
-  },
   "encrypted": {
     "tooltip": "Vaše risbe so šifrirane od konca do konca, tako da jih strežniki Excalidraw nikoli ne bodo videli.",
     "link": "Blog objava o šifriranju od konca do konca v Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Kopirano v odložišče.",
     "copyToClipboardAsPng": "Kopirano v odložišče kot PNG ({{exportSelection}}, {{exportColorScheme}})",
     "copyToClipboardAsSvg": "Kopirano v odložišče kot SVG ({{exportSelection}}, {{exportColorScheme}})",
-    "fileSaved": "Datoteka shranjena.",
-    "fileSavedToFilename": "Shranjeno v {filename}",
     "canvas": "platno",
     "selection": "izbor",
     "pasteAsSingleElement": "Uporabite {{shortcut}}, da prilepite kot en element,\n ali prilepite v obstoječ urejevalnik besedil",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Šestnajstiška koda mora imeti 3, 4, 6 ali 8 znakov",
     "topPicksTip": "Nasvet: povlecite katero koli barvo med svoje najljubše, da jo pripnete",
     "resetTopPicks": "Ponastavi na privzete najboljše izbire"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Izvozi kot sliko",
-        "button": "Izvozi kot sliko",
-        "description": "Izvozite podatke scene kot sliko, iz katere jo lahko pozneje uvozite."
-      },
-      "saveToDisk": {
-        "title": "Shrani na disk",
-        "button": "Shrani na disk",
-        "description": "Izvozite podatke scene v datoteko, iz katere jo lahko pozneje uvozite."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Izvozi v Excalidraw+",
-        "description": "Shrani sceno v svoj delovni prostor Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Naloži iz datoteke",
-        "button": "Naloži iz datoteke",
-        "description": "Nalaganje iz datoteke bo <bold>prepisalo vašo obstoječo vsebino</bold>.<br></br>Svojo risbo lahko najprej varnostno kopirate z eno od spodnjih možnosti."
-      },
-      "shareableLink": {
-        "title": "Naloži iz povezave",
-        "button": "Zamenjaj mojo vsebino",
-        "description": "Nalaganje zunanje risbe bo <bold>prepisalo vašo obstoječo vsebino</bold>.<br></br>Svojo risbo lahko najprej varnostno kopirate z eno od spodnjih možnosti."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Hitro iskanje"

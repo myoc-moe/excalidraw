@@ -49,7 +49,6 @@ import {
   mockBoundingClientRect,
   restoreOriginalGetBoundingClientRect,
 } from "../tests/test-utils";
-import * as dataModule from "../data";
 import { actionBindText } from "../actions";
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { getTextAutoResizeHandle } from "../textAutoResizeHandle";
@@ -1016,39 +1015,14 @@ describe("textWysiwyg", () => {
       expect(textElement.fontSize).toBe(origFontSize);
     });
 
-    it("MyOC regression: Cmd/Ctrl+S saves nothing (save to the active file has no key)", () => {
-      const saveSpy = vi
-        .spyOn(dataModule, "saveAsJSON")
-        .mockImplementation((async () => ({
-          fileHandle: null,
-        })) as unknown as typeof dataModule.saveAsJSON);
-      try {
-        fireEvent.keyDown(textarea, { key: KEYS.S, ctrlKey: true });
-        expect(saveSpy).not.toHaveBeenCalled();
-      } finally {
-        saveSpy.mockRestore();
-      }
-    });
-
-    it.each([{ label: "Cmd/Ctrl+Shift+S", shiftKey: true }])(
-      "should commit text before saving via $label",
+    it.each([
+      { label: "Cmd/Ctrl+S", shiftKey: false },
+      { label: "Cmd/Ctrl+Shift+S", shiftKey: true },
+    ])(
+      "MyOC regression: $label saves nothing and keeps editing",
       ({ shiftKey }) => {
-        let editingWhenSaved: unknown = "not saved";
-        const saveSpy = vi
-          .spyOn(dataModule, "saveAsJSON")
-          .mockImplementation((async () => {
-            editingWhenSaved = h.state.editingTextElement;
-            return { fileHandle: null };
-          }) as unknown as typeof dataModule.saveAsJSON);
-
-        try {
-          fireEvent.keyDown(textarea, { key: KEYS.S, ctrlKey: true, shiftKey });
-
-          expect(saveSpy).toHaveBeenCalledTimes(1);
-          expect(editingWhenSaved).toBe(null);
-        } finally {
-          saveSpy.mockRestore();
-        }
+        fireEvent.keyDown(textarea, { key: KEYS.S, ctrlKey: true, shiftKey });
+        expect(h.state.editingTextElement).not.toBe(null);
       },
     );
 

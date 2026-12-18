@@ -25,7 +25,6 @@ export {
 } from "./actionProperties";
 
 export {
-  actionChangeViewBackgroundColor,
   actionZoomIn,
   actionZoomOut,
   actionResetZoom,
@@ -35,13 +34,6 @@ export {
 
 export { actionFinalize } from "./actionFinalize";
 export { actionDeselect } from "./actionDeselect";
-
-export {
-  actionChangeProjectName,
-  actionChangeExportBackground,
-  actionSaveToActiveFile,
-  actionSaveFileToDisk,
-} from "./actionExport";
 
 export { actionCopyStyles, actionPasteStyles } from "./actionStyles";
 export { actionShortcuts } from "./actionMenu";

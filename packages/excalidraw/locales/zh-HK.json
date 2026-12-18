@@ -95,10 +95,8 @@
     "architect": "手繪風格",
     "artist": "藝術家風格",
     "cartoonist": "卡通風格",
-    "fileTitle": "檔案名稱",
     "colorPicker": "",
     "canvasColors": "",
-    "canvasBackground": "畫布背景顏色",
     "drawingCanvas": "畫布",
     "clearCanvas": "",
     "layers": "圖層",
@@ -136,7 +134,6 @@
     "showBackground": "",
     "showFonts": "",
     "toggleTheme": "",
-    "theme": "",
     "decreaseFontSize": "",
     "increaseFontSize": "",
     "unbindText": "",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "清空畫布",
     "exportJSON": "",
-    "exportImage": "",
-    "export": "",
     "copyToClipboard": "",
     "copyLink": "",
-    "save": "",
-    "saveAs": "",
     "load": "",
     "getShareableLink": "",
     "close": "",
@@ -241,7 +232,6 @@
     "fullScreen": "",
     "darkMode": "",
     "lightMode": "",
-    "systemMode": "",
     "zenMode": "",
     "objectsSnapMode": "",
     "exitZenMode": "",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "無法顯示預覽",
-    "canvasTooBig": "塊畫布太大啦，縮細啲先啦？",
-    "canvasTooBigTip": ""
+    "canvasTooBig": "塊畫布太大啦，縮細啲先啦？"
   },
   "errorSplash": {
     "headingMain": "",
@@ -407,13 +395,9 @@
     "title": ""
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "",
-    "disk_details": "",
-    "disk_button": "",
     "link_title": "",
     "link_details": "",
     "link_button": "",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": ""
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "",
     "link": ""
@@ -507,8 +467,6 @@
     "copyToClipboard": "",
     "copyToClipboardAsPng": "",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "",
-    "fileSavedToFilename": "",
     "canvas": "畫布",
     "selection": "",
     "pasteAsSingleElement": "",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

@@ -95,10 +95,8 @@
     "architect": "Arkitekt",
     "artist": "Kunstner",
     "cartoonist": "Tegneserietegner",
-    "fileTitle": "Filnavn",
     "colorPicker": "Farvevælger",
     "canvasColors": "Brugt på lærredet",
-    "canvasBackground": "Lærredsbaggrund",
     "drawingCanvas": "Tegnelærred",
     "clearCanvas": "Ryd lærred",
     "layers": "Lag",
@@ -136,7 +134,6 @@
     "showBackground": "Vis farvevælger til baggrund",
     "showFonts": "Vis skrifttypevælger",
     "toggleTheme": "Slå lys/mørkt tema til/fra",
-    "theme": "Tema",
     "decreaseFontSize": "Formindsk skriftstørrelse",
     "increaseFontSize": "Forøg skriftstørrelse",
     "unbindText": "Frigør tekst",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Markér alle elementer i rammen",
     "removeAllElementsFromFrame": "Fjern alle elementer fra rammen",
     "eyeDropper": "Vælg farve fra lærredet",
-    "followUs": "Følg os",
-    "discordChat": "Discord-chat",
     "zoomToFitViewport": "Zoom, så det passer til visningen",
     "zoomToFitSelection": "Zoom, så markeringen kan ses",
     "zoomToFit": "Zoom, så alle elementer kan ses",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Nulstil lærredet",
     "exportJSON": "Eksportér til fil",
-    "exportImage": "Eksportér billede...",
-    "export": "Gem i...",
     "copyToClipboard": "Kopiér til udklipsholder",
     "copyLink": "Kopiér link",
-    "save": "Gem i den aktuelle fil",
-    "saveAs": "Gem som",
     "load": "Åbn",
     "getShareableLink": "Få et link til deling",
     "close": "Luk",
@@ -241,7 +232,6 @@
     "fullScreen": "Fuld skærm",
     "darkMode": "Mørk tilstand",
     "lightMode": "Lys tilstand",
-    "systemMode": "Følg systemet",
     "zenMode": "Zentilstand",
     "objectsSnapMode": "Fastgør til objekter",
     "exitZenMode": "Afslut zentilstand",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Klik uden for billedet, eller tryk på {{shortcut_1}} eller {{shortcut_2}} for at afslutte beskæringen"
   },
   "canvasError": {
-    "cannotShowPreview": "Forhåndsvisningen kan ikke vises",
-    "canvasTooBig": "Lærredet er måske for stort.",
-    "canvasTooBigTip": "Tip: Prøv at flytte de elementer, der ligger længst fra hinanden, lidt tættere sammen."
+    "canvasTooBig": "Lærredet er måske for stort."
   },
   "errorSplash": {
     "headingMain": "Der opstod en fejl. Prøv at <button>genindlæse siden</button>.",
@@ -407,13 +395,9 @@
     "title": "Fejl"
   },
   "progressDialog": {
-    "title": "Gemmer",
-    "defaultMessage": "Forbereder at gemme ..."
+    "title": "Gemmer"
   },
   "exportDialog": {
-    "disk_title": "Gem til disk",
-    "disk_details": "Eksportér scenedata til en fil, som du senere kan importere fra.",
-    "disk_button": "Gem i fil",
     "link_title": "Link til deling",
     "link_details": "Eksportér som et skrivebeskyttet link.",
     "link_button": "Eksportér til link",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Ryd lærred"
   },
-  "imageExportDialog": {
-    "header": "Eksportér billede",
-    "label": {
-      "withBackground": "Baggrund",
-      "onlySelected": "Kun det valgte",
-      "darkMode": "Mørk tilstand",
-      "embedScene": "Indlejr scene",
-      "scale": "Skalering",
-      "padding": "Margen"
-    },
-    "tooltip": {
-      "embedScene": "Scenedata gemmes i den eksporterede PNG/SVG-fil, så scenen kan gendannes fra den.\nDet gør den eksporterede fil større."
-    },
-    "title": {
-      "exportToPng": "Eksportér til PNG",
-      "exportToSvg": "Eksportér til SVG",
-      "copyPngToClipboard": "Kopiér PNG til udklipsholderen"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopiér til udklipsholder"
-    }
-  },
   "encrypted": {
     "tooltip": "Dine tegninger er end-to-end-krypteret, så Excalidraws servere aldrig ser dem.",
     "link": "Blogindlæg om end-to-end-kryptering i Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Kopieret til udklipsholderen.",
     "copyToClipboardAsPng": "{{exportSelection}} er kopieret til udklipsholderen som PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}} er kopieret til udklipsholderen som SVG\n({{exportColorScheme}})",
-    "fileSaved": "Fil gemt.",
-    "fileSavedToFilename": "Gemt i {filename}",
     "canvas": "lærred",
     "selection": "markering",
     "pasteAsSingleElement": "Brug {{shortcut}} for at indsætte som ét element,\neller indsæt i en eksisterende teksteditor",
@@ -559,37 +517,6 @@
     "invalidHexLength": "Hex-koden skal være på 3, 4, 6 eller 8 tegn",
     "topPicksTip": "Tip: Træk en farve over på dine favoritter for at fastgøre den",
     "resetTopPicks": "Nulstil til standardfavoritter"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Eksportér som billede",
-        "button": "Eksportér som billede",
-        "description": "Eksportér scenedata som et billede, som du senere kan importere fra."
-      },
-      "saveToDisk": {
-        "title": "Gem på disk",
-        "button": "Gem på disk",
-        "description": "Eksportér scenedata til en fil, som du senere kan importere fra."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Eksportér til Excalidraw+",
-        "description": "Gem scenen i dit Excalidraw+-arbejdsområde."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Indlæs fra fil",
-        "button": "Indlæs fra fil",
-        "description": "Hvis du indlæser fra en fil, <bold>erstattes dit nuværende indhold</bold>.<br></br>Du kan først tage en sikkerhedskopi af din tegning med en af mulighederne nedenfor."
-      },
-      "shareableLink": {
-        "title": "Indlæs fra link",
-        "button": "Erstat mit indhold",
-        "description": "Hvis du indlæser en ekstern tegning, <bold>erstattes dit nuværende indhold</bold>.<br></br>Du kan først tage en sikkerhedskopi af din tegning med en af mulighederne nedenfor."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Hurtig søgning"

@@ -13,7 +13,7 @@ import { actionCopy } from "../actions/actionClipboard";
 import { actionSmartZoom } from "../actions/actionSmartZoom";
 import { activeEyeDropperAtom } from "../components/EyeDropper";
 import { editorJotaiStore } from "../editor-jotai";
-import { getKeymapEntries, matchesBinding } from "../keymap";
+import { getKeymapEntries, isBindingId, matchesBinding } from "../keymap";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
@@ -458,21 +458,16 @@ describe("keymap: pickers and eye droppers", () => {
   });
 });
 
-describe("keymap: image export", () => {
-  it("opens the image export dialog on Mod+Shift+E by default", async () => {
+describe("MyOC regression: no export or save keys", () => {
+  it("opens no dialog on Mod+Shift+E", async () => {
     await renderWithKeymap();
 
     keyDown("E", { code: "KeyE", ctrlKey: true, shiftKey: true });
-    expect(h.state.openDialog).toEqual({ name: "imageExport" });
+    expect(h.state.openDialog).toBe(null);
   });
 
-  it("does not open it when saveAsImage is off", async () => {
-    await renderWithKeymap(undefined, {
-      UIOptions: { canvasActions: { saveAsImage: false } },
-    });
-
-    keyDown("E", { code: "KeyE", ctrlKey: true, shiftKey: true });
-    expect(h.state.openDialog).toBe(null);
+  it("has no save-to-disk binding (Mod+Shift+S)", () => {
+    expect(isBindingId("action:saveFileToDisk")).toBe(false);
   });
 });
 

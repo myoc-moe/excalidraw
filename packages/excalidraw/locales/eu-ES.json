@@ -95,10 +95,8 @@
     "architect": "Arkitektoa",
     "artist": "Artista",
     "cartoonist": "Marrazkilaria",
-    "fileTitle": "Fitxategi izena",
     "colorPicker": "Kolore-hautatzailea",
     "canvasColors": "Oihalean erabilita",
-    "canvasBackground": "Oihalaren atzeko planoa",
     "drawingCanvas": "Marrazteko oihala",
     "clearCanvas": "Garbitu",
     "layers": "Geruzak",
@@ -136,7 +134,6 @@
     "showBackground": "Erakutsi atzeko planoaren kolore-hautatzailea",
     "showFonts": "Erakutsi letra mota hautatzailea",
     "toggleTheme": "Gaia argia/iluna aktibatu",
-    "theme": "Itxura",
     "decreaseFontSize": "Txikitu letra tamaina",
     "increaseFontSize": "Handitu letra tamaina",
     "unbindText": "Askatu testua",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Hautatu markoko elementu guztiak",
     "removeAllElementsFromFrame": "Kendu markoko elementu guztiak",
     "eyeDropper": "Aukeratu kolorea oihaletik",
-    "followUs": "Jarraitu gaitzazu",
-    "discordChat": "Discord txata",
     "zoomToFitViewport": "Zoom ikuspegira",
     "zoomToFitSelection": "Zoom hautapenera",
     "zoomToFit": "Egin zoom elementu guztiak ikusteko",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Garbitu oihala",
     "exportJSON": "Esportatu fitxategira",
-    "exportImage": "Esportatu irudia...",
-    "export": "Gorde hemen...",
     "copyToClipboard": "Kopiatu arbelera",
     "copyLink": "Kopiatu esteka",
-    "save": "Gorde uneko fitxategian",
-    "saveAs": "Gorde honela",
     "load": "Ireki",
     "getShareableLink": "Lortu partekatzeko esteka",
     "close": "Itxi",
@@ -241,7 +232,6 @@
     "fullScreen": "Pantaila osoa",
     "darkMode": "Modu iluna",
     "lightMode": "Modu argia",
-    "systemMode": "Sistema modua",
     "zenMode": "Zen modua",
     "objectsSnapMode": "Atxiki objektuei",
     "exitZenMode": "Irten Zen modutik",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Egin klik irudi kanpoan edo sakatu {{shortcut_1}} edo {{shortcut_2}} mozketa amaitzeko"
   },
   "canvasError": {
-    "cannotShowPreview": "Ezin da oihala aurreikusi",
-    "canvasTooBig": "Agian oihala handiegia da.",
-    "canvasTooBigTip": "Aholkua: saiatu urrunen dauden elementuak pixka bat hurbiltzen."
+    "canvasTooBig": "Agian oihala handiegia da."
   },
   "errorSplash": {
     "headingMain": "Errore bat aurkitu da. Saiatu <button>orria birkargatzen.</button>",
@@ -407,13 +395,9 @@
     "title": "Errorea"
   },
   "progressDialog": {
-    "title": "Gordetzen",
-    "defaultMessage": "Gordetzek prestatzen..."
+    "title": "Gordetzen"
   },
   "exportDialog": {
-    "disk_title": "Gorde diskoan",
-    "disk_details": "Esportatu eszenaren datuak geroago inportatu ahal izango duzun fitxategi batan.",
-    "disk_button": "Gorde fitxategian",
     "link_title": "Partekatzeko esteka",
     "link_details": "Esportatu irakurtzeko soilik moduko esteka.",
     "link_button": "Esportatu esteka",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Garbitu oihala"
   },
-  "imageExportDialog": {
-    "header": "Esportatu irudia",
-    "label": {
-      "withBackground": "Atzeko planoa",
-      "onlySelected": "Hautapena soilik",
-      "darkMode": "Modu iluna",
-      "embedScene": "Txertatu eszena",
-      "scale": "Eskala",
-      "padding": "Betegarria"
-    },
-    "tooltip": {
-      "embedScene": "Eszenaren datuak esportatutako PNG/SVG fitxategian gordeko dira, eszena bertatik berrezartzeko.\nEsportatutako fitxategien tamaina handituko da."
-    },
-    "title": {
-      "exportToPng": "Esportatu PNG gisa",
-      "exportToSvg": "Esportatu SVG gisa",
-      "copyPngToClipboard": "Kopiatu PNG arbelera"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopiatu arbelean"
-    }
-  },
   "encrypted": {
     "tooltip": "Zure marrazkiak muturretik muturrera enkriptatu dira, beraz Excalidraw-ren zerbitzariek ezingo dituzte ikusi.",
     "link": "Excalidraw-ren muturretik muturrerako enkriptatzearen gaineko mezua blogean"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Arbelean kopiatu da.",
     "copyToClipboardAsPng": "{{exportSelection}} kopiatu da arbelean PNG gisa\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "Kopiatuta {{exportSelection}} arbelean SVG gisa\n({{exportColorScheme}})",
-    "fileSaved": "Fitxategia gorde da.",
-    "fileSavedToFilename": "{filename}-n gorde da",
     "canvas": "oihala",
     "selection": "hautapena",
     "pasteAsSingleElement": "Erabili {{shortcut}} elementu bakar gisa itsasteko,\nedo itsatsi lehendik dagoen testu-editore batean",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Esportatu irudi gisa",
-        "button": "Esportatu irudi gisa",
-        "description": "Esportatu eszenaren datuak geroago inportatu ahal izango duzun irudi gisa."
-      },
-      "saveToDisk": {
-        "title": "Gorde diskoan",
-        "button": "Gorde diskoan",
-        "description": "Esportatu eszenaren datuak geroago inportatu ahal izango duzun fitxategi batan."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Esportatu Excalidraw+ra",
-        "description": "Gorde eszena zure Excalidraw+ laneko areara."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Fitxategitik kargatu",
-        "button": "Fitxategitik kargatu",
-        "description": "Fitxategi batetik kargatzeak <bold>lehendik duzun edukia ordezkatuko du</bold>.<br></br>Lehenengo marrazkiaren babeskopia egin dezakezu beheko aukeretako bat erabiliz."
-      },
-      "shareableLink": {
-        "title": "Estekatik kargatu",
-        "button": "Ordeztu nire edukia",
-        "description": "Kanpoko irudi bat kargatzeak <bold>lehendik duzun edukia ordezkatuko du</bold>.<br></br>. Zure marrazkiaren babeskopia egin dezakezu lehenik beheko aukeretako bat erabiliz."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Bilaketa azkarra"

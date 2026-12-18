@@ -95,10 +95,8 @@
     "architect": "ស្ថាបត្យករ",
     "artist": "សិល្បៈករ",
     "cartoonist": "អ្នកគំនូរជីវចល",
-    "fileTitle": "ឈ្មោះ​ឯកសារ",
     "colorPicker": "ឧបករណ៍​ជ្រើស​ពណ៌",
     "canvasColors": "ប្រើលើបាវ",
-    "canvasBackground": "ផ្ទៃខាងក្រោយបាវ",
     "drawingCanvas": "តំបន់គំនូរ",
     "clearCanvas": "",
     "layers": "ស្រទាប់",
@@ -136,7 +134,6 @@
     "showBackground": "បង្ហាញឧបករណ៍ជ្រើសរើសពណ៌ផ្ទៃខាងក្រោយ",
     "showFonts": "",
     "toggleTheme": "",
-    "theme": "",
     "decreaseFontSize": "បន្ថយទំហំពុម្ពអក្សរ",
     "increaseFontSize": "បង្កើនទំហំពុម្ពអក្សរ",
     "unbindText": "ស្រាយអត្ថបទ",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "កំណត់បាវឡើងវិញ",
     "exportJSON": "នាំចេញជាឯកសារ",
-    "exportImage": "នាំរូបភាពចេញ",
-    "export": "រក្សាទុក​នៅ...",
     "copyToClipboard": "ចម្លងទៅក្តារតម្បៀតខ្ទាស់",
     "copyLink": "",
-    "save": "រក្សាទុកទៅឯកសារបច្ចុប្បន្ន",
-    "saveAs": "រក្សាទុក​ជា",
     "load": "បើក",
     "getShareableLink": "យកតំណដែលអាចចែករំលែកបាន",
     "close": "បិទ",
@@ -241,7 +232,6 @@
     "fullScreen": "ពេញ​អេក្រង់",
     "darkMode": "ម៉ូដងងឹត",
     "lightMode": "ម៉ូដភ្លឺ",
-    "systemMode": "",
     "zenMode": "ម៉ូត Zen",
     "objectsSnapMode": "",
     "exitZenMode": "ចេញពី zen​ ម៉ូត",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "មិនអាចបង្ហាញការមើលជាមុនបាន",
-    "canvasTooBig": "បាវអាចមានទំហំធំពេក។",
-    "canvasTooBigTip": "គន្លឹះ៖ ព្យាយាមផ្លាស់ទីធាតុដែលឆ្ងាយបំផុតឱ្យទៅជិតគ្នាបន្តិច។"
+    "canvasTooBig": "បាវអាចមានទំហំធំពេក។"
   },
   "errorSplash": {
     "headingMain": "បានជួបប្រទះកំហុសមួយ។ សូមព្យាយាម <button>ផ្ទុកទំព័រឡើងវិញ</button>។",
@@ -407,13 +395,9 @@
     "title": "មានកំហុស"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "រក្សាទុកទៅថាស",
-    "disk_details": "នាំចេញទិន្នន័យរបស់ស៊ីនជាឯកសារដែលអ្នកអាចនាំចូលនៅពេលក្រោយ។",
-    "disk_button": "រក្សាទុកក្នុងឯកសារ",
     "link_title": "តំណដែលអាចចែករំលែកបាន",
     "link_details": "នាំចេញជាតំណបានតែមើលឬអាន។",
     "link_button": "នាំចេញជាតំណ",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "សម្អាតបាវ"
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "គំនូររបស់អ្នកត្រូវបានអ៊ិនគ្រីបពីចុងដល់ចប់ ដូច្នេះម៉ាស៊ីនមេរបស់ Excalidraw នឹងមិនឃើញពួកវាទេ។",
     "link": "ប្លក់ផុសលើការអ៊ិនគ្រីបពីចុងដល់ចុងក្នុង Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "បានចម្លងទៅក្ដារតម្បៀតខ្ទាស់។",
     "copyToClipboardAsPng": "បានចម្លង {{exportSelection}} ទៅក្ដារតម្បៀតខ្ទាស់ជា PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "ឯកសារត្រូវបានរក្សាទុក។",
-    "fileSavedToFilename": "បានរក្សាទុកនៅក្នុង {filename}",
     "canvas": "តំបន់គំនូរ",
     "selection": "ការជ្រើសរើស",
     "pasteAsSingleElement": "ប្រើ {{shortcut}} ដើម្បីបិទភ្ជាប់ជាធាតុតែមួយ,\nឬបិទភ្ជាប់ទៅក្នុងកម្មវិធីនិពន្ធអត្ថបទដែលមានស្រាប់",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

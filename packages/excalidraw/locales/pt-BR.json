@@ -95,10 +95,8 @@
     "architect": "Arquiteto",
     "artist": "Artista",
     "cartoonist": "Cartunista",
-    "fileTitle": "Nome do arquivo",
     "colorPicker": "Seletor de cores",
     "canvasColors": "Usado na tela",
-    "canvasBackground": "Fundo da tela",
     "drawingCanvas": "Tela de desenho",
     "clearCanvas": "Limpar a tela",
     "layers": "Camadas",
@@ -136,7 +134,6 @@
     "showBackground": "Exibir seletor de cores do fundo",
     "showFonts": "Exibir seletor de fonte",
     "toggleTheme": "Alternar tema claro/escuro",
-    "theme": "Tema",
     "decreaseFontSize": "Diminuir o tamanho da fonte",
     "increaseFontSize": "Aumentar o tamanho da fonte",
     "unbindText": "Desvincular texto",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Selecionar todos os elementos no quadro",
     "removeAllElementsFromFrame": "Remover todos os elementos do quadro",
     "eyeDropper": "Escolher cor da tela",
-    "followUs": "Siga-nos",
-    "discordChat": "Discord",
     "zoomToFitViewport": "Zoom para caber na tela",
     "zoomToFitSelection": "Ampliar para ajustar a seleção",
     "zoomToFit": "Ampliar para encaixar todos os elementos",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Limpar a tela",
     "exportJSON": "Exportar arquivo",
-    "exportImage": "Exportar imagem...",
-    "export": "Salvar como...",
     "copyToClipboard": "Copiar para a área de transferência",
     "copyLink": "Copiar link",
-    "save": "Salvar para o arquivo atual",
-    "saveAs": "Salvar como",
     "load": "Abrir",
     "getShareableLink": "Obter um link de compartilhamento",
     "close": "Fechar",
@@ -241,7 +232,6 @@
     "fullScreen": "Tela cheia",
     "darkMode": "Modo escuro",
     "lightMode": "Modo claro",
-    "systemMode": "Modo do sistema",
     "zenMode": "Modo Zen",
     "objectsSnapMode": "Encaixar em objetos",
     "exitZenMode": "Sair do modo zen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Clique fora da imagem ou pressione {{shortcut_1}} ou {{shortcut_2}} para finalizar o recorte"
   },
   "canvasError": {
-    "cannotShowPreview": "Não é possível mostrar pré-visualização",
-    "canvasTooBig": "A tela pode ser muito grande.",
-    "canvasTooBigTip": "Dica: tente aproximar um pouco os elementos mais distantes."
+    "canvasTooBig": "A tela pode ser muito grande."
   },
   "errorSplash": {
     "headingMain": "Foi encontrado um erro. Tente <button>recarregar a página.</button>",
@@ -407,13 +395,9 @@
     "title": "Erro"
   },
   "progressDialog": {
-    "title": "Salvando",
-    "defaultMessage": "Preparando para salvar..."
+    "title": "Salvando"
   },
   "exportDialog": {
-    "disk_title": "Salvar no computador",
-    "disk_details": "Exportar os dados da cena para um arquivo que você poderá importar mais tarde.",
-    "disk_button": "Salvar em um arquivo",
     "link_title": "Link compartilhável",
     "link_details": "Exportar como link de somente leitura.",
     "link_button": "Exportar link",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Limpar a tela"
   },
-  "imageExportDialog": {
-    "header": "Exportar imagem",
-    "label": {
-      "withBackground": "Fundo",
-      "onlySelected": "Somente selecionados",
-      "darkMode": "Modo escuro",
-      "embedScene": "Incorporar cena",
-      "scale": "Escala",
-      "padding": "Margem interna"
-    },
-    "tooltip": {
-      "embedScene": "Os dados da cena serão salvos no arquivo PNG/SVG exportado para que a cena possa ser restaurada a partir dele.\nIsso aumentará o tamanho do arquivo exportado."
-    },
-    "title": {
-      "exportToPng": "Exportar como PNG",
-      "exportToSvg": "Exportar como SVG",
-      "copyPngToClipboard": "Copiar PNG para área de transferência"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiar para a área de transferência"
-    }
-  },
   "encrypted": {
     "tooltip": "Seus desenhos são criptografados de ponta a ponta, então os servidores do Excalidraw nunca os verão.",
     "link": "Publicação de blog com criptografia de ponta a ponta no Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Copiado para área de transferência.",
     "copyToClipboardAsPng": "{{exportSelection}} copiado para a área de transferência como PNG ({{exportColorScheme}})",
     "copyToClipboardAsSvg": "Copiado {{exportSelection}} para a área de transferência com SVG ({{exportColorScheme}})",
-    "fileSaved": "Arquivo salvo.",
-    "fileSavedToFilename": "Salvo em {filename}",
     "canvas": "tela",
     "selection": "seleção",
     "pasteAsSingleElement": "Use {{shortcut}} para colar como um único elemento,\nou cole em um editor de texto já existente",
@@ -559,37 +517,6 @@
     "invalidHexLength": "O código hexadecimal deve ter 3, 4, 6 ou 8 caracteres",
     "topPicksTip": "Dica: arraste qualquer cor para as suas principais escolhas para fixá-la",
     "resetTopPicks": "Restaurar cores padrão"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exportar como imagem",
-        "button": "Exportar como imagem",
-        "description": "Exportar os dados da cena para um arquivo que você poderá importar mais tarde."
-      },
-      "saveToDisk": {
-        "title": "Salvar no computador",
-        "button": "Salvar no computador",
-        "description": "Exportar os dados da cena para um arquivo que você poderá importar mais tarde."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportar para Excalidraw+",
-        "description": "Salvar a cena na sua área de trabalho Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Carregar de arquivo",
-        "button": "Carregar de arquivo",
-        "description": "Carregar de um arquivo irá <bold> substituir o conteúdo existente</bold>.<br></br>Você pode salvar seu desenho primeiro usando uma das opções abaixo."
-      },
-      "shareableLink": {
-        "title": "Carregar de um link",
-        "button": "Substituir meu conteúdo",
-        "description": "Carregar um desenho externo irá <bold> substituir seu conteúdo existente</bold>.<br></br>Você pode salvar seu desenho antes utilizando uma das opções abaixo."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Busca rápida"

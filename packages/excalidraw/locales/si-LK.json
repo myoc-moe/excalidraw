@@ -95,10 +95,8 @@
     "architect": "වාස්තුවේදීයා",
     "artist": "කලාකරු",
     "cartoonist": "සැකිලිරූකරු",
-    "fileTitle": "ගොනු නාමය",
     "colorPicker": "පාට තෝරකය",
     "canvasColors": "කැන්වස පාට",
-    "canvasBackground": "කැන්වස පසුබිම",
     "drawingCanvas": "චිත්‍රක කැන්වසය",
     "clearCanvas": "",
     "layers": "ලේයර",
@@ -136,7 +134,6 @@
     "showBackground": "පසුබිම පෙන්වන්න",
     "showFonts": "",
     "toggleTheme": "තේමාව ටොගල් කරන්න",
-    "theme": "",
     "decreaseFontSize": "අකුරු ප්‍රමාණය අඩු කරන්න",
     "increaseFontSize": "අකුරු ප්‍රමාණය වැඩි කරන්න",
     "unbindText": "පෙළ විසන්ධි කරන්න",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "අඳින ලද රාමුවේ සියලුම අංග තෝරන්න",
     "removeAllElementsFromFrame": "රාමුවෙන් සියලුම අංග ඉවත් කරන්න",
     "eyeDropper": "අක්ෂි බිංදුකරු",
-    "followUs": "",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "පිරිසිදු කර ප්‍රතිස්ථාපනය",
     "exportJSON": "JSON ලෙස නිර්යාත කරන්න",
-    "exportImage": "පින්තූරය ලෙස නිර්යාත කරන්න",
-    "export": "නිර්යාත",
     "copyToClipboard": "ක්ලිප්බෝඩ් එකට පිටපත් කරන්න",
     "copyLink": "",
-    "save": "සුරකින්න",
-    "saveAs": "ලෙස සුරකින්න",
     "load": "පූරණය",
     "getShareableLink": "බෙදාහැරිය හැකි සබැඳිය ලබා ගන්න",
     "close": "වසන්න",
@@ -241,7 +232,6 @@
     "fullScreen": "පූර්ණ තිරය",
     "darkMode": "අඳුරු මාදිලිය",
     "lightMode": "ලා පැහැ මාදිලිය",
-    "systemMode": "",
     "zenMode": "සෙන් මාදිලිය",
     "objectsSnapMode": "වස්තු ස්නැප් මාදිලිය",
     "exitZenMode": "සෙන් මාදිලියෙන් ඉවත් වන්න",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "පූර්වදර්ශනය පෙන්විය නොහැක",
-    "canvasTooBig": "කැන්වසය ඉතා විශාලයි",
-    "canvasTooBigTip": "කැන්වසය ඉතා විශාල බවට ඉඟිය"
+    "canvasTooBig": "කැන්වසය ඉතා විශාලයි"
   },
   "errorSplash": {
     "headingMain": "ප්‍රධාන දෝෂය",
@@ -407,13 +395,9 @@
     "title": "දෝෂ සංවාද මාතෘකාව"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "තැටි මාතෘකාව",
-    "disk_details": "තැටි විස්තර",
-    "disk_button": "තැටි බොත්තම",
     "link_title": "සබැඳි මාතෘකාව",
     "link_details": "සබැඳි විස්තර",
     "link_button": "සබැඳි බොත්තම",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "කැන්වසය පිරිසිදු කිරීමේ සංවාදය"
   },
-  "imageExportDialog": {
-    "header": "පින්තූර නිර්යාත සංවාදය",
-    "label": {
-      "withBackground": "පසුබිම සමඟ",
-      "onlySelected": "තෝරාගත් පමණක්",
-      "darkMode": "අඳුරු මාදිලිය",
-      "embedScene": "දර්ශනය බිහිදැමීම",
-      "scale": "පරිමාණය",
-      "padding": "පෑඩිං"
-    },
-    "tooltip": {
-      "embedScene": "දර්ශනය බිහිදැමීම ගැන ඉඟිය"
-    },
-    "title": {
-      "exportToPng": "PNG ලෙස නිර්යාත",
-      "exportToSvg": "SVG ලෙස නිර්යාත",
-      "copyPngToClipboard": "PNG ලෙස ක්ලිප්බෝඩ් එකට පිටපත්"
-    },
-    "button": {
-      "exportToPng": "PNG ලෙස නිර්යාත කරන්න",
-      "exportToSvg": "SVG ලෙස නිර්යාත කරන්න",
-      "copyPngToClipboard": "PNG ලෙස ක්ලිප්බෝඩ් එකට පිටපත් කරන්න"
-    }
-  },
   "encrypted": {
     "tooltip": "ගුප්තකේතන ඉඟිය",
     "link": "ගුප්තකේතන සබැඳිය"
@@ -507,8 +467,6 @@
     "copyToClipboard": "ක්ලිප්බෝඩ් එකට පිටපත් කරන ලදි",
     "copyToClipboardAsPng": "PNG ලෙස ක්ලිප්බෝඩ් එකට පිටපත් කරන ලදි",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "ගොනුව සුරැකිණි",
-    "fileSavedToFilename": "ගොනුව ගොනු නාමයට සුරැකිණි",
     "canvas": "කැන්වස ටෝස්ට්",
     "selection": "තේරීම ටෝස්ට්",
     "pasteAsSingleElement": "තනි අංගයක් ලෙස ඇලවීම",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "පින්තූරයට නිර්යාත ආවරණය",
-        "button": "පින්තූරයට නිර්යාත බොත්තම",
-        "description": "පින්තූරයට නිර්යාත විස්තර"
-      },
-      "saveToDisk": {
-        "title": "තැටියට සුරැකීම ආවරණය",
-        "button": "තැටියට සුරැකීම බොත්තම",
-        "description": "තැටියට සුරැකීම විස්තර"
-      },
-      "excalidrawPlus": {
-        "title": "ExcalidrawPlus ආවරණය",
-        "button": "ExcalidrawPlus බොත්තම",
-        "description": "ExcalidrawPlus විස්තර"
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "ගොනුවෙන් පූරණය ආවරණය",
-        "button": "ගොනුවෙන් පූරණය බොත්තම",
-        "description": "ගොනුවෙන් පූරණය විස්තර"
-      },
-      "shareableLink": {
-        "title": "බෙදාහැරිය හැකි සබැඳි ආවරණය",
-        "button": "බෙදාහැරිය හැකි සබැඳි බොත්තම",
-        "description": "බෙදාහැරිය හැකි සබැඳි විස්තර"
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

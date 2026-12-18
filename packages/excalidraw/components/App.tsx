@@ -59,7 +59,6 @@ import {
   updateObject,
   updateActiveTool,
   isTransparent,
-  muteFSAbortError,
   isTestEnv,
   isDevEnv,
   updateStable,
@@ -70,7 +69,6 @@ import {
   arrayToMap,
   applyDarkModeFilter,
   AppEventBus,
-  type EXPORT_IMAGE_TYPES,
   CLASSES,
   Emitter,
   MINIMUM_ARROW_SIZE,
@@ -302,7 +300,6 @@ import {
   type DragImageMetadata,
 } from "../clipboard";
 
-import { exportCanvas } from "../data";
 import { restoreAppState, restoreElements } from "../data/restore";
 import { getCenter, getDistance } from "../gesture";
 import {
@@ -323,7 +320,6 @@ import {
   generateIdFromFile,
   getDataURL,
   getDataURL_sync,
-  isImageFileHandle,
   isSupportedImageFile,
   normalizeFile,
   resizeImageFile,
@@ -443,7 +439,6 @@ import type {
   ScrollBars,
 } from "../scene/types";
 
-import type { ExportedElements } from "../data";
 import type { ContextMenuItems } from "./ContextMenu";
 
 import type {
@@ -656,7 +651,6 @@ const normalizeShortcutKeyEvent = <
 class App extends React.Component<AppProps, AppState> {
   canvas: AppClassProperties["canvas"];
   interactiveCanvas: AppClassProperties["interactiveCanvas"] = null;
-  public sessionExportThemeOverride: AppState["theme"] | undefined;
   rc: RoughCanvas;
   unmounted: boolean = false;
   actionManager: ActionManager;
@@ -2672,7 +2666,6 @@ class App extends React.Component<AppProps, AppState> {
                             renderCustomStats={renderCustomStats}
                             showExitZenModeBtn={false}
                             UIOptions={this.props.UIOptions}
-                            onExportImage={this.onExportImage}
                             renderWelcomeScreen={
                               !this.state.isLoading &&
                               this.state.showWelcomeScreen &&
@@ -2906,38 +2899,6 @@ class App extends React.Component<AppProps, AppState> {
       position: "center",
       files: null,
     });
-  };
-
-  public onExportImage = async (
-    type: keyof typeof EXPORT_IMAGE_TYPES,
-    elements: ExportedElements,
-    opts: { exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null },
-  ) => {
-    trackEvent("export", type, "ui");
-    const fileHandle = await exportCanvas(
-      type,
-      elements,
-      this.state,
-      this.files,
-      {
-        name: this.getName(),
-        exportingFrame: opts.exportingFrame,
-        renderEnvironment: this.renderEnvironment,
-      },
-    )
-      .catch(muteFSAbortError)
-      .catch((error) => {
-        console.error(error);
-        this.setState({ errorMessage: error.message });
-      });
-
-    if (
-      this.state.exportEmbedScene &&
-      fileHandle &&
-      isImageFileHandle(fileHandle)
-    ) {
-      this.setState({ fileHandle });
-    }
   };
 
   public openEyeDropper = ({
@@ -4230,8 +4191,7 @@ class App extends React.Component<AppProps, AppState> {
     const elements = this.scene.getElementsIncludingDeleted();
     const elementsMap = this.scene.getElementsMapIncludingDeleted();
 
-    const shouldExportWithDarkMode =
-      (this.sessionExportThemeOverride ?? this.state.theme) === THEME.DARK;
+    const shouldExportWithDarkMode = this.state.theme === THEME.DARK;
 
     if (this.state.exportWithDarkMode !== shouldExportWithDarkMode) {
       this.setState({ exportWithDarkMode: shouldExportWithDarkMode });
@@ -5705,15 +5665,6 @@ class App extends React.Component<AppProps, AppState> {
         this.setState({
           openDialog: { name: "help" },
         });
-        return;
-      } else if (
-        event.key.toLowerCase() === KEYS.E &&
-        event.shiftKey &&
-        event[KEYS.CTRL_OR_CMD] &&
-        this.props.UIOptions.canvasActions.saveAsImage
-      ) {
-        event.preventDefault();
-        this.setState({ openDialog: { name: "imageExport" } });
         return;
       }
 

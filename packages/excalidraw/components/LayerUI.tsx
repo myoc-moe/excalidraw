@@ -45,9 +45,7 @@ import Stack from "./Stack";
 import { UserList } from "./UserList";
 import { PenModeButton } from "./PenModeButton";
 import { Minimap, MINIMAP_RESERVED_HEIGHT } from "./Minimap/Minimap";
-import MainMenu from "./main-menu/MainMenu";
 import { useAppProps, useEditorInterface, useStylesPanelMode } from "./App";
-import { OverwriteConfirmDialog } from "./OverwriteConfirm/OverwriteConfirm";
 import { Stats } from "./Stats";
 import ElementLinkDialog from "./ElementLinkDialog";
 import { ErrorDialog } from "./ErrorDialog";
@@ -55,10 +53,8 @@ import { EyeDropper, activeEyeDropperAtom } from "./EyeDropper";
 import { GifPlaybackControls } from "./GifPlaybackControls";
 import { HelpDialog } from "./HelpDialog";
 import { HintViewer } from "./HintViewer";
-import { ImageExportDialog } from "./ImageExportDialog";
 import { Island } from "./Island";
 import { DefaultSidebar } from "./DefaultSidebar";
-import { JSONExportDialog } from "./JSONExportDialog";
 import { LaserPointerButton } from "./LaserPointerButton";
 import { Toast } from "./Toast";
 import { Toolbar } from "./Toolbar";
@@ -111,7 +107,6 @@ interface LayerUIProps {
   renderTopRightUI?: ExcalidrawProps["renderTopRightUI"];
   renderCustomStats?: ExcalidrawProps["renderCustomStats"];
   UIOptions: AppProps["UIOptions"];
-  onExportImage: AppClassProperties["onExportImage"];
   renderWelcomeScreen: boolean;
   children?: React.ReactNode;
   app: AppClassProperties;
@@ -130,40 +125,6 @@ interface LayerUIProps {
  */
 const PEN_MODE_BUTTON_RESERVED_HEIGHT = 54;
 
-const DefaultMainMenu: React.FC<{
-  UIOptions: AppProps["UIOptions"];
-}> = ({ UIOptions }) => {
-  return (
-    <MainMenu __fallback>
-      <MainMenu.DefaultItems.SaveToActiveFile />
-      {/* FIXME we should to test for this inside the item itself */}
-      {UIOptions.canvasActions.export && <MainMenu.DefaultItems.Export />}
-      {/* FIXME we should to test for this inside the item itself */}
-      {UIOptions.canvasActions.saveAsImage && (
-        <MainMenu.DefaultItems.SaveAsImage />
-      )}
-      <MainMenu.DefaultItems.SearchMenu />
-      <MainMenu.DefaultItems.Help />
-      <MainMenu.Separator />
-      <MainMenu.Group title="Excalidraw links">
-        <MainMenu.DefaultItems.Socials />
-      </MainMenu.Group>
-      <MainMenu.Separator />
-      <MainMenu.DefaultItems.ToggleTheme allowSystemTheme={false} />
-      <MainMenu.DefaultItems.ChangeCanvasBackground />
-    </MainMenu>
-  );
-};
-
-const DefaultOverwriteConfirmDialog = () => {
-  return (
-    <OverwriteConfirmDialog __fallback>
-      <OverwriteConfirmDialog.Actions.SaveToDisk />
-      <OverwriteConfirmDialog.Actions.ExportToImage />
-    </OverwriteConfirmDialog>
-  );
-};
-
 const LayerUI = ({
   actionManager,
   appState,
@@ -178,7 +139,6 @@ const LayerUI = ({
   renderTopRightUI,
   renderCustomStats,
   UIOptions,
-  onExportImage,
   renderWelcomeScreen,
   children,
   app,
@@ -216,45 +176,6 @@ const LayerUI = ({
   const TunnelsJotaiProvider = tunnels.tunnelsJotai.Provider;
 
   const [eyeDropperState, setEyeDropperState] = useAtom(activeEyeDropperAtom);
-
-  const renderJSONExportDialog = () => {
-    if (!UIOptions.canvasActions.export) {
-      return null;
-    }
-
-    return (
-      <JSONExportDialog
-        elements={elements}
-        appState={appState}
-        files={files}
-        actionManager={actionManager}
-        exportOpts={UIOptions.canvasActions.export}
-        canvas={canvas}
-        setAppState={setAppState}
-      />
-    );
-  };
-
-  const renderImageExportDialog = () => {
-    if (
-      !UIOptions.canvasActions.saveAsImage ||
-      appState.openDialog?.name !== "imageExport"
-    ) {
-      return null;
-    }
-
-    return (
-      <ImageExportDialog
-        elements={elements}
-        appState={appState}
-        files={files}
-        actionManager={actionManager}
-        onExportImage={onExportImage}
-        onCloseRequest={() => setAppState({ openDialog: null })}
-        name={app.getName()}
-      />
-    );
-  };
 
   const minimapUIEnabled = actionManager.isActionEnabled(actionToggleMinimap);
 
@@ -633,16 +554,6 @@ const LayerUI = ({
       {/* make sure we render host app components first so that we can detect
           them first on initial render to optimize layout shift */}
       {children}
-      {/* Fallback entry points are the default UI. Host components above keep
-          rendering into the outlets below even when defaults are disabled. */}
-      {defaultUIEnabled && (
-        <>
-          <DefaultMainMenu UIOptions={UIOptions} />
-        </>
-      )}
-      {/* Keep supporting surfaces available to host-supplied UI, including
-          MainMenu.DefaultItems. */}
-      <DefaultOverwriteConfirmDialog />
       {/* ------------------------------------------------------------------ */}
 
       {defaultUIEnabled && appState.isLoading && <LoadingMessage delay={250} />}
@@ -734,9 +645,6 @@ const LayerUI = ({
           generateLinkForSelection={generateLinkForSelection}
         />
       )}
-      <tunnels.OverwriteConfirmDialogTunnel.Out />
-      {renderImageExportDialog()}
-      {renderJSONExportDialog()}
       {defaultUIEnabled && appState.openDialog?.name === "charts" && (
         <PasteChartDialog
           data={appState.openDialog.data}
@@ -761,8 +669,6 @@ const LayerUI = ({
           appState={appState}
           elements={elements}
           actionManager={actionManager}
-          renderJSONExportDialog={renderJSONExportDialog}
-          renderImageExportDialog={renderImageExportDialog}
           setAppState={setAppState}
           onPenModeToggle={onPenModeToggle}
           renderTopLeftUI={renderTopLeftUI}

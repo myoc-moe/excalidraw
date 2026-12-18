@@ -95,10 +95,8 @@
     "architect": "Arquitecto",
     "artist": "Artista",
     "cartoonist": "Caricatura",
-    "fileTitle": "Nome do arquivo",
     "colorPicker": "Selector de cor",
     "canvasColors": "Usado en lenzo",
-    "canvasBackground": "Fondo do lenzo",
     "drawingCanvas": "Lenzo de debuxo",
     "clearCanvas": "",
     "layers": "Capas",
@@ -136,7 +134,6 @@
     "showBackground": "Mostrar selector de cores do fondo",
     "showFonts": "",
     "toggleTheme": "",
-    "theme": "",
     "decreaseFontSize": "Diminuír tamaño da fonte",
     "increaseFontSize": "Aumentar o tamaño da fonte",
     "unbindText": "Desvincular texto",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "Síguenos",
-    "discordChat": "Chat de Discord",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Limpar o lenzo",
     "exportJSON": "Exportar a arquivo",
-    "exportImage": "Exportar imaxe...",
-    "export": "Gardar en...",
     "copyToClipboard": "Copiar ao portapapeis",
     "copyLink": "",
-    "save": "Gardar no ficheiro actual",
-    "saveAs": "Gardar como",
     "load": "Abrir",
     "getShareableLink": "Obter unha ligazón que se poida compartir",
     "close": "Pechar",
@@ -241,7 +232,6 @@
     "fullScreen": "Pantalla completa",
     "darkMode": "Modo escuro",
     "lightMode": "Modo claro",
-    "systemMode": "",
     "zenMode": "Modo zen",
     "objectsSnapMode": "",
     "exitZenMode": "Saír do modo zen",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "Non se pode mostrar a vista previa",
-    "canvasTooBig": "Pode que o lenzo sexa demasiado grande.",
-    "canvasTooBigTip": "Consello: Probe a acercar un pouco os elementos máis afastados."
+    "canvasTooBig": "Pode que o lenzo sexa demasiado grande."
   },
   "errorSplash": {
     "headingMain": "Atopouse un erro. Probe <button>recargando a páxina.</button>",
@@ -407,13 +395,9 @@
     "title": "Erro"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "Gardar no disco",
-    "disk_details": "Exporte os datos da escena a un ficheiro que poderás importar máis tarde.",
-    "disk_button": "Gardar nun ficheiro",
     "link_title": "Ligazón para compartir",
     "link_details": "Exportar como unha ligazón de só lectura.",
     "link_button": "Exportar a unha ligazón",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Limpar lenzo"
   },
-  "imageExportDialog": {
-    "header": "Exportar imaxe",
-    "label": {
-      "withBackground": "Fondo",
-      "onlySelected": "Só seleccionados",
-      "darkMode": "Modo escuro",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": "Os datos da escena serán gardados no ficheiro PNG/SVG exportado polo que a escena poderá ser restaurada dende el. Isto aumentará o tamaño do ficheiro exportado."
-    },
-    "title": {
-      "exportToPng": "Exportar a PNG",
-      "exportToSvg": "Exportar a SVG",
-      "copyPngToClipboard": "Copiar PNG ao portapapeis"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiar ao portapapeis"
-    }
-  },
   "encrypted": {
     "tooltip": "Os teus debuxos están cifrados de punto a punto, polo que os servidores de Excalidraw nunca os verán.",
     "link": "Entrada do blog acerca do cifrado de punto a punto en Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Copiado ao portapapeis.",
     "copyToClipboardAsPng": "Copiar {{exportSelection}} ao portapapeis como PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "Ficheiro gardado.",
-    "fileSavedToFilename": "Gardado en {filename}",
     "canvas": "lenzo",
     "selection": "selección",
     "pasteAsSingleElement": "Usa {{shortcut}} para pegar como un único elemento\nou pega nun editor de texto existente",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exportar como imaxe",
-        "button": "Exportar como imaxe",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "Gardar no disco",
-        "button": "Gardar no disco",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportar a Excalidraw+",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Cargar dende arquivo",
-        "button": "Cargar dende arquivo",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "Cargar dende un enlace",
-        "button": "Substituír o meu contido",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

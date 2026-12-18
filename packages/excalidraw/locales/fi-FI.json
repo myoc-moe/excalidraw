@@ -95,10 +95,8 @@
     "architect": "Arkkitehti",
     "artist": "Taiteilija",
     "cartoonist": "Sarjakuva",
-    "fileTitle": "Tiedostonimi",
     "colorPicker": "Värin valinta",
     "canvasColors": "Käytössä piirtoalueella",
-    "canvasBackground": "Piirtoalueen tausta",
     "drawingCanvas": "Piirtoalue",
     "clearCanvas": "Tyhjennä piirtoalue",
     "layers": "Tasot",
@@ -136,7 +134,6 @@
     "showBackground": "Näytä taustavärin valitsin",
     "showFonts": "",
     "toggleTheme": "",
-    "theme": "Teema",
     "decreaseFontSize": "Pienennä kirjasinkokoa",
     "increaseFontSize": "Kasvata kirjasinkokoa",
     "unbindText": "Irroita teksti",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "Seuraa meitä",
-    "discordChat": "Discord-keskustelu",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Tyhjennä piirtoalue",
     "exportJSON": "Vie tiedostoon",
-    "exportImage": "Vie kuva...",
-    "export": "Tallenna nimellä...",
     "copyToClipboard": "Kopioi leikepöydälle",
     "copyLink": "",
-    "save": "Tallenna nykyiseen tiedostoon",
-    "saveAs": "Tallenna nimellä",
     "load": "Avaa",
     "getShareableLink": "Hae jaettava linkki",
     "close": "Sulje",
@@ -241,7 +232,6 @@
     "fullScreen": "Koko näyttö",
     "darkMode": "Tumma tila",
     "lightMode": "Vaalea tila",
-    "systemMode": "Järjestelmätila",
     "zenMode": "Zen-tila",
     "objectsSnapMode": "",
     "exitZenMode": "Poistu zen-tilasta",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "Esikatselua ei voitu näyttää",
-    "canvasTooBig": "Piirtoalue saattaa olla liian suuri.",
-    "canvasTooBigTip": "Vinkki: yritä siirtää kaukaisimpia elementtejä hieman lähemmäs toisiaan."
+    "canvasTooBig": "Piirtoalue saattaa olla liian suuri."
   },
   "errorSplash": {
     "headingMain": "Tapahtui virhe. Yritä <button>sivun lataamista uudelleen.</button>",
@@ -407,13 +395,9 @@
     "title": "Virhe"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "Tallenna levylle",
-    "disk_details": "Vie työn tiedot tiedostoon, josta sen voi tuoda myöhemmin.",
-    "disk_button": "Tallenna tiedostoon",
     "link_title": "Jaettava linkki",
     "link_details": "Vie vain luku -linkkinä.",
     "link_button": "Vie linkkinä",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Pyyhi piirtoalue"
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "Tumma tila",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": "Kopioi PNG leikepöydälle"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopioi leikepöydälle"
-    }
-  },
   "encrypted": {
     "tooltip": "Piirroksesi ovat päästä-päähän-salattuja, joten Excalidrawin palvelimet eivät koskaan näe niitä.",
     "link": "Blogiartikkeli päästä päähän -salauksesta Excalidraw:ssa"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Kopioitiin leikepöydälle.",
     "copyToClipboardAsPng": "Kopioitiin {{exportSelection}} leikepöydälle PNG:nä\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "Tiedosto tallennettu.",
-    "fileSavedToFilename": "Tallennettiin kohteeseen {filename}",
     "canvas": "piirtoalue",
     "selection": "valinta",
     "pasteAsSingleElement": "Käytä {{shortcut}} liittääksesi yhtenä elementtinä,\ntai liittääksesi olemassa olevaan tekstieditoriin",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Vie kuva",
-        "button": "Vie kuva",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "Tallenna levylle",
-        "button": "Tallenna levylle",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Vie Excalidraw+:aan",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Lataa tiedostosta",
-        "button": "Lataa tiedostosta",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

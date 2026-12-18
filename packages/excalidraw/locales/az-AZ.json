@@ -95,10 +95,8 @@
     "architect": "Memar",
     "artist": "Rəssam",
     "cartoonist": "Karikaturaçı",
-    "fileTitle": "Fayl adı",
     "colorPicker": "Rəng seçən",
     "canvasColors": "Kanvas üzərində istifadə olunur",
-    "canvasBackground": "Kanvas arxa fonu",
     "drawingCanvas": "Kanvas çəkmək",
     "clearCanvas": "Lövhəni təmizlə",
     "layers": "Qatlar",
@@ -136,7 +134,6 @@
     "showBackground": "Fon rəng seçimini göstər",
     "showFonts": "Şrift seçicisini göstər",
     "toggleTheme": "Gecə/Güzdüz rejiminə dəyiş",
-    "theme": "Fon",
     "decreaseFontSize": "Şrift ölçüsünü azalt",
     "increaseFontSize": "Şrift ölçüsünü artır",
     "unbindText": "Mətni çıxar",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "Bizi izləyin",
-    "discordChat": "Discord çat",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "",
     "exportJSON": "",
-    "exportImage": "",
-    "export": "",
     "copyToClipboard": "",
     "copyLink": "",
-    "save": "",
-    "saveAs": "",
     "load": "",
     "getShareableLink": "",
     "close": "",
@@ -241,7 +232,6 @@
     "fullScreen": "Tam ekran",
     "darkMode": "",
     "lightMode": "",
-    "systemMode": "Sistem rejimi",
     "zenMode": "Zen rejimi",
     "objectsSnapMode": "Obyektlərə bərkidin",
     "exitZenMode": "Zen rejimindən çıxış",
@@ -378,9 +368,7 @@
     "leaveCropEditor": ""
   },
   "canvasError": {
-    "cannotShowPreview": "",
-    "canvasTooBig": "",
-    "canvasTooBigTip": ""
+    "canvasTooBig": ""
   },
   "errorSplash": {
     "headingMain": "",
@@ -407,13 +395,9 @@
     "title": ""
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
+    "title": ""
   },
   "exportDialog": {
-    "disk_title": "",
-    "disk_details": "",
-    "disk_button": "",
     "link_title": "",
     "link_details": "",
     "link_button": "",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": ""
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "",
     "link": ""
@@ -507,8 +467,6 @@
     "copyToClipboard": "",
     "copyToClipboardAsPng": "",
     "copyToClipboardAsSvg": "",
-    "fileSaved": "",
-    "fileSavedToFilename": "",
     "canvas": "",
     "selection": "",
     "pasteAsSingleElement": "",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
   },
   "quickSearch": {
     "placeholder": ""

@@ -95,10 +95,8 @@
     "architect": "建築家",
     "artist": "画家",
     "cartoonist": "漫画家",
-    "fileTitle": "ファイル名",
     "colorPicker": "カラーピッカー",
     "canvasColors": "キャンバス上で使用",
-    "canvasBackground": "キャンバスの背景",
     "drawingCanvas": "キャンバスの描画",
     "clearCanvas": "キャンバスを消去",
     "layers": "レイヤー",
@@ -136,7 +134,6 @@
     "showBackground": "背景色ピッカーを表示",
     "showFonts": "フォント選択を表示",
     "toggleTheme": "ライト/ダークテーマに変更",
-    "theme": "テーマ",
     "decreaseFontSize": "フォントサイズを縮小",
     "increaseFontSize": "フォントサイズを拡大",
     "unbindText": "テキストのバインド解除",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "フレーム内のすべての要素を選択",
     "removeAllElementsFromFrame": "フレーム内のすべての要素を削除",
     "eyeDropper": "キャンバスから色を選択",
-    "followUs": "フォローする",
-    "discordChat": "Discord チャット",
     "zoomToFitViewport": "表示範囲に合わせてズーム",
     "zoomToFitSelection": "選択範囲に合わせてズーム",
     "zoomToFit": "すべての要素が収まるようにズーム",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "キャンバスのリセット",
     "exportJSON": "ファイルへエクスポート",
-    "exportImage": "画像のエクスポート...",
-    "export": "名前を付けて保存...",
     "copyToClipboard": "クリップボードにコピー",
     "copyLink": "リンクをコピー",
-    "save": "現在のファイルに保存",
-    "saveAs": "名前を付けて保存",
     "load": "開く",
     "getShareableLink": "共有可能なリンクを取得する",
     "close": "閉じる",
@@ -241,7 +232,6 @@
     "fullScreen": "フルスクリーン",
     "darkMode": "ダークモード",
     "lightMode": "ライトモード",
-    "systemMode": "システムモード",
     "zenMode": "集中モード",
     "objectsSnapMode": "オブジェクトにスナップ",
     "exitZenMode": "集中モードをやめる",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "画像の外をクリック、または {{shortcut_1}} か {{shortcut_2}} を押して切り抜きを終了"
   },
   "canvasError": {
-    "cannotShowPreview": "プレビューを表示できません",
-    "canvasTooBig": "キャンバスが大きすぎます。",
-    "canvasTooBigTip": "ヒント: 最も遠い要素をもう少し近づけてみてください。"
+    "canvasTooBig": "キャンバスが大きすぎます。"
   },
   "errorSplash": {
     "headingMain": "エラーが発生しました。もう一度やり直してください。<button>ページを再読み込みする。</button>",
@@ -407,13 +395,9 @@
     "title": "エラー"
   },
   "progressDialog": {
-    "title": "保存中",
-    "defaultMessage": "保存準備中..."
+    "title": "保存中"
   },
   "exportDialog": {
-    "disk_title": "ディスクに保存",
-    "disk_details": "シーンデータを後からインポートできるファイルにエクスポートします。",
-    "disk_button": "ファイルへ保存",
     "link_title": "共有可能なリンク",
     "link_details": "読み取り専用リンクとしてエクスポート",
     "link_button": "リンクとしてエクスポート",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "キャンバスを消去"
   },
-  "imageExportDialog": {
-    "header": "画像をエクスポート",
-    "label": {
-      "withBackground": "背景",
-      "onlySelected": "選択した図形のみ",
-      "darkMode": "ダークモード",
-      "embedScene": "シーンを埋め込む",
-      "scale": "スケール",
-      "padding": "余白"
-    },
-    "tooltip": {
-      "embedScene": "シーンデータをエクスポートする PNG/SVG ファイルに保存し、シーンを復元できるようにします。\nファイルサイズは増加します。"
-    },
-    "title": {
-      "exportToPng": "PNG にエクスポート",
-      "exportToSvg": "SVG にエクスポート",
-      "copyPngToClipboard": "クリップボードにPNGをコピー"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "クリップボードにコピー"
-    }
-  },
   "encrypted": {
     "tooltip": "描画内容はエンドツーエンド暗号化が施されており、Excalidrawサーバーが内容を見ることはできません。",
     "link": "Excalidrawのエンドツーエンド暗号化に関するブログ記事"
@@ -507,8 +467,6 @@
     "copyToClipboard": "クリップボードにコピーしました",
     "copyToClipboardAsPng": "{{exportSelection}} を PNG 形式でクリップボードにコピーしました\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}} を SVG 形式でクリップボードにコピーしました\n({{exportColorScheme}})",
-    "fileSaved": "ファイルを保存しました",
-    "fileSavedToFilename": "{filename} に保存しました",
     "canvas": "キャンバス",
     "selection": "選択",
     "pasteAsSingleElement": "{{shortcut}} を使用して単一の要素として貼り付けるか、\n既存のテキストエディタに貼り付け",
@@ -559,37 +517,6 @@
     "invalidHexLength": "16進コードは3、4、6、8桁のいずれかで入力してください",
     "topPicksTip": "ヒント: 色をよく使う色の欄にドラッグすると固定できます",
     "resetTopPicks": "よく使う色を初期設定に戻す"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "画像としてエクスポート",
-        "button": "画像としてエクスポート",
-        "description": "シーンデータを後でインポートできる画像としてエクスポートします。"
-      },
-      "saveToDisk": {
-        "title": "ディスクに保存",
-        "button": "ディスクに保存",
-        "description": "シーンデータを後でインポートできるファイルにエクスポートします。"
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Excalidraw+にエクスポート",
-        "description": "Excalidraw+ ワークスペースにシーンを保存します。"
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "ファイルからロード",
-        "button": "ファイルからロード",
-        "description": "ファイルからの読み込みは、<bold>現在の描画内容を置き換えます</bold>。<br></br>その前に、以下の選択肢のいずれかにより描画内容を保存できます。"
-      },
-      "shareableLink": {
-        "title": "リンクから読み込み",
-        "button": "描画内容を置き換える",
-        "description": "外部の描画データの読み込みは、<bold>現在の描画内容を置き換えます</bold>。<br></br>その前に、以下の選択肢のいずれかにより描画内容を保存できます。"
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "クイック検索"

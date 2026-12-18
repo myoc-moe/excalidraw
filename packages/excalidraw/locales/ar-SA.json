@@ -95,10 +95,8 @@
     "architect": "معماري",
     "artist": "رسام",
     "cartoonist": "كرتوني",
-    "fileTitle": "اسم الملف",
     "colorPicker": "منتقي اللون",
     "canvasColors": "تستخدم على القماش",
-    "canvasBackground": "خلفية اللوحة",
     "drawingCanvas": "لوحة الرسم",
     "clearCanvas": "مسح اللوحة",
     "layers": "الطبقات",
@@ -136,7 +134,6 @@
     "showBackground": "إظهار منتقي لون الخلفية",
     "showFonts": "إظهار منتقي الخط",
     "toggleTheme": "تبديل الوضع الفاتح/الداكن",
-    "theme": "السمة",
     "decreaseFontSize": "تصغير حجم الخط",
     "increaseFontSize": "تكبير حجم الخط",
     "unbindText": "فك ربط النص",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "تحديد جميع العناصر في الإطار",
     "removeAllElementsFromFrame": "إزالة جميع العناصر من الإطار",
     "eyeDropper": "اختيار اللون من القماش",
-    "followUs": "تابعنا",
-    "discordChat": "دردشة ديسكورد",
     "zoomToFitViewport": "التكبير لتناسب العرض",
     "zoomToFitSelection": "تكبير للعنصر المحدد",
     "zoomToFit": "تكبير لتلائم جميع العناصر",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "إعادة تعيين اللوحة",
     "exportJSON": "صدر الملف",
-    "exportImage": "تصدير الصورة...",
-    "export": "حفظ إلى...",
     "copyToClipboard": "نسخ إلى الحافظة",
     "copyLink": "نسخ الرابط",
-    "save": "احفظ للملف الحالي",
-    "saveAs": "حفظ كـ",
     "load": "فتح",
     "getShareableLink": "احصل على رابط المشاركة",
     "close": "إغلاق",
@@ -241,7 +232,6 @@
     "fullScreen": "شاشة كاملة",
     "darkMode": "الوضع المظلم",
     "lightMode": "الوضع المضيء",
-    "systemMode": "وضع النظام",
     "zenMode": "وضع التأمل",
     "objectsSnapMode": "التقاط إلى العناصر",
     "exitZenMode": "إلغاء وضع التأمل",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "انقر خارج الصورة أو اضغط {{shortcut_1}} أو {{shortcut_2}} لإنهاء القص"
   },
   "canvasError": {
-    "cannotShowPreview": "تعذر عرض المعاينة",
-    "canvasTooBig": "قد تكون اللوحة كبيرة جدًا.",
-    "canvasTooBigTip": "نصيحة: حاول تحريك العناصر البعيدة بشكل أقرب قليلاً."
+    "canvasTooBig": "قد تكون اللوحة كبيرة جدًا."
   },
   "errorSplash": {
     "headingMain": "حدث خطأ. حاول <button>تحديث الصفحة</button>.",
@@ -407,13 +395,9 @@
     "title": "خطأ"
   },
   "progressDialog": {
-    "title": "يحفظ",
-    "defaultMessage": "جارٍ الإعداد للحفظ..."
+    "title": "يحفظ"
   },
   "exportDialog": {
-    "disk_title": "حفظ الملف على الجهاز",
-    "disk_details": "تصدير بيانات المشهد إلى ملف يمكنك الاستيراد منه لاحقًا.",
-    "disk_button": "حفظ إلى ملف",
     "link_title": "رابط قابل للمشاركة",
     "link_details": "تصدير الملف للمشاهدة فقط.",
     "link_button": "تصدير كرابط",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "مسح اللوحة"
   },
-  "imageExportDialog": {
-    "header": "تصدير الصورة",
-    "label": {
-      "withBackground": "مع الخلفية",
-      "onlySelected": "المحدد فقط",
-      "darkMode": "الوضع الداكن",
-      "embedScene": "تضمين المشهد",
-      "scale": "المقياس",
-      "padding": "الهوامش"
-    },
-    "tooltip": {
-      "embedScene": "سيتم حفظ بيانات المشهد في ملف PNG/SVG المصدر بحيث يمكن استعادة المشهد منه.\nسيزيد هذا من حجم الملف المصدر."
-    },
-    "title": {
-      "exportToPng": "تصدير بصيغة PNG",
-      "exportToSvg": "تصدير بصيغة SVG",
-      "copyPngToClipboard": "نسخ الـ PNG إلى الحافظة"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "نسخ إلى الحافظة"
-    }
-  },
   "encrypted": {
     "tooltip": "رسوماتك مشفرة من النهاية إلى النهاية، لذا لا يمكن لخوادم Excalidraw رؤيتها أبدًا.",
     "link": "مشاركة المدونة حول التشفير من النهاية إلى النهاية في Excalidraw"
@@ -507,8 +467,6 @@
     "copyToClipboard": "تم النسخ إلى الحافظة.",
     "copyToClipboardAsPng": "تم نسخ {{exportSelection}} إلى الحافظة بصيغة PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "تم نسخ {{exportSelection}} إلى الحافظة بصيغة SVG\n({{exportColorScheme}})",
-    "fileSaved": "تم حفظ الملف.",
-    "fileSavedToFilename": "تم الحفظ باسم {filename}",
     "canvas": "لوحة الرسم",
     "selection": "العنصر المحدد",
     "pasteAsSingleElement": "استخدم {{shortcut}} للصق كعنصر واحد،\nأو لصق في محرر نص موجود",
@@ -559,37 +517,6 @@
     "invalidHexLength": "يجب أن يتكون رمز Hex من 3 أو 4 أو 6 أو 8 أحرف",
     "topPicksTip": "نصيحة: اسحب أي لون إلى اختياراتك المفضلة لتثبيته",
     "resetTopPicks": "إعادة تعيين الاختيارات المفضلة إلى الافتراضية"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "تصدير كصورة",
-        "button": "تصدير كصورة",
-        "description": "تصدير بيانات المشهد إلى ملف يمكنك الاستيراد منه لاحقًا."
-      },
-      "saveToDisk": {
-        "title": "حفظ الملف على الجهاز",
-        "button": "حفظ الملف على الجهاز",
-        "description": "تصدير بيانات المشهد إلى ملف يمكنك الاستيراد منه لاحقًا."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+‎",
-        "button": "تصدير إلى Excalidraw+‎",
-        "description": "حفظ المشهد إلى مساحة العمل +Excalidraw الخاصة بك."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "تحميل من ملف",
-        "button": "تحميل من ملف",
-        "description": "سيتم التحميل من الملف <bold>استبدال المحتوى الموجود</bold>.<br></br>يمكنك النسخ الاحتياطي لرسمك أولاً باستخدام أحد الخيارات أدناه."
-      },
-      "shareableLink": {
-        "title": "تحميل من رابط",
-        "button": "استبدال محتواي",
-        "description": "سيتسبب تحميل رسمة خارجية <bold>باستبدال محتواك الموجود حاليًا</bold>.<br></br>بإمكانك إجراء النسخ الاحتياطي لرسمتك الحالية باستخدام أحد الخيارات أدناه."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "بحث سريع"

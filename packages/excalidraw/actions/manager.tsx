@@ -119,16 +119,6 @@ export class ActionManager {
   private isActionEnabledByCanvasOptions = (action: Action) => {
     const canvasActions = this.app.props.UIOptions.canvasActions;
 
-    // Save-to-disk is configured under the export options rather than by its
-    // action name in CanvasActions.
-    if (action.name === "saveFileToDisk") {
-      return Boolean(
-        canvasActions.export &&
-          typeof canvasActions.export === "object" &&
-          canvasActions.export.saveFileToDisk,
-      );
-    }
-
     return action.name in canvasActions
       ? Boolean(canvasActions[action.name as keyof typeof canvasActions])
       : true;

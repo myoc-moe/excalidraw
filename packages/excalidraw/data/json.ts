@@ -1,27 +1,18 @@
 import {
   EXPORT_DATA_TYPES,
   getExportSource,
-  MIME_TYPES,
   VERSIONS,
 } from "@excalidraw/common";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import type { MaybePromise } from "@excalidraw/common/utility-types";
-
 import { cleanAppStateForExport, clearAppStateForDatabase } from "../appState";
 
-import { isImageFileHandle, loadFromBlob } from "./blob";
-import { fileOpen, fileSave } from "./filesystem";
+import { loadFromBlob } from "./blob";
+import { fileOpen } from "./filesystem";
 
 import type { AppState, BinaryFiles } from "../types";
 import type { ExportedDataState, ImportedDataState } from "./types";
-
-export type JSONExportData = {
-  elements: readonly ExcalidrawElement[];
-  appState: AppState;
-  files: BinaryFiles;
-};
 
 /**
  * Strips out files which are only referenced by deleted elements
@@ -67,31 +58,6 @@ export const serializeAsJSON = (
   };
 
   return JSON.stringify(data, null, 2);
-};
-
-export const saveAsJSON = async ({
-  data,
-  filename,
-  fileHandle,
-}: {
-  data: MaybePromise<JSONExportData>;
-  filename: string;
-  fileHandle: AppState["fileHandle"];
-}) => {
-  const blob = Promise.resolve(data).then(({ elements, appState, files }) => {
-    const serialized = serializeAsJSON(elements, appState, files, "local");
-    return new Blob([serialized], {
-      type: MIME_TYPES.excalidraw,
-    });
-  });
-
-  const savedFileHandle = await fileSave(blob, {
-    name: filename,
-    extension: "excalidraw",
-    description: "Excalidraw file",
-    fileHandle: isImageFileHandle(fileHandle) ? null : fileHandle,
-  });
-  return { fileHandle: savedFileHandle };
 };
 
 export const loadFromJSON = async (

@@ -609,7 +609,6 @@ export interface AppState {
   zoom: Zoom;
   openMenu: "canvas" | null;
   openPopup:
-    | "canvasBackground"
     | "elementBackground"
     | "elementStroke"
     | "fontFamily"
@@ -623,7 +622,7 @@ export interface AppState {
   openSidebar: { name: SidebarName; tab?: SidebarTabName } | null;
   openDialog:
     | null
-    | { name: "imageExport" | "help" | "jsonExport" }
+    | { name: "help" }
     | { name: "settings" }
     | { name: "elementLinkSelector"; sourceElementId: ExcalidrawElement["id"] }
     | { name: "charts"; data: Spreadsheet; rawText: string };
@@ -807,13 +806,6 @@ export type ViewportStatusFrame = {
   };
   /** viewport-edge border: CSS color, or `false` for none */
   border: false | string;
-};
-
-export type OnExportProgress = {
-  type: "progress";
-  message?: React.ReactNode;
-  /** 0-1 range */
-  progress?: number;
 };
 
 export type CompressImageFileOpts = {
@@ -1435,32 +1427,6 @@ export interface ExcalidrawProps {
    * user's avatar highlight from this value.
    */
   userToFollow?: UserToFollow | null;
-  /**
-   * Called before exporting to a file.
-   *
-   * Allows the host app to intercept and delay saving until async operations
-   * (e.g., images are loaded) complete.
-   *
-   * If Promise/AsyncGenerator is returned, a progress toast will be shown
-   * until the operation completes. Generator can yield progress updates.
-   */
-  onExport?: (
-    /** type of export. Currently we only call for JSON exports or
-     * JSON-embedded PNG (which is also identified as `json` type here)*/
-    type: "json",
-    data: {
-      elements: readonly ExcalidrawElement[];
-      appState: AppState;
-      files: BinaryFiles;
-    },
-    options: {
-      /** signal that gets aborted if user cancels the export (e.g. closes
-       * the native file picker dialog). In that case, you can either
-       * return immediately, or throw AbortError.
-       */
-      signal: AbortSignal;
-    },
-  ) => MaybePromise<void> | AsyncGenerator<OnExportProgress, void>;
 }
 
 export interface GoogleFontsConfig {
@@ -1506,21 +1472,6 @@ export type SceneData = {
   captureUpdate?: CaptureUpdateActionType;
 };
 
-export type ExportOpts = {
-  saveFileToDisk?: boolean;
-  onExportToBackend?: (
-    exportedElements: readonly NonDeletedExcalidrawElement[],
-    appState: UIAppState,
-    files: BinaryFiles,
-  ) => void;
-  renderCustomUI?: (
-    exportedElements: readonly NonDeletedExcalidrawElement[],
-    appState: UIAppState,
-    files: BinaryFiles,
-    canvas: HTMLCanvasElement,
-  ) => JSX.Element;
-};
-
 export type ImageOptions = Partial<{
   maxWidthOrHeight: number;
   maxFileSizeBytes: number;
@@ -1535,16 +1486,12 @@ export type ImageOptions = Partial<{
 // (see manager renderAction). We also override canvasAction values in
 // Excalidraw package index.tsx.
 export type CanvasActions = Partial<{
-  changeViewBackgroundColor: boolean;
-  export: false | ExportOpts;
-  saveToActiveFile: boolean;
   /**
    * defaults to true if `props.theme` is omitted or `props.onThemeChange`
    * is supplied (at which point the theme is considered as host-app controlled),
    * else default to false
    * */
   toggleTheme: boolean | null;
-  saveAsImage: boolean;
 }>;
 
 export type UIOptions = Partial<{
@@ -1571,7 +1518,7 @@ export type AppProps = Merge<
     UIOptions: Merge<
       UIOptions,
       {
-        canvasActions: Required<CanvasActions> & { export: ExportOpts };
+        canvasActions: Required<CanvasActions>;
       }
     >;
     imageOptions: Required<ImageOptions>;
@@ -1592,7 +1539,6 @@ export type AppClassProperties = {
   readonly ownerWindow: Window & typeof globalThis;
   renderEnvironment: RenderEnvironment;
   api: App["api"];
-  sessionExportThemeOverride: App["sessionExportThemeOverride"];
   interactiveCanvas: HTMLCanvasElement | null;
   /** static canvas */
   canvas: HTMLCanvasElement;
@@ -1623,7 +1569,6 @@ export type AppClassProperties = {
   clipboard: App["clipboard"];
   id: App["id"];
   onInsertElements: App["onInsertElements"];
-  onExportImage: App["onExportImage"];
   viewport: App["viewport"];
   lastViewportPosition: App["lastViewportPosition"];
   scrollToViewport: App["scrollToViewport"];

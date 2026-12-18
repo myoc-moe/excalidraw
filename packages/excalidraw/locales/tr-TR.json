@@ -95,10 +95,8 @@
     "architect": "Mimar",
     "artist": "Sanatçı",
     "cartoonist": "Karikatürist",
-    "fileTitle": "Dosya adı",
     "colorPicker": "Renk seçicisi",
     "canvasColors": "Tuvalin üzerinde kullanıldı",
-    "canvasBackground": "Tuval arka planı",
     "drawingCanvas": "Çizim tuvali",
     "clearCanvas": "Tuvali temizle",
     "layers": "Katmanlar",
@@ -136,7 +134,6 @@
     "showBackground": "Arka plan renk seçicisini göster",
     "showFonts": "Yazı tipi seçiciyi göster",
     "toggleTheme": "Aydınlık/karanlık mod",
-    "theme": "Tema",
     "decreaseFontSize": "Yazı Tipi Boyutunu Küçült",
     "increaseFontSize": "Yazı Tipi Boyutunu Büyült",
     "unbindText": "Metni çöz",
@@ -170,8 +167,6 @@
     "selectAllElementsInFrame": "Çerçevedeki tüm bileşenleri seç",
     "removeAllElementsFromFrame": "Çerçevedeki tüm bileşenleri sil",
     "eyeDropper": "Tuvalden renk seç",
-    "followUs": "Bizi takip edin",
-    "discordChat": "Discord sohbeti",
     "zoomToFitViewport": "Görüş alanına sığdırmak için yakınlaştırın",
     "zoomToFitSelection": "Seçime sığdırmak için yakınlaştırın",
     "zoomToFit": "Tüm öğeleri sığdırmak için yakınlaştırın",
@@ -216,12 +211,8 @@
   "buttons": {
     "clearReset": "Tuvali sıfırla",
     "exportJSON": "Dosyaya aktar",
-    "exportImage": "Resimleri dışa aktar...",
-    "export": "Şuraya kaydet...",
     "copyToClipboard": "Panoya kopyala",
     "copyLink": "Linki kopyala",
-    "save": "Geçerli dosyaya kaydet",
-    "saveAs": "Farklı kaydet",
     "load": "Aç",
     "getShareableLink": "Paylaşılabilir bağlantı al",
     "close": "Kapat",
@@ -241,7 +232,6 @@
     "fullScreen": "Tam ekran",
     "darkMode": "Koyu tema",
     "lightMode": "Açık tema",
-    "systemMode": "Sistem modu",
     "zenMode": "Zen modu",
     "objectsSnapMode": "Nesnelere hizala",
     "exitZenMode": "Zen modundan çık",
@@ -378,9 +368,7 @@
     "leaveCropEditor": "Kırpmayı tamamlamak için görselin dışına tıklayın veya {{shortcut_1}} ya da {{shortcut_2}} tuşuna basın"
   },
   "canvasError": {
-    "cannotShowPreview": "Önizleme gösterilemiyor",
-    "canvasTooBig": "Tuval pek büyük olabilir.",
-    "canvasTooBigTip": "İpucu: En uzaktaki elemanları birbirine yakınlaştırmayı deneyin."
+    "canvasTooBig": "Tuval pek büyük olabilir."
   },
   "errorSplash": {
     "headingMain": "Hata oluştu. Lütfen <button>sayfayı yenilemeyi deneyin.</button>.",
@@ -407,13 +395,9 @@
     "title": "Hata"
   },
   "progressDialog": {
-    "title": "Kaydediliyor",
-    "defaultMessage": "Kaydetmek için hazırlanıyor..."
+    "title": "Kaydediliyor"
   },
   "exportDialog": {
-    "disk_title": "Belleğe kaydet",
-    "disk_details": "Sahne verilerini daha sonra içe aktarabileceğiniz bir dosyaya aktarın.",
-    "disk_button": "Dosyaya kaydet",
     "link_title": "Paylaşılabilir bağlantı",
     "link_details": "Salt okunur bir bağlantı olarak dışa aktarın.",
     "link_button": "Bağlantı olarak dışa aktar",
@@ -457,30 +441,6 @@
   "clearCanvasDialog": {
     "title": "Tuvali temizle"
   },
-  "imageExportDialog": {
-    "header": "Resmi dışa aktar",
-    "label": {
-      "withBackground": "Arka plan",
-      "onlySelected": "Sadece seçilen",
-      "darkMode": "Karanlık mod",
-      "embedScene": "Sahne yerleştir",
-      "scale": "Ölçeklendir",
-      "padding": "Dış boşluk"
-    },
-    "tooltip": {
-      "embedScene": "Sahne verisi, sahnenin geri yüklenebilmesi için dışarı aktarılan PNG/SVG dosyasına kaydedilecektir. Bu, dışa aktarılan dosya boyutunu arttıracaktır."
-    },
-    "title": {
-      "exportToPng": "PNG olarak dışa aktar",
-      "exportToSvg": "SVG olarak dışa aktar",
-      "copyPngToClipboard": "PNG'yi panoya kopyala"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Panoya kopyala"
-    }
-  },
   "encrypted": {
     "tooltip": "Çizimleriniz uçtan-uca şifrelenmiştir, Excalidraw'ın sunucuları bile onları göremez.",
     "link": "Excalidraw'da uçtan uca şifreleme hakkında blog yazısı"
@@ -507,8 +467,6 @@
     "copyToClipboard": "Panoya kopyalandı.",
     "copyToClipboardAsPng": "{{exportSelection}} panoya PNG olarak\n({{exportColorScheme}}) kopyalandı",
     "copyToClipboardAsSvg": "{{exportSelection}} SVG olarak panoya kopyalandı ({{exportColorScheme}})",
-    "fileSaved": "Dosya kaydedildi.",
-    "fileSavedToFilename": "{filename} kaydedildi",
     "canvas": "tuval",
     "selection": "seçim",
     "pasteAsSingleElement": "Tekil obje olarak yapıştırmak için veya var olan bir metin editörüne yapıştırmak için {{shortcut}} kullanın",
@@ -559,37 +517,6 @@
     "invalidHexLength": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Görüntü olarak dışa aktar",
-        "button": "Görüntü olarak dışa aktar",
-        "description": "Sahne verilerini daha sonra içe aktarabileceğiniz bir görüntü olarak dışa aktarın."
-      },
-      "saveToDisk": {
-        "title": "Diske kaydet",
-        "button": "Diske Kaydet",
-        "description": "Sahne verilerini daha sonra içe aktarabileceğiniz bir dosyaya aktarın."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Excalidraw+'a aktar",
-        "description": "Sahneyi Excalidraw+ çalışma alanınıza kaydedin."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Dosyadan yükle",
-        "button": "Dosyadan yükle",
-        "description": "Bir dosyadan yükleme <bold>mevcut içeriğinizin yerini alacaktır</bold>.<br></br>Önce aşağıdaki seçeneklerden birini kullanarak çiziminizi yedekleyebilirsiniz."
-      },
-      "shareableLink": {
-        "title": "Bağlantıdan yükle",
-        "button": "İçeriğimi değiştir",
-        "description": "Harici çizimin yüklenmesi <bold>mevcut içeriğinizin yerini alacaktır</bold>.<br></br>Önce aşağıdaki seçeneklerden birini kullanarak çiziminizi yedekleyebilirsiniz."
-      }
-    }
   },
   "quickSearch": {
     "placeholder": "Hızlı arama"
