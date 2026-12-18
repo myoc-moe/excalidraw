@@ -2,6 +2,7 @@
 
 - Read MyocReadme.MD for instructions
 - Read Memory.MD for project durable memory
+- Before you merge upstream excalidraw master, read and follow `.claude/skills/upstream-merge/SKILL.md` (the `upstream-merge` skill). It keeps the features the fork removed out.
 
 # Guidelines
 

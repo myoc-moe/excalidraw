@@ -128,6 +128,8 @@ If publish fails with a registry `404` for `@myoc/excalidraw`, check:
 
 Preserve these Myoc UI removals when merging upstream Excalidraw:
 
+- The removed paths, exports, actions, key bindings, app state keys, props, UI options, tool types and locale keys are listed in `packages/excalidraw/tests/removedFeatures.data.ts`. The test `MyOC regression: removed features stay removed` (`removedFeatures.test.ts`) fails when one comes back. When you remove a feature, add it to that data file in the same change. Never delete an entry to make a merge pass. The merge steps are in the `upstream-merge` skill (`.claude/skills/upstream-merge/SKILL.md`).
+
 - Take ordinary upstream editor changes, but keep Myoc's policy removals: AI/generative behavior, Mermaid/TTD, command palette, and built-in library/publishing surfaces should stay unavailable unless intentionally reintroduced.
 - These removals can span actions, types, app state, exports, locales, tests, and UI wiring. Do not rely on removing only the visible import or button.
 - Keep zen mode unavailable. Do not restore `actionToggleZenMode`, a main-menu/preferences/context-menu toggle, the `Alt+Z` shortcut, or a public `zenModeEnabled` prop. Restored/imported `appState.zenModeEnabled` should stay forced to `false`. `ExitZenModeButton`, the `showExitZenModeBtn` prop and the unused `components/footer/Footer.tsx` are deleted (feng, 2026-12-19).
