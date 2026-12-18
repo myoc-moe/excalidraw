@@ -8,9 +8,6 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { cleanAppStateForExport, clearAppStateForDatabase } from "../appState";
 
-import { loadFromBlob } from "./blob";
-import { fileOpen } from "./filesystem";
-
 import type { AppState, BinaryFiles } from "../types";
 import type { ExportedDataState, ImportedDataState } from "./types";
 
@@ -58,19 +55,6 @@ export const serializeAsJSON = (
   };
 
   return JSON.stringify(data, null, 2);
-};
-
-export const loadFromJSON = async (
-  localAppState: AppState,
-  localElements: readonly ExcalidrawElement[] | null,
-) => {
-  const file = await fileOpen({
-    description: "Excalidraw files",
-    // ToDo: Be over-permissive until https://bugs.webkit.org/show_bug.cgi?id=34442
-    // gets resolved. Else, iOS users cannot open `.excalidraw` files.
-    // extensions: ["json", "excalidraw", "png", "svg"],
-  });
-  return loadFromBlob(file, localAppState, localElements, file.handle);
 };
 
 export const isValidExcalidrawData = (data?: {

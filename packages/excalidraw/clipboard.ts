@@ -30,7 +30,6 @@ import { ExcalidrawError } from "./errors";
 import {
   createFile,
   dataURLToFile,
-  getFileHandle,
   isSupportedImageFileType,
   normalizeFile,
 } from "./data/blob";
@@ -486,7 +485,6 @@ type AllowedParsedDataTransferItem =
       type: ValueOf<typeof IMAGE_MIME_TYPES>;
       kind: "file";
       file: File;
-      fileHandle: FileSystemFileHandle | null;
     }
   | { type: ValueOf<typeof STRING_MIME_TYPES>; kind: "string"; value: string };
 
@@ -495,7 +493,6 @@ type ParsedDataTransferItem =
       type: string;
       kind: "file";
       file: File;
-      fileHandle: FileSystemFileHandle | null;
     }
   | { type: string; kind: "string"; value: string };
 
@@ -799,13 +796,11 @@ export const parseDataTransferEvent = async (
           if (item.kind === "file") {
             let file = item.getAsFile();
             if (file) {
-              const fileHandle = await getFileHandle(item);
               file = await normalizeFile(file);
               return {
                 type: file.type,
                 kind: "file",
                 file,
-                fileHandle,
               };
             }
           } else if (item.kind === "string") {

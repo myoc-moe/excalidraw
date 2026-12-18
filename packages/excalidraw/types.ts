@@ -665,7 +665,6 @@ export interface AppState {
   offsetTop: number;
   offsetLeft: number;
 
-  fileHandle: FileSystemFileHandle | null;
   collaborators: Map<SocketId, Collaborator>;
   showHyperlinkPopup: false | "info" | "editor";
   selectedLinearElement: LinearElementEditor | null;

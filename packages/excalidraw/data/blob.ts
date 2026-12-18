@@ -18,7 +18,6 @@ import { getScrollToContentState } from "../scene";
 import { decodeSvgBase64Payload } from "../scene/export";
 
 import { base64ToString, stringToBase64, toByteString } from "./encode";
-import { nativeFileSystemSupported } from "./filesystem";
 import { isValidExcalidrawData } from "./json";
 import { restoreAppState, restoreElements } from "./restore";
 
@@ -114,8 +113,6 @@ export const loadFromBlob = async (
   /** @see restore.localAppState */
   localAppState: AppState | null,
   localElements: readonly ExcalidrawElement[] | null,
-  /** FileSystemFileHandle. Defaults to `blob.handle` if defined, otherwise null. */
-  fileHandle?: FileSystemFileHandle | null,
 ) => {
   const contents = await parseFileContents(blob);
   let data;
@@ -141,7 +138,6 @@ export const loadFromBlob = async (
         appState: restoreAppState(
           {
             theme: localAppState?.theme,
-            fileHandle: fileHandle || blob.handle || null,
             ...cleanAppStateForExport(data.appState || {}),
             ...(localAppState
               ? getScrollToContentState(elements, localAppState)
@@ -341,28 +337,6 @@ export const ImageURLToFile = async (
   }
 
   throw new Error("Error: unsupported file type", { cause: "UNSUPPORTED" });
-};
-
-export const getFileHandle = async (
-  event: DragEvent | React.DragEvent | DataTransferItem,
-): Promise<FileSystemFileHandle | null> => {
-  if (nativeFileSystemSupported) {
-    try {
-      const dataTransferItem =
-        event instanceof DataTransferItem
-          ? event
-          : (event as DragEvent).dataTransfer?.items?.[0];
-
-      const handle: FileSystemFileHandle | null =
-        (await (dataTransferItem as any).getAsFileSystemHandle()) || null;
-
-      return handle;
-    } catch (error: any) {
-      console.warn(error.name, error.message);
-      return null;
-    }
-  }
-  return null;
 };
 
 /**
