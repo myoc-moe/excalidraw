@@ -229,7 +229,6 @@
     "lightMode": "Modo claro",
     "zenMode": "Modo zen",
     "objectsSnapMode": "",
-    "exitZenMode": "Saír do modo zen",
     "cancel": "Cancelar",
     "clear": "Limpar",
     "remove": "Eliminar",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "Accións do lenzo",
     "selectedShapeActions": "Accións da forma seleccionada",
     "shapes": "Formas"
   },

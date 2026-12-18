@@ -229,7 +229,6 @@
     "lightMode": "Világos mód",
     "zenMode": "Letisztult mód",
     "objectsSnapMode": "Objektumhoz illeszt",
-    "exitZenMode": "Kilépés a letisztult módból",
     "cancel": "Mégsem",
     "clear": "Kiűrítés",
     "remove": "Eltávolítás",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Vászon műveletek",
     "selectedShapeActions": "Kijelölt forma műveletei",
     "shapes": "Alakzatok"
   },

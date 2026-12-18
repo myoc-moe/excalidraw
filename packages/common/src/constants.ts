@@ -571,7 +571,6 @@ export const TOOL_TYPE = {
   eraser: "eraser",
   hand: "hand",
   frame: "frame",
-  magicframe: "magicframe",
   stickynote: "stickynote",
   embeddable: "embeddable",
   laser: "laser",

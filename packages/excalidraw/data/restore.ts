@@ -238,7 +238,6 @@ export const AllowedExcalidrawActiveTools: Record<
   embeddable: true,
   hand: true,
   laser: false,
-  magicframe: false,
   autoshape: false,
   bucketfill: false,
 };
@@ -751,7 +750,6 @@ export const restoreElement = (
             element.height,
         }),
       );
-    case "magicframe":
     case "frame":
       return restoreElementWithProperties(element, {
         name: element.name ?? null,

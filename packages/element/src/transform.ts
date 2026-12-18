@@ -51,7 +51,6 @@ import {
   newIframeElement,
   newImageElement,
   newLinearElement,
-  newMagicFrameElement,
   newTextElement,
   type ElementConstructorOpts,
   newStickyNoteElement,
@@ -94,7 +93,6 @@ import type {
   ExcalidrawIframeLikeElement,
   ExcalidrawImageElement,
   ExcalidrawLinearElement,
-  ExcalidrawMagicFrameElement,
   ExcalidrawSelectionElement,
   ExcalidrawTextElement,
   FileId,
@@ -138,12 +136,7 @@ export type ValidLinearElement = {
             | {
                 type: Exclude<
                   ExcalidrawBindableElement["type"],
-                  | "image"
-                  | "text"
-                  | "frame"
-                  | "magicframe"
-                  | "embeddable"
-                  | "iframe"
+                  "image" | "text" | "frame" | "embeddable" | "iframe"
                 >;
                 id?: ExcalidrawGenericElement["id"];
               }
@@ -151,12 +144,7 @@ export type ValidLinearElement = {
                 id: ExcalidrawGenericElement["id"];
                 type?: Exclude<
                   ExcalidrawBindableElement["type"],
-                  | "image"
-                  | "text"
-                  | "frame"
-                  | "magicframe"
-                  | "embeddable"
-                  | "iframe"
+                  "image" | "text" | "frame" | "embeddable" | "iframe"
                 >;
               }
           )
@@ -180,12 +168,7 @@ export type ValidLinearElement = {
             | {
                 type: Exclude<
                   ExcalidrawBindableElement["type"],
-                  | "image"
-                  | "text"
-                  | "frame"
-                  | "magicframe"
-                  | "embeddable"
-                  | "iframe"
+                  "image" | "text" | "frame" | "embeddable" | "iframe"
                 >;
                 id?: ExcalidrawGenericElement["id"];
               }
@@ -193,12 +176,7 @@ export type ValidLinearElement = {
                 id: ExcalidrawGenericElement["id"];
                 type?: Exclude<
                   ExcalidrawBindableElement["type"],
-                  | "image"
-                  | "text"
-                  | "frame"
-                  | "magicframe"
-                  | "embeddable"
-                  | "iframe"
+                  "image" | "text" | "frame" | "embeddable" | "iframe"
                 >;
               }
           )
@@ -273,12 +251,7 @@ export type ExcalidrawElementSkeleton =
       type: "frame";
       children: readonly ExcalidrawElement["id"][];
       name?: string;
-    } & Partial<ExcalidrawFrameElement>)
-  | ({
-      type: "magicframe";
-      children: readonly ExcalidrawElement["id"][];
-      name?: string;
-    } & Partial<ExcalidrawMagicFrameElement>);
+    } & Partial<ExcalidrawFrameElement>);
 
 const DEFAULT_LINEAR_ELEMENT_PROPS = {
   width: 100,
@@ -790,14 +763,6 @@ export const convertToExcalidrawElements = (
         });
         break;
       }
-      case "magicframe": {
-        excalidrawElement = newMagicFrameElement({
-          x: 0,
-          y: 0,
-          ...element,
-        });
-        break;
-      }
       case "freedraw": {
         excalidrawElement = newFreeDrawElement({ ...element });
         break;
@@ -1147,7 +1112,7 @@ export const convertToExcalidrawElements = (
   // need to calculate coordinates and dimensions of frame which is possible after all
   // frame children are processed.
   for (const [id, element] of elementsWithIds) {
-    if (element.type !== "frame" && element.type !== "magicframe") {
+    if (element.type !== "frame") {
       continue;
     }
     const frame = elementStore.getElement(id);

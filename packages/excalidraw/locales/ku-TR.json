@@ -229,7 +229,6 @@
     "lightMode": "دۆخی ڕووناک",
     "zenMode": "دۆخی زێن",
     "objectsSnapMode": "",
-    "exitZenMode": "بەجێهێشتنی دۆخی زێن",
     "cancel": "هەڵوەشاندنەوە",
     "clear": "خاوێنکردنەوە",
     "remove": "لابردن",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "کردارەکانی تابلۆ",
     "selectedShapeActions": "کردارەکانی شێوەی دەستنیشانکراو",
     "shapes": "شێوەکان"
   },

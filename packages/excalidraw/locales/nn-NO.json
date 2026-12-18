@@ -229,7 +229,6 @@
     "lightMode": "Lys modus",
     "zenMode": "Zen-modus",
     "objectsSnapMode": "Fest til objekt",
-    "exitZenMode": "Avslutt zen-modus",
     "cancel": "Avbryt",
     "clear": "Tøm",
     "remove": "Fjern",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Handlingar: lerret",
     "selectedShapeActions": "Handlingar: valt objekt",
     "shapes": "Formar"
   },

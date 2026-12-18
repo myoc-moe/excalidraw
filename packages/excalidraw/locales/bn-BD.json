@@ -229,7 +229,6 @@
     "lightMode": "লাইট মোড",
     "zenMode": "জেন মোড",
     "objectsSnapMode": "",
-    "exitZenMode": "জেন মোড বন্ধ করুন",
     "cancel": "বাতিল",
     "clear": "সাফ",
     "remove": "বিয়োগ",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "ক্যানভাস কার্যকলাপ",
     "selectedShapeActions": "বাছাই করা আকার(গুলি)র কার্যকলাপ",
     "shapes": "আকার(গুলি)"
   },

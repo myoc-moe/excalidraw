@@ -229,7 +229,6 @@
     "lightMode": "",
     "zenMode": "",
     "objectsSnapMode": "",
-    "exitZenMode": "ဇင်မြင်ကွင်းမှထွက်",
     "cancel": "",
     "clear": "",
     "remove": "",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "ကားချပ်လုပ်ဆောင်ချက်",
     "selectedShapeActions": "ပုံသဏ္ဌာန်လုပ်ဆောင်ချက်",
     "shapes": "ပုံသဏ္ဌာန်များ"
   },

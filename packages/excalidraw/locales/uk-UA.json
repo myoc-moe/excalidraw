@@ -229,7 +229,6 @@
     "lightMode": "Світла тема",
     "zenMode": "Режим Дзен",
     "objectsSnapMode": "Прив'язати до об'єктів",
-    "exitZenMode": "Вийти з дзен-режиму",
     "cancel": "Скасувати",
     "clear": "Очистити",
     "remove": "Видалити",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Дії з полотном",
     "selectedShapeActions": "Вибрані дії з фігурою",
     "shapes": "Фігури"
   },

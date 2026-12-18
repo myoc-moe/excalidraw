@@ -229,7 +229,6 @@
     "lightMode": "ලා පැහැ මාදිලිය",
     "zenMode": "සෙන් මාදිලිය",
     "objectsSnapMode": "වස්තු ස්නැප් මාදිලිය",
-    "exitZenMode": "සෙන් මාදිලියෙන් ඉවත් වන්න",
     "cancel": "අවලංගු කරන්න",
     "clear": "පිරිසිදු",
     "remove": "ඉවත් කරන්න",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "කැන්වස ක්‍රියා",
     "selectedShapeActions": "තෝරාගත් හැඩතල ක්‍රියා",
     "shapes": "හැඩතල"
   },

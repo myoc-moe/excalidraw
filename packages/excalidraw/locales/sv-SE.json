@@ -229,7 +229,6 @@
     "lightMode": "Ljust läge",
     "zenMode": "Zen-läge",
     "objectsSnapMode": "Fäst mot objekt",
-    "exitZenMode": "Gå ur zen-läge",
     "cancel": "Avbryt",
     "clear": "Rensa",
     "remove": "Ta bort",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Canvas-åtgärder",
     "selectedShapeActions": "Valda formåtgärder",
     "shapes": "Former"
   },

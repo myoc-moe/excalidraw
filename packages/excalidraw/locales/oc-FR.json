@@ -229,7 +229,6 @@
     "lightMode": "Mòde clar",
     "zenMode": "Mòde escur",
     "objectsSnapMode": "Ancorar als objèctes",
-    "exitZenMode": "Sortir del mòde zen",
     "cancel": "Anullar",
     "clear": "Escafar",
     "remove": "Tirar",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "Accions del canabàs",
     "selectedShapeActions": "Accions per la forma seleccionada",
     "shapes": "Formas"
   },

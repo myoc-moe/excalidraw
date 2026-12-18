@@ -229,7 +229,6 @@
     "lightMode": "Mode terang",
     "zenMode": "Mode zen",
     "objectsSnapMode": "Snap to objects",
-    "exitZenMode": "Keluar dari mode zen",
     "cancel": "Batal",
     "clear": "Hapus",
     "remove": "Hapus",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Opsi Kanvas",
     "selectedShapeActions": "Opsi bentuk yang dipilih",
     "shapes": "Bentuk"
   },

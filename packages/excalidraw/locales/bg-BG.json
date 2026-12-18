@@ -229,7 +229,6 @@
     "lightMode": "Светъл режим",
     "zenMode": "Режим Zen",
     "objectsSnapMode": "Прилепване към обекти",
-    "exitZenMode": "Спиране на режим Зен",
     "cancel": "Отмени",
     "clear": "Изчисти",
     "remove": "Премахване",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Действия по платното",
     "selectedShapeActions": "Избрани действия",
     "shapes": "Фигури"
   },

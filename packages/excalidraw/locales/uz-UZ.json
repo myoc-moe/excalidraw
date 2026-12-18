@@ -229,7 +229,6 @@
     "lightMode": "",
     "zenMode": "",
     "objectsSnapMode": "",
-    "exitZenMode": "",
     "cancel": "",
     "clear": "",
     "remove": "",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "",
     "selectedShapeActions": "",
     "shapes": ""
   },

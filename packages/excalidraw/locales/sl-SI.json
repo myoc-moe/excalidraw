@@ -229,7 +229,6 @@
     "lightMode": "Svetli način",
     "zenMode": "Način Zen",
     "objectsSnapMode": "Pripenjanje na predmete",
-    "exitZenMode": "Zapri način Zen",
     "cancel": "Prekliči",
     "clear": "Počisti",
     "remove": "Odstrani",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Dejanja za platno",
     "selectedShapeActions": "Dejanja za izbrane oblike",
     "shapes": "Oblike"
   },

@@ -420,9 +420,7 @@ export class MinimapController {
       ) {
         reserve(6);
         records[length++] =
-          element.type === "frame" || element.type === "magicframe"
-            ? MinimapRecord.FRAME
-            : MinimapRecord.BOX;
+          element.type === "frame" ? MinimapRecord.FRAME : MinimapRecord.BOX;
         records[length++] = element.x;
         records[length++] = element.y;
         records[length++] = element.width;

@@ -229,7 +229,6 @@
     "lightMode": "淺色模式",
     "zenMode": "專注模式",
     "objectsSnapMode": "吸附至物件",
-    "exitZenMode": "離開專注模式",
     "cancel": "取消",
     "clear": "清除",
     "remove": "刪除",
@@ -322,7 +321,6 @@
     "iframe": "IFrame框架"
   },
   "headings": {
-    "canvasActions": "canvas 動作",
     "selectedShapeActions": "選取圖形動作",
     "shapes": "形狀"
   },

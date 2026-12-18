@@ -300,8 +300,6 @@ export const StatsInner = memo(
                       >
                         {appState.croppingElementId
                           ? t("labels.imageCropping")
-                          : singleElement.type === "magicframe"
-                          ? t("element.frame")
                           : t(`element.${singleElement.type}`)}
                       </StatsRow>
 

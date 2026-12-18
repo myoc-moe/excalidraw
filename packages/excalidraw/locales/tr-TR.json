@@ -229,7 +229,6 @@
     "lightMode": "Açık tema",
     "zenMode": "Zen modu",
     "objectsSnapMode": "Nesnelere hizala",
-    "exitZenMode": "Zen modundan çık",
     "cancel": "İptal",
     "clear": "Temizle",
     "remove": "Kaldır",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Tuval eylemleri",
     "selectedShapeActions": "Seçilen şekil aksiyonları",
     "shapes": "Şekiller"
   },

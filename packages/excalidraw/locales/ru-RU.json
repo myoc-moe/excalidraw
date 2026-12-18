@@ -229,7 +229,6 @@
     "lightMode": "Светлая тема",
     "zenMode": "Режим «Дзен»",
     "objectsSnapMode": "Привязка к объектам",
-    "exitZenMode": "Отключить режим «Дзен»",
     "cancel": "Отменить",
     "clear": "Очистить",
     "remove": "Удалить",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Операции холста",
     "selectedShapeActions": "Операции выбранной фигуры",
     "shapes": "Фигуры"
   },

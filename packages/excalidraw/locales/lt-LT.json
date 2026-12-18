@@ -229,7 +229,6 @@
     "lightMode": "Šviesus režimas",
     "zenMode": "„Zen“ režimas",
     "objectsSnapMode": "",
-    "exitZenMode": "Išeiti iš „Zen“ režimo",
     "cancel": "Atšaukti",
     "clear": "Išvalyti",
     "remove": "Pašalinti",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "Veiksmai su drobe",
     "selectedShapeActions": "Veiksmai su pasirinkta figūra",
     "shapes": "Figūros"
   },

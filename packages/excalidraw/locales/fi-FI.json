@@ -229,7 +229,6 @@
     "lightMode": "Vaalea tila",
     "zenMode": "Zen-tila",
     "objectsSnapMode": "",
-    "exitZenMode": "Poistu zen-tilasta",
     "cancel": "Peruuta",
     "clear": "Pyyhi",
     "remove": "Poista",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "Piirtoalueen toiminnot",
     "selectedShapeActions": "Valitun muodon toiminnot",
     "shapes": "Muodot"
   },

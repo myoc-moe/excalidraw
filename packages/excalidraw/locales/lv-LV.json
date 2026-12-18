@@ -229,7 +229,6 @@
     "lightMode": "Gaišais režīms",
     "zenMode": "Zen režīms",
     "objectsSnapMode": "",
-    "exitZenMode": "Pamest Zen režīmu",
     "cancel": "Atcelt",
     "clear": "Notīrīt",
     "remove": "Noņemt",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "Tāfeles darbības",
     "selectedShapeActions": "Izvēlētās formas darbības",
     "shapes": "Formas"
   },

@@ -229,7 +229,6 @@
     "lightMode": "",
     "zenMode": "Zen rejimi",
     "objectsSnapMode": "Obyektlərə bərkidin",
-    "exitZenMode": "Zen rejimindən çıxış",
     "cancel": "Ləğv et",
     "clear": "Təmizlə",
     "remove": "Sil",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "",
     "selectedShapeActions": "",
     "shapes": ""
   },

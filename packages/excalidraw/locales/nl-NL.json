@@ -229,7 +229,6 @@
     "lightMode": "Lichte modus",
     "zenMode": "Zen modus",
     "objectsSnapMode": "Uitlijnen op objecten",
-    "exitZenMode": "Verlaat zen modus",
     "cancel": "Annuleren",
     "clear": "Wissen",
     "remove": "Verwijderen",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Canvasacties",
     "selectedShapeActions": "Acties van geselecteerde vorm",
     "shapes": "Vormen"
   },

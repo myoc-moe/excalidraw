@@ -229,7 +229,6 @@
     "lightMode": "מצב בהיר",
     "zenMode": "מצב ריכוז",
     "objectsSnapMode": "הצמדה לעצמים",
-    "exitZenMode": "יציאה ממצב ריכוז",
     "cancel": "ביטול",
     "clear": "ניקוי",
     "remove": "הסרה",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "פעולות קנבאס",
     "selectedShapeActions": "פעולות על הצורות שנבחרו",
     "shapes": "צורות"
   },

@@ -229,7 +229,6 @@
     "lightMode": "Mod luminos",
     "zenMode": "Mod zen",
     "objectsSnapMode": "Ancorare la obiecte",
-    "exitZenMode": "Ieșire din modul zen",
     "cancel": "Anulare",
     "clear": "Ștergere",
     "remove": "Eliminare",
@@ -322,7 +321,6 @@
     "iframe": "iFrame"
   },
   "headings": {
-    "canvasActions": "Acțiuni pentru pânză",
     "selectedShapeActions": "Acțiuni pentru forma selectată",
     "shapes": "Forme"
   },

@@ -229,7 +229,6 @@
     "lightMode": "Lys tilstand",
     "zenMode": "Zentilstand",
     "objectsSnapMode": "Fastgør til objekter",
-    "exitZenMode": "Afslut zentilstand",
     "cancel": "Annuller",
     "clear": "Ryd",
     "remove": "Fjern",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Handlinger for lærredet",
     "selectedShapeActions": "Handlinger for den valgte figur",
     "shapes": "Figurer"
   },

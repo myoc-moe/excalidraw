@@ -51,7 +51,6 @@ import type {
   ExcalidrawTextContainer,
   ExcalidrawFrameElement,
   ExcalidrawEmbeddableElement,
-  ExcalidrawMagicFrameElement,
   ExcalidrawIframeElement,
   ElementsMap,
   ExcalidrawArrowElement,
@@ -271,23 +270,6 @@ export const newFrameElement = (
     {
       ..._newElementBase<ExcalidrawFrameElement>("frame", opts),
       type: "frame",
-      name: opts?.name || null,
-    },
-    {},
-  );
-
-  return frameElement;
-};
-
-export const newMagicFrameElement = (
-  opts: {
-    name?: string;
-  } & ElementConstructorOpts,
-): NonDeleted<ExcalidrawMagicFrameElement> => {
-  const frameElement = newElementWith(
-    {
-      ..._newElementBase<ExcalidrawMagicFrameElement>("magicframe", opts),
-      type: "magicframe",
       name: opts?.name || null,
     },
     {},

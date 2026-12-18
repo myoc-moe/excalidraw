@@ -229,7 +229,6 @@
     "lightMode": "Světlý režim",
     "zenMode": "Zen mód",
     "objectsSnapMode": "Přichytávat k objektům",
-    "exitZenMode": "Opustit zen mód",
     "cancel": "Zrušit",
     "clear": "Vyčistit",
     "remove": "Odstranit",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Akce plátna",
     "selectedShapeActions": "Akce vybraného tvaru",
     "shapes": "Tvary"
   },

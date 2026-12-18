@@ -107,7 +107,6 @@ import {
   newFrameElement,
   newFreeDrawElement,
   newEmbeddableElement,
-  newMagicFrameElement,
   newStickyNoteElement,
   newIframeElement,
   newArrowElement,
@@ -1293,9 +1292,6 @@ class App extends React.Component<AppProps, AppState> {
     tool: T,
     props: Pick<AppProps, "interaction" | "UIOptions"> = this.props,
   ): boolean => {
-    if (tool === "magicframe") {
-      return false;
-    }
     if (
       props.UIOptions.tools?.[
         tool as Extract<T, keyof AppProps["UIOptions"]["tools"]>
@@ -2664,7 +2660,6 @@ class App extends React.Component<AppProps, AppState> {
                             renderTopLeftUI={renderTopLeftUI}
                             renderTopRightUI={renderTopRightUI}
                             renderCustomStats={renderCustomStats}
-                            showExitZenModeBtn={false}
                             UIOptions={this.props.UIOptions}
                             renderWelcomeScreen={
                               !this.state.isLoading &&
@@ -8596,14 +8591,8 @@ class App extends React.Component<AppProps, AppState> {
       );
     } else if (this.state.activeTool.type === "custom") {
       this.cursor.applyForTool();
-    } else if (
-      this.state.activeTool.type === TOOL_TYPE.frame ||
-      this.state.activeTool.type === TOOL_TYPE.magicframe
-    ) {
-      this.createFrameElementOnPointerDown(
-        pointerDownState,
-        this.state.activeTool.type,
-      );
+    } else if (this.state.activeTool.type === TOOL_TYPE.frame) {
+      this.createFrameElementOnPointerDown(pointerDownState);
     } else if (this.state.activeTool.type === "laser") {
       this.laserTrails.startPath(
         pointerDownState.lastCoords.x,
@@ -9632,7 +9621,6 @@ class App extends React.Component<AppProps, AppState> {
 
   private createFrameElementOnPointerDown = (
     pointerDownState: PointerDownState,
-    type: Extract<ToolType, "frame" | "magicframe">,
   ): void => {
     const [gridX, gridY] = getGridPoint(
       pointerDownState.origin.x,
@@ -9650,10 +9638,7 @@ class App extends React.Component<AppProps, AppState> {
       ...FRAME_STYLE,
     } as const;
 
-    const frame =
-      type === TOOL_TYPE.magicframe
-        ? newMagicFrameElement(constructorOpts)
-        : newFrameElement(constructorOpts);
+    const frame = newFrameElement(constructorOpts);
 
     this.insertNewElement(frame);
 
@@ -12081,10 +12066,7 @@ class App extends React.Component<AppProps, AppState> {
     });
 
     // highlight elements that are to be added to frames on frames creation
-    if (
-      this.state.activeTool.type === TOOL_TYPE.frame ||
-      this.state.activeTool.type === TOOL_TYPE.magicframe
-    ) {
+    if (this.state.activeTool.type === TOOL_TYPE.frame) {
       this.setState({
         elementsToHighlight: getElementsInResizingFrame(
           this.scene.getNonDeletedElements(),

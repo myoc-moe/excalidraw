@@ -23,7 +23,6 @@ import type {
   ExcalidrawElementType,
   ExcalidrawIframeElement,
   ExcalidrawIframeLikeElement,
-  ExcalidrawMagicFrameElement,
   ExcalidrawArrowElement,
   ExcalidrawElbowArrowElement,
   ExcalidrawLineElement,
@@ -82,19 +81,10 @@ export const isFrameElement = <T extends ExcalidrawElement>(
   return element != null && element.type === "frame";
 };
 
-export const isMagicFrameElement = <T extends ExcalidrawElement>(
-  element: T | null,
-): element is T & ExcalidrawMagicFrameElement => {
-  return element != null && element.type === "magicframe";
-};
-
 export const isFrameLikeElement = <T extends ExcalidrawElement>(
   element: T | null,
 ): element is T & ExcalidrawFrameLikeElement => {
-  return (
-    element != null &&
-    (element.type === "frame" || element.type === "magicframe")
-  );
+  return element != null && element.type === "frame";
 };
 
 export const isFreeDrawElement = <T extends ExcalidrawElement>(
@@ -196,7 +186,6 @@ export const isBindableElement = <T extends ExcalidrawElement>(
       element.type === "iframe" ||
       element.type === "embeddable" ||
       element.type === "frame" ||
-      element.type === "magicframe" ||
       (element.type === "text" && !element.containerId))
   );
 };
@@ -213,7 +202,6 @@ export const isRectanguloidElement = <T extends ExcalidrawElement>(
       element.type === "iframe" ||
       element.type === "embeddable" ||
       element.type === "frame" ||
-      element.type === "magicframe" ||
       (element.type === "text" && !element.containerId))
   );
 };
@@ -232,7 +220,6 @@ export const isRectangularElement = <T extends ExcalidrawElement>(
       element.type === "iframe" ||
       element.type === "embeddable" ||
       element.type === "frame" ||
-      element.type === "magicframe" ||
       element.type === "freedraw")
   );
 };
@@ -271,7 +258,6 @@ export const isExcalidrawElement = (
     case "freedraw":
     case "line":
     case "frame":
-    case "magicframe":
     case "image":
     case "selection": {
       return true;

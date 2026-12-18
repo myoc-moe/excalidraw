@@ -229,7 +229,6 @@
     "lightMode": "浅色模式",
     "zenMode": "禅模式",
     "objectsSnapMode": "吸附至对象",
-    "exitZenMode": "退出禅模式",
     "cancel": "取消",
     "clear": "清除",
     "remove": "删除",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "画布动作",
     "selectedShapeActions": "选定形状操作",
     "shapes": "形状"
   },

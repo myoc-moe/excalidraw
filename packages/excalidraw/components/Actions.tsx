@@ -39,7 +39,6 @@ import {
   useKeymap,
 } from "./App";
 import DropdownMenu from "./dropdownMenu/DropdownMenu";
-import { Tooltip } from "./Tooltip";
 import { PropertiesPopover } from "./PropertiesPopover";
 import {
   sharpArrowIcon,
@@ -1014,42 +1013,6 @@ const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
     </DropdownMenu>
   );
 };
-
-export const UndoRedoActions = ({
-  renderAction,
-  className,
-}: {
-  renderAction: ActionManager["renderAction"];
-  className?: string;
-}) => (
-  <div className={`undo-redo-buttons ${className}`}>
-    <div className="undo-button-container">
-      <Tooltip label={t("buttons.undo")} delay>
-        {renderAction("undo")}
-      </Tooltip>
-    </div>
-    <div className="redo-button-container">
-      <Tooltip label={t("buttons.redo")} delay>
-        {renderAction("redo")}
-      </Tooltip>
-    </div>
-  </div>
-);
-
-export const ExitZenModeButton = ({
-  showExitZenModeBtn,
-}: {
-  showExitZenModeBtn: boolean;
-}) => (
-  <button
-    type="button"
-    className={clsx("disable-zen-mode", {
-      "disable-zen-mode--visible": showExitZenModeBtn,
-    })}
-  >
-    {t("buttons.exitZenMode")}
-  </button>
-);
 
 export const ExitViewModeButton = ({
   actionManager,

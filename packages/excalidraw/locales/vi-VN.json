@@ -229,7 +229,6 @@
     "lightMode": "Chế độ sáng",
     "zenMode": "Chế độ zen",
     "objectsSnapMode": "Căn chỉnh theo đối tượng",
-    "exitZenMode": "Thoát chể độ zen",
     "cancel": "Hủy",
     "clear": "Làm sạch",
     "remove": "Xóa",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Hành động canvas",
     "selectedShapeActions": "Các hành động cho hình dạng đã chọn",
     "shapes": "Các hình khối"
   },

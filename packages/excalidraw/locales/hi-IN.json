@@ -229,7 +229,6 @@
     "lightMode": "अधिक प्रकाश प्रणाली",
     "zenMode": "एकाग्र प्रणाली",
     "objectsSnapMode": "वस्तुओं से पकड़े",
-    "exitZenMode": "एकाग्र स्थिति से बाहर निकलें",
     "cancel": "रद्द करें",
     "clear": "साफ़ करे",
     "remove": "हटाएं",
@@ -322,7 +321,6 @@
     "iframe": "आईफ्रेम"
   },
   "headings": {
-    "canvasActions": "कैनवास क्रिया",
     "selectedShapeActions": "चयनित आकृति क्रियाएं",
     "shapes": "आकृतियाँ"
   },

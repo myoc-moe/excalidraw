@@ -70,7 +70,6 @@ import {
   isInitializedImageElement,
   isArrowElement,
   hasBoundTextElement,
-  isMagicFrameElement,
   isFrameLikeElement,
   isImageElement,
 } from "./typeChecks";
@@ -1307,7 +1306,6 @@ const drawElement = (
   renderState: ElementRenderState,
 ) => {
   switch (element.type) {
-    case "magicframe":
     case "frame": {
       if (appState.frameRendering.enabled && appState.frameRendering.outline) {
         withSavedContext(context, () => {
@@ -1322,14 +1320,6 @@ const drawElement = (
             FRAME_STYLE.strokeColor,
             appState.theme === THEME.DARK,
           );
-
-          // TODO change later to only affect AI frames
-          if (isMagicFrameElement(element)) {
-            context.strokeStyle =
-              appState.theme === THEME.LIGHT
-                ? "#7affd7"
-                : applyDarkModeFilter("#1d8264");
-          }
 
           if (FRAME_STYLE.radius && context.roundRect) {
             context.beginPath();

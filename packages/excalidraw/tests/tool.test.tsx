@@ -4,9 +4,11 @@ import { vi } from "vitest";
 import {
   CURSOR_TYPE,
   resolvablePromise,
+  TOOL_TYPE,
   updateActiveTool,
 } from "@excalidraw/common";
 
+import { restoreElements } from "../data/restore";
 import { Excalidraw } from "../index";
 
 import { findShapeByKey } from "../components/Tools";
@@ -74,13 +76,19 @@ describe("setActiveTool()", () => {
     expect(h.state.activeTool.customType).toBe("comment");
   });
 
-  it("should not activate magic frames through the API", async () => {
-    expect(h.state.activeTool.type).toBe("selection");
-    act(() => {
-      excalidrawAPI.setActiveTool({ type: "magicframe" });
-    });
-    expect(h.state.activeTool.type).toBe("selection");
-    expect(h.app.isToolSupported("magicframe")).toBe(false);
+  it("MyOC regression: has no magic frame tool and drops magic frames on restore", async () => {
+    expect(Object.keys(TOOL_TYPE)).not.toContain("magicframe");
+    expect(
+      restoreElements(
+        [
+          {
+            ...API.createElement({ type: "frame" }),
+            type: "magicframe",
+          } as any,
+        ],
+        null,
+      ),
+    ).toEqual([]);
   });
 });
 describe("findShapeByKey()", () => {

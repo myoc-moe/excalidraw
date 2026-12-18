@@ -229,7 +229,6 @@
     "lightMode": "Mode clar",
     "zenMode": "Mode zen",
     "objectsSnapMode": "Ajusta als objectes",
-    "exitZenMode": "Surt de mode zen",
     "cancel": "Cancel·la",
     "clear": "Neteja",
     "remove": "Suprimeix",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "Accions del llenç",
     "selectedShapeActions": "Accions per a les formes seleccionades",
     "shapes": "Formes"
   },

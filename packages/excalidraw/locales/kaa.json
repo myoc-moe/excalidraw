@@ -229,7 +229,6 @@
     "lightMode": "Jaqtı tema",
     "zenMode": "",
     "objectsSnapMode": "",
-    "exitZenMode": "",
     "cancel": "Biykarlaw",
     "clear": "Tazalaw",
     "remove": "Óshiriw",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "",
     "selectedShapeActions": "",
     "shapes": "Figuralar"
   },

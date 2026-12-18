@@ -32,7 +32,6 @@ import type {
   Theme,
   StrokeRoundness,
   ExcalidrawEmbeddableElement,
-  ExcalidrawMagicFrameElement,
   ExcalidrawFrameLikeElement,
   ExcalidrawElementType,
   ExcalidrawIframeLikeElement,
@@ -236,7 +235,6 @@ export type ToolType =
   | "eraser"
   | "hand"
   | "frame"
-  | "magicframe"
   | "stickynote"
   | "embeddable"
   | "laser"
@@ -1904,9 +1902,7 @@ export type FrameNameBounds = {
 };
 
 export type FrameNameBoundsCache = {
-  get: (
-    frameElement: ExcalidrawFrameLikeElement | ExcalidrawMagicFrameElement,
-  ) => FrameNameBounds | null;
+  get: (frameElement: ExcalidrawFrameLikeElement) => FrameNameBounds | null;
   _cache: Map<
     string,
     FrameNameBounds & {

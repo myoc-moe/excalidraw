@@ -229,7 +229,6 @@
     "lightMode": "ម៉ូដភ្លឺ",
     "zenMode": "ម៉ូត Zen",
     "objectsSnapMode": "",
-    "exitZenMode": "ចេញពី zen​ ម៉ូត",
     "cancel": "បោះបង់",
     "clear": "សម្អាត",
     "remove": "ដកចេញ",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "សកម្មភាពបាវ",
     "selectedShapeActions": "សកម្មភាពរបស់រាងដែលបានជ្រើសរើស",
     "shapes": "រាង"
   },

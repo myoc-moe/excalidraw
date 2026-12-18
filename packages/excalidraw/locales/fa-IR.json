@@ -229,7 +229,6 @@
     "lightMode": "حالت روشن",
     "zenMode": "حالت ذن",
     "objectsSnapMode": "به اشیاء بچسبد",
-    "exitZenMode": "خروج از حالت تمرکز",
     "cancel": "لغو",
     "clear": "پاکسازی",
     "remove": "پاک کردن",
@@ -322,7 +321,6 @@
     "iframe": "آی فریم"
   },
   "headings": {
-    "canvasActions": "عملیات روی بوم",
     "selectedShapeActions": "عملیات روی شکل انتخاب شده",
     "shapes": "اشکال"
   },

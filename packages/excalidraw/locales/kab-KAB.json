@@ -229,7 +229,6 @@
     "lightMode": "Askar afaw",
     "zenMode": "Askar Zen",
     "objectsSnapMode": "",
-    "exitZenMode": "Ffeɣ seg uskar Zen",
     "cancel": "Sefsex",
     "clear": "Sfeḍ",
     "remove": "Kkes",
@@ -322,7 +321,6 @@
     "iframe": ""
   },
   "headings": {
-    "canvasActions": "Tigawin n teɣzut n usuneɣ",
     "selectedShapeActions": "Tigawin n talɣa yettwafernen",
     "shapes": "Talɣiwin"
   },

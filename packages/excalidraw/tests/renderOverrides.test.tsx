@@ -353,7 +353,6 @@ describe("setElementRenderOverrides", () => {
     { type: "frame", zoom: 1, editing: false },
     { type: "frame", zoom: 2, editing: false },
     { type: "frame", zoom: 2, editing: true },
-    { type: "magicframe", zoom: 2, editing: false },
   ] as const)(
     "keeps $type title hit bounds in document coordinates at zoom $zoom (editing: $editing)",
     async ({ type, zoom, editing }) => {

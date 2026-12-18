@@ -229,7 +229,6 @@
     "lightMode": "밝은 모드",
     "zenMode": "젠 모드",
     "objectsSnapMode": "다른 요소들에 정렬시키기",
-    "exitZenMode": "젠 모드 종료하기",
     "cancel": "취소",
     "clear": "지우기",
     "remove": "삭제",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "캔버스 동작",
     "selectedShapeActions": "선택된 모양 동작",
     "shapes": "모양"
   },

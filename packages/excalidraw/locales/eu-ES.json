@@ -229,7 +229,6 @@
     "lightMode": "Modu argia",
     "zenMode": "Zen modua",
     "objectsSnapMode": "Atxiki objektuei",
-    "exitZenMode": "Irten Zen modutik",
     "cancel": "Utzi",
     "clear": "Garbitu",
     "remove": "Kendu",
@@ -322,7 +321,6 @@
     "iframe": "IFramea"
   },
   "headings": {
-    "canvasActions": "Canvas ekintzak",
     "selectedShapeActions": "Hautatutako formaren ekintzak",
     "shapes": "Formak"
   },

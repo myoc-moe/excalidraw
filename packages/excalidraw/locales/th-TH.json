@@ -229,7 +229,6 @@
     "lightMode": "โหมดกลางวัน",
     "zenMode": "โหมด Zen",
     "objectsSnapMode": "สแนปกับวัตถุ",
-    "exitZenMode": "ออกจากโหมด Zen",
     "cancel": "ยกเลิก",
     "clear": "เคลียร์",
     "remove": "ลบ",
@@ -322,7 +321,6 @@
     "iframe": "ไอเฟรม"
   },
   "headings": {
-    "canvasActions": "การกระทำบนผืนผ้าใบ",
     "selectedShapeActions": "การกระทำกับรูปร่างที่เลือก",
     "shapes": "รูปร่าง"
   },

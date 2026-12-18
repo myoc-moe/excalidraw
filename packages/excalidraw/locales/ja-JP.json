@@ -229,7 +229,6 @@
     "lightMode": "ライトモード",
     "zenMode": "集中モード",
     "objectsSnapMode": "オブジェクトにスナップ",
-    "exitZenMode": "集中モードをやめる",
     "cancel": "キャンセル",
     "clear": "消去",
     "remove": "削除",
@@ -322,7 +321,6 @@
     "iframe": "IFrame"
   },
   "headings": {
-    "canvasActions": "キャンバス操作",
     "selectedShapeActions": "選択された図形に対する操作",
     "shapes": "図形"
   },
