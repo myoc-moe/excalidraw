@@ -6,7 +6,12 @@ import {
   convertToExcalidrawElements,
 } from "@excalidraw/element";
 
-import { DefaultSidebar, Excalidraw, Footer } from "../index";
+import {
+  DefaultSidebar,
+  Excalidraw,
+  ExcalidrawToolbarItem,
+  Footer,
+} from "../index";
 import { getUIFormFactorLayout } from "../components/UIRegionLayout";
 
 import { act, render } from "./test-utils";
@@ -620,5 +625,59 @@ describe("responsive UI layout", () => {
     expect(
       container.querySelector('[data-ui-layout-item="viewMode"]'),
     ).toBeNull();
+  });
+
+  it("MyOC regression: hides the eyedropper shortcut letter on phones like the other tools", async () => {
+    const toolbarItems: ExcalidrawUILayout["mobile"] = {
+      customItems: [
+        {
+          id: "tools",
+          region: "bottomLeft",
+          render: () => (
+            <>
+              <ExcalidrawToolbarItem item="freedraw" />
+              <ExcalidrawToolbarItem item="strokeEyedropper" />
+            </>
+          ),
+        },
+      ],
+    };
+    const { container } = await renderEditor("phone", {
+      mobile: toolbarItems,
+    });
+
+    const freedraw = container.querySelector(
+      '[data-testid="toolbar-freedraw"]',
+    );
+    const eyeDropper = container.querySelector(
+      '[data-testid="toolbar-eyedropper"]',
+    );
+    expect(freedraw).not.toBeNull();
+    expect(eyeDropper).not.toBeNull();
+    expect(freedraw!.querySelector(".ToolIcon__keybinding")).toBeNull();
+    expect(eyeDropper!.querySelector(".ToolIcon__keybinding")).toBeNull();
+    expect(eyeDropper).not.toHaveAttribute("aria-keyshortcuts");
+  });
+
+  it("MyOC regression: shows the eyedropper shortcut letter on desktop", async () => {
+    const { container } = await renderEditor("desktop", {
+      desktop: {
+        customItems: [
+          {
+            id: "tools",
+            region: "bottomLeft",
+            render: () => <ExcalidrawToolbarItem item="strokeEyedropper" />,
+          },
+        ],
+      },
+    });
+
+    const eyeDropper = container.querySelector(
+      '[data-testid="toolbar-eyedropper"]',
+    );
+    expect(eyeDropper).not.toBeNull();
+    expect(
+      eyeDropper!.querySelector(".ToolIcon__keybinding")?.textContent,
+    ).toBe("I");
   });
 });
