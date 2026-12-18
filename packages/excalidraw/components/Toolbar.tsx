@@ -214,11 +214,15 @@ const SearchMenuDropdownItem = ({
 
 export const StrokeEyeDropperButton = ({
   app,
+  hideShortcut,
 }: {
   app: AppClassProperties;
+  hideShortcut?: boolean;
 }) => {
   const keymap = useKeymap();
-  const shortcut = getBindingLabels("editor:eyeDropperStroke", keymap)[0];
+  const shortcut = hideShortcut
+    ? undefined
+    : getBindingLabels("editor:eyeDropperStroke", keymap)[0];
   return (
     <IconButton
       type="button"

@@ -72,6 +72,11 @@ const getHints = ({
 }): null | string | string[] => {
   const { activeTool, isResizing, isRotating, lastPointerDownWith } = appState;
   const multiMode = appState.multiElement !== null;
+  // MyOC: a touch device has no keyboard or mouse buttons, so its hints name
+  // gestures. `isTouchScreen` is set only after the first touch, so the user
+  // agent check covers the hints shown before it.
+  const isTouchDevice =
+    editorInterface.isTouchScreen || editorInterface.userAgent.isMobileDevice;
 
   if (
     appState.openSidebar?.name === DEFAULT_SIDEBAR.name &&
@@ -218,9 +223,11 @@ const getHints = ({
   }
 
   if (selectedElements.length === 1 && isTextElement(selectedElements[0])) {
-    const editText = t("hints.text_selected", {
-      shortcut: getTaggedShortcutKey("Enter"),
-    });
+    const editText = isTouchDevice
+      ? t("hints.text_selected_touch")
+      : t("hints.text_selected", {
+          shortcut: getTaggedShortcutKey("Enter"),
+        });
     // a wrapped text: its handle unwraps it too, but only on desktop
     return selectedElements[0].autoResize || !toggleTextAutoResize
       ? editText
@@ -236,6 +243,9 @@ const getHints = ({
 
   if (selectedElements.length === 1 && isImageElement(selectedElements[0])) {
     // MyOC: Keep Smart Zoom and image cropping as separate, explicit hints.
+    if (isTouchDevice) {
+      return t("hints.enterCropEditor_touch");
+    }
     return t("hints.enterCropEditor", {
       shortcut_1: getTaggedShortcutKey("double click"),
       shortcut_2: getTaggedShortcutKey("Enter"),
@@ -262,7 +272,7 @@ const getHints = ({
 
     // MyOC: The canvas-panning translation may contain a deliberate newline;
     // HintViewer.scss preserves it inside the hint badge.
-    if (!selectedElements.length && !isMobile) {
+    if (!selectedElements.length && !isMobile && !isTouchDevice) {
       return t("hints.canvasPanning", {
         shortcut_1: getTaggedShortcutKey(t("keys.mmb")),
         shortcut_2: getTaggedShortcutKey("Space"),

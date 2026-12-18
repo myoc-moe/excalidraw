@@ -374,6 +374,7 @@
     "stickynote": "Click to place a note, or drag to size it",
     "autoshape": "Draw rectangles, circles, diamonds, lines and arrows",
     "text_selected": "Double-click or press {{shortcut}} to edit text",
+    "text_selected_touch": "Double-tap to edit text",
     "text_editing": "Press {{shortcut_1}} or {{shortcut_2}} to finish editing",
     "toggleTextAutoResize": "{{shortcut}} to toggle text auto-resize",
     "linearElementMulti": "Click on last point or press {{shortcut_1}} or {{shortcut_2}} to finish",
@@ -395,6 +396,7 @@
     "firefox_clipboard_write": "This feature can likely be enabled by setting the \"dom.events.asyncClipboard.clipboardItem\" flag to \"true\". To change the browser flags in Firefox, visit the \"about:config\" page.",
     "disableSnapping": "Hold {{shortcut}} to disable snapping",
     "enterCropEditor": "{{shortcut_1}} to smart zoom, or press {{shortcut_2}} to crop",
+    "enterCropEditor_touch": "Double-tap to smart zoom",
     "leaveCropEditor": "Click outside the image or press {{shortcut_1}} or {{shortcut_2}} to finish cropping"
   },
   "canvasError": {
