@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Fabricat amb Excalidraw",
     "group": "Gropar la seleccion",
     "ungroup": "Desunir la seleccion",
-    "collaborators": "Collaborators",
-    "you": "",
     "toggleGrid": "",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Virar orizontalament",
     "flipVertical": "Virar verticalament",
     "viewMode": "Mòde de vista",
-    "share": "Partejar",
     "showStroke": "Mostrar lo selector de color de contorn",
     "showBackground": "Mostrar lo selector de color de fons",
     "showFonts": "Mostrar lo selector de polissa",
@@ -514,16 +511,6 @@
     "empty": "Cap de polissa pas trobada",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "Cap d’utilizaire pas trobat",
-    "hint": {
-      "text": "Clicar l’utilizaire per lo seguir",
-      "followStatus": "Seguissètz actualament aqueste utilizaire",
-      "inCall": "L’utilizaire es en conversacion vocala",
-      "micMuted": "Lo microfòn de l’utilizaire es mut",
-      "isSpeaking": "La persona parla"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

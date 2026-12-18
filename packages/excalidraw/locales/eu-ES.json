@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Excalidraw bidez egina",
     "group": "Hautapena taldea bihurtu",
     "ungroup": "Desegin hautapenaren taldea",
-    "collaborators": "Kolaboratzaileak",
-    "you": "",
     "toggleGrid": "Txandakatu sareta",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Irauli horizontalki",
     "flipVertical": "Irauli bertikalki",
     "viewMode": "Ikuspegia",
-    "share": "Partekatu",
     "showStroke": "Erakutsi marraren kolore-hautatzailea",
     "showBackground": "Erakutsi atzeko planoaren kolore-hautatzailea",
     "showFonts": "Erakutsi letra mota hautatzailea",
@@ -514,16 +511,6 @@
     "empty": "Ez da letra motarik aurkitu",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "Ez da erabiltzailerik aurkitu",
-    "hint": {
-      "text": "Klik erabiltzailean jarraitzeko",
-      "followStatus": "Dagoeneko erabiltzaile hau jarraitzen ari zara",
-      "inCall": "Erabiltzailea dei batean dago",
-      "micMuted": "Erabiltzailearen mikronofoa isildua dago",
-      "isSpeaking": "Erabiltzailea hitz egiten ari da"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

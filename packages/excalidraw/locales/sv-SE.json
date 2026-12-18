@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Skapad med Excalidraw",
     "group": "Gruppera markering",
     "ungroup": "Avgruppera markering",
-    "collaborators": "Medarbetare",
-    "you": "Du",
     "toggleGrid": "Visa/dölj rutnät",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Vänd horisontellt",
     "flipVertical": "Vänd vertikalt",
     "viewMode": "Visningsläge",
-    "share": "Dela",
     "showStroke": "Visa färgväljare för linjefärg",
     "showBackground": "Visa färgväljare för bakgrundsfärg",
     "showFonts": "Visa typsnittsväljare",
@@ -514,16 +511,6 @@
     "empty": "Inga typsnitt hittades",
     "topPicksTip": "Tips: dra ett typsnitt till dina favoriter för att fästa det",
     "resetTopPicks": "Återställ standardfavoriter"
-  },
-  "userList": {
-    "empty": "Inga användare hittades",
-    "hint": {
-      "text": "Klicka på användaren för att följa",
-      "followStatus": "Du följer den här användaren",
-      "inCall": "Användaren är i ett röstsamtal",
-      "micMuted": "Användarens mikrofon är avstängd",
-      "isSpeaking": "Användaren pratar"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

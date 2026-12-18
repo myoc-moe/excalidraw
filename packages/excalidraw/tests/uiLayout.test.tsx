@@ -563,12 +563,11 @@ describe("responsive UI layout", () => {
     ).toBe("middleLeft");
   });
 
-  it("MyOC regression: places and hides the styles, collaborator, and stats groups", async () => {
+  it("MyOC regression: places and hides the styles and stats groups, and has no collaborator list", async () => {
     const { container, api } = await renderEditor("desktop", {
       desktop: {
         items: {
           stylesPanel: { visible: false },
-          collaborators: { region: "middleRight" },
           stats: { region: "bottomRight" },
         },
       },
@@ -596,16 +595,11 @@ describe("responsive UI layout", () => {
     expect(
       container.querySelector('[data-ui-layout-item="stylesPanel"]'),
     ).toBeNull();
+    // the host draws its own presence UI
     expect(
-      container
-        .querySelector('[data-ui-layout-item="collaborators"]')
-        ?.parentElement?.getAttribute("data-ui-layout-region"),
-    ).toBe("middleRight");
-    expect(
-      container.querySelector(
-        '[data-ui-layout-item="collaborators"] .UserList__wrapper',
-      ),
-    ).not.toBeNull();
+      container.querySelector('[data-ui-layout-item="collaborators"]'),
+    ).toBeNull();
+    expect(container.querySelector(".UserList__wrapper")).toBeNull();
     expect(
       container
         .querySelector('[data-ui-layout-item="stats"]')

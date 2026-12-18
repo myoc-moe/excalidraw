@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Vytvořeno v Excalidraw",
     "group": "Sloučit výběr do skupiny",
     "ungroup": "Zrušit sloučení skupiny",
-    "collaborators": "Spolupracovníci",
-    "you": "Vy",
     "toggleGrid": "Zobrazit mřížku",
     "minimap": "Minimapa",
     "zoom": "Přiblížení",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Převrátit vodorovně",
     "flipVertical": "Převrátit svisle",
     "viewMode": "Mód pro čtení",
-    "share": "Sdílet",
     "showStroke": "Zobrazit výběr barvy",
     "showBackground": "Zobrazit výběr barev pozadí",
     "showFonts": "Zobrazit výběr písma",
@@ -514,16 +511,6 @@
     "empty": "Nebyla nalezena žádná písma",
     "topPicksTip": "Tip: libovolné písmo připnete přetažením mezi oblíbená",
     "resetTopPicks": "Obnovit výchozí oblíbená písma"
-  },
-  "userList": {
-    "empty": "Nebyli nalezeni žádní uživatelé",
-    "hint": {
-      "text": "Klikněte na uživatele pro sledování",
-      "followStatus": "Právě sledujete tohoto uživatele",
-      "inCall": "Uživatel je v hovoru",
-      "micMuted": "Mikrofon uživatele je ztlumen",
-      "isSpeaking": "Uživatel hovoří"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

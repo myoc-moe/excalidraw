@@ -1,12 +1,7 @@
 import clsx from "clsx";
 import React from "react";
 
-import {
-  CLASSES,
-  TOOL_TYPE,
-  arrayToMap,
-  isShallowEqual,
-} from "@excalidraw/common";
+import { CLASSES, arrayToMap, isShallowEqual } from "@excalidraw/common";
 
 import { getColorUpdate, mutateElement, ShapeCache } from "@excalidraw/element";
 
@@ -41,7 +36,6 @@ import { MobileMenu } from "./MobileMenu";
 import { PasteChartDialog } from "./PasteChartDialog";
 import { Section } from "./Section";
 import Stack from "./Stack";
-import { UserList } from "./UserList";
 import { PenModeButton } from "./PenModeButton";
 import { Minimap, MINIMAP_RESERVED_HEIGHT } from "./Minimap/Minimap";
 import { useAppProps, useEditorInterface, useStylesPanelMode } from "./App";
@@ -54,7 +48,6 @@ import { HelpDialog } from "./HelpDialog";
 import { HintViewer } from "./HintViewer";
 import { Island } from "./Island";
 import { DefaultSidebar } from "./DefaultSidebar";
-import { LaserPointerButton } from "./LaserPointerButton";
 import { Toast } from "./Toast";
 import { Toolbar } from "./Toolbar";
 import { HelpButton } from "./HelpButton";
@@ -111,9 +104,7 @@ interface LayerUIProps {
   defaultUIEnabled: boolean;
   zoomUIEnabled: boolean;
   scrollBackToContentUIEnabled: boolean;
-  isCollaborating: boolean;
   generateLinkForSelection?: AppProps["generateLinkForSelection"];
-  currentUserControls?: ExcalidrawProps["currentUserControls"];
   uiLayout?: ExcalidrawProps["uiLayout"];
 }
 
@@ -142,9 +133,7 @@ const LayerUI = ({
   defaultUIEnabled,
   zoomUIEnabled,
   scrollBackToContentUIEnabled,
-  isCollaborating,
   generateLinkForSelection,
-  currentUserControls,
   uiLayout,
 }: LayerUIProps) => {
   const editorInterface = useEditorInterface();
@@ -313,25 +302,6 @@ const LayerUI = ({
                         heading={heading}
                         showPenMode={showPenMode}
                       />
-                      {isCollaborating && (
-                        <Island
-                          style={{
-                            alignSelf: "center",
-                            height: "fit-content",
-                          }}
-                        >
-                          <LaserPointerButton
-                            title={t("toolBar.laser")}
-                            checked={
-                              appState.activeTool.type === TOOL_TYPE.laser
-                            }
-                            onChange={() =>
-                              app.setActiveTool({ type: TOOL_TYPE.laser })
-                            }
-                            isMobile
-                          />
-                        </Island>
-                      )}
                     </Stack.Row>
                   </Stack.Col>
                 </div>
@@ -341,18 +311,6 @@ const LayerUI = ({
       </>
     );
   };
-
-  const renderCollaborators = () => (
-    <div className="layer-ui__wrapper__top-right">
-      {defaultUIEnabled && appState.collaborators.size > 0 && (
-        <UserList
-          collaborators={appState.collaborators}
-          userToFollow={appProps.userToFollow?.socketId || null}
-          currentUserControls={currentUserControls}
-        />
-      )}
-    </div>
-  );
 
   const renderStats = () =>
     shouldShowStats ? (
@@ -424,11 +382,6 @@ const LayerUI = ({
         defaultRegion: "topRight" as const,
         defaultOrder: -10,
         content: renderTopRightUI?.(false, appState),
-      },
-      {
-        id: "collaborators" as const,
-        defaultRegion: "topRight" as const,
-        content: renderCollaborators(),
       },
       {
         id: "stats" as const,

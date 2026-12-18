@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Tehty Excalidrawilla",
     "group": "Ryhmitä valinta",
     "ungroup": "Pura valittu ryhmä",
-    "collaborators": "Yhteistyökumppanit",
-    "you": "",
     "toggleGrid": "Näytä tai piilota ruudukko",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Käännä vaakasuunnassa",
     "flipVertical": "Käännä pystysuunnassa",
     "viewMode": "Katselutila",
-    "share": "Jaa",
     "showStroke": "Näytä viivan värin valitsin",
     "showBackground": "Näytä taustavärin valitsin",
     "showFonts": "",
@@ -514,16 +511,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

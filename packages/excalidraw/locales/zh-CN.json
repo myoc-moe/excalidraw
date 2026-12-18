@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "使用 Excalidraw 创建",
     "group": "编组",
     "ungroup": "解除编组",
-    "collaborators": "协作者",
-    "you": "您",
     "toggleGrid": "切换网格显示",
     "minimap": "小地图",
     "zoom": "缩放",
@@ -124,7 +122,6 @@
     "flipHorizontal": "水平翻转",
     "flipVertical": "垂直翻转",
     "viewMode": "查看模式",
-    "share": "分享",
     "showStroke": "显示描边颜色选择器",
     "showBackground": "显示背景颜色选择器",
     "showFonts": "显示字体选择器",
@@ -514,16 +511,6 @@
     "empty": "未找到字体",
     "topPicksTip": "提示：将任意字体拖到首选字体上即可固定",
     "resetTopPicks": "恢复默认首选字体"
-  },
-  "userList": {
-    "empty": "未找到用户",
-    "hint": {
-      "text": "点击关注用户",
-      "followStatus": "您已关注此用户",
-      "inCall": "用户在语音通话中",
-      "micMuted": "用户的麦克风已静音",
-      "isSpeaking": "用户正在说话"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

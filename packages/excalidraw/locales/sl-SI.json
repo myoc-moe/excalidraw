@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Izdelano z Excalidraw",
     "group": "Združi izbor",
     "ungroup": "Razdruži izbor",
-    "collaborators": "Sodelavci",
-    "you": "Ti",
     "toggleGrid": "Preklopi mrežo",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Obrni vodoravno",
     "flipVertical": "Obrni navpično",
     "viewMode": "Način ogleda",
-    "share": "Deli",
     "showStroke": "Prikaži izbirnik barv poteze",
     "showBackground": "Prikaži izbirnik barv ozadja",
     "showFonts": "Pokaži izbirnik pisave",
@@ -514,16 +511,6 @@
     "empty": "Ni pisav",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "Ni uporabnikov",
-    "hint": {
-      "text": "Klikni na uporabnika za sledenje",
-      "followStatus": "Trenutno slediš temu uporabniku",
-      "inCall": "Uporabnik je v glasovnem klicu",
-      "micMuted": "Uporabnikov mikrofon je izklopljen",
-      "isSpeaking": "Uporabnik govori"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

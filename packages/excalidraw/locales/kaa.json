@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Excalidraw járdeminde islengen",
     "group": "",
     "ungroup": "",
-    "collaborators": "Qatnasıwshılar",
-    "you": "",
     "toggleGrid": "",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "",
     "flipVertical": "",
     "viewMode": "Kóriw rejimi",
-    "share": "Bólisiw",
     "showStroke": "",
     "showBackground": "",
     "showFonts": "",
@@ -514,16 +511,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

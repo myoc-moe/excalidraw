@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "以 Excalidraw 製作",
     "group": "建立群組",
     "ungroup": "取消群組",
-    "collaborators": "協作者",
-    "you": "你",
     "toggleGrid": "切換網格",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "水平翻轉",
     "flipVertical": "垂直翻轉",
     "viewMode": "檢視模式",
-    "share": "分享",
     "showStroke": "顯示線條檢色器",
     "showBackground": "顯示背景檢色器",
     "showFonts": "顯示字型選單",
@@ -514,16 +511,6 @@
     "empty": "找不到字型",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "找不到使用者",
-    "hint": {
-      "text": "點擊使用者以進行追蹤",
-      "followStatus": "您正在追蹤此使用者",
-      "inCall": "使用者正在語音通話中",
-      "micMuted": "使用者的麥克風已靜音",
-      "isSpeaking": "使用者說話中"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

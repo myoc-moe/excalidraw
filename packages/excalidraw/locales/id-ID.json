@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Dibuat dengan Excalidraw",
     "group": "Kelompokan pilihan",
     "ungroup": "Pisahkan pilihan",
-    "collaborators": "Kolaborator",
-    "you": "Kamu",
     "toggleGrid": "Toggle grid",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Balikkan horizontal",
     "flipVertical": "Balikkan vertikal",
     "viewMode": "Mode tampilan",
-    "share": "Bagikan",
     "showStroke": "Tampilkan garis pengambil warna",
     "showBackground": "Tampilkan latar pengambil warna",
     "showFonts": "Tampilkan pilihan warna",
@@ -514,16 +511,6 @@
     "empty": "Tidak ada font yang ditemukan",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "Tidak ada pengguna yang ditemukan",
-    "hint": {
-      "text": "Klik pada pengguna untuk mengikuti",
-      "followStatus": "Anda saat ini mengikuti pengguna ini",
-      "inCall": "Pengguna sedang dalam panggilan telephon",
-      "micMuted": "Mikrofon user sedang dimatikan",
-      "isSpeaking": "Pengguna sedang berbicara"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

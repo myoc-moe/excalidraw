@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Excalidraw에서 생성됨",
     "group": "그룹 생성",
     "ungroup": "그룹 해제",
-    "collaborators": "공동 작업자",
-    "you": "나",
     "toggleGrid": "격자 켜기/끄기",
     "minimap": "미니맵",
     "zoom": "확대/축소",
@@ -124,7 +122,6 @@
     "flipHorizontal": "좌우반전",
     "flipVertical": "상하반전",
     "viewMode": "보기 모드",
-    "share": "공유",
     "showStroke": "윤곽선 색상 선택기 열기",
     "showBackground": "배경 색상 선택기 열기",
     "showFonts": "글꼴 선택기 표시",
@@ -514,16 +511,6 @@
     "empty": "글꼴을 찾을 수 없습니다",
     "topPicksTip": "팁: 원하는 글꼴을 빠른 선택 목록으로 드래그하여 고정하세요",
     "resetTopPicks": "빠른 선택 목록을 기본값으로 초기화"
-  },
-  "userList": {
-    "empty": "사용자를 찾을 수 없습니다",
-    "hint": {
-      "text": "유저를 클릭해서 따라가기",
-      "followStatus": "이 사용자를 따라가고 있습니다",
-      "inCall": "사용자가 음성 통화 중입니다",
-      "micMuted": "사용자의 마이크가 꺼진 상태 입니다",
-      "isSpeaking": "사용자가 말하는 중입니다"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

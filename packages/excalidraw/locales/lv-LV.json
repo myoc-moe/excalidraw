@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Radīts ar Excalidraw",
     "group": "Grupēt atlasīto",
     "ungroup": "Atgrupēt atlasīto",
-    "collaborators": "Dalībnieki",
-    "you": "",
     "toggleGrid": "",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Apmest horizontāli",
     "flipVertical": "Apmest vertikāli",
     "viewMode": "Skata režīms",
-    "share": "Kopīgot",
     "showStroke": "Rādīt svītras krāsas atlasītāju",
     "showBackground": "Rādīt fona krāsas atlasītāju",
     "showFonts": "",
@@ -514,16 +511,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

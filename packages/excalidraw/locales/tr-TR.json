@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Excalidraw ile yapıldı",
     "group": "Seçimi grup yap",
     "ungroup": "Seçilen grubu dağıt",
-    "collaborators": "Ortaklar",
-    "you": "",
     "toggleGrid": "Izgarayı aç/kapat",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Yatay döndür",
     "flipVertical": "Dikey döndür",
     "viewMode": "Görünüm modu",
-    "share": "Paylaş",
     "showStroke": "Kontur için renk seçiciyi göster",
     "showBackground": "Arka plan renk seçicisini göster",
     "showFonts": "Yazı tipi seçiciyi göster",
@@ -514,16 +511,6 @@
     "empty": "Yazı tipi bulunamadı",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "Kullanıcı bulunamadı",
-    "hint": {
-      "text": "Takip etmek için kullanıcıya tıklayın",
-      "followStatus": "Şu anda bu kullanıcıyı takip ediyorsunuz",
-      "inCall": "Kullanıcı bir sesli aramada",
-      "micMuted": "Kullanıcının mikrofonu kapalı",
-      "isSpeaking": "Kullanıcı konuşuyor"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

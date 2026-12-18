@@ -85,7 +85,6 @@ export type ActionName =
   | "toggleShortcuts"
   | "group"
   | "ungroup"
-  | "goToCollaborator"
   | "changeRoundness"
   | "alignTop"
   | "alignBottom"

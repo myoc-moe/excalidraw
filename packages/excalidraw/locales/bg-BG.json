@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Направено с Excalidraw",
     "group": "Групирай селекцията",
     "ungroup": "Спри групирането на селекцията",
-    "collaborators": "Сътрудници",
-    "you": "",
     "toggleGrid": "Превключване на мрежа",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Хоризонтално обръщане",
     "flipVertical": "Вертикално обръщане",
     "viewMode": "Изглед",
-    "share": "Сподели",
     "showStroke": "Покажи избора на цвят за щрих",
     "showBackground": "Покажи избора на цвят за фон",
     "showFonts": "",
@@ -514,16 +511,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "Натиснете потребител, за да го следвате",
-      "followStatus": "В момента следвате този потребител",
-      "inCall": "",
-      "micMuted": "Микрофона на потребителят е заглушен",
-      "isSpeaking": "Потребителят говори"
-    }
   },
   "keys": {
     "ctrl": "",

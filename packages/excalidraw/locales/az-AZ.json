@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Excalidraw ilə hazırlanmışdır",
     "group": "Qrup şəklində seçim",
     "ungroup": "Qrupsuz seçim",
-    "collaborators": "Əməkdaşlar",
-    "you": "Siz",
     "toggleGrid": "Toru dəyiş",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Üfüqi çevir",
     "flipVertical": "Şaquli çevir",
     "viewMode": "Görünüş Rejimi",
-    "share": "Paylaş",
     "showStroke": "Çevrə rəng seçimini göstər",
     "showBackground": "Fon rəng seçimini göstər",
     "showFonts": "Şrift seçicisini göstər",
@@ -514,16 +511,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

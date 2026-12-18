@@ -1022,7 +1022,6 @@ export type ExcalidrawUIItem =
   | "hostTopRightUI"
   | "toolbar"
   | "stylesPanel"
-  | "collaborators"
   | "stats"
   | "undo"
   | "redo"
@@ -1410,19 +1409,9 @@ export interface ExcalidrawProps {
   renderScrollbars?: boolean;
   viewportStatusFrame?: ViewportStatusFrame | null;
   /**
-   * Rendered inside the UserList "who's here" dropdown (desktop) and inline
-   * in the mobile menu's collaborators section, below a divider. Accepts a
-   * render function — called with `isMobile` so hosts can render different
-   * UI for each surface — in addition to a plain node.
-   */
-  currentUserControls?:
-    | React.ReactNode
-    | ((isMobile: boolean) => React.ReactNode);
-  /**
    * The user being followed on the canvas, if any. Controlled by the host —
    * the editor never sets it; it emits follow/unfollow intents via
-   * `onUserFollow` (prop or imperative API) and renders the followed
-   * user's avatar highlight from this value.
+   * `onUserFollow` (prop or imperative API).
    */
   userToFollow?: UserToFollow | null;
 }

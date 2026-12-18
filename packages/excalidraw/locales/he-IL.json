@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "נוצר באמצעות Excalidraw",
     "group": "קיבוץ הבחירה",
     "ungroup": "פירוק קבוצה",
-    "collaborators": "שותפים",
-    "you": "אני",
     "toggleGrid": "הצגת/הסתרת רשת",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "היפוך אופקי",
     "flipVertical": "היפוך אנכי",
     "viewMode": "מצב תצוגה",
-    "share": "שיתוף",
     "showStroke": "הצגת בורר צבע מברשת",
     "showBackground": "הצגת בורר צבע רקע",
     "showFonts": "הצגת בורר הגופנים",
@@ -514,16 +511,6 @@
     "empty": "לא נמצאו פונטים",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "לא נמצאו משתמשים",
-    "hint": {
-      "text": "יש ללחוץ על משתמש כדי לעקוב",
-      "followStatus": "המשתמש ברשימת המעקב שלך",
-      "inCall": "המשתמש בשיחה קולית",
-      "micMuted": "המיקרופון של המשתמש מושתק",
-      "isSpeaking": "המשתמש מדבר"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

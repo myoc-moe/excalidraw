@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Excalidraw සමඟ සාදන ලද",
     "group": "කණ්ඩායම",
     "ungroup": "කණ්ඩායම් ඉවත් කරන්න",
-    "collaborators": "සහයෝගිකයන්",
-    "you": "",
     "toggleGrid": "",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "තිරස්ව පෙරළන්න",
     "flipVertical": "සිරස්ව පෙරළන්න",
     "viewMode": "දසුන් මාදිලිය",
-    "share": "බෙදාහදා ගන්න",
     "showStroke": "පහර පෙන්වන්න",
     "showBackground": "පසුබිම පෙන්වන්න",
     "showFonts": "",
@@ -514,16 +511,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

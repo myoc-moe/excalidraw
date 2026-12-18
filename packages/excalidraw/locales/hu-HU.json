@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Excalidraw-val készült",
     "group": "Csoportosítás",
     "ungroup": "Csoportbontás",
-    "collaborators": "Közreműködők",
-    "you": "Te",
     "toggleGrid": "Keresés törlése",
     "minimap": "Minitérkép",
     "zoom": "Nagyítás",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Vízszintes tükrözés",
     "flipVertical": "Függőleges tükrözés",
     "viewMode": "Nézet",
-    "share": "Megosztás",
     "showStroke": "Körvonal színválasztó megjelenítése",
     "showBackground": "Háttérszín-választó megjelenítése",
     "showFonts": "Betűtípus-választó megjelenítése",
@@ -514,16 +511,6 @@
     "empty": "Nem találhatóak betűtípusok",
     "topPicksTip": "Tipp: a rögzítéshez húzz bármelyik betűtípust a gyorsválasztók közé",
     "resetTopPicks": "Alapértelmezett gyorsválasztók visszaállítása"
-  },
-  "userList": {
-    "empty": "Nem található felhasználó",
-    "hint": {
-      "text": "Kattints egy felhasználóra a követéséhez",
-      "followStatus": "Jelenleg ezt a felhasználót követed",
-      "inCall": "A felhasználó hanghívásban van",
-      "micMuted": "A felhasználó mikrofonja némítva van",
-      "isSpeaking": "A felhasználó beszél"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Realizat cu Excalidraw",
     "group": "Grupare selecție",
     "ungroup": "Degrupare selecție",
-    "collaborators": "Colaboratori",
-    "you": "Tu",
     "toggleGrid": "Comutare grilă",
     "minimap": "Minihartă",
     "zoom": "Apropiere/mărire",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Răsturnare orizontală",
     "flipVertical": "Răsturnare verticală",
     "viewMode": "Mod de vizualizare",
-    "share": "Distribuie",
     "showStroke": "Afișare selector culoare contur",
     "showBackground": "Afișare selector culoare fundal",
     "showFonts": "Afișare selector font",
@@ -514,16 +511,6 @@
     "empty": "Niciun font găsit",
     "topPicksTip": "Sfat: trage orice font la alegerile tale principale pentru a-l fixa",
     "resetTopPicks": "Resetare la alegerile principale implicite"
-  },
-  "userList": {
-    "empty": "Niciun utilizator găsit",
-    "hint": {
-      "text": "Dă clic pe un utilizator pentru a-l urmări",
-      "followStatus": "În prezent urmărești acest utilizator",
-      "inCall": "Utilizatorul este angajat într-un apel vocal",
-      "micMuted": "Microfonul utilizatorul este pus pe mut",
-      "isSpeaking": "Utilizatorul vorbește"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

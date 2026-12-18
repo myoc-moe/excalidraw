@@ -1,14 +1,14 @@
 import { actionShortcuts } from "../../actions";
 import { getBindingLabels, joinLabels } from "../../actions/shortcuts";
 import { useTunnels } from "../../context/tunnels";
-import { t, useI18n } from "../../i18n";
+import { t } from "../../i18n";
 import {
   useEditorInterface,
   useExcalidrawActionManager,
   useKeymap,
 } from "../App";
 import { ExcalidrawLogo } from "../ExcalidrawLogo";
-import { HelpIcon, usersIcon } from "../icons";
+import { HelpIcon } from "../icons";
 
 import type { JSX } from "react";
 
@@ -150,21 +150,6 @@ const MenuItemHelp = () => {
 };
 MenuItemHelp.displayName = "MenuItemHelp";
 
-const MenuItemLiveCollaborationTrigger = ({
-  onSelect,
-}: {
-  onSelect: () => any;
-}) => {
-  const { t } = useI18n();
-  return (
-    <WelcomeScreenMenuItem shortcut={null} onSelect={onSelect} icon={usersIcon}>
-      {t("labels.liveCollaboration")}
-    </WelcomeScreenMenuItem>
-  );
-};
-MenuItemLiveCollaborationTrigger.displayName =
-  "MenuItemLiveCollaborationTrigger";
-
 // -----------------------------------------------------------------------------
 
 Center.Logo = Logo;
@@ -173,6 +158,5 @@ Center.Menu = Menu;
 Center.MenuItem = WelcomeScreenMenuItem;
 Center.MenuItemLink = WelcomeScreenMenuItemLink;
 Center.MenuItemHelp = MenuItemHelp;
-Center.MenuItemLiveCollaborationTrigger = MenuItemLiveCollaborationTrigger;
 
 export { Center };

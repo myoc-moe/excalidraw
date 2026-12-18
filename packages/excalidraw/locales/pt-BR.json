@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Feito com Excalidraw",
     "group": "Agrupar seleção",
     "ungroup": "Desagrupar seleção",
-    "collaborators": "Colaboradores",
-    "you": "Você",
     "toggleGrid": "Alternar grade",
     "minimap": "Minimapa",
     "zoom": "Zoom",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Inverter horizontalmente",
     "flipVertical": "Inverter verticalmente",
     "viewMode": "Modo de visualização",
-    "share": "Compartilhar",
     "showStroke": "Exibir seletor de cores do traço",
     "showBackground": "Exibir seletor de cores do fundo",
     "showFonts": "Exibir seletor de fonte",
@@ -514,16 +511,6 @@
     "empty": "Nenhuma fonte encontrada",
     "topPicksTip": "Dica: arraste qualquer fonte para suas escolhas superiores para fixá-la",
     "resetTopPicks": "Redefinir para escolhas padrão"
-  },
-  "userList": {
-    "empty": "Nenhum usuário encontrado",
-    "hint": {
-      "text": "Clique no usuário para seguir",
-      "followStatus": "Atualmente você está seguindo este usuário",
-      "inCall": "O usuário está em uma chamada de voz",
-      "micMuted": "O microfone do usuário está silenciado",
-      "isSpeaking": "O usuário está falando"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

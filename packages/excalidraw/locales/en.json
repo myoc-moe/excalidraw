@@ -109,8 +109,6 @@
     "madeWithExcalidraw": "Made with Excalidraw",
     "group": "Group selection",
     "ungroup": "Ungroup selection",
-    "collaborators": "Collaborators",
-    "you": "You",
     "toggleGrid": "Toggle grid",
     "minimap": "Minimap",
     "zoom": "Zoom",
@@ -131,7 +129,6 @@
     "flipViewpointHorizontal": "Flip viewpoint horizontally",
     "flipViewpointVertical": "Flip viewpoint vertically",
     "viewMode": "View mode",
-    "share": "Share",
     "showStroke": "Show stroke color picker",
     "showBackground": "Show background color picker",
     "showFonts": "Show font picker",
@@ -566,16 +563,6 @@
     "upgradeToUse": "Upgrade your plan to use Google fonts",
     "topPicksTip": "Tip: drag any font onto your top picks to pin it",
     "resetTopPicks": "Reset to default top picks"
-  },
-  "userList": {
-    "empty": "No users found",
-    "hint": {
-      "text": "Click on user to follow",
-      "followStatus": "You're currently following this user",
-      "inCall": "User is in a voice call",
-      "micMuted": "User's microphone is muted",
-      "isSpeaking": "User is speaking"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

@@ -92,7 +92,6 @@ export default function ExampleApp({
     Footer,
     WelcomeScreen,
     MainMenu,
-    LiveCollaborationTrigger,
     convertToExcalidrawElements,
     ROUNDNESS,
     loadSceneOrLibraryFromBlob,
@@ -267,14 +266,6 @@ export default function ExampleApp({
   const renderTopRightUI = (isMobile: boolean) => {
     return (
       <>
-        {!isMobile && (
-          <LiveCollaborationTrigger
-            isCollaborating={isCollaborating}
-            onSelect={() => {
-              window.alert("Collab dialog clicked");
-            }}
-          />
-        )}
         <button
           onClick={() => alert("This is an empty top right UI")}
           style={{ height: "2.5rem" }}

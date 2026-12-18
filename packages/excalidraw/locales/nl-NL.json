@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Gemaakt met Excalidraw",
     "group": "Groeperen",
     "ungroup": "Groep opheffen",
-    "collaborators": "Deelnemers",
-    "you": "Jij",
     "toggleGrid": "Raster in-/uitschakelen",
     "minimap": "Minikaart",
     "zoom": "Zoom",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Horizontaal spiegelen",
     "flipVertical": "Verticaal spiegelen",
     "viewMode": "Weergavemodus",
-    "share": "Delen",
     "showStroke": "Toon lijn kleur kiezer",
     "showBackground": "Toon achtergrondkleur kiezer",
     "showFonts": "Lettertype kiezer weergeven",
@@ -514,16 +511,6 @@
     "empty": "Geen lettertypes gevonden",
     "topPicksTip": "Tip: sleep een lettertype naar je topkiezer om deze vast te zetten",
     "resetTopPicks": "Standaard topkiezer herstellen"
-  },
-  "userList": {
-    "empty": "Geen gebruikers gevonden",
-    "hint": {
-      "text": "Klik op de gebruiker om te volgen",
-      "followStatus": "Je volgt momenteel deze gebruiker",
-      "inCall": "Gebruiker is in een spraakoproep",
-      "micMuted": "Microfoon van gebruiker is gedempt",
-      "isSpeaking": "Gebruiker praat"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

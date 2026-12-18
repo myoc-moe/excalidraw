@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Laget med Excalidraw",
     "group": "Gruppér utvalg",
     "ungroup": "Avgruppér utvalg",
-    "collaborators": "Samarbeidspartnere",
-    "you": "Du",
     "toggleGrid": "Vis/skjul rutenett",
     "minimap": "",
     "zoom": "",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Snu horisontalt",
     "flipVertical": "Snu vertikalt",
     "viewMode": "Visningsmodus",
-    "share": "Del",
     "showStroke": "Vis fargevelger for kantfarge",
     "showBackground": "Vis fargevelger for bakgrunnsfarge",
     "showFonts": "Vis skriftvelger",
@@ -514,16 +511,6 @@
     "empty": "Ingen skrifttyper funnet",
     "topPicksTip": "Tips: dra en font til dine toppvalg for å feste den",
     "resetTopPicks": "Tilbakestill til standard toppvalg"
-  },
-  "userList": {
-    "empty": "Ingen brukere funnet",
-    "hint": {
-      "text": "Klikk på en bruker for å følge",
-      "followStatus": "Du følger denne brukeren",
-      "inCall": "Brukeren er i et taleanrop",
-      "micMuted": "Brukerens mikrofon er dempet",
-      "isSpeaking": "Bruker snakker"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

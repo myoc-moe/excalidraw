@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Made with Excalidraw",
     "group": "Auswahl gruppieren",
     "ungroup": "Gruppierung aufheben",
-    "collaborators": "Mitarbeitende",
-    "you": "Du",
     "toggleGrid": "Raster umschalten",
     "minimap": "Minikarte",
     "zoom": "Zoom",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Horizontal spiegeln",
     "flipVertical": "Vertikal spiegeln",
     "viewMode": "Ansichtsmodus",
-    "share": "Teilen",
     "showStroke": "Auswahl für Strichfarbe anzeigen",
     "showBackground": "Hintergrundfarbe auswählen",
     "showFonts": "Schriftauswahl anzeigen",
@@ -514,16 +511,6 @@
     "empty": "Keine Schriftarten gefunden",
     "topPicksTip": "Tipp: Ziehe eine Schriftart auf deine Top Picks um sie anzupinnen",
     "resetTopPicks": "Zurücksetzen auf die Standard Top Picks"
-  },
-  "userList": {
-    "empty": "Keine Benutzer gefunden",
-    "hint": {
-      "text": "Klicke auf Benutzer um zu folgen",
-      "followStatus": "Du folgst derzeit diesem Benutzer",
-      "inCall": "Benutzer ist in einem Sprachanruf",
-      "micMuted": "Mikrofon des Benutzers ist stumm geschaltet",
-      "isSpeaking": "Benutzer spricht"
-    }
   },
   "keys": {
     "ctrl": "Strg",

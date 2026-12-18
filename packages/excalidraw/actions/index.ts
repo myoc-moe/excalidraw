@@ -39,8 +39,6 @@ export { actionShortcuts } from "./actionMenu";
 
 export { actionGroup, actionUngroup } from "./actionGroup";
 
-export { actionGoToCollaborator } from "./actionNavigate";
-
 export {
   actionAlignTop,
   actionAlignBottom,

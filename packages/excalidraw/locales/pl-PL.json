@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Zrobione w Excalidraw",
     "group": "Zgrupuj wybrane",
     "ungroup": "Rozgrupuj wybrane",
-    "collaborators": "Współtwórcy",
-    "you": "Ty",
     "toggleGrid": "Przełącz widoczność siatki",
     "minimap": "Minimapa",
     "zoom": "Powiększenie",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Odwróć w poziomie",
     "flipVertical": "Odwróć w pionie",
     "viewMode": "Tryb widoku",
-    "share": "Udostępnij",
     "showStroke": "Pokaż próbnik kolorów obrysu",
     "showBackground": "Pokaż próbnik koloru tła",
     "showFonts": "Pokaż selektor czcionek",
@@ -514,16 +511,6 @@
     "empty": "Nie znaleziono czcionek",
     "topPicksTip": "Wskazówka: przeciągnij dowolną czcionkę na najczęściej wybierane, aby ją przypiąć",
     "resetTopPicks": "Przywróć domyślne najczęściej wybierane"
-  },
-  "userList": {
-    "empty": "Nie znaleziono użytkowników",
-    "hint": {
-      "text": "Kliknij na użytkownika, aby obserwować",
-      "followStatus": "Obserwujesz tego użytkownika",
-      "inCall": "Użytkownik jest w trakcie połączenia głosowego",
-      "micMuted": "Mikrofon użytkownik jest wyciszony",
-      "isSpeaking": "Użytkownik przemawia"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

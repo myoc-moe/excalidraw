@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Excalidrawで作成",
     "group": "グループ化",
     "ungroup": "グループ化を解除",
-    "collaborators": "共同編集者",
-    "you": "あなた",
     "toggleGrid": "グリッドを切り替え",
     "minimap": "ミニマップ",
     "zoom": "ズーム",
@@ -124,7 +122,6 @@
     "flipHorizontal": "水平方向に反転",
     "flipVertical": "垂直方向に反転",
     "viewMode": "閲覧モード",
-    "share": "共有",
     "showStroke": "ストロークカラーピッカーを表示",
     "showBackground": "背景色ピッカーを表示",
     "showFonts": "フォント選択を表示",
@@ -514,16 +511,6 @@
     "empty": "フォントなし",
     "topPicksTip": "ヒント: フォントをよく使うフォントの欄にドラッグすると固定できます",
     "resetTopPicks": "よく使うフォントを初期設定に戻す"
-  },
-  "userList": {
-    "empty": "ユーザーなし",
-    "hint": {
-      "text": "ユーザーをクリックしてフォロー",
-      "followStatus": "現在このユーザーをフォローしています",
-      "inCall": "ユーザーは音声通話中です",
-      "micMuted": "ユーザーのマイクはミュート中です",
-      "isSpeaking": "ユーザーは発話中です"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

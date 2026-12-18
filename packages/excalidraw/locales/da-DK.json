@@ -105,8 +105,6 @@
     "madeWithExcalidraw": "Lavet med Excalidraw",
     "group": "Gruppér markering",
     "ungroup": "Ophæv gruppering",
-    "collaborators": "Samarbejdspartnere",
-    "you": "Dig",
     "toggleGrid": "Slå gitter til/fra",
     "minimap": "Minikort",
     "zoom": "Zoom",
@@ -124,7 +122,6 @@
     "flipHorizontal": "Vend vandret",
     "flipVertical": "Vend lodret",
     "viewMode": "Visningstilstand",
-    "share": "Del",
     "showStroke": "Vis farvevælger til streg",
     "showBackground": "Vis farvevælger til baggrund",
     "showFonts": "Vis skrifttypevælger",
@@ -514,16 +511,6 @@
     "empty": "Der blev ikke fundet nogen skrifttyper",
     "topPicksTip": "Tip: Træk en skrifttype over på dine favoritter for at fastgøre den",
     "resetTopPicks": "Nulstil til standardfavoritter"
-  },
-  "userList": {
-    "empty": "Der blev ikke fundet nogen brugere",
-    "hint": {
-      "text": "Klik på en bruger for at følge vedkommende",
-      "followStatus": "Du følger denne bruger",
-      "inCall": "Brugeren er i et taleopkald",
-      "micMuted": "Brugerens mikrofon er slået fra",
-      "isSpeaking": "Brugeren taler"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",
