@@ -27,7 +27,8 @@ coverage
 dev-dist
 html
 meta*.json
-.claude
+.claude/*
+!.claude/skills/
 packages/excalidraw/dist/
 .tmp/
 .playwright-cli/

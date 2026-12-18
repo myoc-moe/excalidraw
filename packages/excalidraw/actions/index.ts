@@ -25,31 +25,18 @@ export {
 } from "./actionProperties";
 
 export {
-  actionChangeViewBackgroundColor,
   actionZoomIn,
   actionZoomOut,
   actionResetZoom,
   actionZoomToFit,
-  actionToggleTheme,
 } from "./actionCanvas";
 
 export { actionFinalize } from "./actionFinalize";
 export { actionDeselect } from "./actionDeselect";
 
-export {
-  actionChangeProjectName,
-  actionChangeExportBackground,
-  actionSaveToActiveFile,
-  actionSaveFileToDisk,
-  actionLoadScene,
-} from "./actionExport";
-
-export { actionCopyStyles, actionPasteStyles } from "./actionStyles";
 export { actionShortcuts } from "./actionMenu";
 
 export { actionGroup, actionUngroup } from "./actionGroup";
-
-export { actionGoToCollaborator } from "./actionNavigate";
 
 export {
   actionAlignTop,
@@ -75,13 +62,7 @@ export {
   actionFlipViewpointVertical,
 } from "./actionFlipViewpoint";
 
-export {
-  actionCopy,
-  actionCut,
-  actionCopyAsPng,
-  actionCopyAsSvg,
-  copyText,
-} from "./actionClipboard";
+export { actionCopy, actionCut } from "./actionClipboard";
 
 export { actionToggleGridMode } from "./actionToggleGridMode";
 export { actionSmartZoom } from "./actionSmartZoom";
@@ -90,8 +71,6 @@ export { actionToggleArrowBinding } from "./actionToggleArrowBinding";
 export { actionToggleMidpointSnapping } from "./actionToggleMidpointSnapping";
 export { actionToggleShowHints } from "./actionToggleShowHints";
 
-export { actionToggleStats } from "./actionToggleStats";
-export { actionToggleMinimap } from "./actionToggleMinimap";
 export { actionUnbindText, actionBindText } from "./actionBoundText";
 export { actionToggleWrap } from "./actionToggleWrap";
 export { actionLink } from "./actionLink";

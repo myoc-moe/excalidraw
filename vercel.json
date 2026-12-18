@@ -35,7 +35,7 @@
       ]
     },
     {
-      "source": "/(Virgil|Cascadia|Assistant-Regular).woff2",
+      "source": "/(Virgil|Assistant-Regular).woff2",
       "headers": [
         {
           "key": "Cache-Control",
@@ -62,12 +62,6 @@
         }
       ],
       "destination": "https://marketplace.visualstudio.com/items?itemName=pomdtr.excalidraw-editor"
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/excalidraw-plus-export",
-      "destination": "/index.html"
     }
   ],
   "framework": null,

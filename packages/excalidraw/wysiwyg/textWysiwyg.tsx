@@ -63,7 +63,6 @@ import type {
   ExcalidrawTextContainer,
 } from "@excalidraw/element/types";
 
-import { actionSaveFileToDisk, actionSaveToActiveFile } from "../actions";
 import { matchesBinding } from "../keymap";
 
 import {
@@ -805,12 +804,12 @@ export const textWysiwyg = ({
   };
 
   /**
-   * A caret typed in under the stats or the styles panel (see
-   * AppText.getTextSidePanels) is out of sight, yet inside the editor's box, so
-   * the browser doesn't reveal it (unlike the sidebar, the panels don't span
-   * the box's height, see updateEditorBoxInsets). Pan the canvas to bring it
-   * out from under the panel, on the canvas' side, with some room to spare —
-   * only then: a text beside or below a panel stays where it is.
+   * A caret typed in under the styles panel (see AppText.getTextSidePanels)
+   * is out of sight, yet inside the editor's box, so the browser doesn't
+   * reveal it (unlike the sidebar, the panel doesn't span the box's height,
+   * see updateEditorBoxInsets). Pan the canvas to bring it out from under the
+   * panel, on the canvas' side, with some room to spare — only then: a text
+   * beside or below the panel stays where it is.
    */
   const followCaretFromUnderPanels = () => {
     const caret = !isDestroyed && getCaretViewportBounds();
@@ -1027,14 +1026,6 @@ export const textWysiwyg = ({
       event.preventDefault();
       submittedViaKeyboard = true;
       handleSubmit();
-    } else if (actionSaveToActiveFile.keyTest(event)) {
-      event.preventDefault();
-      handleSubmit();
-      app.actionManager.executeAction(actionSaveToActiveFile, "keyboard");
-    } else if (matchesKeymap("action:saveFileToDisk")) {
-      event.preventDefault();
-      handleSubmit();
-      app.actionManager.executeAction(actionSaveFileToDisk, "keyboard");
     } else if (event.key === KEYS.ENTER && event[KEYS.CTRL_OR_CMD]) {
       event.preventDefault();
       if (event.isComposing || event.keyCode === 229) {

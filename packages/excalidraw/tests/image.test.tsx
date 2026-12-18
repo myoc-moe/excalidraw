@@ -5,7 +5,6 @@ import {
   randomId,
   reseed,
   sceneCoordsToViewportCoords,
-  viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 
 import { hasActiveGifDecode } from "@excalidraw/element";
@@ -1705,74 +1704,6 @@ describe("image insertion", () => {
     };
 
     it.each([true, false])(
-      "asks before a Shift-drop scene merge with images (answer %s)",
-      async (answer) => {
-        const onBeforeInsertFiles = vi.fn(async () => answer);
-        await setupImageTest([DEER_IMAGE_DIMENSIONS], { onBeforeInsertFiles });
-        const { image, files } = await imageElementWithFile("merged-image");
-        const sceneFile = new h.app.ownerWindow.File(
-          [serializeAsJSON([image], h.state, files, "local")],
-          "scene.excalidraw",
-          { type: MIME_TYPES.json },
-        );
-        const expected = viewportCoordsToSceneCoords(
-          { clientX: 200, clientY: 200 },
-          h.state,
-        );
-
-        shiftDrop(sceneFile);
-
-        await waitFor(() => {
-          expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
-        });
-        expect(onBeforeInsertFiles).toHaveBeenCalledWith({
-          fileIds: ["merged-image"],
-          source: "sceneMerge",
-          sceneX: expected.x,
-          sceneY: expected.y,
-        });
-        await flush();
-
-        if (answer) {
-          expect(h.elements).toEqual([
-            expect.objectContaining({ type: "image", fileId: "merged-image" }),
-          ]);
-          expect(Object.keys(h.app.files)).toEqual(["merged-image"]);
-        } else {
-          expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
-          expect(h.app.files).toEqual({});
-          expect(API.getUndoStack()).toHaveLength(0);
-        }
-      },
-    );
-
-    it("does not ask before a Shift-drop scene merge without images", async () => {
-      const onBeforeInsertFiles = vi.fn(async () => false);
-      await setupImageTest([], { onBeforeInsertFiles });
-      const sceneFile = new h.app.ownerWindow.File(
-        [
-          serializeAsJSON(
-            [API.createElement({ type: "ellipse" })],
-            h.state,
-            {},
-            "local",
-          ),
-        ],
-        "scene.excalidraw",
-        { type: MIME_TYPES.json },
-      );
-
-      shiftDrop(sceneFile);
-
-      await waitFor(() => {
-        expect(h.elements).toEqual([
-          expect.objectContaining({ type: "ellipse" }),
-        ]);
-      });
-      expect(onBeforeInsertFiles).not.toHaveBeenCalled();
-    });
-
-    it.each([true, false])(
       "asks before a library insert with images (answer %s)",
       async (answer) => {
         const onBeforeInsertFiles = vi.fn(async () => answer);
@@ -1983,7 +1914,7 @@ describe("image insertion", () => {
     );
 
     it.each([true, false])(
-      "asks before a Shift-drop of a PNG with an embedded scene with images (answer %s)",
+      "MyOC regression: a Shift-drop of a PNG with an embedded scene asks to insert the PNG, not the scene (answer %s)",
       async (answer) => {
         const onBeforeInsertFiles = vi.fn(async () => answer);
         await setupImageTest([DEER_IMAGE_DIMENSIONS], { onBeforeInsertFiles });
@@ -2005,20 +1936,22 @@ describe("image insertion", () => {
           expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
         });
         expect(onBeforeInsertFiles).toHaveBeenCalledWith(
-          expect.objectContaining({
-            fileIds: ["embedded-image"],
-            source: "sceneMerge",
-          }),
+          expect.objectContaining({ source: "drop" }),
+        );
+        expect(onBeforeInsertFiles).not.toHaveBeenCalledWith(
+          expect.objectContaining({ fileIds: ["embedded-image"] }),
         );
         await flush();
 
         if (answer) {
-          expect(h.elements).toEqual([
-            expect.objectContaining({
-              type: "image",
-              fileId: "embedded-image",
-            }),
-          ]);
+          await waitFor(() => {
+            expect(h.elements).toEqual([
+              expect.objectContaining({ type: "image" }),
+            ]);
+          });
+          expect(h.elements[0]).not.toEqual(
+            expect.objectContaining({ fileId: "embedded-image" }),
+          );
         } else {
           expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
           expect(h.app.files).toEqual({});

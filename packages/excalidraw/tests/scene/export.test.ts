@@ -1,11 +1,13 @@
 import {
   applyDarkModeFilter,
+  arrayToMap,
   BOUND_TEXT_PADDING,
   FONT_FAMILY,
   FRAME_STYLE,
   THEME,
 } from "@excalidraw/common";
 
+import { getElementsOverlappingFrame } from "@excalidraw/element";
 import { pointFrom } from "@excalidraw/math";
 
 import type {
@@ -21,7 +23,6 @@ import { getDefaultAppState } from "../../appState";
 import * as staticSceneModule from "../../renderer/staticScene";
 import { exportScene } from "../../scene/export";
 
-import { prepareElementsForExport } from "../../data";
 import {
   diamondFixture,
   ellipseFixture,
@@ -946,15 +947,10 @@ describe("exporting frames", () => {
         y: 0,
       });
 
-      // low-level exportToSvg api expects elements to be pre-filtered, so let's
-      // use the filter we use in the editor
-      const { exportedElements, exportingFrame } = prepareElementsForExport(
-        [frame1Child, frame1, frame2Child, frame2, frame2Overlapping],
-        {
-          selectedElementIds: { [frame1.id]: true, [frame2.id]: true },
-        },
-        true,
-      );
+      // the low-level api expects pre-filtered elements: the selected frames
+      // and their children
+      const exportedElements = [frame1Child, frame1, frame2Child, frame2];
+      const exportingFrame = null;
 
       const svg = await exportScene({
         type: "svg",
@@ -997,15 +993,9 @@ describe("exporting frames", () => {
         y: 0,
       });
 
-      // low-level exportToSvg api expects elements to be pre-filtered, so let's
-      // use the filter we use in the editor
-      const { exportedElements, exportingFrame } = prepareElementsForExport(
-        [frame],
-        {
-          selectedElementIds: {},
-        },
-        false,
-      );
+      // the low-level api expects pre-filtered elements: the whole scene
+      const exportedElements = [frame];
+      const exportingFrame = null;
 
       const svg = await exportScene({
         type: "svg",
@@ -1062,15 +1052,15 @@ describe("exporting frames", () => {
         frameId: frame2.id,
       });
 
-      // low-level exportToSvg api expects elements to be pre-filtered, so let's
-      // use the filter we use in the editor
-      const { exportedElements, exportingFrame } = prepareElementsForExport(
-        [frame1Child, frame1, frame2Child, frame2],
-        {
-          selectedElementIds: { [frame1.id]: true },
-        },
-        true,
+      // the low-level api expects pre-filtered elements: a single selected
+      // frame exports the elements that overlap it, framed by it
+      const elements = [frame1Child, frame1, frame2Child, frame2];
+      const exportedElements = getElementsOverlappingFrame(
+        elements,
+        frame1,
+        arrayToMap(elements),
       );
+      const exportingFrame = frame1;
 
       const svg = await exportScene({
         type: "svg",

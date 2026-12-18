@@ -41,7 +41,6 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import { trackEvent } from "../../analytics";
 import {
   TOOLTIP_VISIBLE_CLASS,
   getTooltipDiv,
@@ -121,16 +120,12 @@ export const Hyperlink = ({
   scene,
   setAppState,
   onLinkOpen,
-  setToast,
   updateEmbedValidationStatus,
 }: {
   element: NonDeletedExcalidrawElement;
   scene: Scene;
   setAppState: React.Component<any, AppState>["setState"];
   onLinkOpen: ExcalidrawProps["onLinkOpen"];
-  setToast: (
-    toast: { message: string; closable?: boolean; duration?: number } | null,
-  ) => void;
   updateEmbedValidationStatus: (
     element: ExcalidrawEmbeddableElement,
     status: boolean,
@@ -155,10 +150,6 @@ export const Hyperlink = ({
 
     const link = normalizeLink(inputRef.current.value) || null;
 
-    if (!element.link && link) {
-      trackEvent("hyperlink", "create");
-    }
-
     if (isEmbeddableElement(element)) {
       if (appState.activeEmbeddable?.element === element) {
         setAppState({ activeEmbeddable: null });
@@ -173,7 +164,10 @@ export const Hyperlink = ({
 
       if (!embeddableURLValidator(link, appProps.validateEmbeddable)) {
         if (link) {
-          setToast({ message: t("toast.unableToEmbed"), closable: true });
+          app.reportErrorToast(
+            { code: "unableToEmbed", message: t("toast.unableToEmbed") },
+            { closable: true },
+          );
         }
         element.link && embeddableLinkCache.set(element.id, element.link);
         scene.mutateElement(element, {
@@ -184,10 +178,14 @@ export const Hyperlink = ({
         const { width, height } = element;
         const embedLink = getEmbedLink(link);
         if (embedLink?.error instanceof URIError) {
-          setToast({
-            message: t("toast.unrecognizedLinkFormat"),
-            closable: true,
-          });
+          app.reportErrorToast(
+            {
+              code: "unrecognizedLinkFormat",
+              message: t("toast.unrecognizedLinkFormat"),
+              error: embedLink.error,
+            },
+            { closable: true },
+          );
         }
         const ar = embedLink
           ? embedLink.intrinsicSize.w / embedLink.intrinsicSize.h
@@ -224,7 +222,7 @@ export const Hyperlink = ({
   }, [
     element,
     scene,
-    setToast,
+    app,
     appProps.validateEmbeddable,
     appState.activeEmbeddable,
     setAppState,
@@ -287,13 +285,11 @@ export const Hyperlink = ({
   }, [app, appState, element, isEditing, setAppState, elementsMap]);
 
   const handleRemove = useCallback(() => {
-    trackEvent("hyperlink", "delete");
     scene.mutateElement(element, { link: null });
     setAppState({ showHyperlinkPopup: false });
   }, [setAppState, element, scene]);
 
   const onEdit = () => {
-    trackEvent("hyperlink", "edit", "popup-ui");
     setAppState({ showHyperlinkPopup: "editor" });
   };
   const { x, y } = getCoordsForPopover(element, appState, elementsMap);
@@ -525,7 +521,6 @@ const renderTooltip = (
     },
     "top",
   );
-  trackEvent("hyperlink", "tooltip", "link-icon");
 
   IS_HYPERLINK_TOOLTIP_VISIBLE = true;
 };

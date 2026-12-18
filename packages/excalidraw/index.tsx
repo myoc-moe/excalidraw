@@ -9,7 +9,6 @@ import React, {
 import {
   applyDarkModeFilter,
   DEFAULT_IMAGE_OPTIONS,
-  DEFAULT_UI_OPTIONS,
   getStrokeWidthByKey,
   isShallowEqual,
 } from "@excalidraw/common";
@@ -20,7 +19,6 @@ import App, {
 } from "./components/App";
 import { InitializeApp } from "./components/InitializeApp";
 import Footer from "./components/footer/FooterCenter";
-import LiveCollaborationTrigger from "./components/live-collaboration/LiveCollaborationTrigger";
 import MainMenu from "./components/main-menu/MainMenu";
 import WelcomeScreen from "./components/welcome-screen/WelcomeScreen";
 import { defaultLang } from "./i18n";
@@ -41,6 +39,7 @@ import type {
   ExcalidrawImperativeAPI,
   ExcalidrawProps,
   UIConfig,
+  UIOptions,
 } from "./types";
 
 polyfill();
@@ -67,12 +66,10 @@ export const ExcalidrawAPIProvider = ({
 
 const ExcalidrawBase = (props: ExcalidrawProps) => {
   const {
-    onExport,
     className,
     ownerDocument = document,
     renderEnvironment,
     onChange,
-    onThemeChange,
     onIncrement,
     initialData,
     initialState,
@@ -95,7 +92,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     theme,
     renderCustomizations,
     name,
-    renderCustomStats,
     editorPreferences,
     onEditorPreferencesChange,
     keymap,
@@ -104,6 +100,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     viewModeImageInsertBehavior,
     onViewModeImageInsertRejected,
     onBeforeInsertFiles,
+    onError,
     detectScroll = true,
     handleKeyboardGlobally = false,
     autoFocus = false,
@@ -129,39 +126,19 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     backgroundColorTopPicks,
     renderScrollbars,
     viewportStatusFrame,
-    currentUserControls,
     imageOptions,
     showDropEventDebugAlert,
     uiLayout,
   } = props;
 
-  const canvasActions = props.UIOptions?.canvasActions;
-
   // FIXME normalize/set defaults in parent component so that the memo resolver
   // compares the same values
   const UIOptions: AppProps["UIOptions"] = {
     ...props.UIOptions,
-    canvasActions: {
-      ...DEFAULT_UI_OPTIONS.canvasActions,
-      ...canvasActions,
-    },
     tools: {
       image: props.UIOptions?.tools?.image ?? true,
     },
   };
-
-  if (canvasActions?.export) {
-    UIOptions.canvasActions.export.saveFileToDisk =
-      canvasActions.export?.saveFileToDisk ??
-      DEFAULT_UI_OPTIONS.canvasActions.export.saveFileToDisk;
-  }
-
-  if (
-    UIOptions.canvasActions.toggleTheme === null &&
-    (theme == null || onThemeChange)
-  ) {
-    UIOptions.canvasActions.toggleTheme = true;
-  }
 
   const normalizedImageOptions: AppProps["imageOptions"] = {
     maxFileSizeBytes:
@@ -231,12 +208,10 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     <EditorJotaiProvider store={editorJotaiStore}>
       <InitializeApp langCode={langCode} theme={theme}>
         <App
-          onExport={onExport}
           className={className}
           ownerDocument={ownerDocument}
           renderEnvironment={renderEnvironment}
           onChange={onChange}
-          onThemeChange={onThemeChange}
           onIncrement={onIncrement}
           initialData={initialData}
           initialState={initialState}
@@ -259,7 +234,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           theme={theme}
           renderCustomizations={renderCustomizations}
           name={name}
-          renderCustomStats={renderCustomStats}
           editorPreferences={editorPreferences}
           onEditorPreferencesChange={onEditorPreferencesChange}
           keymap={keymap}
@@ -269,6 +243,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           viewModeImageInsertBehavior={viewModeImageInsertBehavior}
           onViewModeImageInsertRejected={onViewModeImageInsertRejected}
           onBeforeInsertFiles={onBeforeInsertFiles}
+          onError={onError}
           detectScroll={detectScroll}
           handleKeyboardGlobally={handleKeyboardGlobally}
           autoFocus={autoFocus}
@@ -293,7 +268,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           backgroundColorTopPicks={backgroundColorTopPicks}
           renderScrollbars={renderScrollbars}
           viewportStatusFrame={viewportStatusFrame}
-          currentUserControls={currentUserControls}
           imageOptions={normalizedImageOptions}
           showDropEventDebugAlert={showDropEventDebugAlert}
           uiLayout={uiLayout}
@@ -305,17 +279,10 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
   );
 };
 
-/** Same form (`enabled` or `disabled`), with the same controls in it. */
+/** The same controls enabled. */
 const isUIConfigSame = (prev: UIConfig, next: UIConfig) => {
-  const getControls = (config: UIConfig) =>
-    ("enabled" in config ? config.enabled : config.disabled) as
-      | Record<string, boolean | undefined>
-      | undefined;
-  if ("enabled" in prev !== "enabled" in next) {
-    return false;
-  }
-  const prevControls = getControls(prev) ?? {};
-  const nextControls = getControls(next) ?? {};
+  const prevControls: Record<string, boolean | undefined> = prev.enabled;
+  const nextControls: Record<string, boolean | undefined> = next.enabled;
   return [
     ...new Set([...Object.keys(prevControls), ...Object.keys(nextControls)]),
   ].every((control) => !!prevControls[control] === !!nextControls[control]);
@@ -419,12 +386,8 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
   }
 
   // comparing UIOptions
-  const prevUIOptionsKeys = Object.keys(prevUIOptions) as (keyof Partial<
-    typeof DEFAULT_UI_OPTIONS
-  >)[];
-  const nextUIOptionsKeys = Object.keys(nextUIOptions) as (keyof Partial<
-    typeof DEFAULT_UI_OPTIONS
-  >)[];
+  const prevUIOptionsKeys = Object.keys(prevUIOptions) as (keyof UIOptions)[];
+  const nextUIOptionsKeys = Object.keys(nextUIOptions) as (keyof UIOptions)[];
 
   if (prevUIOptionsKeys.length !== nextUIOptionsKeys.length) {
     return false;
@@ -433,27 +396,6 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
   const isUIOptionsSame = prevUIOptionsKeys.every((key) => {
     if (key === "getFormFactor") {
       return true;
-    }
-    if (key === "canvasActions") {
-      const canvasOptionKeys = Object.keys(
-        prevUIOptions.canvasActions!,
-      ) as (keyof Partial<typeof DEFAULT_UI_OPTIONS.canvasActions>)[];
-      return canvasOptionKeys.every((key) => {
-        if (
-          key === "export" &&
-          prevUIOptions?.canvasActions?.export &&
-          nextUIOptions?.canvasActions?.export
-        ) {
-          return (
-            prevUIOptions.canvasActions.export.saveFileToDisk ===
-            nextUIOptions.canvasActions.export.saveFileToDisk
-          );
-        }
-        return (
-          prevUIOptions?.canvasActions?.[key] ===
-          nextUIOptions?.canvasActions?.[key]
-        );
-      });
     }
     return prevUIOptions[key] === nextUIOptions[key];
   });
@@ -576,10 +518,6 @@ export {
 } from "./components/App";
 
 export { WelcomeScreen };
-export { LiveCollaborationTrigger };
-export { Stats } from "./components/Stats";
-
-export { DefaultSidebar } from "./components/DefaultSidebar";
 
 export type {
   ViewportStatusFrame,
@@ -623,6 +561,8 @@ export type {
   CompressImageFile,
   CompressImageFileOpts,
   ExcalidrawCommandCatalogEntry,
+  ExcalidrawErrorCode,
+  ExcalidrawErrorEvent,
   GoogleFontsConfig,
   EditorPreferences,
   ImageContextMenuItem,

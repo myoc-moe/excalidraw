@@ -41,23 +41,16 @@ export type ActionName =
   | "copy"
   | "cut"
   | "paste"
-  | "copyAsPng"
-  | "copyAsSvg"
-  | "copyText"
   | "sendBackward"
   | "bringForward"
   | "sendToBack"
   | "bringToFront"
-  | "copyStyles"
   | "selectAll"
-  | "pasteStyles"
   | "gridMode"
   | "objectsSnapMode"
   | "arrowBinding"
   | "midpointSnapping"
   | "showHints"
-  | "stats"
-  | "minimap"
   | "changeStrokeColor"
   | "changeBackgroundColor"
   | "changeBucketFillBackgroundColor"
@@ -74,16 +67,8 @@ export type ActionName =
   | "undo"
   | "redo"
   | "finalize"
-  | "changeProjectName"
-  | "changeExportBackground"
-  | "changeExportEmbedScene"
-  | "changeExportScale"
-  | "saveToActiveFile"
-  | "saveFileToDisk"
-  | "loadScene"
   | "duplicateSelection"
   | "deleteSelectedElements"
-  | "changeViewBackgroundColor"
   | "zoomIn"
   | "zoomOut"
   | "resetZoom"
@@ -98,7 +83,6 @@ export type ActionName =
   | "toggleShortcuts"
   | "group"
   | "ungroup"
-  | "goToCollaborator"
   | "changeRoundness"
   | "alignTop"
   | "alignBottom"
@@ -117,8 +101,6 @@ export type ActionName =
   | "flipViewpointVertical"
   | "deselect"
   | "viewMode"
-  | "exportWithDarkMode"
-  | "toggleTheme"
   | "increaseFontSize"
   | "decreaseFontSize"
   | "unbindText"
@@ -133,7 +115,6 @@ export type ActionName =
   | "createContainerFromText"
   | "wrapTextInContainer"
   | "autoResize"
-  | "elementStats"
   | "searchMenu"
   | "linkToElement"
   | "cropEditor"
@@ -197,27 +178,6 @@ export interface Action<TData = any> {
     app: AppClassProperties,
   ) => boolean;
   checked?: (appState: Readonly<UIAppState>) => boolean;
-  trackEvent:
-    | false
-    | {
-        category:
-          | "toolbar"
-          | "element"
-          | "canvas"
-          | "export"
-          | "history"
-          | "menu"
-          | "collab"
-          | "hyperlink"
-          | "search_menu"
-          | "shape_switch";
-        action?: string;
-        predicate?: (
-          appState: Readonly<AppState>,
-          elements: readonly ExcalidrawElement[],
-          value: any,
-        ) => boolean;
-      };
   /** if set to `true`, allow action to be performed in viewMode.
    *  Defaults to `false` */
   viewMode?: boolean;

@@ -61,7 +61,6 @@ exports[`given element A and group of elements B and given both are selected whe
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -85,9 +84,7 @@ exports[`given element A and group of elements B and given both are selected whe
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -135,10 +132,6 @@ exports[`given element A and group of elements B and given both are selected whe
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -522,7 +515,6 @@ exports[`given element A and group of elements B and given both are selected whe
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -546,9 +538,7 @@ exports[`given element A and group of elements B and given both are selected whe
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -593,10 +583,6 @@ exports[`given element A and group of elements B and given both are selected whe
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -963,7 +949,6 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -987,9 +972,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -1030,10 +1013,6 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -1564,7 +1543,6 @@ exports[`regression tests > Drags selected element when hitting only bounding bo
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -1588,9 +1566,7 @@ exports[`regression tests > Drags selected element when hitting only bounding bo
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -1631,10 +1607,6 @@ exports[`regression tests > Drags selected element when hitting only bounding bo
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -1806,7 +1778,6 @@ exports[`regression tests > adjusts z order when grouping > [end of test] appSta
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -1830,9 +1801,7 @@ exports[`regression tests > adjusts z order when grouping > [end of test] appSta
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -1878,10 +1847,6 @@ exports[`regression tests > adjusts z order when grouping > [end of test] appSta
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -2225,7 +2190,6 @@ exports[`regression tests > alt-drag duplicates an element > [end of test] appSt
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -2249,9 +2213,7 @@ exports[`regression tests > alt-drag duplicates an element > [end of test] appSt
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -2294,10 +2256,6 @@ exports[`regression tests > alt-drag duplicates an element > [end of test] appSt
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -2505,7 +2463,6 @@ exports[`regression tests > arrow keys > [end of test] appState 1`] = `
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -2529,9 +2486,7 @@ exports[`regression tests > arrow keys > [end of test] appState 1`] = `
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -2572,10 +2527,6 @@ exports[`regression tests > arrow keys > [end of test] appState 1`] = `
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -2720,7 +2671,6 @@ exports[`regression tests > can drag element that covers another element, while 
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -2744,9 +2694,7 @@ exports[`regression tests > can drag element that covers another element, while 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -2789,10 +2737,6 @@ exports[`regression tests > can drag element that covers another element, while 
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -3080,7 +3024,6 @@ exports[`regression tests > change the properties of a shape > [end of test] app
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -3104,9 +3047,7 @@ exports[`regression tests > change the properties of a shape > [end of test] app
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -3147,10 +3088,6 @@ exports[`regression tests > change the properties of a shape > [end of test] app
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -3370,7 +3307,6 @@ exports[`regression tests > click on an element and drag it > [dragged] appState
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -3394,9 +3330,7 @@ exports[`regression tests > click on an element and drag it > [dragged] appState
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -3439,10 +3373,6 @@ exports[`regression tests > click on an element and drag it > [dragged] appState
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -3647,7 +3577,6 @@ exports[`regression tests > click on an element and drag it > [end of test] appS
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -3671,9 +3600,7 @@ exports[`regression tests > click on an element and drag it > [end of test] appS
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -3716,10 +3643,6 @@ exports[`regression tests > click on an element and drag it > [end of test] appS
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -3918,7 +3841,6 @@ exports[`regression tests > click to select a shape > [end of test] appState 1`]
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -3942,9 +3864,7 @@ exports[`regression tests > click to select a shape > [end of test] appState 1`]
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -3987,10 +3907,6 @@ exports[`regression tests > click to select a shape > [end of test] appState 1`]
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -4211,7 +4127,6 @@ exports[`regression tests > click-drag to select a group > [end of test] appStat
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -4235,9 +4150,7 @@ exports[`regression tests > click-drag to select a group > [end of test] appStat
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -4281,10 +4194,6 @@ exports[`regression tests > click-drag to select a group > [end of test] appStat
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -4560,7 +4469,6 @@ exports[`regression tests > deleting last but one element in editing group shoul
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -4584,9 +4492,7 @@ exports[`regression tests > deleting last but one element in editing group shoul
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -4629,10 +4535,6 @@ exports[`regression tests > deleting last but one element in editing group shoul
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -5031,7 +4933,6 @@ exports[`regression tests > deselects group of selected elements on pointer down
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -5055,9 +4956,7 @@ exports[`regression tests > deselects group of selected elements on pointer down
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -5128,10 +5027,6 @@ exports[`regression tests > deselects group of selected elements on pointer down
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -5350,7 +5245,6 @@ exports[`regression tests > deselects group of selected elements on pointer up w
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -5374,9 +5268,7 @@ exports[`regression tests > deselects group of selected elements on pointer up w
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -5418,10 +5310,6 @@ exports[`regression tests > deselects group of selected elements on pointer up w
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -5661,7 +5549,6 @@ exports[`regression tests > deselects selected element on pointer down when poin
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -5685,9 +5572,7 @@ exports[`regression tests > deselects selected element on pointer down when poin
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -5757,10 +5642,6 @@ exports[`regression tests > deselects selected element on pointer down when poin
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -5905,7 +5786,6 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -5929,9 +5809,7 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -5972,10 +5850,6 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -6140,7 +6014,6 @@ exports[`regression tests > double click to edit a group > [end of test] appStat
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -6164,9 +6037,7 @@ exports[`regression tests > double click to edit a group > [end of test] appStat
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -6207,10 +6078,6 @@ exports[`regression tests > double click to edit a group > [end of test] appStat
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -6568,7 +6435,6 @@ exports[`regression tests > drags selected elements from point inside common bou
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -6592,9 +6458,7 @@ exports[`regression tests > drags selected elements from point inside common bou
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -6639,10 +6503,6 @@ exports[`regression tests > drags selected elements from point inside common bou
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -6900,7 +6760,6 @@ exports[`regression tests > draw every type of shape > [end of test] appState 1`
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -6924,9 +6783,7 @@ exports[`regression tests > draw every type of shape > [end of test] appState 1`
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -6965,10 +6822,6 @@ exports[`regression tests > draw every type of shape > [end of test] appState 1`
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -7727,7 +7580,6 @@ exports[`regression tests > given a group of selected elements with an element t
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -7751,9 +7603,7 @@ exports[`regression tests > given a group of selected elements with an element t
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -7797,10 +7647,6 @@ exports[`regression tests > given a group of selected elements with an element t
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -8096,7 +7942,6 @@ exports[`regression tests > given a selected element A and a not selected elemen
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -8120,9 +7965,7 @@ exports[`regression tests > given a selected element A and a not selected elemen
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -8166,10 +8009,6 @@ exports[`regression tests > given a selected element A and a not selected elemen
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -8410,7 +8249,6 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -8434,9 +8272,7 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -8479,10 +8315,6 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -8680,7 +8512,6 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -8704,9 +8535,7 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -8749,10 +8578,6 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -8955,7 +8780,6 @@ exports[`regression tests > key a selects arrow tool > [end of test] appState 1`
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -8979,9 +8803,7 @@ exports[`regression tests > key a selects arrow tool > [end of test] appState 1`
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -9053,10 +8875,6 @@ exports[`regression tests > key a selects arrow tool > [end of test] appState 1`
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -9223,7 +9041,6 @@ exports[`regression tests > key d selects diamond tool > [end of test] appState 
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -9247,9 +9064,7 @@ exports[`regression tests > key d selects diamond tool > [end of test] appState 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -9290,10 +9105,6 @@ exports[`regression tests > key d selects diamond tool > [end of test] appState 
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -9438,7 +9249,6 @@ exports[`regression tests > key l selects line tool > [end of test] appState 1`]
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -9462,9 +9272,7 @@ exports[`regression tests > key l selects line tool > [end of test] appState 1`]
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -9536,10 +9344,6 @@ exports[`regression tests > key l selects line tool > [end of test] appState 1`]
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -9704,7 +9508,6 @@ exports[`regression tests > key o selects ellipse tool > [end of test] appState 
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -9728,9 +9531,7 @@ exports[`regression tests > key o selects ellipse tool > [end of test] appState 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -9771,10 +9572,6 @@ exports[`regression tests > key o selects ellipse tool > [end of test] appState 
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -9919,7 +9716,6 @@ exports[`regression tests > key p selects freedraw tool > [end of test] appState
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -9943,9 +9739,7 @@ exports[`regression tests > key p selects freedraw tool > [end of test] appState
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -9984,10 +9778,6 @@ exports[`regression tests > key p selects freedraw tool > [end of test] appState
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -10150,7 +9940,6 @@ exports[`regression tests > key r selects rectangle tool > [end of test] appStat
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -10174,9 +9963,7 @@ exports[`regression tests > key r selects rectangle tool > [end of test] appStat
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -10217,10 +10004,6 @@ exports[`regression tests > key r selects rectangle tool > [end of test] appStat
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -10365,7 +10148,6 @@ exports[`regression tests > make a group and duplicate it > [end of test] appSta
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -10389,9 +10171,7 @@ exports[`regression tests > make a group and duplicate it > [end of test] appSta
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -10440,10 +10220,6 @@ exports[`regression tests > make a group and duplicate it > [end of test] appSta
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -10931,7 +10707,6 @@ exports[`regression tests > noop interaction after undo shouldn't create history
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -10955,9 +10730,7 @@ exports[`regression tests > noop interaction after undo shouldn't create history
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -11000,10 +10773,6 @@ exports[`regression tests > noop interaction after undo shouldn't create history
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -11246,7 +11015,6 @@ exports[`regression tests > pinch-to-zoom works > [end of test] appState 1`] = `
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -11270,9 +11038,7 @@ exports[`regression tests > pinch-to-zoom works > [end of test] appState 1`] = `
   "isRotating": false,
   "lastPointerDownWith": "touch",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -11311,10 +11077,6 @@ exports[`regression tests > pinch-to-zoom works > [end of test] appState 1`] = `
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -11404,7 +11166,6 @@ exports[`regression tests > shift click on selected element should deselect it o
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -11428,9 +11189,7 @@ exports[`regression tests > shift click on selected element should deselect it o
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -11471,10 +11230,6 @@ exports[`regression tests > shift click on selected element should deselect it o
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -11639,7 +11394,6 @@ exports[`regression tests > shift-click to multiselect, then drag > [end of test
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -11663,9 +11417,7 @@ exports[`regression tests > shift-click to multiselect, then drag > [end of test
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -11710,10 +11462,6 @@ exports[`regression tests > shift-click to multiselect, then drag > [end of test
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -11993,7 +11741,6 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -12017,9 +11764,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -12066,10 +11811,6 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -12457,7 +12198,6 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -12481,9 +12221,7 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -12534,10 +12272,6 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -13132,7 +12866,6 @@ exports[`regression tests > spacebar + drag scrolls the canvas > [end of test] a
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -13156,9 +12889,7 @@ exports[`regression tests > spacebar + drag scrolls the canvas > [end of test] a
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -13200,10 +12931,6 @@ exports[`regression tests > spacebar + drag scrolls the canvas > [end of test] a
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -13293,7 +13020,6 @@ exports[`regression tests > supports nested groups > [end of test] appState 1`] 
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -13317,9 +13043,7 @@ exports[`regression tests > supports nested groups > [end of test] appState 1`] 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -13362,10 +13086,6 @@ exports[`regression tests > supports nested groups > [end of test] appState 1`] 
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -13959,7 +13679,6 @@ exports[`regression tests > switches from group of selected elements to another 
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -13983,9 +13702,7 @@ exports[`regression tests > switches from group of selected elements to another 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -14058,10 +13775,6 @@ exports[`regression tests > switches from group of selected elements to another 
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -14334,7 +14047,6 @@ exports[`regression tests > switches selected element on pointer down > [end of 
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -14358,9 +14070,7 @@ exports[`regression tests > switches selected element on pointer down > [end of 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -14432,10 +14142,6 @@ exports[`regression tests > switches selected element on pointer down > [end of 
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -14634,7 +14340,6 @@ exports[`regression tests > two-finger scroll works > [end of test] appState 1`]
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -14658,9 +14363,7 @@ exports[`regression tests > two-finger scroll works > [end of test] appState 1`]
   "isRotating": false,
   "lastPointerDownWith": "touch",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -14699,10 +14402,6 @@ exports[`regression tests > two-finger scroll works > [end of test] appState 1`]
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -14792,7 +14491,6 @@ exports[`regression tests > undo/redo drawing an element > [end of test] appStat
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -14816,9 +14514,7 @@ exports[`regression tests > undo/redo drawing an element > [end of test] appStat
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -14859,10 +14555,6 @@ exports[`regression tests > undo/redo drawing an element > [end of test] appStat
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -15191,7 +14883,6 @@ exports[`regression tests > updates fontSize & fontFamily appState > [end of tes
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -15215,9 +14906,7 @@ exports[`regression tests > updates fontSize & fontFamily appState > [end of tes
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -15256,10 +14945,6 @@ exports[`regression tests > updates fontSize & fontFamily appState > [end of tes
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -15349,7 +15034,6 @@ exports[`regression tests > z + horizontal drag zooms the canvas > [end of test]
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -15373,9 +15057,7 @@ exports[`regression tests > z + horizontal drag zooms the canvas > [end of test]
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -15417,10 +15099,6 @@ exports[`regression tests > z + horizontal drag zooms the canvas > [end of test]
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -15510,7 +15188,6 @@ exports[`regression tests > zoom hotkeys > [end of test] appState 1`] = `
   "exportEmbedScene": false,
   "exportScale": 1,
   "exportWithDarkMode": false,
-  "fileHandle": null,
   "fontTopPicks": null,
   "frameRendering": {
     "clip": true,
@@ -15534,9 +15211,7 @@ exports[`regression tests > zoom hotkeys > [end of test] appState 1`] = `
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "name": "Untitled-201933152653",
   "newElement": null,
   "normaliseConfiguration": {
@@ -15578,10 +15253,6 @@ exports[`regression tests > zoom hotkeys > [end of test] appState 1`] = `
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",

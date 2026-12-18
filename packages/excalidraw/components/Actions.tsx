@@ -39,7 +39,6 @@ import {
   useKeymap,
 } from "./App";
 import DropdownMenu from "./dropdownMenu/DropdownMenu";
-import { Tooltip } from "./Tooltip";
 import { PropertiesPopover } from "./PropertiesPopover";
 import {
   sharpArrowIcon,
@@ -908,40 +907,26 @@ export const MobileShapeActions = ({
 };
 
 /**
- * The zoom level, opening a menu of the zoom actions, along with the minimap
- * toggle. Without the minimap toggle (removed by the host's `ui` config), the
- * zoom out / zoom level (resetting it) / zoom in buttons instead.
+ * The zoom level, opening a menu of the zoom actions, in the default UI. In
+ * the reduced UI (`ui={{ enabled: { zoom: true } }}`), the zoom out / zoom
+ * level (resetting it) / zoom in buttons instead.
  */
 export const ZoomActions = ({
   actionManager,
-  zoomUIEnabled,
-  minimapUIEnabled,
-  zenModeEnabled,
+  zoomMenu,
 }: {
   actionManager: ActionManager;
-  zoomUIEnabled: boolean;
-  minimapUIEnabled: boolean;
-  zenModeEnabled: boolean;
+  zoomMenu: boolean;
 }) => (
   <div className={CLASSES.ZOOM_ACTIONS}>
-    {zoomUIEnabled &&
-      (minimapUIEnabled ? (
-        <ZoomMenu actionManager={actionManager} />
-      ) : (
-        <>
-          {actionManager.renderAction("zoomOut")}
-          {actionManager.renderAction("resetZoom")}
-          {actionManager.renderAction("zoomIn")}
-        </>
-      ))}
-    {minimapUIEnabled && (
-      <div
-        className={clsx("minimap-toggle zen-mode-transition", {
-          "layer-ui__wrapper__footer-left--transition-bottom": zenModeEnabled,
-        })}
-      >
-        {actionManager.renderAction("minimap")}
-      </div>
+    {zoomMenu ? (
+      <ZoomMenu actionManager={actionManager} />
+    ) : (
+      <>
+        {actionManager.renderAction("zoomOut")}
+        {actionManager.renderAction("resetZoom")}
+        {actionManager.renderAction("zoomIn")}
+      </>
     )}
   </div>
 );
@@ -1014,42 +999,6 @@ const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
     </DropdownMenu>
   );
 };
-
-export const UndoRedoActions = ({
-  renderAction,
-  className,
-}: {
-  renderAction: ActionManager["renderAction"];
-  className?: string;
-}) => (
-  <div className={`undo-redo-buttons ${className}`}>
-    <div className="undo-button-container">
-      <Tooltip label={t("buttons.undo")} delay>
-        {renderAction("undo")}
-      </Tooltip>
-    </div>
-    <div className="redo-button-container">
-      <Tooltip label={t("buttons.redo")} delay>
-        {renderAction("redo")}
-      </Tooltip>
-    </div>
-  </div>
-);
-
-export const ExitZenModeButton = ({
-  showExitZenModeBtn,
-}: {
-  showExitZenModeBtn: boolean;
-}) => (
-  <button
-    type="button"
-    className={clsx("disable-zen-mode", {
-      "disable-zen-mode--visible": showExitZenModeBtn,
-    })}
-  >
-    {t("buttons.exitZenMode")}
-  </button>
-);
 
 export const ExitViewModeButton = ({
   actionManager,

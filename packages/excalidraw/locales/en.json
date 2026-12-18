@@ -1,10 +1,6 @@
 {
   "labels": {
-    "signUp": "Sign up",
-    "signIn": "Sign in",
     "upgrade": "Upgrade",
-    "tryExcalidrawPlus": "Try Excalidraw+",
-    "plusFreeTrial": "14-day free trial",
     "paste": "Paste",
     "pasteAsPlaintext": "Paste as plaintext",
     "pasteCharts": "Paste charts",
@@ -17,9 +13,6 @@
     "moveCanvas": "Move canvas",
     "cut": "Cut",
     "copy": "Copy",
-    "copyAsPng": "Copy to clipboard as PNG",
-    "copyAsSvg": "Copy to clipboard as SVG",
-    "copyText": "Copy to clipboard as text",
     "copySource": "Copy source to clipboard",
     "convertToCode": "Convert to code",
     "bringForward": "Bring forward",
@@ -27,8 +20,6 @@
     "bringToFront": "Bring to front",
     "sendBackward": "Send backward",
     "delete": "Delete",
-    "copyStyles": "Copy styles",
-    "pasteStyles": "Paste styles",
     "stroke": "Stroke",
     "textColor": "Text color",
     "changeStroke": "Change stroke color",
@@ -99,16 +90,13 @@
     "architect": "Architect",
     "artist": "Artist",
     "cartoonist": "Cartoonist",
-    "fileTitle": "File name",
     "colorPicker": "Color picker",
     "canvasColors": "Used on canvas",
-    "canvasBackground": "Canvas background",
     "drawingCanvas": "Drawing canvas",
     "clearCanvas": "Clear canvas",
     "layers": "Layers",
     "actions": "Actions",
     "language": "Language",
-    "liveCollaboration": "Live collaboration...",
     "duplicateSelection": "Duplicate",
     "untitled": "Untitled",
     "name": "Name",
@@ -116,10 +104,7 @@
     "madeWithExcalidraw": "Made with Excalidraw",
     "group": "Group selection",
     "ungroup": "Ungroup selection",
-    "collaborators": "Collaborators",
-    "you": "You",
     "toggleGrid": "Toggle grid",
-    "minimap": "Minimap",
     "zoom": "Zoom",
     "loadingScene": "Loading scene…",
     "loadScene": "Load scene from file",
@@ -138,14 +123,11 @@
     "flipViewpointHorizontal": "Flip viewpoint horizontally",
     "flipViewpointVertical": "Flip viewpoint vertically",
     "viewMode": "View mode",
-    "share": "Share",
     "showStroke": "Show stroke color picker",
     "showBackground": "Show background color picker",
     "showFonts": "Show font picker",
-    "toggleTheme": "Toggle light/dark theme",
     "arrangeElements": "Arrange elements",
     "normaliseElements": "Normalize images",
-    "theme": "Theme",
     "decreaseFontSize": "Decrease font size",
     "increaseFontSize": "Increase font size",
     "unbindText": "Unbind text",
@@ -181,16 +163,12 @@
     "eyeDropper": "Pick color from canvas",
     "eyeDropperStroke": "Pick stroke color from canvas",
     "eyeDropperBackground": "Pick background color from canvas",
-    "followUs": "Follow us",
-    "discordChat": "Discord chat",
     "zoomToFitViewport": "Zoom to fit in viewport",
     "zoomToFitSelection": "Zoom to fit selection",
     "zoomToFit": "Zoom to fit all elements",
     "installPWA": "Install Excalidraw locally (PWA)",
     "autoResize": "Enable text auto-resizing",
     "toggleAutoResize": "Toggle text auto-resizing",
-    "imageCropping": "Image cropping",
-    "unCroppedDimension": "Uncropped dimension",
     "showSpoiler": "Show spoiler",
     "hideSpoiler": "Hide spoiler",
     "copyElementLink": "Copy link to object",
@@ -233,13 +211,8 @@
   "buttons": {
     "clearReset": "Reset the canvas",
     "exportJSON": "Export to file",
-    "exportImage": "Export image...",
-    "export": "Save to...",
     "copyToClipboard": "Copy to clipboard",
     "copyLink": "Copy link",
-    "save": "Save to current file",
-    "saveAs": "Save as",
-    "load": "Open",
     "getShareableLink": "Get shareable link",
     "close": "Close",
     "selectLanguage": "Select language",
@@ -256,12 +229,8 @@
     "reset": "Reset",
     "createNewRoom": "Create new room",
     "fullScreen": "Full screen",
-    "darkMode": "Dark mode",
-    "lightMode": "Light mode",
-    "systemMode": "System mode",
     "zenMode": "Zen mode",
     "objectsSnapMode": "Snap to objects",
-    "exitZenMode": "Exit zen mode",
     "cancel": "Cancel",
     "clear": "Clear",
     "remove": "Remove",
@@ -273,21 +242,9 @@
   },
   "alerts": {
     "clearReset": "This will clear the whole canvas. Are you sure?",
-    "couldNotCreateShareableLink": "Couldn't create shareable link.",
-    "couldNotCreateShareableLinkTooBig": "Couldn't create shareable link: the scene is too big",
-    "couldNotLoadInvalidFile": "Couldn't load invalid file",
-    "importBackendFailed": "Importing from backend failed.",
-    "cannotExportEmptyCanvas": "Cannot export empty canvas.",
-    "couldNotCopyToClipboard": "Couldn't copy to clipboard.",
-    "decryptFailed": "Couldn't decrypt data.",
-    "uploadedSecurly": "The upload has been secured with end-to-end encryption, which means that Excalidraw server and third parties can't read the content.",
     "loadSceneOverridePrompt": "Loading external drawing will replace your existing content. Do you wish to continue?",
-    "collabStopOverridePrompt": "Stopping the session will overwrite your previous, locally stored drawing. Are you sure?\n\n(If you want to keep your local drawing, simply close the browser tab instead.)",
     "imageDoesNotContainScene": "This image does not seem to contain any scene data. Have you enabled scene embedding during export?",
-    "cannotRestoreFromImage": "Scene couldn't be restored from this image file",
     "invalidSceneUrl": "Couldn't import scene from the supplied URL. It's either malformed, or doesn't contain valid Excalidraw JSON data.",
-    "invalidEncryptionKey": "Encryption key must be of 22 characters. Live collaboration is disabled.",
-    "collabOfflineWarning": "No internet connection available.\nYour changes will not be saved!",
     "localStorageQuotaExceeded": "Browser storage quota exceeded. Changes will not be saved."
   },
   "errors": {
@@ -297,18 +254,13 @@
     "svgImageInsertError": "Couldn't insert SVG image. The SVG markup looks invalid.",
     "failedToFetchImage": "Failed to fetch image.",
     "cannotResolveCollabServer": "Couldn't connect to the collab server. Please reload the page and try again.",
-    "collabSaveFailed": "Couldn't save to the backend database. If problems persist, you should save your file locally to ensure you don't lose your work.",
-    "collabSaveFailed_sizeExceeded": "Couldn't save to the backend database, the canvas seems to be too big. You should save the file locally to ensure you don't lose your work.",
     "imageToolNotSupported": "Images are disabled.",
     "brave_measure_text_error": {
       "line1": "Looks like you are using Brave browser with the <bold>Aggressively Block Fingerprinting</bold> setting enabled.",
-      "line2": "This could result in breaking the <bold>Text Elements</bold> in your drawings.",
-      "line3": "We strongly recommend disabling this setting. You can follow <link>these steps</link> on how to do so.",
-      "line4": "If disabling this setting doesn't fix the display of text elements, please open an <issueLink>issue</issueLink> on our GitHub, or write us on <discordLink>Discord</discordLink>"
+      "line2": "This could result in breaking the <bold>Text Elements</bold> in your drawings."
     },
     "asyncPasteFailedOnRead": "Couldn't paste (couldn't read from system clipboard).",
-    "asyncPasteFailedOnParse": "Couldn't paste.",
-    "copyToSystemClipboardFailed": "Couldn't copy to clipboard."
+    "asyncPasteFailedOnParse": "Couldn't paste."
   },
   "toolBar": {
     "selection": "Selection",
@@ -341,24 +293,7 @@
     "noRegion": "Couldn't find an enclosed region to fill here.",
     "tooComplex": "This region is too complex to fill."
   },
-  "element": {
-    "rectangle": "Rectangle",
-    "diamond": "Diamond",
-    "ellipse": "Ellipse",
-    "arrow": "Arrow",
-    "line": "Line",
-    "freedraw": "Freedraw",
-    "text": "Text",
-    "image": "Image",
-    "group": "Group",
-    "frame": "Frame",
-    "stickynote": "Sticky note",
-    "embeddable": "Web Embed",
-    "selection": "Selection",
-    "iframe": "IFrame"
-  },
   "headings": {
-    "canvasActions": "Canvas actions",
     "selectedShapeActions": "Selected shape actions",
     "shapes": "Shapes"
   },
@@ -399,52 +334,19 @@
     "enterCropEditor_touch": "Double-tap to smart zoom",
     "leaveCropEditor": "Click outside the image or press {{shortcut_1}} or {{shortcut_2}} to finish cropping"
   },
-  "canvasError": {
-    "cannotShowPreview": "Cannot show preview",
-    "canvasTooBig": "The canvas may be too big.",
-    "canvasTooBigTip": "Tip: try moving the farthest elements a bit closer together."
-  },
   "errorSplash": {
     "headingMain": "Encountered an error. Try <button>reloading the page</button>.",
     "clearCanvasMessage": "If reloading doesn't work, try <button>clearing the canvas</button>.",
     "clearCanvasCaveat": " This will result in loss of work ",
-    "trackedToSentry": "The error with identifier {{eventId}} was tracked on our system.",
-    "openIssueMessage": "We were very cautious not to include your scene information on the error. If your scene is not private, please consider following up on our <button>bug tracker</button>. Please include information below by copying and pasting into the GitHub issue.",
     "sceneContent": "Scene content:"
-  },
-  "shareDialog": {
-    "or": "Or"
-  },
-  "roomDialog": {
-    "desc_intro": "Invite people to collaborate on your drawing.",
-    "desc_privacy": "Don't worry, the session is end-to-end encrypted, and fully private. Not even our server can see what you draw.",
-    "button_startSession": "Start session",
-    "button_stopSession": "Stop session",
-    "desc_inProgressIntro": "Live-collaboration session is now in progress.",
-    "desc_shareLink": "Share this link with anyone you want to collaborate with:",
-    "desc_exitSession": "Stopping the session will disconnect you from the room, but you'll be able to continue working with the scene, locally. Note that this won't affect other people, and they'll still be able to collaborate on their version.",
-    "shareTitle": "Join a live collaboration session on Excalidraw"
   },
   "errorDialog": {
     "title": "Error"
   },
   "progressDialog": {
-    "title": "Saving",
-    "defaultMessage": "Preparing to save..."
-  },
-  "exportDialog": {
-    "disk_title": "Save to disk",
-    "disk_details": "Export the scene data to a file from which you can import later.",
-    "disk_button": "Save to file",
-    "link_title": "Shareable link",
-    "link_details": "Export as a read-only link.",
-    "link_button": "Export to Link",
-    "excalidrawplus_description": "Save the scene to your Excalidraw+ workspace.",
-    "excalidrawplus_button": "Export",
-    "excalidrawplus_exportError": "Couldn't export to Excalidraw+ at this moment..."
+    "title": "Saving"
   },
   "helpDialog": {
-    "blog": "Read our blog",
     "click": "click",
     "deepSelect": "Deep select",
     "deepBoxSelect": "Deep select within box, and prevent dragging",
@@ -452,13 +354,11 @@
     "navigateFlowchart": "Navigate a flowchart",
     "curvedArrow": "Curved arrow",
     "curvedLine": "Curved line",
-    "documentation": "Documentation",
     "doubleClick": "double-click",
     "drag": "drag",
     "editor": "Editor",
     "editLineArrowPoints": "Edit line/arrow points",
     "editText": "Edit text / add label",
-    "github": "Found an issue? Submit",
     "howto": "Follow our guides",
     "or": "or",
     "preventBinding": "Prevent arrow binding",
@@ -487,60 +387,11 @@
   "clearCanvasDialog": {
     "title": "Clear canvas"
   },
-  "imageExportDialog": {
-    "header": "Export image",
-    "label": {
-      "withBackground": "Background",
-      "onlySelected": "Only selected",
-      "darkMode": "Dark mode",
-      "embedScene": "Embed scene",
-      "scale": "Scale",
-      "padding": "Padding"
-    },
-    "tooltip": {
-      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size."
-    },
-    "title": {
-      "exportToPng": "Export to PNG",
-      "exportToSvg": "Export to SVG",
-      "copyPngToClipboard": "Copy PNG to clipboard"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copy to clipboard"
-    }
-  },
   "encrypted": {
     "tooltip": "Your drawings are end-to-end encrypted so Excalidraw's servers will never see them.",
     "link": "Blog post on end-to-end encryption in Excalidraw"
   },
-  "stats": {
-    "angle": "Angle",
-    "shapes": "Shapes",
-    "height": "Height",
-    "scene": "Scene",
-    "selected": "Selected",
-    "storage": "Storage",
-    "fullTitle": "Canvas & Shape properties",
-    "title": "Properties",
-    "generalStats": "General",
-    "elementProperties": "Shape properties",
-    "total": "Total",
-    "version": "Version",
-    "versionCopy": "Click to copy",
-    "versionNotAvailable": "Version not available",
-    "width": "Width"
-  },
   "toast": {
-    "copyStyles": "Copied styles.",
-    "copyToClipboard": "Copied to clipboard.",
-    "copyToClipboardAsPng": "Copied {{exportSelection}} to clipboard as PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Copied {{exportSelection}} to clipboard as SVG\n({{exportColorScheme}})",
-    "fileSaved": "File saved.",
-    "fileSavedToFilename": "Saved to {filename}",
-    "canvas": "canvas",
-    "selection": "selection",
     "pastedAsSingleText": "Pasted as a single text element.",
     "splitIntoTextElements": "Split into separate text elements",
     "pastedAsTextElements": "Pasted as separate text elements.",
@@ -571,7 +422,6 @@
       "center_heading": "Your drawings are saved in your browser's storage.",
       "center_heading_line2": "Browser storage can be cleared unexpectedly.",
       "center_heading_line3": "Save your work to a file regularly to avoid losing it.",
-      "center_heading_plus": "Did you want to go to the Excalidraw+ instead?",
       "menuHint": "Export, preferences, languages, ..."
     },
     "defaults": {
@@ -592,46 +442,6 @@
     "invalidHexLength": "Hex code must be 3, 4, 6, or 8 characters",
     "topPicksTip": "Tip: drag any color onto your top picks to pin it",
     "resetTopPicks": "Reset to default top picks"
-  },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Export as image",
-        "button": "Export as image",
-        "description": "Export the scene data as an image from which you can import later."
-      },
-      "saveToDisk": {
-        "title": "Save to disk",
-        "button": "Save to disk",
-        "description": "Export the scene data to a file from which you can import later."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Export to Excalidraw+",
-        "description": "Save the scene to your Excalidraw+ workspace."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Load from file",
-        "button": "Load from file",
-        "description": "Loading from a file will <bold>replace your existing content</bold>.<br></br>You can back up your drawing first using one of the options below."
-      },
-      "shareableLink": {
-        "title": "Load from link",
-        "button": "Replace my content",
-        "description": "Loading external drawing will <bold>replace your existing content</bold>.<br></br>You can back up your drawing first by using one of the options below."
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "Drop to replace content",
-    "add": "Drop to add to canvas",
-    "importLibrary": "Drop to import library",
-    "replaceHint": "Hold <shift>Shift</shift> to keep existing content",
-    "keepHint": "Your existing content will be kept",
-    "libraryHint": "Library files will append",
-    "replacedToast": "Content replaced. {{shortcut}} to undo"
   },
   "quickSearch": {
     "placeholder": "Quick search"
@@ -664,16 +474,6 @@
     "upgradeToUse": "Upgrade your plan to use Google fonts",
     "topPicksTip": "Tip: drag any font onto your top picks to pin it",
     "resetTopPicks": "Reset to default top picks"
-  },
-  "userList": {
-    "empty": "No users found",
-    "hint": {
-      "text": "Click on user to follow",
-      "followStatus": "You're currently following this user",
-      "inCall": "User is in a voice call",
-      "micMuted": "User's microphone is muted",
-      "isSpeaking": "User is speaking"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

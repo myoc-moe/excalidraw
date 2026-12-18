@@ -1,15 +1,4 @@
-type CANVAS_ERROR_NAMES = "CANVAS_ERROR" | "CANVAS_POSSIBLY_TOO_BIG";
-
-export class CanvasError extends Error {
-  constructor(
-    message: string = "Couldn't export canvas.",
-    name: CANVAS_ERROR_NAMES = "CANVAS_ERROR",
-  ) {
-    super();
-    this.name = name;
-    this.message = message;
-  }
-}
+import type { ExcalidrawErrorCode } from "./types";
 
 export class AbortError extends DOMException {
   constructor(message: string = "Request Aborted") {
@@ -72,6 +61,19 @@ export class WorkerInTheMainChunkError extends Error {
   ) {
     super(message);
     this.name = "WorkerInTheMainChunkError";
+    this.code = code;
+  }
+}
+
+/**
+ * MyOC: an error with the code that `ExcalidrawProps.onError` gets. Its
+ * message is the translated text for the user.
+ */
+export class CodedError extends Error {
+  public readonly code: ExcalidrawErrorCode;
+  constructor(code: ExcalidrawErrorCode, message: string) {
+    super(message);
+    this.name = "CodedError";
     this.code = code;
   }
 }

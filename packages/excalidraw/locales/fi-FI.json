@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "Liitä",
     "pasteAsPlaintext": "Liitä pelkkänä tekstinä",
@@ -15,9 +13,6 @@
     "moveCanvas": "Siirrä piirtoaluetta",
     "cut": "Leikkaa",
     "copy": "Kopioi",
-    "copyAsPng": "Kopioi leikepöydälle PNG-tiedostona",
-    "copyAsSvg": "Kopioi leikepöydälle SVG-tiedostona",
-    "copyText": "Kopioi tekstinä",
     "copySource": "Kopioi lähde leikepöydälle",
     "convertToCode": "Muunna koodiksi",
     "bringForward": "Tuo eteenpäin",
@@ -25,8 +20,6 @@
     "bringToFront": "Tuo eteen",
     "sendBackward": "Vie taaksepäin",
     "delete": "Poista",
-    "copyStyles": "Kopioi tyyli",
-    "pasteStyles": "Liitä tyyli",
     "stroke": "Piirto",
     "textColor": "",
     "changeStroke": "",
@@ -95,16 +88,13 @@
     "architect": "Arkkitehti",
     "artist": "Taiteilija",
     "cartoonist": "Sarjakuva",
-    "fileTitle": "Tiedostonimi",
     "colorPicker": "Värin valinta",
     "canvasColors": "Käytössä piirtoalueella",
-    "canvasBackground": "Piirtoalueen tausta",
     "drawingCanvas": "Piirtoalue",
     "clearCanvas": "Tyhjennä piirtoalue",
     "layers": "Tasot",
     "actions": "Toiminnot",
     "language": "Kieli",
-    "liveCollaboration": "Live Yhteistyö...",
     "duplicateSelection": "Monista",
     "untitled": "Nimetön",
     "name": "Nimi",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Tehty Excalidrawilla",
     "group": "Ryhmitä valinta",
     "ungroup": "Pura valittu ryhmä",
-    "collaborators": "Yhteistyökumppanit",
-    "you": "",
     "toggleGrid": "Näytä tai piilota ruudukko",
-    "minimap": "",
     "zoom": "",
     "loadingScene": "Ladataan työtä…",
     "loadScene": "",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Käännä vaakasuunnassa",
     "flipVertical": "Käännä pystysuunnassa",
     "viewMode": "Katselutila",
-    "share": "Jaa",
     "showStroke": "Näytä viivan värin valitsin",
     "showBackground": "Näytä taustavärin valitsin",
     "showFonts": "",
-    "toggleTheme": "",
-    "theme": "Teema",
     "decreaseFontSize": "Pienennä kirjasinkokoa",
     "increaseFontSize": "Kasvata kirjasinkokoa",
     "unbindText": "Irroita teksti",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "Seuraa meitä",
-    "discordChat": "Discord-keskustelu",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
     "installPWA": "",
     "autoResize": "",
     "toggleAutoResize": "",
-    "imageCropping": "",
-    "unCroppedDimension": "",
     "copyElementLink": "",
     "linkToElement": "",
     "wrapSelectionInFrame": "",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Tyhjennä piirtoalue",
     "exportJSON": "Vie tiedostoon",
-    "exportImage": "Vie kuva...",
-    "export": "Tallenna nimellä...",
     "copyToClipboard": "Kopioi leikepöydälle",
     "copyLink": "",
-    "save": "Tallenna nykyiseen tiedostoon",
-    "saveAs": "Tallenna nimellä",
-    "load": "Avaa",
     "getShareableLink": "Hae jaettava linkki",
     "close": "Sulje",
     "selectLanguage": "Valitse kieli",
@@ -239,12 +214,8 @@
     "reset": "",
     "createNewRoom": "Luo huone",
     "fullScreen": "Koko näyttö",
-    "darkMode": "Tumma tila",
-    "lightMode": "Vaalea tila",
-    "systemMode": "Järjestelmätila",
     "zenMode": "Zen-tila",
     "objectsSnapMode": "",
-    "exitZenMode": "Poistu zen-tilasta",
     "cancel": "Peruuta",
     "clear": "Pyyhi",
     "remove": "Poista",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Tämä tyhjentää koko piirtoalueen. Jatketaanko?",
-    "couldNotCreateShareableLink": "Jaettavan linkin luominen epäonnistui.",
-    "couldNotCreateShareableLinkTooBig": "Jaettavaa linkkiä ei voitu luoda: teos on liian suuri",
-    "couldNotLoadInvalidFile": "Virheellistä tiedostoa ei voitu avata",
-    "importBackendFailed": "Palvelimelta tuonti epäonnistui.",
-    "cannotExportEmptyCanvas": "Tyhjää piirtoaluetta ei voi viedä.",
-    "couldNotCopyToClipboard": "Leikepöydälle vieminen epäonnistui.",
-    "decryptFailed": "Salauksen purkaminen epäonnistui.",
-    "uploadedSecurly": "Lähetys on turvattu päästä-päähän-salauksella. Excalidrawin palvelin ja kolmannet osapuolet eivät voi lukea sisältöä.",
     "loadSceneOverridePrompt": "Ulkopuolisen piirroksen lataaminen korvaa nykyisen sisältösi. Jatketaanko?",
-    "collabStopOverridePrompt": "Istunnon lopettaminen korvaa aiemman, paikallisesti tallennetun piirustuksen. Jatketaanko?\n\n(Jos haluat säilyttää paikallisesti tallennetun piirustuksen, sulje selaimen välilehti lopettamisen sijaan.)",
     "imageDoesNotContainScene": "Tämä kuva ei näytä sisältävän piirrostietoja. Oletko ottanut käyttöön piirroksen tallennuksen viennin aikana?",
-    "cannotRestoreFromImage": "Teosta ei voitu palauttaa tästä kuvatiedostosta",
     "invalidSceneUrl": "Teosta ei voitu tuoda annetusta URL-osoitteesta. Tallenne on vioittunut, tai osoitteessa ei ole Excalidraw JSON-dataa.",
-    "invalidEncryptionKey": "Salausavaimen on oltava 22 merkkiä pitkä. Live-yhteistyö ei ole käytössä.",
-    "collabOfflineWarning": "Internet-yhteyttä ei ole saatavilla.\nMuutoksiasi ei tallenneta!",
     "localStorageQuotaExceeded": ""
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "SVG- kuvaa ei voitu lisätä. Tiedoston SVG-sisältö näyttää virheelliseltä.",
     "failedToFetchImage": "",
     "cannotResolveCollabServer": "Yhteyden muodostaminen collab-palvelimeen epäonnistui. Virkistä sivu ja yritä uudelleen.",
-    "collabSaveFailed": "Ei voitu tallentaan palvelimen tietokantaan. Jos ongelmia esiintyy, sinun kannatta tallentaa tallentaa tiedosto paikallisesti varmistaaksesi, että et menetä työtäsi.",
-    "collabSaveFailed_sizeExceeded": "Ei voitu tallentaan palvelimen tietokantaan. Jos ongelmia esiintyy, sinun kannatta tallentaa tallentaa tiedosto paikallisesti varmistaaksesi, että et menetä työtäsi.",
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
-      "line2": "",
-      "line3": "",
-      "line4": ""
+      "line2": ""
     },
     "asyncPasteFailedOnRead": "",
-    "asyncPasteFailedOnParse": "Ei voitu liittää.",
-    "copyToSystemClipboardFailed": "Kopiointi leikepöydälle epäonnistui."
+    "asyncPasteFailedOnParse": "Ei voitu liittää."
   },
   "toolBar": {
     "selection": "Valinta",
@@ -321,24 +275,7 @@
     "noRegion": "",
     "tooComplex": ""
   },
-  "element": {
-    "rectangle": "",
-    "diamond": "",
-    "ellipse": "",
-    "arrow": "",
-    "line": "",
-    "freedraw": "",
-    "text": "",
-    "image": "",
-    "group": "",
-    "frame": "",
-    "stickynote": "",
-    "embeddable": "",
-    "selection": "",
-    "iframe": ""
-  },
   "headings": {
-    "canvasActions": "Piirtoalueen toiminnot",
     "selectedShapeActions": "Valitun muodon toiminnot",
     "shapes": "Muodot"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "cannotShowPreview": "Esikatselua ei voitu näyttää",
-    "canvasTooBig": "Piirtoalue saattaa olla liian suuri.",
-    "canvasTooBigTip": "Vinkki: yritä siirtää kaukaisimpia elementtejä hieman lähemmäs toisiaan."
-  },
   "errorSplash": {
     "headingMain": "Tapahtui virhe. Yritä <button>sivun lataamista uudelleen.</button>",
     "clearCanvasMessage": "Mikäli sivun lataaminen uudelleen ei auta, yritä <button>tyhjentää piirtoalue.</button>",
     "clearCanvasCaveat": " Tämä johtaa työn menetykseen ",
-    "trackedToSentry": "Virhe tunnisteella {{eventId}} tallennettiin järjestelmäämme.",
-    "openIssueMessage": "Olimme varovaisia emmekä sisällyttäneet tietoa piirroksestasi virheeseen. Mikäli piirroksesi ei ole yksityinen, harkitsethan kertovasi meille <button>virheenseurantajärjestelmässämme.</button> Sisällytä alla olevat tiedot kopioimalla ne GitHub-ongelmaan.",
     "sceneContent": "Piirroksen tiedot:"
-  },
-  "shareDialog": {
-    "or": "Tai"
-  },
-  "roomDialog": {
-    "desc_intro": "",
-    "desc_privacy": "",
-    "button_startSession": "Aloita istunto",
-    "button_stopSession": "Lopeta istunto",
-    "desc_inProgressIntro": "Jaettu istunto on nyt käynnissä.",
-    "desc_shareLink": "Jaa tämä linkki kenelle tahansa, jonka kanssa haluat tehdä yhteistyötä:",
-    "desc_exitSession": "Istunnon pysäyttäminen katkaisee yhteyden huoneeseen, mutta voit vielä jatkaa työskentelyä paikallisesti. Huomaa, että tämä ei vaikuta muihin käyttäjiin ja he voivat jatkaa oman versionsa parissa työskentelyä.",
-    "shareTitle": "Liity Excalidraw live-yhteistyöistuntoon"
   },
   "errorDialog": {
     "title": "Virhe"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
-  },
-  "exportDialog": {
-    "disk_title": "Tallenna levylle",
-    "disk_details": "Vie työn tiedot tiedostoon, josta sen voi tuoda myöhemmin.",
-    "disk_button": "Tallenna tiedostoon",
-    "link_title": "Jaettava linkki",
-    "link_details": "Vie vain luku -linkkinä.",
-    "link_button": "Vie linkkinä",
-    "excalidrawplus_description": "Tallenna teos Excalidraw+ tilaan.",
-    "excalidrawplus_button": "Vie",
-    "excalidrawplus_exportError": "Ei voitu viedä Excalidraw+-palveluun tällä hetkellä..."
+    "title": ""
   },
   "helpDialog": {
-    "blog": "Lue blogiamme",
     "click": "klikkaa",
     "deepSelect": "Syvävalinta",
     "deepBoxSelect": "Käytä syvävalintaa ja estä raahaus",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "Kaareva nuoli",
     "curvedLine": "Kaareva viiva",
-    "documentation": "Käyttöohjeet",
     "doubleClick": "kaksoisnapsautus",
     "drag": "vedä",
     "editor": "Muokkausohjelma",
     "editLineArrowPoints": "",
     "editText": "",
-    "github": "Löysitkö ongelman? Kerro meille",
     "howto": "Seuraa oppaitamme",
     "or": "tai",
     "preventBinding": "Estä nuolten kiinnitys",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Pyyhi piirtoalue"
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "Tumma tila",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": "Kopioi PNG leikepöydälle"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopioi leikepöydälle"
-    }
-  },
   "encrypted": {
     "tooltip": "Piirroksesi ovat päästä-päähän-salattuja, joten Excalidrawin palvelimet eivät koskaan näe niitä.",
     "link": "Blogiartikkeli päästä päähän -salauksesta Excalidraw:ssa"
   },
-  "stats": {
-    "angle": "Kulma",
-    "shapes": "",
-    "height": "Korkeus",
-    "scene": "Teos",
-    "selected": "Valitut",
-    "storage": "Tallennustila",
-    "fullTitle": "",
-    "title": "",
-    "generalStats": "",
-    "elementProperties": "",
-    "total": "Yhteensä",
-    "version": "Versio",
-    "versionCopy": "Klikkaa kopioidaksesi",
-    "versionNotAvailable": "Versio ei saatavilla",
-    "width": "Leveys"
-  },
   "toast": {
-    "copyStyles": "Tyylit kopioitiin.",
-    "copyToClipboard": "Kopioitiin leikepöydälle.",
-    "copyToClipboardAsPng": "Kopioitiin {{exportSelection}} leikepöydälle PNG:nä\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "",
-    "fileSaved": "Tiedosto tallennettu.",
-    "fileSavedToFilename": "Tallennettiin kohteeseen {filename}",
-    "canvas": "piirtoalue",
-    "selection": "valinta",
     "pasteAsSingleElement": "Käytä {{shortcut}} liittääksesi yhtenä elementtinä,\ntai liittääksesi olemassa olevaan tekstieditoriin",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
@@ -538,7 +391,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "Haluatko sen sijaan mennä Excalidraw+:aan?",
       "menuHint": "Vie, asetukset, kielet, ..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "",
     "resetTopPicks": ""
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Vie kuva",
-        "button": "Vie kuva",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "Tallenna levylle",
-        "button": "Tallenna levylle",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Vie Excalidraw+:aan",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Lataa tiedostosta",
-        "button": "Lataa tiedostosta",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
-  },
   "quickSearch": {
     "placeholder": ""
   },
@@ -612,16 +424,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

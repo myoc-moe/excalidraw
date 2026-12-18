@@ -1,10 +1,7 @@
 import React, { useMemo } from "react";
 import clsx from "clsx";
 
-import { isFirefox } from "@excalidraw/common";
-
 import { getBindingLabels } from "../actions/shortcuts";
-import { probablySupportsClipboardBlob } from "../clipboard";
 import { t } from "../i18n";
 import { DEFAULT_BINDINGS } from "../keymap";
 import { getShortcutKey } from "../shortcut";
@@ -17,48 +14,6 @@ import "./HelpDialog.scss";
 import BasicHelpDialog from "./HelpDialog/BasicHelpDialog";
 
 import type { JSX } from "react";
-// Myoc - no header!
-// const Header = () => (
-//   <div className="HelpDialog__header">
-//     <a
-//       className="HelpDialog__btn"
-//       href="https://docs.excalidraw.com"
-//       target="_blank"
-//       rel="noopener"
-//     >
-//       <div className="HelpDialog__link-icon">{ExternalLinkIcon}</div>
-//       {t("helpDialog.documentation")}
-//     </a>
-//     <a
-//       className="HelpDialog__btn"
-//       href="https://plus.excalidraw.com/blog"
-//       target="_blank"
-//       rel="noopener"
-//     >
-//       <div className="HelpDialog__link-icon">{ExternalLinkIcon}</div>
-//       {t("helpDialog.blog")}
-//     </a>
-//     <a
-//       className="HelpDialog__btn"
-//       href="https://github.com/excalidraw/excalidraw/issues"
-//       target="_blank"
-//       rel="noopener noreferrer"
-//     >
-//       <div className="HelpDialog__link-icon">{GithubIcon}</div>
-//       {t("helpDialog.github")}
-//     </a>
-//     <a
-//       className="HelpDialog__btn"
-//       href="https://youtube.com/@excalidraw"
-//       target="_blank"
-//       rel="noopener noreferrer"
-//     >
-//       <div className="HelpDialog__link-icon">{youtubeIcon}</div>
-//       YouTube
-//     </a>
-//   </div>
-// );
-
 const Section = (props: { title: string; children: React.ReactNode }) => (
   <>
     <h3>{props.title}</h3>
@@ -340,10 +295,6 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
                 shortcuts={[getShortcutKey("Alt+Shift+R")]}
               />
               <Shortcut
-                label={t("stats.fullTitle")}
-                shortcuts={keysOf("action:stats")}
-              />
-              <Shortcut
                 label={t("search.title")}
                 shortcuts={keysOf("action:searchMenu")}
               />
@@ -400,14 +351,6 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
                   getShortcutKey(`CtrlOrCmd+${t("helpDialog.drag")}`),
                 ]}
               />
-              {/* firefox supports clipboard API under a flag, so we'll
-                show users what they can do in the error message */}
-              {(probablySupportsClipboardBlob || isFirefox) && (
-                <Shortcut
-                  label={t("labels.copyAsPng")}
-                  shortcuts={keysOf("action:copyAsPng")}
-                />
-              )}
               <Shortcut
                 label={t("labels.sendToBack")}
                 shortcuts={keysOf("action:sendToBack")}

@@ -63,7 +63,6 @@ export const actionArrangeElements = register({
   label: "labels.arrangeElements",
   keywords: ["arrange", "rearrange", "spread"],
   icon: TableCellsIcon,
-  trackEvent: { category: "element" },
   viewMode: false,
   predicate: (_elements, appState, _appProps, app) =>
     arrangeElementsPredicate(appState, app),

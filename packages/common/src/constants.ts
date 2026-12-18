@@ -306,7 +306,6 @@ export const DEFAULT_FONT_FAMILY: FontFamilyValues = FONT_FAMILY.Excalifont;
 export const FONT_TOP_PICKS_SLOTS = 3;
 export const DEFAULT_TEXT_ALIGN = "left";
 export const DEFAULT_VERTICAL_ALIGN = "top";
-export const DEFAULT_VERSION = "{version}";
 export const DEFAULT_TRANSFORM_HANDLE_SPACING = 2;
 
 export const SIDE_RESIZING_THRESHOLD = 2 * DEFAULT_TRANSFORM_HANDLE_SPACING;
@@ -365,12 +364,6 @@ export const ALLOWED_PASTE_MIME_TYPES = [
   ...Object.values(IMAGE_MIME_TYPES),
 ] as const;
 
-export const EXPORT_IMAGE_TYPES = {
-  png: "png",
-  svg: "svg",
-  clipboard: "clipboard",
-} as const;
-
 export const EXPORT_DATA_TYPES = {
   excalidraw: "excalidraw",
   excalidrawClipboard: "excalidraw/clipboard",
@@ -388,9 +381,7 @@ export const TAP_TWICE_TIMEOUT = 300;
 export const SPOILER_REVEAL_DOUBLE_CLICK_TIMEOUT = 500;
 export const TOUCH_CTX_MENU_TIMEOUT = 500;
 export const TITLE_TIMEOUT = 10000;
-export const VERSION_TIMEOUT = 30000;
 export const SCROLL_TIMEOUT = 100;
-export const ZEN_MODE_TRANSITION_DURATION = 250;
 export const ZOOM_STEP = 0.1;
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 30;
@@ -404,20 +395,6 @@ export const HYPERLINK_TOOLTIP_DELAY = 300;
 export const IDLE_THRESHOLD = 60_000;
 // Report a user active each ACTIVE_THRESHOLD milliseconds
 export const ACTIVE_THRESHOLD = 3_000;
-
-export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
-  canvasActions: {
-    changeViewBackgroundColor: true,
-    export: { saveFileToDisk: true },
-    loadScene: true,
-    saveToActiveFile: true,
-    toggleTheme: null,
-    saveAsImage: true,
-  },
-  tools: {
-    image: true,
-  },
-};
 
 export const MAX_DECIMALS_FOR_SVG_EXPORT = 2;
 
@@ -582,7 +559,6 @@ export const TOOL_TYPE = {
   eraser: "eraser",
   hand: "hand",
   frame: "frame",
-  magicframe: "magicframe",
   stickynote: "stickynote",
   embeddable: "embeddable",
   laser: "laser",
@@ -594,8 +570,6 @@ export const EDITOR_LS_KEYS = {
   OAI_API_KEY: "excalidraw-oai-api-key",
   // legacy naming (non)scheme
   MERMAID_TO_EXCALIDRAW: "mermaid-to-excalidraw",
-  // TEMPORARY (see MinimapAnnouncementDot)
-  MINIMAP_ANNOUNCEMENT_DISMISSED: "excalidraw-minimap-announcement-dismissed",
 } as const;
 
 /**
@@ -603,8 +577,6 @@ export const EDITOR_LS_KEYS = {
  * where filename is optional and we can't retrieve name from app state
  */
 export const DEFAULT_FILENAME = "Untitled";
-
-export const STATS_PANELS = { generalStats: 1, elementProperties: 2 } as const;
 
 export const MIN_WIDTH_OR_HEIGHT = 1;
 

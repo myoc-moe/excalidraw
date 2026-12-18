@@ -1,18 +1,20 @@
 import { vi } from "vitest";
 
-import { THEME, capitalizeString, resolvablePromise } from "@excalidraw/common";
+import { capitalizeString, resolvablePromise } from "@excalidraw/common";
 
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { getShortcutKey } from "../shortcut";
 import { t } from "../i18n";
+import { isBindingId } from "../keymap";
 import { Excalidraw } from "../index";
 import {
   getToolShortcut,
-  MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-  MYOC_SIMPLIFIED_MAIN_TOOL_TYPES,
+  MYOC_EXTRA_TOOL_TYPES,
+  MYOC_MAIN_TOOL_TYPES,
   TOOLS,
 } from "../components/Tools";
 
+import { API } from "./helpers/api";
 import { act, fireEvent, GlobalTestState, render } from "./test-utils";
 
 import type { Action } from "../actions/types";
@@ -37,7 +39,6 @@ const createAction = (
   name,
   label: "buttons.zoomIn",
   perform: () => false,
-  trackEvent: false,
   keyTest: () => false,
   ...overrides,
 });
@@ -47,29 +48,36 @@ const getCatalogEntry = (api: ExcalidrawImperativeAPI, id: string) =>
 
 describe("Excalidraw command catalog API", () => {
   it("resolves live labels, action keywords, declared shortcuts, and missing shortcuts", async () => {
-    const api = await renderEditor({
-      UIOptions: { canvasActions: { toggleTheme: true } },
+    const api = await renderEditor();
+    const rectangle = API.createElement({ type: "rectangle" });
+    act(() => {
+      API.setElements([rectangle]);
+      API.setSelectedElements([rectangle]);
     });
 
-    const themeEntry = getCatalogEntry(api, "action:toggleTheme");
-    expect(themeEntry).toMatchObject({
+    const lockEntry = getCatalogEntry(api, "action:toggleElementLock");
+    expect(lockEntry).toMatchObject({
       kind: "action",
-      label: t("buttons.darkMode"),
-      keywords: ["toggle", "dark", "light", "mode", "theme"],
-      shortcut: getShortcutFromShortcutName("toggleTheme"),
+      label: t("labels.elementLock.lock"),
+      shortcut: getShortcutFromShortcutName("toggleElementLock"),
     });
-    expect(themeEntry?.icon).toBeDefined();
-    const initialThemeIcon = themeEntry?.icon;
+    expect(lockEntry?.icon).toBeDefined();
+    const initialLockIcon = lockEntry?.icon;
 
     act(() => {
-      api.updateScene({ appState: { theme: THEME.DARK } });
+      API.updateElement(rectangle, { locked: true });
     });
-    expect(getCatalogEntry(api, "action:toggleTheme")?.label).toBe(
-      t("buttons.lightMode"),
+    expect(getCatalogEntry(api, "action:toggleElementLock")?.label).toBe(
+      t("labels.elementLock.unlock"),
     );
-    expect(getCatalogEntry(api, "action:toggleTheme")?.icon).not.toBe(
-      initialThemeIcon,
+    expect(getCatalogEntry(api, "action:toggleElementLock")?.icon).not.toBe(
+      initialLockIcon,
     );
+
+    expect(getCatalogEntry(api, "action:gridMode")).toMatchObject({
+      keywords: ["snap"],
+      shortcut: getShortcutFromShortcutName("gridMode"),
+    });
 
     const searchEntry = getCatalogEntry(api, "action:searchMenu");
     expect(searchEntry).toMatchObject({
@@ -105,21 +113,14 @@ describe("Excalidraw command catalog API", () => {
     expect(getCatalogEntry(api, "action:hostPanelOnlyAction")).toBeUndefined();
     expect(api.executeCommand("action:hostPanelOnlyAction")).toBe(false);
 
-    for (const id of [
-      "action:changeProjectName",
-      "action:changeExportScale",
-      "action:changeArrowhead",
-      "action:changeFontFamily",
-    ]) {
+    for (const id of ["action:changeArrowhead", "action:changeFontFamily"]) {
       expect(getCatalogEntry(api, id)).toBeUndefined();
       expect(api.executeCommand(id)).toBe(false);
     }
   });
 
-  it("reflects predicate, canvas-action, view-mode, and interaction availability", async () => {
-    const api = await renderEditor({
-      UIOptions: { canvasActions: { toggleTheme: true } },
-    });
+  it("reflects predicate, view-mode, and interaction availability", async () => {
+    const api = await renderEditor();
     const predicateAction = createAction("hostPredicateCommand", {
       viewMode: true,
       predicate: (_elements, appState) => !appState.gridModeEnabled,
@@ -145,27 +146,25 @@ describe("Excalidraw command catalog API", () => {
     expect(api.executeCommand("action:hostEditOnlyCommand")).toBe(false);
 
     const nonInteractiveApi = await renderEditor({ interaction: false });
-    expect(getCatalogEntry(nonInteractiveApi, "action:toggleTheme")).toBe(
+    expect(getCatalogEntry(nonInteractiveApi, "action:gridMode")).toBe(
       undefined,
     );
     expect(getCatalogEntry(nonInteractiveApi, "tool:freedraw")).toBeUndefined();
   });
 
-  it("MyOC regression: follows the declared simplified-mode tool lists and shortcuts", async () => {
+  it("MyOC regression: follows the declared MyOC tool lists and shortcuts", async () => {
     const api = await renderEditor();
     const toolEntries = api
       .getCommandCatalog()
       .filter((entry) => entry.kind === "tool");
     const toolIds = toolEntries.map((entry) => entry.id);
-    const simplifiedTypes = [
-      ...MYOC_SIMPLIFIED_MAIN_TOOL_TYPES,
-      ...MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-    ];
+    const myocTypes = [...MYOC_MAIN_TOOL_TYPES, ...MYOC_EXTRA_TOOL_TYPES];
 
-    expect(toolIds).toEqual(simplifiedTypes.map((type) => `tool:${type}`));
+    expect(toolIds).toEqual(myocTypes.map((type) => `tool:${type}`));
     expect(toolIds).not.toContain("tool:hand");
     expect(toolIds).not.toContain("tool:lasso");
-    expect(toolIds).not.toContain("tool:frame");
+    expect(toolIds).toContain("tool:frame");
+    expect(toolIds).not.toContain("tool:laser");
     expect(getCatalogEntry(api, "tool:freedraw")?.shortcut).toBe(
       getToolShortcut("freedraw"),
     );
@@ -202,15 +201,13 @@ describe("Excalidraw command catalog API", () => {
   });
 
   it("executes available actions and tools and rejects unknown or unavailable IDs", async () => {
-    const api = await renderEditor({
-      UIOptions: { canvasActions: { toggleTheme: true } },
-    });
-    const originalTheme = api.getAppState().theme;
+    const api = await renderEditor();
+    const originalGridMode = api.getAppState().gridModeEnabled;
 
     act(() => {
-      expect(api.executeCommand("action:toggleTheme")).toBe(true);
+      expect(api.executeCommand("action:gridMode")).toBe(true);
     });
-    expect(api.getAppState().theme).not.toBe(originalTheme);
+    expect(api.getAppState().gridModeEnabled).not.toBe(originalGridMode);
 
     act(() => {
       expect(api.executeCommand("tool:rectangle")).toBe(true);
@@ -218,10 +215,6 @@ describe("Excalidraw command catalog API", () => {
     expect(api.getAppState().activeTool.type).toBe("rectangle");
     expect(api.executeCommand("action:unknown")).toBe(false);
     expect(api.executeCommand("tool:unknown")).toBe(false);
-
-    window.h.app.props.UIOptions.canvasActions.toggleTheme = false;
-    expect(getCatalogEntry(api, "action:toggleTheme")).toBeUndefined();
-    expect(api.executeCommand("action:toggleTheme")).toBe(false);
 
     window.h.app.props.UIOptions.tools = { image: false };
     expect(getCatalogEntry(api, "tool:image")).toBeUndefined();
@@ -246,16 +239,64 @@ describe("Excalidraw command catalog API", () => {
     expect(perform).toHaveBeenCalledTimes(1);
   });
 
-  it("respects nested export options for the save-to-disk command", async () => {
-    const api = await renderEditor({
-      UIOptions: { canvasActions: { export: { saveFileToDisk: false } } },
-    });
+  it("MyOC regression: actions carry no analytics field", async () => {
+    await renderEditor();
 
-    expect(getCatalogEntry(api, "action:saveFileToDisk")).toBeUndefined();
-    expect(api.executeCommand("action:saveFileToDisk")).toBe(false);
+    const actions = Object.values(window.h.app.actionManager.actions);
+    expect(actions.length).toBeGreaterThan(0);
+    for (const action of actions) {
+      expect(action).not.toHaveProperty("trackEvent");
+    }
+  });
 
-    window.h.app.props.UIOptions.canvasActions.export.saveFileToDisk = true;
-    expect(getCatalogEntry(api, "action:saveFileToDisk")).toBeDefined();
+  it("MyOC regression: has no minimap, stats or theme toggle commands", async () => {
+    const api = await renderEditor();
+
+    for (const id of [
+      "action:minimap",
+      "action:stats",
+      "action:toggleTheme",
+      "action:goToCollaborator",
+    ]) {
+      expect(getCatalogEntry(api, id)).toBeUndefined();
+      expect(api.executeCommand(id)).toBe(false);
+    }
+    expect(isBindingId("action:stats")).toBe(false);
+    expect(isBindingId("action:toggleTheme")).toBe(false);
+  });
+
+  it("MyOC regression: has no copy-as-image, copy-text or style commands", async () => {
+    const api = await renderEditor();
+
+    for (const id of [
+      "action:copyAsPng",
+      "action:copyAsSvg",
+      "action:copyText",
+      "action:copyStyles",
+      "action:pasteStyles",
+    ]) {
+      expect(getCatalogEntry(api, id)).toBeUndefined();
+      expect(api.executeCommand(id)).toBe(false);
+    }
+    expect(isBindingId("action:copyAsPng")).toBe(false);
+  });
+
+  it("MyOC regression: has no scene file or export commands", async () => {
+    const api = await renderEditor();
+
+    for (const id of [
+      "action:saveFileToDisk",
+      "action:saveToActiveFile",
+      "action:changeProjectName",
+      "action:changeExportScale",
+      "action:changeExportBackground",
+      "action:changeExportEmbedScene",
+      "action:exportWithDarkMode",
+      "action:changeViewBackgroundColor",
+    ]) {
+      expect(getCatalogEntry(api, id)).toBeUndefined();
+      expect(api.executeCommand(id)).toBe(false);
+    }
   });
 });
 
@@ -292,9 +333,6 @@ describe("labels read the keymap", () => {
     expect(getCatalogEntry(api, "tool:rectangle")?.shortcut).toBe("R");
     // not in the legacy labels: no label without a user key
     expect(getCatalogEntry(api, "action:undo")?.shortcut).toBeUndefined();
-    expect(getCatalogEntry(api, "action:saveFileToDisk")?.shortcut).toBe(
-      getShortcutKey("CtrlOrCmd+Shift+S"),
-    );
     expect(
       document
         .querySelector('[data-testid="toolbar-freedraw"]')
@@ -305,15 +343,12 @@ describe("labels read the keymap", () => {
   it("shows the user keys in the command catalog", async () => {
     const keymap: Keymap = {
       "action:selectAll": ["Mod+Shift+K"],
-      "action:toggleTheme": [],
+      "action:gridMode": [],
       "action:undo": ["Mod+Alt+U"],
       "tool:rectangle": ["W", "Shift+W"],
       "tool:text": ["Alt+F"],
     };
-    const api = await renderEditor({
-      keymap,
-      UIOptions: { canvasActions: { toggleTheme: true } },
-    });
+    const api = await renderEditor({ keymap });
 
     expect(getCatalogEntry(api, "action:selectAll")?.shortcut).toBe(
       ctrl("Shift+K"),
@@ -329,9 +364,7 @@ describe("labels read the keymap", () => {
       getShortcutKey("CtrlOrCmd+Alt+U"),
     );
     // a removed key shows no label
-    expect(
-      getCatalogEntry(api, "action:toggleTheme")?.shortcut,
-    ).toBeUndefined();
+    expect(getCatalogEntry(api, "action:gridMode")?.shortcut).toBeUndefined();
     // a binding the keymap does not name keeps its default
     expect(getCatalogEntry(api, "tool:ellipse")?.shortcut).toBe("O");
   });

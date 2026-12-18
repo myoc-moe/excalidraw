@@ -20,7 +20,6 @@ describe("element creation time", () => {
     "freedraw",
     "image",
     "frame",
-    "magicframe",
     "embeddable",
     "iframe",
   ] as const)("initializes a new %s before any capture", (type) => {

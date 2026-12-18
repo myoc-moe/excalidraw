@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "Dán",
     "pasteAsPlaintext": "Dán kiểu văn bản thuần",
@@ -15,9 +13,6 @@
     "moveCanvas": "Di chuyển canvas",
     "cut": "Cắt",
     "copy": "Sao chép",
-    "copyAsPng": "Sao chép vào bộ nhớ tạm dưới dạng PNG",
-    "copyAsSvg": "Sao chép vào bộ nhớ tạm dưới dạng SVG",
-    "copyText": "Sao chép vào bộ nhớ tạm dưới dạng chữ",
     "copySource": "Sao chép vào bộ nhớ tạm",
     "convertToCode": "Chuyển thành mã",
     "bringForward": "Đưa ra trước",
@@ -25,8 +20,6 @@
     "bringToFront": "Đưa ra đầu tiên",
     "sendBackward": "Hạ xuống cuối",
     "delete": "Xóa",
-    "copyStyles": "Sao chép định dạng",
-    "pasteStyles": "Dán định dạng",
     "stroke": "Nét",
     "textColor": "",
     "changeStroke": "Đổi màu nét vẽ",
@@ -95,16 +88,13 @@
     "architect": "Kiến trúc sư",
     "artist": "Nghệ sỹ",
     "cartoonist": "Hoạt hình",
-    "fileTitle": "Tên tập tin",
     "colorPicker": "Chọn màu",
     "canvasColors": "Đã dùng trên canvas",
-    "canvasBackground": "Nền canvas",
     "drawingCanvas": "Canvas vẽ",
     "clearCanvas": "Xóa khung vẽ",
     "layers": "Lớp",
     "actions": "Chức năng",
     "language": "Ngôn ngữ",
-    "liveCollaboration": "Hợp tác trực tiếp...",
     "duplicateSelection": "Tạo bản sao",
     "untitled": "Không có tiêu đề",
     "name": "Tên",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Làm với Excalidraw",
     "group": "Gộp nhóm lại lựa chọn",
     "ungroup": "Tách nhóm lựa chọn",
-    "collaborators": "Cộng tác viên",
-    "you": "",
     "toggleGrid": "Bật/tắt lưới",
-    "minimap": "",
     "zoom": "",
     "loadingScene": "Đang tải về…",
     "loadScene": "Tải bản vẽ từ tệp",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Lật ngang",
     "flipVertical": "Lật dọc",
     "viewMode": "Chế độ xem",
-    "share": "Chia sẻ",
     "showStroke": "Hiển thị chọn màu",
     "showBackground": "Hiện thị chọn màu nền",
     "showFonts": "Hiển thị bộ chọn phông chữ",
-    "toggleTheme": "Chuyển đổi giao diện sáng/tối",
-    "theme": "Chủ đề",
     "decreaseFontSize": "Giảm cỡ chữ",
     "increaseFontSize": "Tăng cỡ chữ",
     "unbindText": "Bỏ liên kết văn bản",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "Chọn tất cả phần tử trong khung",
     "removeAllElementsFromFrame": "Loại bỏ tất cả các phần tử trong khung",
     "eyeDropper": "Chọn màu từ vùng vẽ",
-    "followUs": "Theo dõi chúng tôi",
-    "discordChat": "Trò chuyện Discord",
     "zoomToFitViewport": "Thu phóng vừa với khung nhìn",
     "zoomToFitSelection": "Thu phóng vừa với vùng chọn",
     "zoomToFit": "Thu phóng để hiển thị toàn bộ các phần tử",
     "installPWA": "Cài đặt Excalidraw trên máy (PWA)",
     "autoResize": "Bật tự động thay đổi kích thước văn bản",
     "toggleAutoResize": "",
-    "imageCropping": "Cắt ảnh",
-    "unCroppedDimension": "Kích thước gốc (chưa cắt)",
     "copyElementLink": "Sao chép liên kết tới đối tượng",
     "linkToElement": "Liên kết đến đối tượng",
     "wrapSelectionInFrame": "Đưa vùng chọn vào khung",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Reset canvas",
     "exportJSON": "Xuất ra tập tin",
-    "exportImage": "Xuất file ảnh...",
-    "export": "Lưu vào...",
     "copyToClipboard": "Sao chép vào bộ nhớ tạm",
     "copyLink": "Sao chép liên kết",
-    "save": "Lưu vào tập tin hiện tại",
-    "saveAs": "Lưu thành",
-    "load": "Mở",
     "getShareableLink": "Tạo liên kết để chia sẻ",
     "close": "Đóng",
     "selectLanguage": "Chọn ngôn ngữ",
@@ -239,12 +214,8 @@
     "reset": "",
     "createNewRoom": "Tạo phòng mới",
     "fullScreen": "Toàn màn hình",
-    "darkMode": "Chế độ tối",
-    "lightMode": "Chế độ sáng",
-    "systemMode": "Chế độ hệ thống",
     "zenMode": "Chế độ zen",
     "objectsSnapMode": "Căn chỉnh theo đối tượng",
-    "exitZenMode": "Thoát chể độ zen",
     "cancel": "Hủy",
     "clear": "Làm sạch",
     "remove": "Xóa",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Điều này sẽ dọn hết canvas. Bạn có chắc không?",
-    "couldNotCreateShareableLink": "Không thể tạo đường dẫn chia sẻ.",
-    "couldNotCreateShareableLinkTooBig": "Không thể tạo đường dẫn chia sẻ: bản vẽ quá lớn",
-    "couldNotLoadInvalidFile": "Không thể load tập tin không hợp lệ",
-    "importBackendFailed": "Nhập dữ liệu từ máy chủ thất bại.",
-    "cannotExportEmptyCanvas": "Không thể xuất canvas trống.",
-    "couldNotCopyToClipboard": "Không thể sao chép vào bộ nhớ tạm.",
-    "decryptFailed": "Không thể giải mã dữ liệu.",
-    "uploadedSecurly": "Việc tải lên đã được bảo mật với mã hóa đầu cuối, có nghĩa là máy chủ Excalidraw và bên thứ ba không thể đọc nội dung.",
     "loadSceneOverridePrompt": "Mở bản vẽ bên ngoài sẽ thay thế nội dung hiện tại của bạn. Bạn có muốn tiếp tục không?",
-    "collabStopOverridePrompt": "Dừng phiên sẽ ghi đè lên bản vẽ được lưu trữ cục bộ trước đó của bạn. Bạn có chắc không?\n\n(Nếu bạn muốn giữ bản vẽ cục bộ của mình, chỉ cần đóng tab trình duyệt.)",
     "imageDoesNotContainScene": "Hình ảnh này dường như không chứa bất kỳ dữ liệu cảnh nào. Bạn đã bật tính năng nhúng cảnh khi xuất chưa?",
-    "cannotRestoreFromImage": "Không thể khôi phục bản vẽ từ tệp hình ảnh này.",
     "invalidSceneUrl": "Không thể nhập nội dung từ URL đã cung cấp. Đó có thể là do URL không đúng cú pháp hoặc không chứa dữ liệu JSON hợp lệ với Excalidraw.",
-    "invalidEncryptionKey": "Khóa mã hóa phải có 22 ký tự. Hợp tác trực tiếp bị vô hiệu hóa.",
-    "collabOfflineWarning": "Không có kết nối internet.\nThay đổi của bạn sẽ không được lưu!",
     "localStorageQuotaExceeded": ""
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "Không thể thêm ảnh SVG. Mã SVG có vẻ sai.",
     "failedToFetchImage": "Có lỗi khi tải ảnh.",
     "cannotResolveCollabServer": "Không thể kết nối với máy chủ hợp tác. Hãy tải lại trang và thử lại.",
-    "collabSaveFailed": "Không thể lưu vào cơ sở dữ liệu. Nếu vấn đề tiếp tục xảy ra, bạn nên lưu tệp vào máy để đảm bảo bạn không bị mất công việc.",
-    "collabSaveFailed_sizeExceeded": "Không thể lưu vào cơ sở dữ liệu, canvas có vẻ quá lớn. Bạn nên lưu tệp cục bộ để đảm bảo bạn không bị mất công việc.",
     "imageToolNotSupported": "Hình ảnh đã được vô hiệu hóa.",
     "brave_measure_text_error": {
       "line1": "Dường như bạn đang sử dụng trình duyệt Brave với cài đặt <bold>Aggressively Block Fingerprinting</bold> được bật.",
-      "line2": "Điều này có thể gây ra lỗi cho các <bold>Text Elements</bold> trong bản vẽ của bạn.",
-      "line3": "Chúng tôi khuyên bạn nên tắt tùy chọn này. Xem <link>hướng dẫn này</link> để biết cách thực hiện.",
-      "line4": "Nếu tắt cài đặt này vẫn không sửa được lỗi hiển thị chữ, hãy tạo <issueLink>báo cáo lỗi</issueLink> trên GitHub hoặc liên hệ qua <discordLink>Discord</discordLink>."
+      "line2": "Điều này có thể gây ra lỗi cho các <bold>Text Elements</bold> trong bản vẽ của bạn."
     },
     "asyncPasteFailedOnRead": "Không thể dán (không thể đọc từ bộ nhớ tạm của hệ thống).",
-    "asyncPasteFailedOnParse": "Không thể dán.",
-    "copyToSystemClipboardFailed": "Không thể sao chép vào bộ nhớ tạm."
+    "asyncPasteFailedOnParse": "Không thể dán."
   },
   "toolBar": {
     "selection": "Lựa chọn",
@@ -321,24 +275,7 @@
     "noRegion": "",
     "tooComplex": ""
   },
-  "element": {
-    "rectangle": "Hình chữ nhật",
-    "diamond": "Kim cương",
-    "ellipse": "Hình bầu dục",
-    "arrow": "Mũi tên",
-    "line": "Đường kẻ",
-    "freedraw": "Vẽ tự do",
-    "text": "Văn bản",
-    "image": "Hình ảnh",
-    "group": "Nhóm",
-    "frame": "Khung hình",
-    "stickynote": "",
-    "embeddable": "Nhúng Web",
-    "selection": "Lựa chọn",
-    "iframe": "IFrame"
-  },
   "headings": {
-    "canvasActions": "Hành động canvas",
     "selectedShapeActions": "Các hành động cho hình dạng đã chọn",
     "shapes": "Các hình khối"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "cannotShowPreview": "Không thể xem trước",
-    "canvasTooBig": "Canvas này có thể hơi lớn.",
-    "canvasTooBigTip": "Mẹo: hãy thử di chuyển các elements nhất lại gần nhau hơn một chút."
-  },
   "errorSplash": {
     "headingMain": "Đã xảy ra lỗi. Hãy thử <button>tải lại trang</button>.",
     "clearCanvasMessage": "Nếu không tải lại được, hãy thử <button>dọn canvas.</button>",
     "clearCanvasCaveat": " Điều này sẽ dẫn đến mất dữ liệu bạn đã làm ",
-    "trackedToSentry": "",
-    "openIssueMessage": "",
     "sceneContent": "Nội dung bản vẽ:"
-  },
-  "shareDialog": {
-    "or": "Hoặc"
-  },
-  "roomDialog": {
-    "desc_intro": "Mời mọi người cùng cộng tác trong bản vẽ của bạn.",
-    "desc_privacy": "Đừng lo, phiên hoạt động đã được mã hóa đầu cuối, và hoàn toàn riêng tư. Ngay cả máy chủ của chúng tôi cũng không thể thấy những gì bạn vẽ.",
-    "button_startSession": "Bắt đầu phiên",
-    "button_stopSession": "Kết thúc phiên",
-    "desc_inProgressIntro": "Phiên làm việc trực tiếp hiện đang diễn ra.",
-    "desc_shareLink": "Chia sẻ liên kết này với người bạn muốn cộng tác cùng:",
-    "desc_exitSession": "Dừng phiên sẽ đưa bạn ra khỏi phòng, nhưng bạn vẫn có thể làm việc tiếp trên máy. Những người khác sẽ không bị ảnh hưởng và vẫn cộng tác trên bản của họ.",
-    "shareTitle": "Vào phiên làm việc chung trên Excalidraw"
   },
   "errorDialog": {
     "title": "Lỗi"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
-  },
-  "exportDialog": {
-    "disk_title": "Lưu về máy",
-    "disk_details": "",
-    "disk_button": "Lưu vào tệp tin",
-    "link_title": "Liên kết có thể chia sẻ",
-    "link_details": "Tạo liên kết chỉ xem",
-    "link_button": "Tạo liên kết",
-    "excalidrawplus_description": "Lưu bản vẽ vào không gian làm việc Excalidraw+ của bạn.",
-    "excalidrawplus_button": "Xuất",
-    "excalidrawplus_exportError": "Hiện tại không thể xuất sang Excalidraw+..."
+    "title": ""
   },
   "helpDialog": {
-    "blog": "Đọc blog của chúng tôi",
     "click": "Nhấp",
     "deepSelect": "",
     "deepBoxSelect": "",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "Mũi tên cong",
     "curvedLine": "Đường cong",
-    "documentation": "Tài liệu",
     "doubleClick": "Nhấp đúp",
     "drag": "kéo",
     "editor": "Trình chỉnh sửa",
     "editLineArrowPoints": "Chỉnh sửa điểm của đường/mũi tên",
     "editText": "Chỉnh sửa văn bản / thêm nhãn",
-    "github": "Phát hiện lỗi? Gửi phản hồi",
     "howto": "Làm theo hướng dẫn của chúng tôi",
     "or": "hoặc",
     "preventBinding": "Ngăn mũi tên tự gắn",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Dọn canvas"
   },
-  "imageExportDialog": {
-    "header": "Xuất thành hình ảnh",
-    "label": {
-      "withBackground": "Nền",
-      "onlySelected": "Chỉ phần tử đã lựa chọn",
-      "darkMode": "Chế độ tối",
-      "embedScene": "",
-      "scale": "Thu phóng",
-      "padding": "Phần đệm"
-    },
-    "tooltip": {
-      "embedScene": "Dữ liệu của bối cảnh sẽ được lưu dưới định dạng PNG/SVG vậy nên bối cảnh có thể khôi phục lại từ nó.\nSẽ tăng kích thước của tệp được lưu."
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": "Sao chép PNG vào bộ nhớ"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Sao chép vào bộ nhớ tạm"
-    }
-  },
   "encrypted": {
     "tooltip": "Bản vẽ của bạn được bảo mật bằng mã hóa đầu cuối, vì vậy máy chủ Excalidraw sẽ không thể xem chúng.",
     "link": "Bài blog về mã hóa đầu cuối trong Excalidraw"
   },
-  "stats": {
-    "angle": "Góc",
-    "shapes": "",
-    "height": "Chiều cao",
-    "scene": "Bối cảnh",
-    "selected": "Đã chọn",
-    "storage": "Bộ nhớ",
-    "fullTitle": "",
-    "title": "Thuộc tính",
-    "generalStats": "Chung",
-    "elementProperties": "",
-    "total": "Tổng cộng",
-    "version": "Phiên bản",
-    "versionCopy": "Nhấn để sao chép",
-    "versionNotAvailable": "Phiên bản không khả dụng",
-    "width": "Chiều rộng"
-  },
   "toast": {
-    "copyStyles": "Đã sao chép định dạng.",
-    "copyToClipboard": "Đã sao chép vào bộ nhớ tạm.",
-    "copyToClipboardAsPng": "Đã sao chép {{exportSelection}} sang bộ nhớ tạm dưới định dạng PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Đã sao chép {{exportSelection}} sang bộ nhớ tạm dưới định dạng SVG\n({{exportColorScheme}})",
-    "fileSaved": "Đã lưu tập tin",
-    "fileSavedToFilename": "",
-    "canvas": "",
-    "selection": "lựa chọn",
     "pasteAsSingleElement": "Sử dụng {{shortcut}} để dán như một phần tử riêng lẻ hoặc dán vào một bộ soạn thảo văn bản có sẵn",
     "unableToEmbed": "Nhúng liên kết này hiện không được phép. Đưa ra vấn đề trên GitHub để yêu cầu đưa liên kết này vào danh sách được phép",
     "unrecognizedLinkFormat": "Liên kết bạn nhúng không khớp với định dạng mong đợi. Vui lòng thử dán liên kết 'embed' do trang nguồn cung cấp",
@@ -538,7 +391,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "",
       "menuHint": ""
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "",
     "resetTopPicks": ""
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
-  },
   "quickSearch": {
     "placeholder": ""
   },
@@ -612,16 +424,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

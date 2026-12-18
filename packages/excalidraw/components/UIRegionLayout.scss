@@ -174,25 +174,18 @@
     .view-mode-button button,
     .smart-zoom-button button,
     .zoom-button,
-    .undo-redo-buttons button,
     .undo-button-container button,
     .redo-button-container button {
       background-color: transparent !important;
     }
 
-    .zoom-actions,
-    .undo-redo-buttons {
+    .zoom-actions {
       background-color: transparent;
       box-shadow: none;
     }
   }
 
   .ui-layout__item[data-ui-orientation="vertical"] {
-    flex-direction: column;
-  }
-
-  .ui-layout__item[data-ui-orientation="vertical"]
-    > .layer-ui__wrapper__top-right {
     flex-direction: column;
   }
 

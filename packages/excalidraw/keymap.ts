@@ -129,12 +129,6 @@ export const DEFAULT_BINDINGS = defineBindings({
     labelKey: "buttons.redo",
     group: "edit",
   },
-  "action:copyAsPng": {
-    keys: ["Shift+Alt+C"],
-    codes: { "Shift+Alt+C": ["KeyC"] },
-    labelKey: "labels.copyAsPng",
-    group: "edit",
-  },
   "action:selectAll": {
     keys: ["Mod+A"],
     labelKey: "labels.selectAll",
@@ -205,16 +199,6 @@ export const DEFAULT_BINDINGS = defineBindings({
   "action:increaseFontSize": {
     keys: ["Mod+Shift+>", "Mod+Shift+."],
     labelKey: "labels.increaseFontSize",
-    group: "edit",
-  },
-  "action:loadScene": {
-    keys: ["Mod+O"],
-    labelKey: "buttons.load",
-    group: "edit",
-  },
-  "action:saveFileToDisk": {
-    keys: ["Mod+Shift+S"],
-    labelKey: "exportDialog.disk_title",
     group: "edit",
   },
 
@@ -347,22 +331,10 @@ export const DEFAULT_BINDINGS = defineBindings({
     labelKey: "buttons.objectsSnapMode",
     group: "view",
   },
-  "action:stats": {
-    keys: ["Alt+/"],
-    codes: { "Alt+/": ["Slash"] },
-    labelKey: "stats.fullTitle",
-    group: "view",
-  },
   "action:viewMode": {
     keys: ["Alt+R"],
     codes: { "Alt+R": ["KeyR"] },
     labelKey: "labels.viewMode",
-    group: "view",
-  },
-  "action:toggleTheme": {
-    keys: ["Shift+Alt+D"],
-    codes: { "Shift+Alt+D": ["KeyD"] },
-    labelKey: "buttons.darkMode",
     group: "view",
   },
   "action:searchMenu": {

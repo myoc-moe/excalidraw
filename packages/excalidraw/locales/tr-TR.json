@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "Yapıştır",
     "pasteAsPlaintext": "Düz metin olarak yapıştır",
@@ -15,9 +13,6 @@
     "moveCanvas": "Tuvali taşı",
     "cut": "Kes",
     "copy": "Kopyala",
-    "copyAsPng": "Panoya PNG olarak kopyala",
-    "copyAsSvg": "Panoya SVG olarak kopyala",
-    "copyText": "Panoya metin olarak kopyala",
     "copySource": "Kaynağı panoya kopyala",
     "convertToCode": "Koda dönüştür",
     "bringForward": "Bir öne getir",
@@ -25,8 +20,6 @@
     "bringToFront": "En öne getir",
     "sendBackward": "Bir geriye gönder",
     "delete": "Sil",
-    "copyStyles": "Stilleri kopyala",
-    "pasteStyles": "Stilleri yapıştır",
     "stroke": "Kontur",
     "textColor": "",
     "changeStroke": "Kontur rengini değiştir",
@@ -95,16 +88,13 @@
     "architect": "Mimar",
     "artist": "Sanatçı",
     "cartoonist": "Karikatürist",
-    "fileTitle": "Dosya adı",
     "colorPicker": "Renk seçicisi",
     "canvasColors": "Tuvalin üzerinde kullanıldı",
-    "canvasBackground": "Tuval arka planı",
     "drawingCanvas": "Çizim tuvali",
     "clearCanvas": "Tuvali temizle",
     "layers": "Katmanlar",
     "actions": "Eylemler",
     "language": "Dil",
-    "liveCollaboration": "Canlı ortak çalışma alanı...",
     "duplicateSelection": "Çoğalt",
     "untitled": "Adsız",
     "name": "Ad",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Excalidraw ile yapıldı",
     "group": "Seçimi grup yap",
     "ungroup": "Seçilen grubu dağıt",
-    "collaborators": "Ortaklar",
-    "you": "",
     "toggleGrid": "Izgarayı aç/kapat",
-    "minimap": "",
     "zoom": "",
     "loadingScene": "Sahne yükleniyor…",
     "loadScene": "Dosyadan sahne yükle",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Yatay döndür",
     "flipVertical": "Dikey döndür",
     "viewMode": "Görünüm modu",
-    "share": "Paylaş",
     "showStroke": "Kontur için renk seçiciyi göster",
     "showBackground": "Arka plan renk seçicisini göster",
     "showFonts": "Yazı tipi seçiciyi göster",
-    "toggleTheme": "Aydınlık/karanlık mod",
-    "theme": "Tema",
     "decreaseFontSize": "Yazı Tipi Boyutunu Küçült",
     "increaseFontSize": "Yazı Tipi Boyutunu Büyült",
     "unbindText": "Metni çöz",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "Çerçevedeki tüm bileşenleri seç",
     "removeAllElementsFromFrame": "Çerçevedeki tüm bileşenleri sil",
     "eyeDropper": "Tuvalden renk seç",
-    "followUs": "Bizi takip edin",
-    "discordChat": "Discord sohbeti",
     "zoomToFitViewport": "Görüş alanına sığdırmak için yakınlaştırın",
     "zoomToFitSelection": "Seçime sığdırmak için yakınlaştırın",
     "zoomToFit": "Tüm öğeleri sığdırmak için yakınlaştırın",
     "installPWA": "Excalidraw'ı yerel olarak yükle (PWA)",
     "autoResize": "Metni otomatik yeniden boyutlandırmayı etkinleştir",
     "toggleAutoResize": "",
-    "imageCropping": "Görsel kırpma",
-    "unCroppedDimension": "Kırpılmamış ölçüler",
     "copyElementLink": "Bağlantıyı nesneye kopyala",
     "linkToElement": "Nesneye bağlantıla",
     "wrapSelectionInFrame": "Seçimi karede kaydır",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Tuvali sıfırla",
     "exportJSON": "Dosyaya aktar",
-    "exportImage": "Resimleri dışa aktar...",
-    "export": "Şuraya kaydet...",
     "copyToClipboard": "Panoya kopyala",
     "copyLink": "Linki kopyala",
-    "save": "Geçerli dosyaya kaydet",
-    "saveAs": "Farklı kaydet",
-    "load": "Aç",
     "getShareableLink": "Paylaşılabilir bağlantı al",
     "close": "Kapat",
     "selectLanguage": "Dil seçin",
@@ -239,12 +214,8 @@
     "reset": "",
     "createNewRoom": "Yeni oda oluştur",
     "fullScreen": "Tam ekran",
-    "darkMode": "Koyu tema",
-    "lightMode": "Açık tema",
-    "systemMode": "Sistem modu",
     "zenMode": "Zen modu",
     "objectsSnapMode": "Nesnelere hizala",
-    "exitZenMode": "Zen modundan çık",
     "cancel": "İptal",
     "clear": "Temizle",
     "remove": "Kaldır",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Tuvalin tamamı temizlenecek. Emin misiniz?",
-    "couldNotCreateShareableLink": "Paylaşılabilir bağlantı oluşturulamadı.",
-    "couldNotCreateShareableLinkTooBig": "Paylaşılabilir bağlantı oluşturulamadı: sahne çok büyük",
-    "couldNotLoadInvalidFile": "Bilinmeyen dosya yüklenemiyor",
-    "importBackendFailed": "Sunucudan içe aktarma başarısız.",
-    "cannotExportEmptyCanvas": "Boş tuval dışarıya aktarılamaz.",
-    "couldNotCopyToClipboard": "Panoya kopyalanamıyor.",
-    "decryptFailed": "Şifrelenmiş veri çözümlenemedi.",
-    "uploadedSecurly": "Yükleme uçtan uca şifreleme ile korunmaktadır. Excalidraw sunucusu ve üçüncül şahıslar içeriği okuyamayacaktır.",
     "loadSceneOverridePrompt": "Harici çizimler yüklemek mevcut olan içeriği değiştirecektir. Devam etmek istiyor musunuz?",
-    "collabStopOverridePrompt": "Oturumu sonlandırmak daha önceki, yerel olarak kaydedilmiş çizimin üzerine kaydedilmesine sebep olacak. Emin misiniz?\n\n(Yerel çiziminizi kaybetmemek için tarayıcı sekmesini kapatabilirsiniz.)",
     "imageDoesNotContainScene": "Bu görüntü herhangi bir sahne verisi içermiyor gibi görünüyor. Dışa aktarma sırasında sahne yerleştirmeyi etkinleştirdiniz mi?",
-    "cannotRestoreFromImage": "Sahne bu resim dosyasından geri yüklenemedi",
     "invalidSceneUrl": "Verilen bağlantıdan çalışma alanı yüklenemedi. Dosya bozuk olabilir veya geçerli bir Excalidraw JSON verisi bulundurmuyor olabilir.",
-    "invalidEncryptionKey": "Şifreleme anahtarı 22 karakter olmalı. Canlı işbirliği devre dışı bırakıldı.",
-    "collabOfflineWarning": "İnternet bağlantısı bulunamadı. Değişiklikleriniz kaydedilmeyecek!",
     "localStorageQuotaExceeded": "Tarayıcı depolama kotası aşıldı. Değişiklikler kaydedilmeyecek."
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "SVG resmi eklenemedi. SVG işaretlemesi geçersiz görünüyor.",
     "failedToFetchImage": "Görsel alınamadı.",
     "cannotResolveCollabServer": "İş birliği sunucusuna bağlanılamıyor. Lütfen sayfayı yenileyip tekrar deneyin.",
-    "collabSaveFailed": "Backend veritabanına kaydedilemedi. Eğer problem devam ederse, çalışmanızı korumak için dosyayı yerel olarak kaydetmelisiniz.",
-    "collabSaveFailed_sizeExceeded": "Arka uç veritabanına kaydedilemedi; tuval çok büyük. Çalışmanızı korumak için dosyayı yerel olarak kaydetmelisiniz.",
     "imageToolNotSupported": "Görseller devre dışı.",
     "brave_measure_text_error": {
       "line1": "Görünüşe göre Brave tarayıcısını <bold>Agresif Olarak Parmak İzini Engelle</bold> ayarı etkin olarak kullanıyorsunuz.",
-      "line2": "Bu, çizimlerinizdeki <bold>Metin Öğelerinin</bold> kırılmasına neden olabilir.",
-      "line3": "Bu ayarı devre dışı bırakmanızı şiddetle tavsiye ederiz. Bunu nasıl yapacağınızı öğrenmek için <link>bu adımları</link> takip edebilirsiniz.",
-      "line4": "Bu ayarın devre dışı bırakılması metin öğelerinin görüntülenmesini düzeltmezse, lütfen GitHub'ımızda bir <issueLink>issue</issueLink> açın veya <discordLink>Discord</discordLink> adresinden bize yazın"
+      "line2": "Bu, çizimlerinizdeki <bold>Metin Öğelerinin</bold> kırılmasına neden olabilir."
     },
     "asyncPasteFailedOnRead": "Yapıştırılamadı (sistem panosundan okunamadı).",
-    "asyncPasteFailedOnParse": "Yapıştırılamıyor.",
-    "copyToSystemClipboardFailed": "Panoya kopyalanamıyor."
+    "asyncPasteFailedOnParse": "Yapıştırılamıyor."
   },
   "toolBar": {
     "selection": "Seçme",
@@ -321,24 +275,7 @@
     "noRegion": "",
     "tooComplex": ""
   },
-  "element": {
-    "rectangle": "Dikdörtgen",
-    "diamond": "Elmas",
-    "ellipse": "Elips",
-    "arrow": "Ok",
-    "line": "Çizgi",
-    "freedraw": "Serbest Çizim",
-    "text": "Yazı",
-    "image": "Görüntü",
-    "group": "Grup",
-    "frame": "Çerçeve",
-    "stickynote": "",
-    "embeddable": "Web Yerleştirme",
-    "selection": "Seçim",
-    "iframe": "IFrame"
-  },
   "headings": {
-    "canvasActions": "Tuval eylemleri",
     "selectedShapeActions": "Seçilen şekil aksiyonları",
     "shapes": "Şekiller"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "Görseli kırpmak için üzerine çift tıklayın veya {{shortcut}} tuşuna basın",
     "leaveCropEditor": "Kırpmayı tamamlamak için görselin dışına tıklayın veya {{shortcut_1}} ya da {{shortcut_2}} tuşuna basın"
   },
-  "canvasError": {
-    "cannotShowPreview": "Önizleme gösterilemiyor",
-    "canvasTooBig": "Tuval pek büyük olabilir.",
-    "canvasTooBigTip": "İpucu: En uzaktaki elemanları birbirine yakınlaştırmayı deneyin."
-  },
   "errorSplash": {
     "headingMain": "Hata oluştu. Lütfen <button>sayfayı yenilemeyi deneyin.</button>.",
     "clearCanvasMessage": "Yenileme sonrası sorun sürüyorsa lütfen <button>tuvali temizlemeyi</button> deneyin.",
     "clearCanvasCaveat": " Bu, yaptığınız değişiklikleri sıfırlayacak ",
-    "trackedToSentry": "Tanımlayıcı ile ilgili hata {{eventId}} sistemimize yakalandı.",
-    "openIssueMessage": "Sahne bilginizi hata mesajına yansıtmamak için oldukça dikkatli davrandık. Eğer sahneniz gizli değilse hatayı lütfen şuradan takip edin <button>hata takibi.</button> Lütfen aşağıya GitHub sorununa kopyalayarak ve yapıştırarak bilgi ekleyin.",
     "sceneContent": "Sahne içeriği:"
-  },
-  "shareDialog": {
-    "or": "Veya"
-  },
-  "roomDialog": {
-    "desc_intro": "İnsanları çiziminiz üzerinde birlikte çalışmaya davet edin.",
-    "desc_privacy": "Endişelenmeyin, oturum uçtan uca şifrelenmiştir ve tamamen gizlidir. Ne çizdiğinizi sunucumuz bile göremez.",
-    "button_startSession": "Oturumu başlat",
-    "button_stopSession": "Oturumu sonlandır",
-    "desc_inProgressIntro": "Ortak çalışma ortamı oluşturuldu.",
-    "desc_shareLink": "Bu bağlantıyı birlikte çalışacağınız kişilerle paylaşabilirsiniz:",
-    "desc_exitSession": "Çalışma ortamını kapattığınızda ortak çalışmadan ayrılmış olursunuz ancak kendi versiyonunuzda çalışmaya devam edebilirsiniz. Bu durumda ortak çalıştığınız diğer kişiler etkilenmeyecek, çalışma ortamındaki versiyon üzerinden çalışmaya devam edebilecekler.",
-    "shareTitle": "Excalidraw'da canlı ortak calışma oturumuna katıl"
   },
   "errorDialog": {
     "title": "Hata"
   },
   "progressDialog": {
-    "title": "Kaydediliyor",
-    "defaultMessage": "Kaydetmek için hazırlanıyor..."
-  },
-  "exportDialog": {
-    "disk_title": "Belleğe kaydet",
-    "disk_details": "Sahne verilerini daha sonra içe aktarabileceğiniz bir dosyaya aktarın.",
-    "disk_button": "Dosyaya kaydet",
-    "link_title": "Paylaşılabilir bağlantı",
-    "link_details": "Salt okunur bir bağlantı olarak dışa aktarın.",
-    "link_button": "Bağlantı olarak dışa aktar",
-    "excalidrawplus_description": "Sahneyi Excalidraw+ çalışma alanınıza kaydedin.",
-    "excalidrawplus_button": "Dışa aktar",
-    "excalidrawplus_exportError": "Şu anda Excalidraw+'a aktarılamadı..."
+    "title": "Kaydediliyor"
   },
   "helpDialog": {
-    "blog": "Blog'umuzu okuyun",
     "click": "tıkla",
     "deepSelect": "Derin seçim",
     "deepBoxSelect": "Kutu içerisinde derin seçim yapın, sürüklemeyi engelleyin",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "Bir akış diyagramında gezin",
     "curvedArrow": "Eğri ok",
     "curvedLine": "Eğri çizgi",
-    "documentation": "Dokümantasyon",
     "doubleClick": "çift-tıklama",
     "drag": "sürükle",
     "editor": "Düzenleyici",
     "editLineArrowPoints": "Çizgi/ok noktalarını düzenle",
     "editText": "Etiket / metin düzenle",
-    "github": "Bir hata mı buldun? Bildir",
     "howto": "Rehberlerimizi takip edin",
     "or": "veya",
     "preventBinding": "Ok bağlamayı önleyin",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Tuvali temizle"
   },
-  "imageExportDialog": {
-    "header": "Resmi dışa aktar",
-    "label": {
-      "withBackground": "Arka plan",
-      "onlySelected": "Sadece seçilen",
-      "darkMode": "Karanlık mod",
-      "embedScene": "Sahne yerleştir",
-      "scale": "Ölçeklendir",
-      "padding": "Dış boşluk"
-    },
-    "tooltip": {
-      "embedScene": "Sahne verisi, sahnenin geri yüklenebilmesi için dışarı aktarılan PNG/SVG dosyasına kaydedilecektir. Bu, dışa aktarılan dosya boyutunu arttıracaktır."
-    },
-    "title": {
-      "exportToPng": "PNG olarak dışa aktar",
-      "exportToSvg": "SVG olarak dışa aktar",
-      "copyPngToClipboard": "PNG'yi panoya kopyala"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Panoya kopyala"
-    }
-  },
   "encrypted": {
     "tooltip": "Çizimleriniz uçtan-uca şifrelenmiştir, Excalidraw'ın sunucuları bile onları göremez.",
     "link": "Excalidraw'da uçtan uca şifreleme hakkında blog yazısı"
   },
-  "stats": {
-    "angle": "Açı",
-    "shapes": "Şekiller",
-    "height": "Yükseklik",
-    "scene": "Sahne",
-    "selected": "Seçili",
-    "storage": "Depolama",
-    "fullTitle": "Tuval ve şekil özellikleri",
-    "title": "Özellikler",
-    "generalStats": "Genel",
-    "elementProperties": "Şekil özellikleri",
-    "total": "Toplam",
-    "version": "Sürüm",
-    "versionCopy": "Kopyalamak için tıkla",
-    "versionNotAvailable": "Sürüm mevcut değil",
-    "width": "Genişlik"
-  },
   "toast": {
-    "copyStyles": "Stiller kopyalandı.",
-    "copyToClipboard": "Panoya kopyalandı.",
-    "copyToClipboardAsPng": "{{exportSelection}} panoya PNG olarak\n({{exportColorScheme}}) kopyalandı",
-    "copyToClipboardAsSvg": "{{exportSelection}} SVG olarak panoya kopyalandı ({{exportColorScheme}})",
-    "fileSaved": "Dosya kaydedildi.",
-    "fileSavedToFilename": "{filename} kaydedildi",
-    "canvas": "tuval",
-    "selection": "seçim",
     "pasteAsSingleElement": "Tekil obje olarak yapıştırmak için veya var olan bir metin editörüne yapıştırmak için {{shortcut}} kullanın",
     "unableToEmbed": "Bu URL'i yerleştirmeye şu anda izin verilmiyor. URL'in beyaz listeye alınmasını istiyorsanız GitHub'da bir issue açın",
     "unrecognizedLinkFormat": "Yerleştirdiğiniz bağlantı beklenen biçime uymuyor. Lütfen kaynak sitenin sağladığı \"yerleştir\" dizesini yapıştırmayı deneyin",
@@ -538,7 +391,6 @@
       "center_heading": "Çizimleriniz tarayıcınızın depolama alanına kaydedilir.",
       "center_heading_line2": "Tarayıcı depolama alanı beklenmedik bir şekilde silinebilir.",
       "center_heading_line3": "Veri kaybını önlemek için çalışmanızı düzenli olarak bir dosyaya kaydedin.",
-      "center_heading_plus": "Ecalidraw+'a mı gitmek istediniz?",
       "menuHint": "Dışa aktar, seçenekler, diller, ..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "",
     "resetTopPicks": ""
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Görüntü olarak dışa aktar",
-        "button": "Görüntü olarak dışa aktar",
-        "description": "Sahne verilerini daha sonra içe aktarabileceğiniz bir görüntü olarak dışa aktarın."
-      },
-      "saveToDisk": {
-        "title": "Diske kaydet",
-        "button": "Diske Kaydet",
-        "description": "Sahne verilerini daha sonra içe aktarabileceğiniz bir dosyaya aktarın."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Excalidraw+'a aktar",
-        "description": "Sahneyi Excalidraw+ çalışma alanınıza kaydedin."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Dosyadan yükle",
-        "button": "Dosyadan yükle",
-        "description": "Bir dosyadan yükleme <bold>mevcut içeriğinizin yerini alacaktır</bold>.<br></br>Önce aşağıdaki seçeneklerden birini kullanarak çiziminizi yedekleyebilirsiniz."
-      },
-      "shareableLink": {
-        "title": "Bağlantıdan yükle",
-        "button": "İçeriğimi değiştir",
-        "description": "Harici çizimin yüklenmesi <bold>mevcut içeriğinizin yerini alacaktır</bold>.<br></br>Önce aşağıdaki seçeneklerden birini kullanarak çiziminizi yedekleyebilirsiniz."
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
-  },
   "quickSearch": {
     "placeholder": "Hızlı arama"
   },
@@ -612,16 +424,6 @@
     "empty": "Yazı tipi bulunamadı",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "Kullanıcı bulunamadı",
-    "hint": {
-      "text": "Takip etmek için kullanıcıya tıklayın",
-      "followStatus": "Şu anda bu kullanıcıyı takip ediyorsunuz",
-      "inCall": "Kullanıcı bir sesli aramada",
-      "micMuted": "Kullanıcının mikrofonu kapalı",
-      "isSpeaking": "Kullanıcı konuşuyor"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

@@ -213,13 +213,6 @@ export type SceneScroll = {
   scrollY: number;
 };
 
-export type ExportType =
-  | "png"
-  | "clipboard"
-  | "clipboard-svg"
-  | "backend"
-  | "svg";
-
 export type ScrollBars = {
   horizontal: {
     x: number;
@@ -259,5 +252,4 @@ export type ElementShapes = {
   stickynote: null;
   image: null;
   frame: null;
-  magicframe: null;
 };

@@ -6,7 +6,6 @@ import { capitalizeString } from "@excalidraw/common";
 import type { PointerType } from "@excalidraw/element/types";
 
 import { getBindingLabels, joinLabels } from "../actions/shortcuts";
-import { trackEvent } from "../analytics";
 import { t } from "../i18n";
 import { matchesBinding } from "../keymap";
 
@@ -133,7 +132,7 @@ export const TOOLS = defineTools({
 
 export type ToolbarToolType = keyof typeof TOOLS;
 
-export const MYOC_SIMPLIFIED_MAIN_TOOL_TYPES = [
+export const MYOC_MAIN_TOOL_TYPES = [
   "selection",
   "freedraw",
   "text",
@@ -141,7 +140,7 @@ export const MYOC_SIMPLIFIED_MAIN_TOOL_TYPES = [
   "eraser",
 ] as const;
 
-export const MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES = [
+export const MYOC_EXTRA_TOOL_TYPES = [
   "autoshape",
   "rectangle",
   "diamond",
@@ -149,6 +148,9 @@ export const MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES = [
   "arrow",
   "line",
   "stickynote",
+  "frame",
+  "embeddable",
+  "bucketfill",
 ] as const;
 
 /**
@@ -286,11 +288,6 @@ export const createToolButton = (
         aria-label={label}
         aria-keyshortcuts={ariaShortcut}
         data-testid={`toolbar-${type}`}
-        onPointerDown={(event) => {
-          // a draggable tool can be dragged out onto the canvas; a press that
-          // stays put is still a click (`onSelect`)
-          app.toolDrag.handleButtonPointerDown(type, event.nativeEvent);
-        }}
         onSelect={({ pointerType }) => {
           if (!app.state.penDetected && pointerType === "pen") {
             app.togglePenMode(true);
@@ -302,7 +299,6 @@ export const createToolButton = (
           }
 
           if (app.state.activeTool.type !== type) {
-            trackEvent("toolbar", type, "ui");
             app.setActiveTool({ type });
           }
         }}
@@ -316,18 +312,10 @@ export const createToolButton = (
 };
 
 export const HandToolButton = createToolButton("hand");
-export const RectangleToolButton = createToolButton("rectangle");
-export const DiamondToolButton = createToolButton("diamond");
-export const EllipseToolButton = createToolButton("ellipse");
-export const ArrowToolButton = createToolButton("arrow");
-export const LineToolButton = createToolButton("line");
 export const FreedrawToolButton = createToolButton("freedraw");
 export const TextToolButton = createToolButton("text");
-export const StickyNoteToolButton = createToolButton("stickynote");
 export const ImageToolButton = createToolButton("image");
 export const EraserToolButton = createToolButton("eraser");
-export const FrameToolButton = createToolButton("frame");
-export const AutoshapeToolButton = createToolButton("autoshape");
 
 /**
  * The selection tool button — pointer-clicking it while the selection tool
@@ -343,7 +331,6 @@ export const SelectionToolButton = createToolButton("selection", {
     }
 
     if (app.state.activeTool.type !== "selection") {
-      trackEvent("toolbar", "selection", "ui");
       app.setActiveTool({ type: "selection" });
     }
   },

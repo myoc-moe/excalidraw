@@ -1056,7 +1056,6 @@ const _generateElementShape = (
     // `getStickyNoteRenderPoints`, never through roughjs
     case "stickynote":
     case "frame":
-    case "magicframe":
     case "text":
     case "image": {
       const shape: ElementShapes[typeof element.type] = null;
@@ -1172,7 +1171,6 @@ export const getElementShape = <Point extends GlobalPoint | LocalPoint>(
     case "stickynote":
     case "diamond":
     case "frame":
-    case "magicframe":
     case "embeddable":
     case "image":
     case "iframe":

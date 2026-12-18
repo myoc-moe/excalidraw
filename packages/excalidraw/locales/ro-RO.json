@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Înscrie-te",
-    "signIn": "Conectează-te",
     "upgrade": "Treci la un plan superior",
     "paste": "Lipire",
     "pasteAsPlaintext": "Inserare ca text simplu",
@@ -15,9 +13,6 @@
     "moveCanvas": "Mutare pânză",
     "cut": "Decupare",
     "copy": "Copiere",
-    "copyAsPng": "Copiere în memoria temporară ca PNG",
-    "copyAsSvg": "Copiere în memoria temporară ca SVG",
-    "copyText": "Copiere în memoria temporară ca text",
     "copySource": "Copiere sursă în memoria temporară",
     "convertToCode": "Convertire în cod",
     "bringForward": "Aducere în plan apropiat",
@@ -25,8 +20,6 @@
     "bringToFront": "Aducere în prim plan",
     "sendBackward": "Trimitere în plan secundar",
     "delete": "Ștergere",
-    "copyStyles": "Copiere stiluri",
-    "pasteStyles": "Lipire stiluri",
     "stroke": "Contur",
     "textColor": "Culoare text",
     "changeStroke": "Modificare culoare contur",
@@ -95,16 +88,13 @@
     "architect": "Arhitect",
     "artist": "Artist",
     "cartoonist": "Caricaturist",
-    "fileTitle": "Nume de fișier",
     "colorPicker": "Selector de culoare",
     "canvasColors": "Folosite pe pânză",
-    "canvasBackground": "Fundalul pânzei",
     "drawingCanvas": "Pânză pentru desenat",
     "clearCanvas": "Ștergere pânză",
     "layers": "Straturi",
     "actions": "Acțiuni",
     "language": "Limbă",
-    "liveCollaboration": "Colaborare în direct...",
     "duplicateSelection": "Duplicare",
     "untitled": "Nedenumit",
     "name": "Nume",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Realizat cu Excalidraw",
     "group": "Grupare selecție",
     "ungroup": "Degrupare selecție",
-    "collaborators": "Colaboratori",
-    "you": "Tu",
     "toggleGrid": "Comutare grilă",
-    "minimap": "Minihartă",
     "zoom": "Apropiere/mărire",
     "loadingScene": "Se încarcă scena…",
     "loadScene": "Încărcare scenă din fișier",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Răsturnare orizontală",
     "flipVertical": "Răsturnare verticală",
     "viewMode": "Mod de vizualizare",
-    "share": "Distribuie",
     "showStroke": "Afișare selector culoare contur",
     "showBackground": "Afișare selector culoare fundal",
     "showFonts": "Afișare selector font",
-    "toggleTheme": "Comutare temă luminoasă/întunecată",
-    "theme": "Temă",
     "decreaseFontSize": "Micșorează dimensiunea fontului",
     "increaseFontSize": "Mărește dimensiunea fontului",
     "unbindText": "Deconectare text",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "Selectează toate elementele din cadru",
     "removeAllElementsFromFrame": "Elimină toate elementele din cadru",
     "eyeDropper": "Alegere culoare din pânză",
-    "followUs": "Urmărește-ne",
-    "discordChat": "Conversații pe Discord",
     "zoomToFitViewport": "Transfocare pentru a se potrivi în poarta de vizualizare",
     "zoomToFitSelection": "Transfocare pentru a cuprinde selecția",
     "zoomToFit": "Transfocare pentru a cuprinde toate elementele",
     "installPWA": "Instalează Excalidraw la nivel local (PWA)",
     "autoResize": "Activare autoredimensionare text",
     "toggleAutoResize": "Comutare autoredimensionare text",
-    "imageCropping": "Decupare imagine",
-    "unCroppedDimension": "Dimensiune nedecupată",
     "copyElementLink": "Copiere link către obiect",
     "linkToElement": "Link către obiect",
     "wrapSelectionInFrame": "Încapsulare selecție în cadru",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Resetare pânză",
     "exportJSON": "Exportare la fișiere",
-    "exportImage": "Exportare imagine...",
-    "export": "Salvare în...",
     "copyToClipboard": "Copiere în memoria temporară",
     "copyLink": "Copiere link",
-    "save": "Salvare în fișierul curent",
-    "saveAs": "Salvare ca",
-    "load": "Deschidere",
     "getShareableLink": "Obține URL partajabil",
     "close": "Închidere",
     "selectLanguage": "Selectare limbă",
@@ -239,12 +214,8 @@
     "reset": "Resetare",
     "createNewRoom": "Creare cameră nouă",
     "fullScreen": "Ecran complet",
-    "darkMode": "Mod întunecat",
-    "lightMode": "Mod luminos",
-    "systemMode": "Mod de sistem",
     "zenMode": "Mod zen",
     "objectsSnapMode": "Ancorare la obiecte",
-    "exitZenMode": "Ieșire din modul zen",
     "cancel": "Anulare",
     "clear": "Ștergere",
     "remove": "Eliminare",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Această opțiune va șterge întreaga pânză. Confirmi?",
-    "couldNotCreateShareableLink": "Nu s-a putut crea un URL partajabil.",
-    "couldNotCreateShareableLinkTooBig": "Nu s-a putut crea un URL partajabil: scena este prea mare",
-    "couldNotLoadInvalidFile": "Fișierul invalid nu a putut fi încărcat",
-    "importBackendFailed": "Importarea de la nivel de server a eșuat.",
-    "cannotExportEmptyCanvas": "Nu se poate exporta pânza goală.",
-    "couldNotCopyToClipboard": "Nu s-a putut copia în memoria temporară.",
-    "decryptFailed": "Datele nu au putut fi decriptate.",
-    "uploadedSecurly": "Încărcarea a fost securizată prin criptare integrală, însemnând că serverul Excalidraw și terții nu pot citi conținutul.",
     "loadSceneOverridePrompt": "Încărcarea desenului extern va înlocui conținutul existent. Dorești să continui?",
-    "collabStopOverridePrompt": "Oprirea sesiunii va suprascrie desenul anterior stocat local. Confirmi alegerea?\n\n(Dacă vrei să păstrezi desenul local, pur și simplu închide fila navigatorului în schimb.)",
     "imageDoesNotContainScene": "Această imagine nu pare să conțină date de scenă. Ai activat încorporarea scenei în timpul exportului?",
-    "cannotRestoreFromImage": "Scena nu a putut fi restaurată din acest fișier de imagine",
     "invalidSceneUrl": "Scena nu a putut fi importată din URL-ul furnizat. Este fie incorect formată, fie nu conține date JSON Excalidraw valide.",
-    "invalidEncryptionKey": "Cheia de criptare trebuie să aibă 22 de caractere. Colaborarea în direct este dezactivată.",
-    "collabOfflineWarning": "Nu este disponibilă nicio conexiune la internet.\nModificările nu vor fi salvate!",
     "localStorageQuotaExceeded": "Cota pentru spațiul de stocare al navigatorului a fost depășită. Modificările nu vor fi salvate."
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "Imaginea SVG nu a putut fi introdus. Marcajul SVG pare invalid.",
     "failedToFetchImage": "Preluarea imaginii a eșuat.",
     "cannotResolveCollabServer": "Nu a putut fi realizată conexiunea la serverul de colaborare. Reîncarcă pagina și încearcă din nou.",
-    "collabSaveFailed": "Nu s-a putut salva în baza de date la nivel de server. Dacă problemele persistă, ar trebui să salvezi fișierul la nivel local pentru a te asigura că nu îți pierzi munca.",
-    "collabSaveFailed_sizeExceeded": "Nu s-a putut salva în baza de date la nivel de server, întrucât se pare că pânza este prea mare. Ar trebui să salvezi fișierul la nivel local pentru a te asigura că nu îți pierzi munca.",
     "imageToolNotSupported": "Imaginile sunt dezactivate.",
     "brave_measure_text_error": {
       "line1": "Se pare că folosești navigatorul Brave cu opțiunea <bold>strictă pentru blocarea amprentării</bold>.",
-      "line2": "Acest lucru poate duce la întreruperea <bold>elementelor text</bold> din desene.",
-      "line3": "Îți recomandăm ferm să dezactivezi această setare. Poți urma <link>acești pași</link> pentru a face acest lucru.",
-      "line4": "Dacă dezactivarea acestei setări nu duce la remedierea afișării elementelor text, deschide un tichet de <issueLink>problemă</issueLink> pe pagina noastră de GitHub sau scrie-ne pe <discordLink>Discord</discordLink>"
+      "line2": "Acest lucru poate duce la întreruperea <bold>elementelor text</bold> din desene."
     },
     "asyncPasteFailedOnRead": "Lipirea nu a putut fi efectuată (nu s-a putut citit din memoria temporară a sistemului).",
-    "asyncPasteFailedOnParse": "Lipirea nu a putut fi efectuată.",
-    "copyToSystemClipboardFailed": "Nu s-a putut copia în memoria temporară."
+    "asyncPasteFailedOnParse": "Lipirea nu a putut fi efectuată."
   },
   "toolBar": {
     "selection": "Selecție",
@@ -321,24 +275,7 @@
     "noRegion": "Nu s-a putut găsi o regiune închisă pentru a o umple aici.",
     "tooComplex": "Această regiune este prea complexă pentru a fi umplută."
   },
-  "element": {
-    "rectangle": "Dreptunghi",
-    "diamond": "Romb",
-    "ellipse": "Elipsă",
-    "arrow": "Săgeată",
-    "line": "Linie",
-    "freedraw": "Desenare liberă",
-    "text": "Text",
-    "image": "Imagine",
-    "group": "Grup",
-    "frame": "Cadru",
-    "stickynote": "Notă adezivă",
-    "embeddable": "Încorporare web",
-    "selection": "Selecție",
-    "iframe": "iFrame"
-  },
   "headings": {
-    "canvasActions": "Acțiuni pentru pânză",
     "selectedShapeActions": "Acțiuni pentru forma selectată",
     "shapes": "Forme"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "Dă dublu clic pe imagine sau apasă {{shortcut}} pentru a decupa imaginea",
     "leaveCropEditor": "Dă clic în afara imaginii sau apasă {{shortcut_1}} sau {{shortcut_2}} pentru a finaliza decuparea"
   },
-  "canvasError": {
-    "cannotShowPreview": "Nu se poate afișa previzualizarea",
-    "canvasTooBig": "Pânza poate fi prea mare.",
-    "canvasTooBigTip": "Sfat: încearcă să apropii puțin mai mult elementele cele mai îndepărtate."
-  },
   "errorSplash": {
     "headingMain": "A apărut o eroare. Încearcă <button>să reîncarci pagina</button>.",
     "clearCanvasMessage": "Dacă reîncărcarea nu funcționează, încearcă <button>să ștergi pânza</button>.",
     "clearCanvasCaveat": " Acest lucru va duce la pierderea progresului ",
-    "trackedToSentry": "Eroarea cu identificatorul {{eventId}} a fost urmărită în sistemul nostru.",
-    "openIssueMessage": "Am luat măsuri de precauție pentru a nu include informații despre scenă în eroare. Dacă scena nu este privată, oferă-ne mai multe informații în <button>monitorul nostru pentru erori</button>. Include informațiile de mai jos copiindu-le și lipindu-le în tichetul cu problemă de pe GitHub.",
     "sceneContent": "Conținutul scenei:"
-  },
-  "shareDialog": {
-    "or": "Sau"
-  },
-  "roomDialog": {
-    "desc_intro": "Invită persoane să colaboreze la desenul tău.",
-    "desc_privacy": "Nu-ți face griji, sesiunea este criptată integral și complet privată. Nici măcar serverul nostru nu poate vedea ce desenezi.",
-    "button_startSession": "Pornire sesiune",
-    "button_stopSession": "Oprire sesiune",
-    "desc_inProgressIntro": "Sesiunea de colaborare în direct este în curs de desfășurare.",
-    "desc_shareLink": "Distribuie acest URL persoanelor cu care dorești să colaborezi:",
-    "desc_exitSession": "Oprirea sesiunii te va deconecta de la sală, însă vei putea lucra în continuare, pe plan local, cu scena. Reține că această opțiune nu va afecta alte persoane, iar acestea vor putea să colaboreze în continuare pe versiunea lor.",
-    "shareTitle": "Alătură-te unei sesiuni de colaborare în direct pe Excalidraw"
   },
   "errorDialog": {
     "title": "Eroare"
   },
   "progressDialog": {
-    "title": "În curs de salvare",
-    "defaultMessage": "Se pregătește salvarea..."
-  },
-  "exportDialog": {
-    "disk_title": "Salvare pe disc",
-    "disk_details": "Exportă datele scenei pe un fișier din care poți importa mai târziu.",
-    "disk_button": "Salvare în fișier",
-    "link_title": "URL partajabil",
-    "link_details": "Exportă ca URL doar în citire.",
-    "link_button": "Exportare în URL",
-    "excalidrawplus_description": "Salvează scena în spațiul de lucru Excalidraw+.",
-    "excalidrawplus_button": "Exportare",
-    "excalidrawplus_exportError": "Excalidraw+ nu a putut fi exportat în acest moment..."
+    "title": "În curs de salvare"
   },
   "helpDialog": {
-    "blog": "Citește blogul nostru",
     "click": "clic",
     "deepSelect": "Selectare de adâncime",
     "deepBoxSelect": "Selectare de adâncime în casetă și prevenire glisare",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "Navighează o schemă logică",
     "curvedArrow": "Săgeată curbată",
     "curvedLine": "Linie curbată",
-    "documentation": "Documentație",
     "doubleClick": "dublu clic",
     "drag": "glisare",
     "editor": "Editor",
     "editLineArrowPoints": "Editare puncte de săgeată/rând",
     "editText": "Editare text/adăugare etichetă",
-    "github": "Ai întâmpinat o problemă? Trimite un raport",
     "howto": "Urmărește ghidurile noastre",
     "or": "sau",
     "preventBinding": "Împiedică legarea săgeții",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Ștergere pânză"
   },
-  "imageExportDialog": {
-    "header": "Exportare imagine",
-    "label": {
-      "withBackground": "Fundal",
-      "onlySelected": "Numai selecția",
-      "darkMode": "Mod întunecat",
-      "embedScene": "Încorporare scenă",
-      "scale": "Scală",
-      "padding": "Spațiere"
-    },
-    "tooltip": {
-      "embedScene": "Datele scenei vor fi salvate în fișierul PNG/SVG exportat, astfel că scena va putea fi restaurată din acesta.\nVa crește dimensiunea fișierului exportat."
-    },
-    "title": {
-      "exportToPng": "Exportare ca PNG",
-      "exportToSvg": "Exportare ca SVG",
-      "copyPngToClipboard": "Copiere PNG în memoria temporară"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiere în memoria temporară"
-    }
-  },
   "encrypted": {
     "tooltip": "Desenele tale sunt criptate integral, astfel că serverele Excalidraw nu le vor vedea niciodată.",
     "link": "Articol de blog pe criptarea integrală din Excalidraw"
   },
-  "stats": {
-    "angle": "Unghi",
-    "shapes": "Forme",
-    "height": "Înălțime",
-    "scene": "Scenă",
-    "selected": "Selectate",
-    "storage": "Stocare",
-    "fullTitle": "Proprietăți pentru pânză și forme",
-    "title": "Proprietăți",
-    "generalStats": "General",
-    "elementProperties": "Proprietăți pentru forme",
-    "total": "Total",
-    "version": "Versiune",
-    "versionCopy": "Clic pentru copiere",
-    "versionNotAvailable": "Versiune indisponibilă",
-    "width": "Lățime"
-  },
   "toast": {
-    "copyStyles": "Stiluri copiate.",
-    "copyToClipboard": "Copiat în memoria temporară.",
-    "copyToClipboardAsPng": "S-a copiat {{exportSelection}} în memoria temporară sub formă de PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "S-a copiat {{exportSelection}} în memoria temporară sub formă de SVG\n({{exportColorScheme}})",
-    "fileSaved": "Fișier salvat.",
-    "fileSavedToFilename": "Salvat în {filename}",
-    "canvas": "pânza",
-    "selection": "selecția",
     "pasteAsSingleElement": "Folosește {{shortcut}} pentru a insera ca un singur element\nsau insera într-un editor de text existent",
     "unableToEmbed": "Încorporarea acestui URL nu este permisă momentan. Deschideți un tichet cu probleme pe GitHub pentru a solicita adăugarea acestui URL în lista albă",
     "unrecognizedLinkFormat": "URL-ul pe care l-ai încorporat nu coincide cu formatul așteptat. Încearcă să lipești șirul „de încorporat” furnizat de pagina sursă",
@@ -538,7 +391,6 @@
       "center_heading": "Desenele tale sunt salvate în spațiul de stocare al navigatorului tău.",
       "center_heading_line2": "Spațiul de stocare al navigatorului poate fi șters în mod neașteptat.",
       "center_heading_line3": "Salvează-ți periodic munca într-un fișier pentru a evita pierderea acesteia.",
-      "center_heading_plus": "Ai vrut să mergi în schimb la Excalidraw+?",
       "menuHint": "Exportare, preferințe, limbi, ..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "Sfat: trage orice culoare la alegerile tale principale pentru a o fixa",
     "resetTopPicks": "Resetare la alegerile principale implicite"
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exportare ca imagine",
-        "button": "Exportare ca imagine",
-        "description": "Exportă datele scenei ca fișier din care poți importa mai târziu."
-      },
-      "saveToDisk": {
-        "title": "Salvare pe disc",
-        "button": "Salvare pe disc",
-        "description": "Exportă datele scenei pe un fișier din care poți importa mai târziu."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportare în Excalidraw+",
-        "description": "Salvează scena în spațiul de lucru Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Încărcare din fișier",
-        "button": "Încărcare din fișier",
-        "description": "Încărcarea dintr-un fișier va <bold>înlocui conținutul existent</bold>.<br></br>Poți face mai întâi o copie de rezervă a desenului folosind una dintre opțiunile de mai jos."
-      },
-      "shareableLink": {
-        "title": "Încărcare din lnk",
-        "button": "Înlocuiește conținutul meu",
-        "description": "Încărcarea unui desen extern va <bold>înlocui conținutul existent</bold>.<br></br>Poți face mai întâi o copie de rezervă a desenului folosind una dintre opțiunile de mai jos."
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "Plasează pentru a înlocui conținutul",
-    "add": "Plasează pentru a adăuga la pânză",
-    "importLibrary": "Plasează pentru a importa biblioteca",
-    "replaceHint": "Ține apăsată tasta <shift>Shift</shift> pentru a păstra conținutul existent",
-    "keepHint": "Conținutul tău existent va fi păstrat",
-    "libraryHint": "Fișierele bibliotecii vor fi anexate",
-    "replacedToast": "Conținut înlocuit. Apasă {{shortcut}} pentru a anula"
-  },
   "quickSearch": {
     "placeholder": "Căutare rapidă"
   },
@@ -612,16 +424,6 @@
     "empty": "Niciun font găsit",
     "topPicksTip": "Sfat: trage orice font la alegerile tale principale pentru a-l fixa",
     "resetTopPicks": "Resetare la alegerile principale implicite"
-  },
-  "userList": {
-    "empty": "Niciun utilizator găsit",
-    "hint": {
-      "text": "Dă clic pe un utilizator pentru a-l urmări",
-      "followStatus": "În prezent urmărești acest utilizator",
-      "inCall": "Utilizatorul este angajat într-un apel vocal",
-      "micMuted": "Microfonul utilizatorul este pus pe mut",
-      "isSpeaking": "Utilizatorul vorbește"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

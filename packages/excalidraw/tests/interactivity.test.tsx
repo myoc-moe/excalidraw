@@ -7,7 +7,8 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { actionZoomIn } from "../actions/actionCanvas";
 import { createPasteEvent, serializeAsClipboardJSON } from "../clipboard";
-import { DefaultSidebar, Excalidraw, Footer, MainMenu } from "../index";
+import { DefaultSidebar } from "../components/DefaultSidebar";
+import { Excalidraw, Footer, MainMenu } from "../index";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
@@ -753,7 +754,6 @@ describe("ui={{ enabled: ... }}", () => {
     await render(<Excalidraw ui={{ enabled: { zoom: true } }} />);
 
     expect(queryContainer(".zoom-actions")).not.toBe(null);
-    expect(queryContainer(".undo-redo-buttons")).toBe(null);
     expect(queryContainer(".App-toolbar")).toBe(null);
     expect(queryContainer(".main-menu-trigger")).toBe(null);
     expect(queryContainer(".default-sidebar-trigger")).toBe(null);
@@ -882,7 +882,7 @@ describe("ui={false} with host UI", () => {
       >
         <MainMenu>
           <MainMenu.Item onSelect={() => {}}>host menu item</MainMenu.Item>
-          <MainMenu.DefaultItems.SaveAsImage />
+          <MainMenu.DefaultItems.Help />
         </MainMenu>
         <Footer>
           <div data-testid="host-footer" />
@@ -901,9 +901,9 @@ describe("ui={false} with host UI", () => {
     // The internal fallback menu must not be composed.
     expect(queryContainer("[data-testid='load-button']")).toBe(null);
 
-    fireEvent.click(queryContainer("[data-testid='image-export-button']")!);
+    fireEvent.click(queryContainer("[data-testid='help-menu-item']")!);
     await waitFor(() => {
-      expect(document.querySelector(".ImageExportModal")).not.toBe(null);
+      expect(document.querySelector(".HelpDialog")).not.toBe(null);
     });
   });
 });

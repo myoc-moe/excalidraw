@@ -49,7 +49,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
       />,
     );
   });
@@ -85,12 +84,15 @@ describe("contextMenu element", () => {
         "flipViewpointHorizontal",
         "flipViewpointVertical",
         "viewMode",
-        "stats",
       ]),
     );
     expect(getContextMenuItems()).not.toEqual(
       expect.arrayContaining(["copyAsPng", "copyAsSvg"]),
     );
+    // MyOC regression: no minimap or stats panel toggles
+    for (const item of ["minimap", "stats"]) {
+      expect(getContextMenuItems()).not.toContain(item);
+    }
   });
 
   it("MyOC regression: exposes viewpoint flips on canvas and elements in both modes", () => {
@@ -335,7 +337,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         imageContextMenuItems={imageContextMenuItems}
       />,
     );
@@ -410,7 +411,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         imageContextMenuItems={imageContextMenuItems}
       />,
     );
@@ -508,7 +508,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         imageContextMenuItems={imageContextMenuItems}
       />,
     );
@@ -570,7 +569,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         imageContextMenuItems={imageContextMenuItems}
       />,
     );
@@ -604,7 +602,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         imageContextMenuItems={() => []}
       />,
     );
@@ -645,7 +642,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         viewModeEnabled={true}
         imageContextMenuItems={() => [
           {
@@ -715,7 +711,6 @@ describe("contextMenu spoiler item", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         onSpoileredFilesChange={onSpoileredFilesChange}
         {...props}
       />,

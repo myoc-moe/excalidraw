@@ -353,8 +353,6 @@ const NOT_BINDABLE_ACTIONS: Record<string, string> = {
   deselect: "Escape with a state guard",
   finalize: "Escape and Enter with a state guard",
   deleteSelectedElements: "Delete and Backspace stay fixed",
-  // the `keyTest` always returns `false`
-  saveToActiveFile: "no key",
   // viewpoint keys stay fixed
   flipViewpointHorizontal: "viewpoint key",
   flipViewpointVertical: "viewpoint key",
@@ -421,7 +419,6 @@ const ACTION_DEFAULT_KEYS: readonly (readonly [
 ])[] = [
   ["action:undo", ["Mod+Z"], ["Mod+Z"]],
   ["action:redo", ["Mod+Shift+Z", "Mod+Y"], ["Mod+Shift+Z", "Mod+Y"]],
-  ["action:copyAsPng", ["Shift+Alt+C"], ["Shift+Alt+C"]],
   ["action:selectAll", ["Mod+A"], ["Mod+A"]],
   ["action:duplicateSelection", ["Mod+D"], ["Mod+D"]],
   ["action:group", ["Mod+G"], ["Mod+G"]],
@@ -442,8 +439,6 @@ const ACTION_DEFAULT_KEYS: readonly (readonly [
     ["Mod+Shift+>", "Mod+Shift+."],
     ["Mod+Shift+>", "Mod+Shift+."],
   ],
-  ["action:loadScene", ["Mod+O"], ["Mod+O"]],
-  ["action:saveFileToDisk", ["Mod+Shift+S"], ["Mod+Shift+S"]],
   ["action:arrangeElements", ["Shift+A"], ["Shift+A"]],
   ["action:alignTop", ["Mod+Shift+ArrowUp"], ["Mod+Shift+ArrowUp"]],
   ["action:alignBottom", ["Mod+Shift+ArrowDown"], ["Mod+Shift+ArrowDown"]],
@@ -475,9 +470,7 @@ const ACTION_DEFAULT_KEYS: readonly (readonly [
   ["action:zoomToFitSelectionInViewport", [], []],
   ["action:gridMode", ["Mod+'"], ["Mod+'"]],
   ["action:objectsSnapMode", ["Alt+S"], ["Alt+S"]],
-  ["action:stats", ["Alt+/"], ["Alt+/"]],
   ["action:viewMode", ["Alt+R"], ["Alt+R"]],
-  ["action:toggleTheme", ["Shift+Alt+D"], ["Shift+Alt+D"]],
   ["action:searchMenu", ["Mod+F"], ["Mod+F"]],
   ["action:toggleShortcuts", ["?"], ["?"]],
 ];

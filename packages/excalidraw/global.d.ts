@@ -5,9 +5,6 @@ interface Window {
   EXCALIDRAW_THROTTLE_RENDER: boolean | undefined;
   DEBUG_FRACTIONAL_INDICES: boolean | undefined;
   EXCALIDRAW_EXPORT_SOURCE: string;
-  gtag: Function;
-  sa_event: Function;
-  fathom: { trackEvent: Function };
 }
 
 interface CanvasRenderingContext2D {
@@ -52,7 +49,6 @@ declare module "png-chunks-extract" {
 // -----------------------------------------------------------------------------
 
 interface Blob {
-  handle?: FileSystemFileHandle;
   name?: string;
 }
 

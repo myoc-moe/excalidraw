@@ -9,7 +9,6 @@ import {
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "@excalidraw/excalidraw/tests/test-utils";
-import { vi } from "vitest";
 
 import type { FileId } from "@excalidraw/element/types";
 
@@ -26,42 +25,6 @@ Object.defineProperty(window, "crypto", {
       exportKey: () => ({ k: "sTdLvMC_M3V8_vGa3UVRDg" }),
     },
   },
-});
-
-vi.mock("../../excalidraw-app/data/firebase.ts", () => {
-  const loadFromFirebase = async () => null;
-  const saveToFirebase = () => {};
-  const isSavedToFirebase = () => true;
-  const loadFilesFromFirebase = async () => ({
-    loadedFiles: [],
-    erroredFiles: [],
-  });
-  const saveFilesToFirebase = async () => ({
-    savedFiles: new Map(),
-    erroredFiles: new Map(),
-  });
-
-  return {
-    loadFromFirebase,
-    saveToFirebase,
-    isSavedToFirebase,
-    loadFilesFromFirebase,
-    saveFilesToFirebase,
-  };
-});
-
-vi.mock("socket.io-client", () => {
-  return {
-    default: () => {
-      return {
-        close: () => {},
-        on: () => {},
-        once: () => {},
-        off: () => {},
-        emit: () => {},
-      };
-    },
-  };
 });
 
 const FA = "spoiler-menu-file-a" as FileId;

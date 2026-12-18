@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "পেস্ট করুন",
     "pasteAsPlaintext": "প্লেইনটেক্সট হিসাবে পেস্ট করুন",
@@ -15,9 +13,6 @@
     "moveCanvas": "ক্যানভাস সরান",
     "cut": "কাট করুন",
     "copy": "কপি করুন",
-    "copyAsPng": "পীএনজী ছবির মতন কপি করুন",
-    "copyAsSvg": "এসভীজী ছবির মতন কপি করুন",
-    "copyText": "লিখিত তথ্যের মতন কপি করুন",
     "copySource": "পিএনজি ছবি ক্লিপবোর্ডে কপি করুন",
     "convertToCode": "কোডে রূপান্তর করুন",
     "bringForward": "অধিকতর সামনে আনুন",
@@ -25,8 +20,6 @@
     "bringToFront": "সবার সামনে আনুন",
     "sendBackward": "সবার পিছনে নিয়ে যান",
     "delete": "মুছা",
-    "copyStyles": "ডিজাইন কপি করুন",
-    "pasteStyles": "ডিজাইন পেস্ট করুন",
     "stroke": "রেখাংশ",
     "textColor": "",
     "changeStroke": "Hi",
@@ -95,16 +88,13 @@
     "architect": "স্থপতি",
     "artist": "শিল্পী",
     "cartoonist": "চিত্রকার",
-    "fileTitle": "ফাইলের নাম",
     "colorPicker": "রং পছন্দ করুন",
     "canvasColors": "ক্যানভাসের রং",
-    "canvasBackground": "ক্যানভাসের পটভূমি",
     "drawingCanvas": "ব্যবহৃত ক্যানভাস",
     "clearCanvas": "পরিষ্কার ক্যানভাস",
     "layers": "মাত্রা",
     "actions": "ক্রিয়া",
     "language": "ভাষা",
-    "liveCollaboration": "সরাসরি পারস্পরিক সহযোগিতা...",
     "duplicateSelection": "সদৃশ সিলেক্ট",
     "untitled": "অনামী",
     "name": "নাম",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "এক্সক্যালিড্র দ্বারা তৈরি",
     "group": "দল গঠন করুন",
     "ungroup": "দল বিভেদ করুন",
-    "collaborators": "সহযোগী",
-    "you": "",
     "toggleGrid": "",
-    "minimap": "",
     "zoom": "",
     "loadingScene": "দৃশ্য তৈরি হচ্ছে",
     "loadScene": "",
@@ -131,12 +118,9 @@
     "flipHorizontal": "অনুভূমিক আবর্তন",
     "flipVertical": "উলম্ব আবর্তন",
     "viewMode": "দৃশ্য",
-    "share": "ভাগ করুন",
     "showStroke": "",
     "showBackground": "পটভূমির রঙ নির্বাচনকারী অপশন দেখান",
     "showFonts": "",
-    "toggleTheme": "",
-    "theme": "",
     "decreaseFontSize": "লেখনীর মাত্রা কমান",
     "increaseFontSize": "লেখনীর মাত্রা বাড়ান",
     "unbindText": "লেখার জোড় খুলুন",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "ফ্রেমের ভিতরের সব উপকরণ বাছাই করুন",
     "removeAllElementsFromFrame": "ফ্রেম থেকে সব উপকরণ মুছুন",
     "eyeDropper": "ক্যানভাস থেকে রঙ বাছাই করুন",
-    "followUs": "",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
     "installPWA": "",
     "autoResize": "",
     "toggleAutoResize": "",
-    "imageCropping": "",
-    "unCroppedDimension": "",
     "copyElementLink": "",
     "linkToElement": "",
     "wrapSelectionInFrame": "",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "ক্যানভাস সাফ করুন",
     "exportJSON": "জেসন নিবদ্ধ করুন",
-    "exportImage": "",
-    "export": "",
     "copyToClipboard": "ক্লিপবোর্ডে কপি করুন",
     "copyLink": "",
-    "save": "জমা করুন",
-    "saveAs": "অন্যভাবে জমা করুন",
-    "load": "",
     "getShareableLink": "ভাগযোগ্য লিঙ্ক পান",
     "close": "বন্ধ করুন",
     "selectLanguage": "ভাষা চিহ্নিত করুন",
@@ -239,12 +214,8 @@
     "reset": "",
     "createNewRoom": "নতুন রুম বানান",
     "fullScreen": "পূর্ণস্ক্রীন",
-    "darkMode": "ডার্ক মোড",
-    "lightMode": "লাইট মোড",
-    "systemMode": "",
     "zenMode": "জেন মোড",
     "objectsSnapMode": "",
-    "exitZenMode": "জেন মোড বন্ধ করুন",
     "cancel": "বাতিল",
     "clear": "সাফ",
     "remove": "বিয়োগ",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "এটি পুরো ক্যানভাস সাফ করবে। আপনি কি নিশ্চিত?",
-    "couldNotCreateShareableLink": "ভাগ করা যায় এমন লিঙ্ক তৈরি করা যায়নি।",
-    "couldNotCreateShareableLinkTooBig": "ভাগ করা যায় এমন লিঙ্ক তৈরি করা যায়নি: দৃশ্যটি খুব বড়",
-    "couldNotLoadInvalidFile": "অবৈধ ফাইল লোড করা যায়নি",
-    "importBackendFailed": "ব্যাকেন্ড থেকে আপলোড ব্যর্থ হয়েছে।",
-    "cannotExportEmptyCanvas": "খালি ক্যানভাস নিবদ্ধ করা যাবে না।",
-    "couldNotCopyToClipboard": "ক্লিপবোর্ডে কপি করা যায়নি।",
-    "decryptFailed": "তথ্য ডিক্রিপ্ট করা যায়নি।",
-    "uploadedSecurly": "আপলোডটি এন্ড-টু-এন্ড এনক্রিপশনের মাধ্যমে সুরক্ষিত করা হয়েছে, যার অর্থ হল এক্সক্যালিড্র সার্ভার এবং তৃতীয় পক্ষের দ্বারা পড়তে পারা সম্ভব নয়।",
     "loadSceneOverridePrompt": "বাহ্যিক অঙ্কন লোড করা আপনার বিদ্যমান দৃশ্য প্রতিস্থাপন করবে। আপনি কি অবিরত করতে চান?",
-    "collabStopOverridePrompt": "অধিবেশন বন্ধ করা আপনার পূর্ববর্তী, স্থানীয়ভাবে সঞ্চিত অঙ্কন ওভাররাইট করবে। আপনি কি নিশ্চিত?\n\n(যদি আপনি আপনার স্থানীয় অঙ্কন রাখতে চান, তাহলে শুধু ব্রাউজার ট্যাবটি বন্ধ করুন।)",
     "imageDoesNotContainScene": "এই ছবিতে কোনো দৃশ্যের তথ্য আছে বলে মনে হয় না৷ আপনি কি নিবদ্ধ করার সময় দৃশ্য এমবেডিং করতে সক্ষম?",
-    "cannotRestoreFromImage": "এই ফাইল থেকে দৃশ্য পুনরুদ্ধার করা যায়নি",
     "invalidSceneUrl": "সরবরাহ করা লিঙ্ক থেকে দৃশ্য লোড করা যায়নি৷ এটি হয় বিকৃত, অথবা বৈধ এক্সক্যালিড্র জেসন তথ্য নেই৷",
-    "invalidEncryptionKey": "অবৈধ এনক্রীপশন কী।",
-    "collabOfflineWarning": "",
     "localStorageQuotaExceeded": ""
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "এসভীজী ছবি সন্নিবেশ করা যায়নি। এসভীজী মার্কআপটি অবৈধ মনে হচ্ছে৷",
     "failedToFetchImage": "",
     "cannotResolveCollabServer": "কোল্যাব সার্ভারের সাথে সংযোগ করা যায়নি। পৃষ্ঠাটি পুনরায় লোড করে আবার চেষ্টা করুন।",
-    "collabSaveFailed": "",
-    "collabSaveFailed_sizeExceeded": "",
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
-      "line2": "",
-      "line3": "",
-      "line4": ""
+      "line2": ""
     },
     "asyncPasteFailedOnRead": "",
-    "asyncPasteFailedOnParse": "",
-    "copyToSystemClipboardFailed": ""
+    "asyncPasteFailedOnParse": ""
   },
   "toolBar": {
     "selection": "বাছাই",
@@ -321,24 +275,7 @@
     "noRegion": "",
     "tooComplex": ""
   },
-  "element": {
-    "rectangle": "",
-    "diamond": "",
-    "ellipse": "",
-    "arrow": "",
-    "line": "",
-    "freedraw": "",
-    "text": "",
-    "image": "",
-    "group": "",
-    "frame": "",
-    "stickynote": "",
-    "embeddable": "",
-    "selection": "",
-    "iframe": ""
-  },
   "headings": {
-    "canvasActions": "ক্যানভাস কার্যকলাপ",
     "selectedShapeActions": "বাছাই করা আকার(গুলি)র কার্যকলাপ",
     "shapes": "আকার(গুলি)"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "cannotShowPreview": "প্রিভিউ দেখাতে অপারগ",
-    "canvasTooBig": "ক্যানভাস অনেক বড়।",
-    "canvasTooBigTip": "বিশেষ্য: দূরতম উপাদানগুলোকে একটু কাছাকাছি নিয়ে যাওয়ার চেষ্টা করুন।"
-  },
   "errorSplash": {
     "headingMain": "একটি ত্রুটির সম্মুখীন হয়েছে৷ চেষ্টা করুন <button>পৃষ্ঠাটি পুনরায় লোড করার।</button>",
     "clearCanvasMessage": "যদি পুনরায় লোড করা কাজ না করে, চেষ্টা করুন <button>ক্যানভাস পরিষ্কার করার।</button>",
     "clearCanvasCaveat": " এর ফলে কাজের ক্ষতি হবে ",
-    "trackedToSentry": "ত্রুটি {{eventId}} আমাদের সিস্টেমে ট্র্যাক করা হয়েছিল।",
-    "openIssueMessage": "আমরা ত্রুটিতে আপনার দৃশ্যের তথ্য অন্তর্ভুক্ত না করার জন্য খুব সতর্ক ছিলাম। আপনার দৃশ্য ব্যক্তিগত না হলে, আমাদের অনুসরণ করার কথা বিবেচনা করুন <button>ত্রুটি ইতিবৃত্ত।</button> অনুগ্রহ করে GitHub ইস্যুতে অনুলিপি এবং পেস্ট করে নীচের তথ্য অন্তর্ভুক্ত করুন।",
     "sceneContent": "দৃশ্য বিষয়বস্তু:"
-  },
-  "shareDialog": {
-    "or": ""
-  },
-  "roomDialog": {
-    "desc_intro": "",
-    "desc_privacy": "",
-    "button_startSession": "সেশন শুরু করুন",
-    "button_stopSession": "সেশন বন্ধ করুন",
-    "desc_inProgressIntro": "লাইভ-সহযোগীতার সেশন এখন চলছে।",
-    "desc_shareLink": "আপনি যার সাথে সহযোগিতা করতে চান তাদের সাথে এই লিঙ্কটি ভাগ করুন: ",
-    "desc_exitSession": "অধিবেশন বন্ধ করা আপনাকে রুম থেকে সংযোগ বিচ্ছিন্ন করবে, কিন্তু আপনি স্থানীয়ভাবে দৃশ্যের সাথে কাজ চালিয়ে যেতে সক্ষম হবেন। মনে রাখবেন যে এটি অন্য লোকেদের প্রভাবিত করবে না এবং তারা এখনও তাদের সংস্করণে সহযোগিতা করতে সক্ষম হবে।",
-    "shareTitle": "এক্সক্যালিড্র লাইভ সহযোগিতা সেশনে যোগ দিন"
   },
   "errorDialog": {
     "title": "ত্রুটি"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
-  },
-  "exportDialog": {
-    "disk_title": "",
-    "disk_details": "",
-    "disk_button": "",
-    "link_title": "",
-    "link_details": "",
-    "link_button": "",
-    "excalidrawplus_description": "",
-    "excalidrawplus_button": "নিবদ্ধ",
-    "excalidrawplus_exportError": ""
+    "title": ""
   },
   "helpDialog": {
-    "blog": "",
     "click": "ক্লিক",
     "deepSelect": "",
     "deepBoxSelect": "",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "",
     "curvedLine": "",
-    "documentation": "",
     "doubleClick": "",
     "drag": "",
     "editor": "",
     "editLineArrowPoints": "",
     "editText": "",
-    "github": "",
     "howto": "",
     "or": "অথবা",
     "preventBinding": "",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": ""
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "",
     "link": ""
   },
-  "stats": {
-    "angle": "কোণ",
-    "shapes": "",
-    "height": "",
-    "scene": "",
-    "selected": "",
-    "storage": "",
-    "fullTitle": "",
-    "title": "",
-    "generalStats": "",
-    "elementProperties": "",
-    "total": "",
-    "version": "",
-    "versionCopy": "",
-    "versionNotAvailable": "",
-    "width": "প্রস্থ"
-  },
   "toast": {
-    "copyStyles": "",
-    "copyToClipboard": "ক্লিপবোর্ডে কপি করা হয়েছে।",
-    "copyToClipboardAsPng": "",
-    "copyToClipboardAsSvg": "",
-    "fileSaved": "",
-    "fileSavedToFilename": "",
-    "canvas": "",
-    "selection": "বাছাই",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
@@ -538,7 +391,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "",
       "menuHint": ""
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "",
     "resetTopPicks": ""
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
-  },
   "quickSearch": {
     "placeholder": ""
   },
@@ -612,16 +424,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

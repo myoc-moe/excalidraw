@@ -280,19 +280,6 @@ export const STICKY_NOTE_BACKGROUND_PICKS = [
   COLOR_PALETTE.orange[1],
 ] as ColorTuple;
 
-// ORDER matters for positioning in quick picker
-export const DEFAULT_CANVAS_BACKGROUND_PICKS = [
-  COLOR_PALETTE.white,
-  // radix slate2
-  "#f8f9fa",
-  // radix blue2
-  "#f5faff",
-  // radix yellow2
-  "#fffce8",
-  // radix bronze2
-  "#fdf8f6",
-] as ColorTuple;
-
 // palette defaults
 // -----------------------------------------------------------------------------
 

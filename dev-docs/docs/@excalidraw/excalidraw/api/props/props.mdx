@@ -13,19 +13,16 @@ All `props` are _optional_.
 | [`onScrollChange`](#onscrollchange) | `function` | \_ | This prop if passed gets triggered when scrolling the canvas. |
 | [`onPaste`](#onpaste) | `function` | \_ | Callback to be triggered if passed when something is pasted into the scene |
 | [`onBeforeInsertFiles`](#onbeforeinsertfiles) | `function` | \_ | Called before image files go into the scene; return `false` to cancel the insert |
-| [`onLibraryChange`](#onlibrarychange) | `function` | \_ | The callback if supplied is triggered when the library is updated and receives the library items. |
 | [`generateLinkForSelection`](#generatelinkforselection) | `function` | \_ | Allows you to override `url` generation when linking to Excalidraw elements. |
 | [`onLinkOpen`](#onlinkopen) | `function` | \_ | The callback if supplied is triggered when any link is opened. |
 | [`imageContextMenuItems`](#imagecontextmenuitems) | `function` | \_ | Allows the host to inject custom context menu items for all-image selections. |
 | [`langCode`](#langcode) | `string` | `en` | Language code string to be used in Excalidraw |
 | [`renderTopRightUI`](/docs/@excalidraw/excalidraw/api/props/render-props#rendertoprightui) | `function` | \_ | Render function that renders custom UI in top right corner |
-| [`renderCustomStats`](/docs/@excalidraw/excalidraw/api/props/render-props#rendercustomstats) | `function` | \_ | Render function that can be used to render custom stats on the stats dialog. |
 | [`viewModeEnabled`](#viewmodeenabled) | `boolean` | \_ | This indicates if the app is in `view` mode. |
 | [`gridModeEnabled`](#gridmodeenabled) | `boolean` | \_ | This indicates if the `grid` mode is enabled |
-| [`libraryReturnUrl`](#libraryreturnurl) | `string` | \_ | What URL should [libraries.excalidraw.com](https://libraries.excalidraw.com) be installed to |
 | [`theme`](#theme) | `"light"` &#124; `"dark"` | `"light"` | The theme of the Excalidraw component |
 | [`name`](#name) | `string` |  | Name of the drawing |
-| [`UIOptions`](/docs/@excalidraw/excalidraw/api/props/ui-options) | `object` | [DEFAULT UI OPTIONS](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/constants.ts#L151) | To customise UI options. Currently we support customising [`canvas actions`](/docs/@excalidraw/excalidraw/api/props/ui-options#canvasactions) |
+| [`UIOptions`](/docs/@excalidraw/excalidraw/api/props/ui-options) | `object` | [DEFAULT UI OPTIONS](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/constants.ts#L151) | To customise UI options, such as the docked sidebar breakpoint and the image tool. |
 | [`detectScroll`](#detectscroll) | `boolean` | `true` | Indicates whether to update the offsets when nearest ancestor is scrolled. |
 | [`handleKeyboardGlobally`](#handlekeyboardglobally) | `boolean` | `false` | Indicates whether to bind the keyboard events to document. |
 | [`autoFocus`](#autofocus) | `boolean` | `false` | Indicates whether to focus the Excalidraw component on page load |
@@ -40,7 +37,7 @@ Beyond attributes that Excalidraw elements already support, you can store `custo
 
 You can use this to add any extra information you need to keep track of.
 
-You can add `customData` to elements when passing them as [`initialData`](/docs/@excalidraw/excalidraw/api/props/initialdata), or using [`updateScene`](/docs/@excalidraw/excalidraw/api/props/excalidraw-api#updatescene) / [`updateLibrary`](/docs/@excalidraw/excalidraw/api/props/excalidraw-api#updatelibrary) afterwards.
+You can add `customData` to elements when passing them as [`initialData`](/docs/@excalidraw/excalidraw/api/props/initialdata), or using [`updateScene`](/docs/@excalidraw/excalidraw/api/props/excalidraw-api#updatescene) afterwards.
 
 ```js showLineNumbers
 {
@@ -83,14 +80,6 @@ This callback is triggered when mouse pointer is updated.
 2.`button`: The position of the button. This will be one of `["down", "up"]`
 
 3.`pointersMap`: [`pointers`](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/types.ts#L131) map of the scene
-
-```js
-(exportedElements, appState, canvas) => void
-```
-
-1. `exportedElements`: An array of [non deleted elements](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/element/types.ts#L87) which needs to be exported.
-2. `appState`: [AppState](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/types.ts#L95) of the scene.
-3. `canvas`: The `HTMLCanvasElement` of the scene.
 
 ### onPointerDown
 
@@ -143,7 +132,6 @@ MyOC: called before image files go into the scene, once per insert, with the fin
     | "paste"
     | "imageTool"
     | "pasteElements"
-    | "sceneMerge"
     | "library"
     | "api";
   sceneX: number;
@@ -152,26 +140,12 @@ MyOC: called before image files go into the scene, once per insert, with the fin
 ```
 
 - `fileIds` are the ids that the inserted images get: the editor compresses or normalizes the files and runs [`generateIdForFile`](#generateidforfile) before it calls the hook. Duplicate ids are removed.
-- `source` is the editor path: an OS file drop, a paste of image files or image data, the image tool (file picker), a paste of copied elements that hold images, a Shift-drop scene merge (`.excalidraw`, or PNG/SVG with an embedded scene), a library insert (`onInsertElements`), or `addImageElementsToScene`.
+- `source` is the editor path: an OS file drop, a paste of image files or image data, the image tool (file picker), a paste of copied elements that hold images, a library insert (`onInsertElements`), or `addImageElementsToScene`.
 - `sceneX` and `sceneY` are the scene position of the insert, read before the hook. If the user pans or zooms while the hook waits, the insert still goes to this position.
 
 Return `false` (or reject) to cancel the whole insert: the editor creates no element, adds no file and records no undo entry. When the image tool is cancelled, the active tool goes back to the selection tool. A cancelled paste or drop in view mode keeps view mode. `addImageElementsToScene` resolves to `false` when the insert is cancelled. Return `true` to insert as usual.
 
-The hook runs after the view-mode check (`viewModeImageInsertBehavior`). An image paste or drop in view mode leaves view mode only after the hook allows the insert. It is not called when a file replaces the scene, or when pasted, merged or library elements hold no image. Without the prop, inserts work as before.
-
-### onLibraryChange
-
-This callback if supplied will get triggered when the library is updated and has the below signature.
-
-<pre>
-  (items:{" "}
-  <a href="https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/types.ts#L200">
-    LibraryItems
-  </a>
-  ) => void | Promise&lt;any&gt;
-</pre>
-
-It is invoked with empty items when user clears the library. You can use this callback when you want to do something additional when library is updated for example persisting it to local storage.
+The hook runs after the view-mode check (`viewModeImageInsertBehavior`). An image paste or drop in view mode leaves view mode only after the hook allows the insert. It is not called when pasted or library elements hold no image. A dropped PNG or SVG with an embedded scene inserts as an image (`"drop"`); nothing replaces or merges the scene. Without the prop, inserts work as before.
 
 ### generateLinkForSelection
 
@@ -256,19 +230,15 @@ This prop indicates whether the app is in `view mode`. When supplied, the value 
 
 This prop indicates whether the shows the grid. When supplied, the value takes precedence over _intialData.appState.gridModeEnabled_, the grid will be fully controlled by the host app, and users won't be able to toggle it from within the app.
 
-### libraryReturnUrl
-
-If supplied, this URL will be used when user tries to install a library from [libraries.excalidraw.com](https://libraries.excalidraw.com). Defaults to _window.location.origin + window.location.pathname_. To install the libraries in the same tab from which it was opened, you need to set `window.name` (to any alphanumeric string) — if it's not set it will open in a new tab.
-
 ### theme
 
-This prop controls Excalidraw's theme. When supplied, the value takes precedence over _intialData.appState.theme_, the theme will be fully controlled by the host app, and users won't be able to toggle it from within the app unless _UIOptions.canvasActions.toggleTheme_ is set to `true`, in which case the `theme` prop will control Excalidraw's default theme with ability to allow theme switching (you must take care of updating the `theme` prop when you detect a change to `appState.theme` from the [onChange](#onchange) callback).
+This prop controls Excalidraw's theme. When supplied, the value takes precedence over _intialData.appState.theme_, the theme will be fully controlled by the host app. The editor has no theme toggle of its own.
 
 You can use [`THEME`](/docs/@excalidraw/excalidraw/api/utils#theme) to specify the theme.
 
 ### name
 
-This prop sets the `name` of the drawing which will be used when exporting the drawing. When supplied, the value takes precedence over _intialData.appState.name_, the `name` will be fully controlled by host app and the users won't be able to edit from within Excalidraw.
+This prop sets the `name` of the drawing. When supplied, the value takes precedence over _intialData.appState.name_, the `name` will be fully controlled by host app and the users won't be able to edit from within Excalidraw.
 
 ### detectScroll
 

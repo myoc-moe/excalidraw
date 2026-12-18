@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Qeydiyyat",
-    "signIn": "Daxil ol",
     "upgrade": "",
     "paste": "Yapışdır",
     "pasteAsPlaintext": "Düz mətn kimi yapışdırın",
@@ -15,9 +13,6 @@
     "moveCanvas": "Kanvası köçürün",
     "cut": "Kəs",
     "copy": "Kopyala",
-    "copyAsPng": "PNG olaraq panoya kopyala",
-    "copyAsSvg": "SVG olaraq panoya kopyala",
-    "copyText": "Mətn olaraq panoya kopyala",
     "copySource": "Mənbəni kopyala",
     "convertToCode": "Koda çevir",
     "bringForward": "Önə daşı",
@@ -25,8 +20,6 @@
     "bringToFront": "Önə gətirin",
     "sendBackward": "Geriyə göndərin",
     "delete": "Sil",
-    "copyStyles": "Stilləri kopyalayın",
-    "pasteStyles": "Stilləri yapışdırın",
     "stroke": "Strok rəngi",
     "textColor": "Mətn rəngi",
     "changeStroke": "Ştrix rəngini dəyişdir",
@@ -95,16 +88,13 @@
     "architect": "Memar",
     "artist": "Rəssam",
     "cartoonist": "Karikaturaçı",
-    "fileTitle": "Fayl adı",
     "colorPicker": "Rəng seçən",
     "canvasColors": "Kanvas üzərində istifadə olunur",
-    "canvasBackground": "Kanvas arxa fonu",
     "drawingCanvas": "Kanvas çəkmək",
     "clearCanvas": "Lövhəni təmizlə",
     "layers": "Qatlar",
     "actions": "Hərəkətlər",
     "language": "Dil",
-    "liveCollaboration": "Canlı əməkdaşlıq...",
     "duplicateSelection": "Dublikat",
     "untitled": "Başlıqsız",
     "name": "Ad",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Excalidraw ilə hazırlanmışdır",
     "group": "Qrup şəklində seçim",
     "ungroup": "Qrupsuz seçim",
-    "collaborators": "Əməkdaşlar",
-    "you": "Siz",
     "toggleGrid": "Toru dəyiş",
-    "minimap": "",
     "zoom": "",
     "loadingScene": "Səhnə yüklənir...",
     "loadScene": "Səhnəni fayldan yüklə",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Üfüqi çevir",
     "flipVertical": "Şaquli çevir",
     "viewMode": "Görünüş Rejimi",
-    "share": "Paylaş",
     "showStroke": "Çevrə rəng seçimini göstər",
     "showBackground": "Fon rəng seçimini göstər",
     "showFonts": "Şrift seçicisini göstər",
-    "toggleTheme": "Gecə/Güzdüz rejiminə dəyiş",
-    "theme": "Fon",
     "decreaseFontSize": "Şrift ölçüsünü azalt",
     "increaseFontSize": "Şrift ölçüsünü artır",
     "unbindText": "Mətni çıxar",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "Bizi izləyin",
-    "discordChat": "Discord çat",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
     "installPWA": "",
     "autoResize": "",
     "toggleAutoResize": "",
-    "imageCropping": "",
-    "unCroppedDimension": "",
     "copyElementLink": "",
     "linkToElement": "",
     "wrapSelectionInFrame": "",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "",
     "exportJSON": "",
-    "exportImage": "",
-    "export": "",
     "copyToClipboard": "",
     "copyLink": "",
-    "save": "",
-    "saveAs": "",
-    "load": "",
     "getShareableLink": "",
     "close": "",
     "selectLanguage": "",
@@ -239,12 +214,8 @@
     "reset": "Sıfırla",
     "createNewRoom": "",
     "fullScreen": "Tam ekran",
-    "darkMode": "",
-    "lightMode": "",
-    "systemMode": "Sistem rejimi",
     "zenMode": "Zen rejimi",
     "objectsSnapMode": "Obyektlərə bərkidin",
-    "exitZenMode": "Zen rejimindən çıxış",
     "cancel": "Ləğv et",
     "clear": "Təmizlə",
     "remove": "Sil",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Bu, bütün lövhəni təmizləyəcək. Sən əminsiniz?",
-    "couldNotCreateShareableLink": "Paylaşıla bilən keçid yaratmaq mümkün olmadı.",
-    "couldNotCreateShareableLinkTooBig": "Paylaşıla bilən link yaratmaq mümkün olmadı. Səhnə çox böyükdür",
-    "couldNotLoadInvalidFile": "Faylı açmaq müknü olmadı",
-    "importBackendFailed": "İdxal zamanı xəta baş verdi.",
-    "cannotExportEmptyCanvas": "Boş lövhəni ixrac etmək mümkün deyil.",
-    "couldNotCopyToClipboard": "Kopyalana bilmədi.",
-    "decryptFailed": "Məlumatın şifrəsini açmaq mümkün olmadı.",
-    "uploadedSecurly": "Yükləmə end-to-end şifrələmə texnologiyası ilə qorunub, yəni Excalidraw serveri və üçüncü tərəflər məzmunu oxuya bilməz.",
     "loadSceneOverridePrompt": "Xarici rəsmin yüklənməsi mövcud məzmununuzu əvəz edəcək. Davam etmək istəyirsiniz?",
-    "collabStopOverridePrompt": "Sessiyanın dayandırılması əvvəlki, yerli olaraq saxlanılan çertyojunuzun üzərinə yazılacaq. Əminsiniz?",
     "imageDoesNotContainScene": "Bu təsvirdə heç bir səhnə məlumatı yoxdur. İxrac zamanı səhnə yerləşdirməni aktiv etmisiniz?",
-    "cannotRestoreFromImage": "Səhnəni bu şəkil faylından bərpa etmək mümkün olmadı",
     "invalidSceneUrl": "",
-    "invalidEncryptionKey": "",
-    "collabOfflineWarning": "",
     "localStorageQuotaExceeded": ""
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "",
     "failedToFetchImage": "",
     "cannotResolveCollabServer": "",
-    "collabSaveFailed": "",
-    "collabSaveFailed_sizeExceeded": "",
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
-      "line2": "",
-      "line3": "",
-      "line4": ""
+      "line2": ""
     },
     "asyncPasteFailedOnRead": "",
-    "asyncPasteFailedOnParse": "",
-    "copyToSystemClipboardFailed": ""
+    "asyncPasteFailedOnParse": ""
   },
   "toolBar": {
     "selection": "",
@@ -321,24 +275,7 @@
     "noRegion": "",
     "tooComplex": ""
   },
-  "element": {
-    "rectangle": "",
-    "diamond": "",
-    "ellipse": "",
-    "arrow": "",
-    "line": "",
-    "freedraw": "",
-    "text": "",
-    "image": "",
-    "group": "",
-    "frame": "",
-    "stickynote": "",
-    "embeddable": "",
-    "selection": "",
-    "iframe": ""
-  },
   "headings": {
-    "canvasActions": "",
     "selectedShapeActions": "",
     "shapes": ""
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "cannotShowPreview": "",
-    "canvasTooBig": "",
-    "canvasTooBigTip": ""
-  },
   "errorSplash": {
     "headingMain": "",
     "clearCanvasMessage": "",
     "clearCanvasCaveat": "",
-    "trackedToSentry": "",
-    "openIssueMessage": "",
     "sceneContent": ""
-  },
-  "shareDialog": {
-    "or": ""
-  },
-  "roomDialog": {
-    "desc_intro": "",
-    "desc_privacy": "",
-    "button_startSession": "",
-    "button_stopSession": "",
-    "desc_inProgressIntro": "",
-    "desc_shareLink": "",
-    "desc_exitSession": "",
-    "shareTitle": ""
   },
   "errorDialog": {
     "title": ""
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
-  },
-  "exportDialog": {
-    "disk_title": "",
-    "disk_details": "",
-    "disk_button": "",
-    "link_title": "",
-    "link_details": "",
-    "link_button": "",
-    "excalidrawplus_description": "",
-    "excalidrawplus_button": "",
-    "excalidrawplus_exportError": ""
+    "title": ""
   },
   "helpDialog": {
-    "blog": "",
     "click": "",
     "deepSelect": "",
     "deepBoxSelect": "",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "",
     "curvedLine": "",
-    "documentation": "",
     "doubleClick": "",
     "drag": "",
     "editor": "",
     "editLineArrowPoints": "",
     "editText": "",
-    "github": "",
     "howto": "",
     "or": "",
     "preventBinding": "",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": ""
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "",
     "link": ""
   },
-  "stats": {
-    "angle": "",
-    "shapes": "",
-    "height": "",
-    "scene": "",
-    "selected": "",
-    "storage": "",
-    "fullTitle": "",
-    "title": "",
-    "generalStats": "",
-    "elementProperties": "",
-    "total": "",
-    "version": "",
-    "versionCopy": "",
-    "versionNotAvailable": "",
-    "width": ""
-  },
   "toast": {
-    "copyStyles": "",
-    "copyToClipboard": "",
-    "copyToClipboardAsPng": "",
-    "copyToClipboardAsSvg": "",
-    "fileSaved": "",
-    "fileSavedToFilename": "",
-    "canvas": "",
-    "selection": "",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
@@ -538,7 +391,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "",
       "menuHint": ""
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "",
     "resetTopPicks": ""
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
-  },
   "quickSearch": {
     "placeholder": ""
   },
@@ -612,16 +424,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

@@ -12,7 +12,7 @@ import { getShapeActionPredicates } from "../components/shapeActionPredicates";
 import { API } from "./helpers/api";
 import { Keyboard, Pointer } from "./helpers/ui";
 import { getTextEditor, updateTextEditor } from "./queries/dom";
-import { GlobalTestState, act, fireEvent, render, waitFor } from "./test-utils";
+import { GlobalTestState, act, fireEvent, render } from "./test-utils";
 
 const { h } = window;
 
@@ -805,57 +805,4 @@ describe("MyOC regression: autoshape tool activation", () => {
 
     expect(h.state.activeTool.type).toBe("autoshape");
   });
-});
-
-describe("autoshape compact toolbar placement", () => {
-  it.each(["tablet", "phone"] as const)(
-    "groups autoshape under freedraw on %s when MyOC simplified mode is off",
-    async (formFactor) => {
-      const { container } = await render(
-        <Excalidraw
-          initialData={{ appState: { myocSimplifiedMode: false } }}
-          UIOptions={{ getFormFactor: () => formFactor }}
-        />,
-      );
-      fireEvent.resize(window);
-      await waitFor(() =>
-        expect(h.app.editorInterface.formFactor).toBe(formFactor),
-      );
-
-      const freedrawTrigger = container.querySelector(
-        '[data-testid="toolbar-freedraw"]',
-      )!;
-      fireEvent.click(freedrawTrigger);
-
-      const drawShapeOption = await waitFor(() => {
-        const option = document.querySelector<HTMLButtonElement>(
-          '.tool-popover-content [data-testid="toolbar-autoshape"]',
-        );
-        expect(option).not.toBeNull();
-        return option!;
-      });
-      fireEvent.click(drawShapeOption);
-      expect(h.state.activeTool.type).toBe("autoshape");
-      expect(freedrawTrigger).toHaveAttribute("aria-pressed", "true");
-
-      const extraToolsTrigger = container.querySelector(
-        ".App-toolbar__extra-tools-trigger",
-      )!;
-      expect(extraToolsTrigger).not.toHaveClass(
-        "App-toolbar__extra-tools-trigger--selected",
-      );
-
-      fireEvent.click(extraToolsTrigger);
-      const extraTools = await waitFor(() => {
-        const menu = document.querySelector(
-          ".App-toolbar__extra-tools-dropdown",
-        );
-        expect(menu).not.toBeNull();
-        return menu!;
-      });
-      expect(
-        extraTools.querySelector('[data-testid="toolbar-autoshape"]'),
-      ).not.toBeNull();
-    },
-  );
 });

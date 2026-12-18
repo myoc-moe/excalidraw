@@ -6,12 +6,8 @@ import {
   convertToExcalidrawElements,
 } from "@excalidraw/element";
 
-import {
-  DefaultSidebar,
-  Excalidraw,
-  ExcalidrawToolbarItem,
-  Footer,
-} from "../index";
+import { DefaultSidebar } from "../components/DefaultSidebar";
+import { Excalidraw, ExcalidrawToolbarItem, Footer, MainMenu } from "../index";
 import { getUIFormFactorLayout } from "../components/UIRegionLayout";
 
 import { act, render } from "./test-utils";
@@ -270,30 +266,36 @@ describe("responsive UI layout", () => {
   });
 
   it("MyOC regression: honors independent built-in visibility and placement", async () => {
-    const { container } = await renderEditor("desktop", {
-      desktop: {
-        items: {
-          mainMenu: { region: "middleRight" },
-          sidebarTrigger: { visible: false },
-          toolbar: { region: "bottomCenter", orientation: "horizontal" },
-          undo: { visible: false },
-          redo: { visible: false },
-          smartZoom: { visible: false },
-          viewMode: { region: "topRight" },
-          zoom: { visible: false },
-          penMode: { visible: false },
-          help: { visible: false },
-        },
-        customItems: [
-          {
-            id: "hidden-custom",
-            region: "topRight",
-            visible: false,
-            render: () => <span data-testid="hidden-custom" />,
+    const { container } = await renderEditor(
+      "desktop",
+      {
+        desktop: {
+          items: {
+            mainMenu: { region: "middleRight" },
+            sidebarTrigger: { visible: false },
+            toolbar: { region: "bottomCenter", orientation: "horizontal" },
+            undo: { visible: false },
+            redo: { visible: false },
+            smartZoom: { visible: false },
+            viewMode: { region: "topRight" },
+            zoom: { visible: false },
+            penMode: { visible: false },
+            help: { visible: false },
           },
-        ],
+          customItems: [
+            {
+              id: "hidden-custom",
+              region: "topRight",
+              visible: false,
+              render: () => <span data-testid="hidden-custom" />,
+            },
+          ],
+        },
       },
-    });
+      <MainMenu>
+        <MainMenu.DefaultItems.Help />
+      </MainMenu>,
+    );
 
     expect(
       container
@@ -556,13 +558,11 @@ describe("responsive UI layout", () => {
     ).toBe("middleLeft");
   });
 
-  it("MyOC regression: places and hides the styles, collaborator, and stats groups", async () => {
+  it("MyOC regression: hides the styles group, and has no collaborator list or stats panel", async () => {
     const { container, api } = await renderEditor("desktop", {
       desktop: {
         items: {
           stylesPanel: { visible: false },
-          collaborators: { region: "middleRight" },
-          stats: { region: "bottomRight" },
         },
       },
     });
@@ -581,7 +581,6 @@ describe("responsive UI layout", () => {
         collaborators: new Map([[socketId, collaborator]]),
         appState: {
           selectedElementIds: { [element.id]: true },
-          stats: { open: true, panels: 0 },
         },
       });
     });
@@ -589,24 +588,14 @@ describe("responsive UI layout", () => {
     expect(
       container.querySelector('[data-ui-layout-item="stylesPanel"]'),
     ).toBeNull();
+    // the host draws its own presence UI
     expect(
-      container
-        .querySelector('[data-ui-layout-item="collaborators"]')
-        ?.parentElement?.getAttribute("data-ui-layout-region"),
-    ).toBe("middleRight");
-    expect(
-      container.querySelector(
-        '[data-ui-layout-item="collaborators"] .UserList__wrapper',
-      ),
-    ).not.toBeNull();
-    expect(
-      container
-        .querySelector('[data-ui-layout-item="stats"]')
-        ?.parentElement?.getAttribute("data-ui-layout-region"),
-    ).toBe("bottomRight");
-    expect(
-      container.querySelector('[data-ui-layout-item="stats"] .exc-stats'),
-    ).not.toBeNull();
+      container.querySelector('[data-ui-layout-item="collaborators"]'),
+    ).toBeNull();
+    expect(container.querySelector(".UserList__wrapper")).toBeNull();
+    // MyOC regression: no stats panel
+    expect(container.querySelector('[data-ui-layout-item="stats"]')).toBeNull();
+    expect(container.querySelector(".exc-stats")).toBeNull();
   });
 
   it("MyOC regression: viewModeOnly cannot reveal a prohibited view-mode toggle", async () => {

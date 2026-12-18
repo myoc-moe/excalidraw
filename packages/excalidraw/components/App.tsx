@@ -40,7 +40,6 @@ import {
   ARROW_TYPE,
   DEFAULT_REDUCED_GLOBAL_ALPHA,
   DEFAULT_STICKY_NOTE_SIZE,
-  ZEN_MODE_TRANSITION_DURATION,
   isLocalLink,
   normalizeLink,
   toValidURL,
@@ -59,7 +58,6 @@ import {
   updateObject,
   updateActiveTool,
   isTransparent,
-  muteFSAbortError,
   isTestEnv,
   isDevEnv,
   updateStable,
@@ -70,7 +68,6 @@ import {
   arrayToMap,
   applyDarkModeFilter,
   AppEventBus,
-  type EXPORT_IMAGE_TYPES,
   CLASSES,
   Emitter,
   MINIMUM_ARROW_SIZE,
@@ -109,7 +106,6 @@ import {
   newFrameElement,
   newFreeDrawElement,
   newEmbeddableElement,
-  newMagicFrameElement,
   newStickyNoteElement,
   newIframeElement,
   newArrowElement,
@@ -160,6 +156,7 @@ import {
   isFrameClippable,
   addElementsToFrame,
   replaceAllElementsInFrame,
+  migrateMagicFrames,
   removeArrowsWithoutEndInFrame,
   removeElementsFromFrame,
   getElementsInResizingFrame,
@@ -261,8 +258,6 @@ import {
   actionSendToBack,
   actionSmartZoom,
   actionToggleGridMode,
-  actionToggleMinimap,
-  actionToggleStats,
   actionUnbindText,
   actionBindText,
   actionUngroup,
@@ -291,7 +286,6 @@ import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 import { ActionManager, matchesKeyBinding } from "../actions/manager";
 import { actions } from "../actions/register";
-import { trackEvent } from "../analytics";
 import { getDefaultAppState, isEraserActive } from "../appState";
 import {
   captureDragEventData,
@@ -302,7 +296,6 @@ import {
   type DragImageMetadata,
 } from "../clipboard";
 
-import { exportCanvas, loadFromBlob } from "../data";
 import { restoreAppState, restoreElements } from "../data/restore";
 import { getCenter, getDistance } from "../gesture";
 import {
@@ -323,7 +316,6 @@ import {
   generateIdFromFile,
   getDataURL,
   getDataURL_sync,
-  isImageFileHandle,
   isSupportedImageFile,
   normalizeFile,
   resizeImageFile,
@@ -340,7 +332,7 @@ import {
 import { Fonts } from "../fonts";
 import { setGoogleFontCssSources } from "../fonts/googleFonts";
 import { editorJotaiStore, type WritableAtom } from "../editor-jotai";
-import { ImageSceneDataError, UnsupportedImageFileTypeError } from "../errors";
+import { CodedError, UnsupportedImageFileTypeError } from "../errors";
 import {
   getSnapLinesAtPointer,
   isActiveToolNonLinearSnappable,
@@ -361,7 +353,6 @@ import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { LassoTrail } from "../lasso";
 import { EraserTrail } from "../eraser";
-import { getShortcutKey } from "../shortcut";
 import {
   getDefaultKeys,
   getShortcutEventKey,
@@ -392,7 +383,6 @@ import { AppClipboard } from "./App.clipboard";
 import { AppText } from "./App.text";
 import { AppTextTool } from "./App.textTool";
 import { AppBucketFill } from "./App.bucketFill";
-import { AppToolDrag, TOOL_DRAG_PREVIEW_OPACITY } from "./App.toolDrag";
 import { AppCursor, getViewpointAwareResizeCursor } from "./App.cursor";
 import { AppDrawShape } from "./App.drawshape";
 import { AppDuplicate } from "./App.duplicate";
@@ -413,13 +403,11 @@ import { AppWrap } from "./App.wrap";
 import BraveMeasureTextError from "./BraveMeasureTextError";
 import { ContextMenu, CONTEXT_MENU_SEPARATOR } from "./ContextMenu";
 import { activeEyeDropperAtom } from "./EyeDropper";
-import { FileDropOverlay } from "./FileDropOverlay";
 import { ViewportStatusBorder } from "./ViewportStatusFrame/ViewportStatusFrame";
 import LayerUI from "./LayerUI";
 import { SVGLayer } from "./SVGLayer";
 import { searchItemInFocusAtom } from "./SearchMenu";
 import { isSidebarDockedAtom } from "./Sidebar/Sidebar";
-import { hideTooltip } from "./Tooltip";
 import { StaticCanvas, InteractiveCanvas } from "./canvases";
 import NewElementCanvas from "./canvases/NewElementCanvas";
 import {
@@ -433,8 +421,8 @@ import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 import {
   findShapeByKey,
   getToolShortcut,
-  MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-  MYOC_SIMPLIFIED_MAIN_TOOL_TYPES,
+  MYOC_EXTRA_TOOL_TYPES,
+  MYOC_MAIN_TOOL_TYPES,
   TOGGLE_TOOLS,
   TOOLS,
 } from "./Tools";
@@ -446,7 +434,6 @@ import type {
   ScrollBars,
 } from "../scene/types";
 
-import type { ExportedElements } from "../data";
 import type { ContextMenuItems } from "./ContextMenu";
 
 import type {
@@ -455,6 +442,7 @@ import type {
   AppState,
   BeforeInsertFilesRequest,
   BeforeInsertFilesSource,
+  ExcalidrawErrorEvent,
   ElementRenderOffsets,
   ElementRenderOverrides,
   BinaryFileData,
@@ -659,7 +647,6 @@ const normalizeShortcutKeyEvent = <
 class App extends React.Component<AppProps, AppState> {
   canvas: AppClassProperties["canvas"];
   interactiveCanvas: AppClassProperties["interactiveCanvas"] = null;
-  public sessionExportThemeOverride: AppState["theme"] | undefined;
   rc: RoughCanvas;
   unmounted: boolean = false;
   actionManager: ActionManager;
@@ -669,7 +656,6 @@ class App extends React.Component<AppProps, AppState> {
   );
 
   private excalidrawContainerRef = React.createRef<HTMLDivElement>();
-  private zenModeTransitionTimer = 0;
 
   public get ownerDocument(): Document {
     return (
@@ -755,7 +741,6 @@ class App extends React.Component<AppProps, AppState> {
   public duplicate: AppDuplicate = new AppDuplicate(this, {
     getPointerCount: () => gesture.pointers.size,
   });
-  public toolDrag: AppToolDrag = new AppToolDrag(this);
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
   private gifPlayback: AppGifPlayback = new AppGifPlayback(this);
@@ -893,13 +878,10 @@ class App extends React.Component<AppProps, AppState> {
       pendingFlowchartNodes: null,
     });
 
-  private getCommandToolTypes = (): readonly ToolbarToolType[] =>
-    this.state.myocSimplifiedMode
-      ? [
-          ...MYOC_SIMPLIFIED_MAIN_TOOL_TYPES,
-          ...MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-        ]
-      : (Object.keys(TOOLS) as ToolbarToolType[]);
+  private getCommandToolTypes = (): readonly ToolbarToolType[] => [
+    ...MYOC_MAIN_TOOL_TYPES,
+    ...MYOC_EXTRA_TOOL_TYPES,
+  ];
 
   private resolveCommandToolType = (type: string): ToolbarToolType | null => {
     if (!Object.prototype.hasOwnProperty.call(TOOLS, type)) {
@@ -1306,9 +1288,6 @@ class App extends React.Component<AppProps, AppState> {
     tool: T,
     props: Pick<AppProps, "interaction" | "UIOptions"> = this.props,
   ): boolean => {
-    if (tool === "magicframe") {
-      return false;
-    }
     if (
       props.UIOptions.tools?.[
         tool as Extract<T, keyof AppProps["UIOptions"]["tools"]>
@@ -1363,14 +1342,9 @@ class App extends React.Component<AppProps, AppState> {
     );
   }
 
-  /**
-   * Whether Excalidraw's default UI is rendered (with `ui.disabled`, minus the
-   * controls it removes).
-   */
+  /** Whether Excalidraw's default UI is rendered. */
   public isDefaultUIEnabled(props: Pick<AppProps, "ui"> = this.props): boolean {
-    return (
-      props.ui !== false && !(isUIConfig(props.ui) && "enabled" in props.ui)
-    );
+    return props.ui !== false && !isUIConfig(props.ui);
   }
 
   /** Whether an individual default UI control is rendered. */
@@ -1379,13 +1353,7 @@ class App extends React.Component<AppProps, AppState> {
     props: Pick<AppProps, "ui"> = this.props,
   ): boolean => {
     if (isUIConfig(props.ui)) {
-      return "enabled" in props.ui
-        ? (props.ui.enabled as Partial<Record<UIControl, boolean>>)?.[
-            control
-          ] === true
-        : (props.ui.disabled as Partial<Record<UIControl, boolean>>)?.[
-            control
-          ] !== true;
+      return props.ui.enabled?.[control] === true;
     }
     return props.ui !== false;
   };
@@ -2534,7 +2502,7 @@ class App extends React.Component<AppProps, AppState> {
 
   public render() {
     const selectedElements = this.scene.getSelectedElements(this.state);
-    const { renderTopRightUI, renderTopLeftUI, renderCustomStats } = this.props;
+    const { renderTopRightUI, renderTopLeftUI } = this.props;
 
     const {
       elementsMap: renderableElementsMap,
@@ -2564,10 +2532,6 @@ class App extends React.Component<AppProps, AppState> {
     this.hasRenderableElements = renderableElementsMap.size > 0;
 
     const allElementsMap = this.scene.getNonDeletedElementsMap();
-
-    // a tool dragged out of the toolbar previews on the new-element canvas
-    // (it is not in the scene until dropped)
-    const previewElement = newElementCanvasElement ?? this.toolDrag.preview;
 
     const shouldBlockPointerEvents =
       // default back to `--ui-pointerEvents` flow if setPointerCapture
@@ -2617,7 +2581,6 @@ class App extends React.Component<AppProps, AppState> {
               !!this.props.viewportStatusFrame?.border,
             "excalidraw--viewport-status-label":
               !!this.props.viewportStatusFrame?.label,
-            "excalidraw--zen-mode": this.state.zenModeEnabled,
           },
         )}
         style={{
@@ -2625,7 +2588,6 @@ class App extends React.Component<AppProps, AppState> {
             ? POINTER_EVENTS.disabled
             : POINTER_EVENTS.enabled,
           ["--right-sidebar-width" as any]: `${RIGHT_SIDEBAR_WIDTH}px`,
-          ["--zen-mode-transition-duration" as any]: `${ZEN_MODE_TRANSITION_DURATION}ms`,
         }}
         ref={this.excalidrawContainerRef}
         onDrop={this.isInteractionEnabled() ? this.handleAppOnDrop : undefined}
@@ -2680,24 +2642,18 @@ class App extends React.Component<AppProps, AppState> {
                             langCode={getLanguage().code}
                             renderTopLeftUI={renderTopLeftUI}
                             renderTopRightUI={renderTopRightUI}
-                            renderCustomStats={renderCustomStats}
-                            showExitZenModeBtn={false}
                             UIOptions={this.props.UIOptions}
-                            onExportImage={this.onExportImage}
                             renderWelcomeScreen={
                               !this.state.isLoading &&
                               this.state.showWelcomeScreen &&
                               this.state.activeTool.type ===
                                 this.state.preferredSelectionTool.type &&
-                              !this.state.zenModeEnabled &&
                               !this.scene.getElementsIncludingDeleted().length
                             }
                             app={this}
-                            isCollaborating={this.props.isCollaborating}
                             generateLinkForSelection={
                               this.props.generateLinkForSelection
                             }
-                            currentUserControls={this.props.currentUserControls}
                             uiLayout={this.props.uiLayout}
                           >
                             {this.props.children}
@@ -2716,9 +2672,6 @@ class App extends React.Component<AppProps, AppState> {
                           />
                           {this.isDefaultUIEnabled() && <CursorHint />}
                           {this.isDefaultUIEnabled() &&
-                            this.isInteractionEnabled() &&
-                            !this.state.viewModeEnabled && <FileDropOverlay />}
-                          {this.isDefaultUIEnabled() &&
                             selectedElements.length === 1 &&
                             this.state.openDialog?.name !==
                               "elementLinkSelector" &&
@@ -2729,7 +2682,6 @@ class App extends React.Component<AppProps, AppState> {
                                 scene={this.scene}
                                 setAppState={this.setAppState}
                                 onLinkOpen={this.props.onLinkOpen}
-                                setToast={this.setToast}
                                 updateEmbedValidationStatus={
                                   this.updateEmbedValidationStatus
                                 }
@@ -2798,10 +2750,10 @@ class App extends React.Component<AppProps, AppState> {
                               ...this.getRenderOverrideConfig(),
                             }}
                           />
-                          {previewElement && (
+                          {newElementCanvasElement && (
                             <NewElementCanvas
                               appState={this.state}
-                              newElement={previewElement}
+                              newElement={newElementCanvasElement}
                               scale={this.ownerWindow.devicePixelRatio}
                               rc={this.rc}
                               elementsMap={renderableElementsMap}
@@ -2831,14 +2783,6 @@ class App extends React.Component<AppProps, AppState> {
                                 theme: this.state.theme,
                                 ...this.getRenderOverrideConfig(),
                               }}
-                              // a tool dragged out of the toolbar previews
-                              // translucently; the element itself is drawn
-                              // exactly as it will land
-                              opacity={
-                                this.toolDrag.preview
-                                  ? TOOL_DRAG_PREVIEW_OPACITY
-                                  : undefined
-                              }
                             />
                           )}
                           <InteractiveCanvas
@@ -2928,38 +2872,6 @@ class App extends React.Component<AppProps, AppState> {
       position: "center",
       files: null,
     });
-  };
-
-  public onExportImage = async (
-    type: keyof typeof EXPORT_IMAGE_TYPES,
-    elements: ExportedElements,
-    opts: { exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null },
-  ) => {
-    trackEvent("export", type, "ui");
-    const fileHandle = await exportCanvas(
-      type,
-      elements,
-      this.state,
-      this.files,
-      {
-        name: this.getName(),
-        exportingFrame: opts.exportingFrame,
-        renderEnvironment: this.renderEnvironment,
-      },
-    )
-      .catch(muteFSAbortError)
-      .catch((error) => {
-        console.error(error);
-        this.setState({ errorMessage: error.message });
-      });
-
-    if (
-      this.state.exportEmbedScene &&
-      fileHandle &&
-      isImageFileHandle(fileHandle)
-    ) {
-      this.setState({ fileHandle });
-    }
   };
 
   public openEyeDropper = ({
@@ -3487,25 +3399,6 @@ class App extends React.Component<AppProps, AppState> {
   );
 
   private initializeScene = async () => {
-    if (
-      "launchQueue" in this.ownerWindow &&
-      "LaunchParams" in this.ownerWindow
-    ) {
-      (this.ownerWindow as any).launchQueue.setConsumer(
-        async (launchParams: { files: any[] }) => {
-          if (!launchParams.files.length) {
-            return;
-          }
-          const fileHandle = launchParams.files[0];
-          const blob: Blob = await fileHandle.getFile();
-          this.loadFileToCanvas(
-            new File([blob], blob.name || "", { type: blob.type }),
-            fileHandle,
-          );
-        },
-      );
-    }
-
     if (this.props.theme) {
       this.setState({ theme: this.props.theme });
     }
@@ -3521,13 +3414,13 @@ class App extends React.Component<AppProps, AppState> {
       }
     } catch (error: any) {
       console.error(error);
-      initialData = {
-        appState: {
-          errorMessage:
-            error.message ||
-            "Encountered an error during importing or restoring scene data",
-        },
-      };
+      const message =
+        error.message ||
+        "Encountered an error during importing or restoring scene data";
+      initialData = this.props.onError
+        ? null
+        : { appState: { errorMessage: message } };
+      this.reportError({ code: "initialDataFailed", message, error }, () => {});
     }
     const restoredElements = restoreElements(initialData?.elements, null, {
       repairBindings: true,
@@ -3805,9 +3698,15 @@ class App extends React.Component<AppProps, AppState> {
 
     // note that this check seems to always pass in localhost
     if (isBrave() && !isMeasureTextSupported()) {
-      this.setState({
-        errorMessage: <BraveMeasureTextError />,
-      });
+      this.reportError(
+        {
+          code: "braveMeasureText",
+          message: `${t("errors.brave_measure_text_error.line1")} ${t(
+            "errors.brave_measure_text_error.line2",
+          )}`.replace(/<\/?bold>/g, ""),
+        },
+        () => this.setState({ errorMessage: <BraveMeasureTextError /> }),
+      );
     }
 
     const mountPayload = {
@@ -3845,8 +3744,6 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    this.ownerWindow.clearTimeout(this.zenModeTransitionTimer);
-    this.unmarkZenModeTransition();
     this.editorLifecycleEvents.emit("editor:unmount");
     this.props.onUnmount?.();
     this.props.onExcalidrawAPI?.(null);
@@ -3871,7 +3768,6 @@ class App extends React.Component<AppProps, AppState> {
     this.removeEventListeners();
     this.laserTrails.stop();
     this.drawShape.stop();
-    this.toolDrag.cancel();
     this.eraserTrail.stop();
     this.onChangeEmitter.clear();
     this.store.onStoreIncrementEmitter.clear();
@@ -4191,43 +4087,6 @@ class App extends React.Component<AppProps, AppState> {
     }
   }
 
-  getSnapshotBeforeUpdate(prevProps: AppProps, prevState: AppState) {
-    // before the DOM update, so the transition styles are in place by the time
-    // the zen-mode class changes (layout reads during commit would otherwise
-    // resolve the new styles without them)
-    if (prevState.zenModeEnabled !== this.state.zenModeEnabled) {
-      this.markZenModeTransition();
-    }
-    return null;
-  }
-
-  /**
-   * Flags the container while toggling zen mode so that UI chrome
-   * (backgrounds etc.) animates only then, and hover transitions stay
-   * instant. A data attribute so that React doesn't reset it on re-render.
-   */
-  private markZenModeTransition() {
-    const container = this.excalidrawContainerRef.current;
-    if (!container) {
-      return;
-    }
-    // controls fade out or slide over without the pointer moving, so nothing
-    // would retract a tooltip anchored to one of them
-    hideTooltip();
-    container.setAttribute("data-zen-mode-transition", "");
-    this.ownerWindow.clearTimeout(this.zenModeTransitionTimer);
-    this.zenModeTransitionTimer = this.ownerWindow.setTimeout(() => {
-      this.unmarkZenModeTransition();
-      // slightly past the CSS transition so it isn't cut short
-    }, ZEN_MODE_TRANSITION_DURATION + 100);
-  }
-
-  private unmarkZenModeTransition() {
-    this.excalidrawContainerRef.current?.removeAttribute(
-      "data-zen-mode-transition",
-    );
-  }
-
   componentDidUpdate(prevProps: AppProps, prevState: AppState) {
     const renderOverridesUpdatePending = this.renderOverridesUpdatePending;
     this.renderOverridesUpdatePending = false;
@@ -4272,8 +4131,7 @@ class App extends React.Component<AppProps, AppState> {
     const elements = this.scene.getElementsIncludingDeleted();
     const elementsMap = this.scene.getElementsMapIncludingDeleted();
 
-    const shouldExportWithDarkMode =
-      (this.sessionExportThemeOverride ?? this.state.theme) === THEME.DARK;
+    const shouldExportWithDarkMode = this.state.theme === THEME.DARK;
 
     if (this.state.exportWithDarkMode !== shouldExportWithDarkMode) {
       this.setState({ exportWithDarkMode: shouldExportWithDarkMode });
@@ -4647,10 +4505,7 @@ class App extends React.Component<AppProps, AppState> {
    * @returns false if the host cancelled the insert
    */
   public addElementsAfterInsertCheck = async (
-    source: Extract<
-      BeforeInsertFilesSource,
-      "pasteElements" | "sceneMerge" | "library"
-    >,
+    source: Extract<BeforeInsertFilesSource, "pasteElements" | "library">,
     opts: Parameters<App["addElementsFromPasteOrLibrary"]>[0],
     exitViewMode = false,
   ): Promise<boolean> => {
@@ -4893,15 +4748,6 @@ class App extends React.Component<AppProps, AppState> {
       // the active tool — including its lock state — is host-controlled
       return;
     }
-    if (!this.state.activeTool.locked) {
-      trackEvent(
-        "toolbar",
-        "toggleLock",
-        `${source} (${
-          this.editorInterface.formFactor === "phone" ? "mobile" : "desktop"
-        })`,
-      );
-    }
     this.setState((prevState) => {
       return {
         activeTool: {
@@ -5035,15 +4881,43 @@ class App extends React.Component<AppProps, AppState> {
     this.setState({ toast });
   };
 
-  private showSceneReplacedToast() {
-    this.setToast({
-      message: t("fileDrop.replacedToast", {
-        shortcut: getShortcutKey("CtrlOrCmd+Z"),
-      }),
-      closable: true,
-      duration: 8000,
+  /**
+   * MyOC: reports an error for the user. With `props.onError`, the host gets
+   * it and the editor shows nothing. Otherwise `showDefault` runs (by
+   * default, the error dialog with the message).
+   */
+  public reportError = (
+    event: ExcalidrawErrorEvent,
+    showDefault: () => void = () =>
+      this.setState({ errorMessage: event.message }),
+  ) => {
+    if (this.props.onError) {
+      this.props.onError(event);
+      return;
+    }
+    showDefault();
+  };
+
+  /** MyOC: reports an error as a toast when there is no `props.onError` */
+  public reportErrorToast = (
+    event: ExcalidrawErrorEvent,
+    toast: Omit<NonNullable<AppState["toast"]>, "message"> = {},
+  ) => {
+    this.reportError(event, () =>
+      this.setToast({ ...toast, message: event.message }),
+    );
+  };
+
+  /** MyOC: the code and message of an error that an image insert threw */
+  private reportImageInsertError = (error: unknown) => {
+    this.reportError({
+      code: error instanceof CodedError ? error.code : "imageInsertFailed",
+      message:
+        (error instanceof Error && error.message) ||
+        t("errors.imageInsertError"),
+      error,
     });
-  }
+  };
 
   /**
    * adds supplied files to existing files in the appState.
@@ -5368,7 +5242,10 @@ class App extends React.Component<AppProps, AppState> {
        */
       captureUpdate?: SceneData["captureUpdate"];
     }) => {
-      const { elements, appState, collaborators, captureUpdate } = sceneData;
+      const { appState, collaborators, captureUpdate } = sceneData;
+      // the store must see the same elements as the scene
+      const elements =
+        sceneData.elements && migrateMagicFrames(sceneData.elements);
 
       if (captureUpdate) {
         const nextElements = elements ? elements : undefined;
@@ -5761,15 +5638,6 @@ class App extends React.Component<AppProps, AppState> {
           openDialog: { name: "help" },
         });
         return;
-      } else if (
-        event.key.toLowerCase() === KEYS.E &&
-        event.shiftKey &&
-        event[KEYS.CTRL_OR_CMD] &&
-        this.props.UIOptions.canvasActions.saveAsImage
-      ) {
-        event.preventDefault();
-        this.setState({ openDialog: { name: "imageExport" } });
-        return;
       }
 
       if (this.maybeHandlePageScrollKeyDown(event)) {
@@ -5860,17 +5728,6 @@ class App extends React.Component<AppProps, AppState> {
         }
 
         if (shape) {
-          if (this.state.activeTool.type !== shape) {
-            trackEvent(
-              "toolbar",
-              shape,
-              `keyboard (${
-                this.editorInterface.formFactor === "phone"
-                  ? "mobile"
-                  : "desktop"
-              })`,
-            );
-          }
           if (shape === "arrow" && this.state.activeTool.type === "arrow") {
             const nextArrowType =
               this.state.currentItemArrowType === ARROW_TYPE.sharp
@@ -6288,7 +6145,7 @@ class App extends React.Component<AppProps, AppState> {
     if (!this.isToolSupported(tool.type)) {
       console.warn(
         this.isInteractionEnabled()
-          ? `"${tool.type}" tool is disabled via "UIOptions.canvasActions.tools.${tool.type}"`
+          ? `"${tool.type}" tool is disabled via "UIOptions.tools.${tool.type}"`
           : `"${tool.type}" tool cannot be activated while the editor is non-interactive (see "interaction.enabled.tools")`,
       );
       return;
@@ -8700,14 +8557,8 @@ class App extends React.Component<AppProps, AppState> {
       );
     } else if (this.state.activeTool.type === "custom") {
       this.cursor.applyForTool();
-    } else if (
-      this.state.activeTool.type === TOOL_TYPE.frame ||
-      this.state.activeTool.type === TOOL_TYPE.magicframe
-    ) {
-      this.createFrameElementOnPointerDown(
-        pointerDownState,
-        this.state.activeTool.type,
-      );
+    } else if (this.state.activeTool.type === TOOL_TYPE.frame) {
+      this.createFrameElementOnPointerDown(pointerDownState);
     } else if (this.state.activeTool.type === "laser") {
       this.laserTrails.startPath(
         pointerDownState.lastCoords.x,
@@ -9244,10 +9095,14 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     if (embedLink.error instanceof URIError) {
-      this.setToast({
-        message: t("toast.unrecognizedLinkFormat"),
-        closable: true,
-      });
+      this.reportErrorToast(
+        {
+          code: "unrecognizedLinkFormat",
+          message: t("toast.unrecognizedLinkFormat"),
+          error: embedLink.error,
+        },
+        { closable: true },
+      );
     }
 
     const element = newEmbeddableElement({
@@ -9736,7 +9591,6 @@ class App extends React.Component<AppProps, AppState> {
 
   private createFrameElementOnPointerDown = (
     pointerDownState: PointerDownState,
-    type: Extract<ToolType, "frame" | "magicframe">,
   ): void => {
     const [gridX, gridY] = getGridPoint(
       pointerDownState.origin.x,
@@ -9754,10 +9608,7 @@ class App extends React.Component<AppProps, AppState> {
       ...FRAME_STYLE,
     } as const;
 
-    const frame =
-      type === TOOL_TYPE.magicframe
-        ? newMagicFrameElement(constructorOpts)
-        : newFrameElement(constructorOpts);
+    const frame = newFrameElement(constructorOpts);
 
     this.insertNewElement(frame);
 
@@ -11252,7 +11103,10 @@ class App extends React.Component<AppProps, AppState> {
     imageFile = await normalizeFile(imageFile);
 
     if (!isSupportedImageFile(imageFile)) {
-      throw new Error(t("errors.unsupportedFileType"));
+      throw new CodedError(
+        "unsupportedFileType",
+        t("errors.unsupportedFileType"),
+      );
     }
 
     if (imageFile.type === MIME_TYPES.svg) {
@@ -11263,7 +11117,10 @@ class App extends React.Component<AppProps, AppState> {
         );
       } catch (error: any) {
         console.warn(error);
-        throw new Error(t("errors.svgImageInsertError"));
+        throw new CodedError(
+          "svgInsertFailed",
+          t("errors.svgImageInsertError"),
+        );
       }
     } else if (imageFile.type !== MIME_TYPES.gif) {
       const { maxWidthOrHeight } = this.props.imageOptions;
@@ -11294,7 +11151,8 @@ class App extends React.Component<AppProps, AppState> {
       const { maxFileSizeBytes } = this.props.imageOptions;
 
       if (imageFile.size > maxFileSizeBytes) {
-        throw new Error(
+        throw new CodedError(
+          "fileTooBig",
           t("errors.fileTooBig", {
             maxSize: `${Math.trunc(maxFileSizeBytes / 1024 / 1024)}MB`,
           }),
@@ -11785,9 +11643,7 @@ class App extends React.Component<AppProps, AppState> {
               customData: imageMetadata?.[index],
             };
           } catch (error: any) {
-            this.setState({
-              errorMessage: error.message || t("errors.imageInsertError"),
-            });
+            this.reportImageInsertError(error);
             return null;
           }
         }),
@@ -11837,9 +11693,7 @@ class App extends React.Component<AppProps, AppState> {
         try {
           return await this.initializeImage(placeholder, prepared[i]);
         } catch (error: any) {
-          this.setState({
-            errorMessage: error.message || t("errors.imageInsertError"),
-          });
+          this.reportImageInsertError(error);
           return newElementWith(placeholder as ExcalidrawImageElement, {
             isDeleted: true,
           });
@@ -11882,8 +11736,6 @@ class App extends React.Component<AppProps, AppState> {
     if (!this.isInteractionEnabled()) {
       return;
     }
-    const { shiftKey, clientX, clientY } = event;
-    const insertPosition = shiftKey ? { clientX, clientY } : undefined;
     const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
       event,
       this.state,
@@ -11927,53 +11779,6 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    if (fileItems.length === 1) {
-      const { file, fileHandle } = fileItems[0];
-
-      if (
-        file &&
-        (file.type === MIME_TYPES.png || file.type === MIME_TYPES.svg)
-      ) {
-        let scene;
-        try {
-          scene = await loadFromBlob(
-            file,
-            this.state,
-            this.scene.getElementsIncludingDeleted(),
-            fileHandle,
-          );
-        } catch (error: any) {
-          if (error.name !== "EncodingError") {
-            throw new Error(t("alerts.couldNotLoadInvalidFile"));
-          }
-          // if EncodingError, fall through to insert as regular image
-        }
-        if (scene) {
-          if (insertPosition) {
-            await this.addElementsAfterInsertCheck("sceneMerge", {
-              elements: scene.elements,
-              files: scene.files,
-              position: insertPosition,
-              retainSeed: true,
-              preserveFrameChildrenOrder: true,
-            });
-            return;
-          }
-          this.syncActionResult({
-            ...scene,
-            appState: {
-              ...(scene.appState || this.state),
-              isLoading: false,
-            },
-            replaceFiles: true,
-            captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-          });
-          this.showSceneReplacedToast();
-          return;
-        }
-      }
-    }
-
     if (imageFiles.length > 0 && this.isToolSupported("image")) {
       await this.insertImages(
         imageFiles,
@@ -11988,14 +11793,26 @@ class App extends React.Component<AppProps, AppState> {
       );
       return;
     }
-    if (fileItems.length > 0) {
-      const { file, fileHandle } = fileItems[0];
-      if (file) {
-        // Attempt to parse an Excalidraw scene file.
-        if (await this.loadFileToCanvas(file, fileHandle, insertPosition)) {
-          this.showSceneReplacedToast();
-        }
-      }
+    // MyOC: a dropped scene file (or an image with a scene inside) never
+    // replaces or merges into the scene. Images insert as images, and other
+    // files are reported as `unsupportedFileType` (only to `onError`: the
+    // editor shows nothing for them).
+    if (imageFiles.length > 0) {
+      this.reportError(
+        {
+          code: "imageToolDisabled",
+          message: t("errors.imageToolNotSupported"),
+        },
+        () => {},
+      );
+    } else if (fileItems.length > 0) {
+      this.reportError(
+        {
+          code: "unsupportedFileType",
+          message: t("errors.unsupportedFileType"),
+        },
+        () => {},
+      );
     }
 
     const textItem = dataTransferList.findByType(MIME_TYPES.text);
@@ -12018,85 +11835,6 @@ class App extends React.Component<AppProps, AppState> {
           this.setState({ selectedElementIds: { [embeddable.id]: true } });
         }
       }
-    }
-  };
-
-  /** @returns true if the file replaced the scene */
-  loadFileToCanvas = async (
-    file: File,
-    fileHandle: FileSystemFileHandle | null,
-    insertPosition?: { clientX: number; clientY: number },
-  ) => {
-    file = await normalizeFile(file);
-    try {
-      const elements = this.scene.getElementsIncludingDeleted();
-      let ret;
-      try {
-        ret = await loadFromBlob(file, this.state, elements, fileHandle);
-      } catch (error: any) {
-        const imageSceneDataError = error instanceof ImageSceneDataError;
-        if (
-          imageSceneDataError &&
-          error.code === "IMAGE_NOT_CONTAINS_SCENE_DATA" &&
-          !this.isToolSupported("image")
-        ) {
-          this.setState({
-            isLoading: false,
-            errorMessage: t("errors.imageToolNotSupported"),
-          });
-          return;
-        }
-        const errorMessage = imageSceneDataError
-          ? t("alerts.cannotRestoreFromImage")
-          : t("alerts.couldNotLoadInvalidFile");
-        this.setState({
-          isLoading: false,
-          errorMessage,
-        });
-      }
-      if (!ret) {
-        return;
-      }
-
-      // eslint-disable-next-line no-lone-blocks
-      {
-        // shift-drop merges the scene into the current one
-        if (insertPosition) {
-          await this.addElementsAfterInsertCheck("sceneMerge", {
-            elements: ret.elements,
-            files: ret.files,
-            position: insertPosition,
-            retainSeed: true,
-            preserveFrameChildrenOrder: true,
-          });
-          return;
-        }
-        // restore the fractional indices by mutating elements
-        syncInvalidIndices(elements.concat(ret.elements));
-
-        // don't capture and only update the store snapshot for old elements,
-        // otherwise we would end up with duplicated fractional indices on undo
-        this.store.scheduleMicroAction({
-          action: CaptureUpdateAction.NEVER,
-          elements,
-          appState: undefined,
-        });
-
-        this.setState({ isLoading: true });
-        this.syncActionResult({
-          elements: ret.elements,
-          files: ret.files,
-          appState: {
-            ...(ret.appState || this.state),
-            isLoading: false,
-          },
-          replaceFiles: true,
-          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-        });
-        return true;
-      }
-    } catch (error: any) {
-      this.setState({ isLoading: false, errorMessage: error.message });
     }
   };
 
@@ -12180,8 +11918,6 @@ class App extends React.Component<AppProps, AppState> {
       container.getBoundingClientRect();
     const left = pointer.clientX - offsetLeft;
     const top = pointer.clientY - offsetTop;
-
-    trackEvent("contextMenu", "openContextMenu", type);
 
     // MyOC: the menu's element can also be a link hit or the selected linked
     // element, see contextMenuElement
@@ -12319,10 +12055,7 @@ class App extends React.Component<AppProps, AppState> {
     });
 
     // highlight elements that are to be added to frames on frames creation
-    if (
-      this.state.activeTool.type === TOOL_TYPE.frame ||
-      this.state.activeTool.type === TOOL_TYPE.magicframe
-    ) {
+    if (this.state.activeTool.type === TOOL_TYPE.frame) {
       this.setState({
         elementsToHighlight: getElementsInResizingFrame(
           this.scene.getNonDeletedElements(),
@@ -12432,8 +12165,6 @@ class App extends React.Component<AppProps, AppState> {
           CONTEXT_MENU_SEPARATOR,
           actionToggleGridMode,
           actionToggleViewMode,
-          actionToggleMinimap,
-          actionToggleStats,
         ];
       }
 
@@ -12452,8 +12183,6 @@ class App extends React.Component<AppProps, AppState> {
         actionFlipViewpointVertical,
         CONTEXT_MENU_SEPARATOR,
         actionToggleViewMode,
-        actionToggleMinimap,
-        actionToggleStats,
       ];
     }
 

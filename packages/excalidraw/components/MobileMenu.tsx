@@ -33,8 +33,6 @@ const MOBILE_TOOLBAR_MAX_WIDTH = 450;
 type MobileMenuProps = {
   appState: UIAppState;
   actionManager: ActionManager;
-  renderJSONExportDialog: () => React.ReactNode;
-  renderImageExportDialog: () => React.ReactNode;
   setAppState: React.Component<any, AppState>["setState"];
   elements: readonly NonDeletedExcalidrawElement[];
   onPenModeToggle: AppClassProperties["togglePenMode"];

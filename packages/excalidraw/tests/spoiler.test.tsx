@@ -29,7 +29,6 @@ import type {
   FileId,
 } from "@excalidraw/element/types";
 
-import { actionChangeViewBackgroundColor } from "../actions/actionCanvas";
 import { actionToggleCropEditor } from "../actions/actionCropEditor";
 import { clearAppStateForLocalStorage } from "../appState";
 import { serializeAsJSON } from "../data/json";
@@ -48,9 +47,20 @@ import {
   restoreOriginalGetBoundingClientRect,
 } from "./test-utils";
 
+import type { Action } from "../actions/types";
 import type { BinaryFiles, DataURL, ExcalidrawProps } from "../types";
 
 const { h } = window;
+
+// an action that records an IMMEDIATELY change, as a user change does
+const actionSetBackground: Action = {
+  name: "setBackgroundForTest" as Action["name"],
+  label: "",
+  perform: (_elements, appState) => ({
+    appState: { ...appState, viewBackgroundColor: "#000000" },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  }),
+};
 
 const A = "file-a" as FileId;
 const B = "file-b" as FileId;
@@ -882,11 +892,7 @@ describe("crop mode guard", () => {
       expect(h.state.croppingElementId).toBe(null);
 
       act(() => {
-        h.app.actionManager.executeAction(
-          actionChangeViewBackgroundColor,
-          "ui",
-          { viewBackgroundColor: "#000000" },
-        );
+        h.app.actionManager.executeAction(actionSetBackground, "ui");
       });
       setOne(A, "shown");
       Keyboard.undo();
@@ -909,11 +915,7 @@ describe("crop mode guard", () => {
       expect(h.state.croppingElementId).toBe(null);
 
       act(() => {
-        h.app.actionManager.executeAction(
-          actionChangeViewBackgroundColor,
-          "ui",
-          { viewBackgroundColor: "#000000" },
-        );
+        h.app.actionManager.executeAction(actionSetBackground, "ui");
       });
       Keyboard.undo();
 
@@ -938,11 +940,7 @@ describe("crop mode guard", () => {
       expect(h.state.name).toBe("host name");
 
       act(() => {
-        h.app.actionManager.executeAction(
-          actionChangeViewBackgroundColor,
-          "ui",
-          { viewBackgroundColor: "#000000" },
-        );
+        h.app.actionManager.executeAction(actionSetBackground, "ui");
       });
       Keyboard.undo();
 

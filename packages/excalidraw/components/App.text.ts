@@ -13,7 +13,6 @@ import {
   KEYS,
   sceneCoordsToViewportCoords,
   viewportCoordsToSceneCoords,
-  type Bounds,
   type StylesPanelMode,
 } from "@excalidraw/common";
 import {
@@ -146,40 +145,24 @@ export class AppText {
 
   /**
    * The side panels, besides the sidebar, that a typed or pasted text is
-   * kept clear of: the stats panel, and the full styles panel (desktop),
-   * which shows next to a text while it's edited, and once it's pasted and
-   * selected.
+   * kept clear of: the full styles panel (desktop), which shows next to a
+   * text while it's edited, and once it's pasted and selected.
    */
   public getTextSidePanels = (): ViewportUIName[] =>
     this.dependencies.getStylesPanelMode() === "full" &&
-    this.app.isDefaultUIEnabled() &&
-    !this.app.state.zenModeEnabled
-      ? ["stats", "stylesPanel"]
-      : ["stats"];
+    this.app.isDefaultUIEnabled()
+      ? ["stylesPanel"]
+      : [];
 
   /**
    * The part of the canvas a typed or pasted text is kept within, as offsets
    * from its edges (screen px): all of it but the sidebar and the side
-   * panels (see getTextSidePanels), less some room at each side. The stats
-   * panel covers the top of a side only, and counts only for a text beside
-   * it: one (given by its scene bounds) with rows within that room of it.
+   * panels (see getTextSidePanels), less some room at each side.
    */
-  public getTextViewportOffsets = (textBounds?: Bounds): Required<Offsets> => {
+  public getTextViewportOffsets = (): Required<Offsets> => {
     const padding = TEXT_VIEWPORT_PADDING;
-    const stats = textBounds && this.app.viewport.getSideUIRect("stats");
-    const { scrollY, zoom } = this.app.state;
-    const isBesideStats =
-      !!stats &&
-      !!textBounds &&
-      (textBounds[1] + scrollY) * zoom.value < stats.bottom + padding &&
-      (textBounds[3] + scrollY) * zoom.value > stats.top - padding;
     const { left, right } = this.app.viewport.getSideInsets(
-      [
-        "sidebar",
-        ...this.getTextSidePanels().filter(
-          (name) => name !== "stats" || isBesideStats,
-        ),
-      ],
+      ["sidebar", ...this.getTextSidePanels()],
       // the styles panel isn't shown yet when pasting with nothing selected
       { reserve: { stylesPanel: true } },
     );
@@ -252,10 +235,8 @@ export class AppText {
           })
         : null;
       // a free text stops growing at the view's width (between the side
-      // panels beside its rows), or TEXT_MAX_WRAP_WIDTH, and wraps from there
-      const textViewportOffsets = this.getTextViewportOffsets(
-        getElementBounds(latestTextElement, elementsMap),
-      );
+      // panels), or TEXT_MAX_WRAP_WIDTH, and wraps from there
+      const textViewportOffsets = this.getTextViewportOffsets();
       const maxWidth = this.getMaxTextWidth(textViewportOffsets);
 
       this.app.scene.replaceAllElements([

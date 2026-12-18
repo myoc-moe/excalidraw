@@ -291,7 +291,6 @@ const renderBindingHighlightForBindableElement_simple = (
   }
 
   switch (suggestedBinding.element.type) {
-    case "magicframe":
     case "frame":
       context.save();
 
@@ -567,7 +566,6 @@ const renderBindingHighlightForBindableElement_complex = (
   }
 
   switch (element.type) {
-    case "magicframe":
     case "frame":
       context.save();
 

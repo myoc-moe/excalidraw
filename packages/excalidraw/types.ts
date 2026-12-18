@@ -32,7 +32,6 @@ import type {
   Theme,
   StrokeRoundness,
   ExcalidrawEmbeddableElement,
-  ExcalidrawMagicFrameElement,
   ExcalidrawFrameLikeElement,
   ExcalidrawElementType,
   ExcalidrawIframeLikeElement,
@@ -236,7 +235,6 @@ export type ToolType =
   | "eraser"
   | "hand"
   | "frame"
-  | "magicframe"
   | "stickynote"
   | "embeddable"
   | "laser"
@@ -319,7 +317,6 @@ export type InteractiveCanvasAppState = Readonly<
     collaborators: AppState["collaborators"];
     // SnapLines
     snapLines: AppState["snapLines"];
-    zenModeEnabled: AppState["zenModeEnabled"];
     editingTextElement: AppState["editingTextElement"];
     // Cropping
     isCropping: AppState["isCropping"];
@@ -441,7 +438,6 @@ export interface AppState {
   } | null;
   showWelcomeScreen: boolean;
   isLoading: boolean;
-  myocSimplifiedMode: boolean;
   dontResizeLimitMBs: number;
   hideMainMenus: boolean;
   wheelZoomsOnDefault?: boolean;
@@ -610,7 +606,6 @@ export interface AppState {
   zoom: Zoom;
   openMenu: "canvas" | null;
   openPopup:
-    | "canvasBackground"
     | "elementBackground"
     | "elementStroke"
     | "fontFamily"
@@ -624,7 +619,7 @@ export interface AppState {
   openSidebar: { name: SidebarName; tab?: SidebarTabName } | null;
   openDialog:
     | null
-    | { name: "imageExport" | "help" | "jsonExport" }
+    | { name: "help" }
     | { name: "settings" }
     | { name: "elementLinkSelector"; sourceElementId: ExcalidrawElement["id"] }
     | { name: "charts"; data: Spreadsheet; rawText: string };
@@ -651,7 +646,6 @@ export interface AppState {
     action?: { label: string; onClick: () => void };
   } | null;
   zenModeEnabled: boolean;
-  minimapEnabled: boolean;
   theme: Theme;
   /** grid cell px size */
   gridSize: number;
@@ -670,13 +664,7 @@ export interface AppState {
   offsetTop: number;
   offsetLeft: number;
 
-  fileHandle: FileSystemFileHandle | null;
   collaborators: Map<SocketId, Collaborator>;
-  stats: {
-    open: boolean;
-    /** bitmap. Use `STATS_PANELS` bit values */
-    panels: number;
-  };
   showHyperlinkPopup: false | "info" | "editor";
   selectedLinearElement: LinearElementEditor | null;
   snapLines: readonly SnapLine[];
@@ -810,13 +798,6 @@ export type ViewportStatusFrame = {
   border: false | string;
 };
 
-export type OnExportProgress = {
-  type: "progress";
-  message?: React.ReactNode;
-  /** 0-1 range */
-  progress?: number;
-};
-
 export type CompressImageFileOpts = {
   /** undefined indicates auto */
   outputType?: typeof MIME_TYPES["jpg"];
@@ -836,18 +817,68 @@ export type CompressImageFile = (
  * - `paste`: a paste of image files, image data, SVG code or image URLs.
  * - `imageTool`: the image tool (file picker).
  * - `pasteElements`: a paste of copied elements that holds images.
- * - `sceneMerge`: a Shift-drop of a scene (`.excalidraw`, or PNG/SVG with
- *   an embedded scene) merged into the current one.
  * - `library`: elements inserted through `onInsertElements` (a library
  *   insert).
  * - `api`: `ExcalidrawImperativeAPI.addImageElementsToScene`.
  */
+/**
+ * MyOC: the stable code of an error the editor reports to the user. With
+ * `ExcalidrawProps.onError`, the host gets these instead of the editor's own
+ * error dialog or error toast.
+ *
+ * - `copyFailed`: copy to the system clipboard failed.
+ * - `pasteReadFailed`: the paste action could not read the system clipboard.
+ * - `pasteParseFailed`: the paste action could not paste what it read.
+ * - `pasteFailed`: the pasted clipboard data had an error.
+ * - `imageToolDisabled`: images were pasted, but the image tool is disabled.
+ * - `imageFetchFailed`: a pasted image URL could not be fetched.
+ * - `unsupportedFileType`: a pasted, dropped or inserted file is not a
+ *   supported image (a dropped non-image file, a scene file included).
+ * - `fileTooBig`: an image is over `imageOptions.maxFileSizeBytes`.
+ * - `svgInsertFailed`: the SVG markup of an image is not valid.
+ * - `imageInsertFailed`: any other failure to insert an image.
+ * - `initialDataFailed`: `initialData` threw or rejected.
+ * - `braveMeasureText`: Brave blocks text measuring (fingerprinting setting).
+ * - `bucketFillTooComplex`, `bucketFillNoRegion`: bucket fill found no
+ *   region it could fill.
+ * - `unrecognizedLinkFormat`: an embed link has a format the editor does not
+ *   know.
+ * - `unableToEmbed`: an embed link is not allowed (`validateEmbeddable`).
+ * - `elementLinkNotFound`: the element of an element link is not in the
+ *   scene.
+ */
+export type ExcalidrawErrorCode =
+  | "copyFailed"
+  | "pasteReadFailed"
+  | "pasteParseFailed"
+  | "pasteFailed"
+  | "imageToolDisabled"
+  | "imageFetchFailed"
+  | "unsupportedFileType"
+  | "fileTooBig"
+  | "svgInsertFailed"
+  | "imageInsertFailed"
+  | "initialDataFailed"
+  | "braveMeasureText"
+  | "bucketFillTooComplex"
+  | "bucketFillNoRegion"
+  | "unrecognizedLinkFormat"
+  | "unableToEmbed"
+  | "elementLinkNotFound";
+
+export type ExcalidrawErrorEvent = {
+  code: ExcalidrawErrorCode;
+  /** the translated text that the editor shows without `onError` */
+  message: string;
+  /** the error that caused it, when there is one */
+  error?: unknown;
+};
+
 export type BeforeInsertFilesSource =
   | "drop"
   | "paste"
   | "imageTool"
   | "pasteElements"
-  | "sceneMerge"
   | "library"
   | "api";
 
@@ -949,52 +980,29 @@ export type InteractionConfig = {
   };
 };
 
-export type UIConfig =
-  | {
-      /**
-       * Default UI controls that stay enabled while the rest of Excalidraw's
-       * default UI is hidden. Opt-in: anything omitted or `false` is
-       * disabled.
-       */
-      enabled: {
-        /**
-         * The zoom controls (zoom out, the zoom level resetting it, zoom in).
-         *
-         * @default false
-         */
-        zoom?: boolean;
-        /**
-         * The button shown when the viewport is scrolled away from all
-         * content.
-         *
-         * @default false
-         */
-        scrollBackToContent?: boolean;
-      };
-    }
-  | {
-      /**
-       * Default UI controls that are removed while the rest of Excalidraw's
-       * default UI is rendered. Opt-out: anything omitted or `false` stays.
-       */
-      disabled: {
-        /**
-         * The minimap, and every way to toggle it (its footer button, the
-         * Preferences menu item, and the command palette and context menu
-         * entries). Without the minimap toggle next to them, the zoom
-         * controls are the zoom out / zoom level / zoom in buttons instead of
-         * the zoom menu.
-         *
-         * @default false
-         */
-        minimap?: boolean;
-      };
-    };
+export type UIConfig = {
+  /**
+   * Default UI controls that stay enabled while the rest of Excalidraw's
+   * default UI is hidden. Opt-in: anything omitted or `false` is disabled.
+   */
+  enabled: {
+    /**
+     * The zoom controls (zoom out, the zoom level resetting it, zoom in).
+     *
+     * @default false
+     */
+    zoom?: boolean;
+    /**
+     * The button shown when the viewport is scrolled away from all content.
+     *
+     * @default false
+     */
+    scrollBackToContent?: boolean;
+  };
+};
 
-/** A default UI control that `UIConfig` can keep or remove. */
-export type UIControl =
-  | keyof Extract<UIConfig, { enabled: unknown }>["enabled"]
-  | keyof Extract<UIConfig, { disabled: unknown }>["disabled"];
+/** A default UI control that `UIConfig` can keep. */
+export type UIControl = keyof UIConfig["enabled"];
 
 /** Supported visual changes. Geometry, content, bindings and styles are not overridable. */
 export type ElementRenderOverride = Readonly<{
@@ -1036,8 +1044,6 @@ export type ExcalidrawUIItem =
   | "hostTopRightUI"
   | "toolbar"
   | "stylesPanel"
-  | "collaborators"
-  | "stats"
   | "undo"
   | "redo"
   | "smartZoom"
@@ -1146,7 +1152,6 @@ export interface ExcalidrawProps {
     appState: AppState,
     files: BinaryFiles,
   ) => void;
-  onThemeChange?: (theme: Theme | "system") => void;
   /**
    * note: only subscribes if the props.onIncrement is defined on initial render
    */
@@ -1211,6 +1216,12 @@ export interface ExcalidrawProps {
   onBeforeInsertFiles?: (
     request: BeforeInsertFilesRequest,
   ) => boolean | Promise<boolean>;
+  /**
+   * MyOC: called for each error the editor would show to the user (error
+   * dialog or error toast), with a stable code. When it is set, the editor
+   * shows no error UI of its own for these errors: the host shows them.
+   */
+  onError?: (event: ExcalidrawErrorEvent) => void;
   /**
    * Called when element(s) are duplicated so you can listen or modify as
    * needed.
@@ -1281,12 +1292,10 @@ export interface ExcalidrawProps {
    * `false`.
    *
    * Pass a config object to keep specific default controls rendered while the
-   * rest of the default UI is hidden, or to remove specific controls from the
-   * otherwise full default UI (see `UIConfig`):
+   * rest of the default UI is hidden (see `UIConfig`):
    *
    * ```tsx
    * <Excalidraw ui={{ enabled: { zoom: true } }} />
-   * <Excalidraw ui={{ disabled: { minimap: true } }} />
    * ```
    *
    * NOTE: this is WIP and what default UI is/is not rendered when ui=false
@@ -1340,10 +1349,6 @@ export interface ExcalidrawProps {
   renderCustomizations?: RenderCustomizations;
   // @TODO come with better API before v0.18.0
   name?: string;
-  renderCustomStats?: (
-    elements: readonly NonDeletedExcalidrawElement[],
-    appState: UIAppState,
-  ) => JSX.Element;
   editorPreferences?: EditorPreferences;
   onEditorPreferencesChange?: (next: EditorPreferences) => void;
   /**
@@ -1424,47 +1429,11 @@ export interface ExcalidrawProps {
   renderScrollbars?: boolean;
   viewportStatusFrame?: ViewportStatusFrame | null;
   /**
-   * Rendered inside the UserList "who's here" dropdown (desktop) and inline
-   * in the mobile menu's collaborators section, below a divider. Accepts a
-   * render function — called with `isMobile` so hosts can render different
-   * UI for each surface — in addition to a plain node.
-   */
-  currentUserControls?:
-    | React.ReactNode
-    | ((isMobile: boolean) => React.ReactNode);
-  /**
    * The user being followed on the canvas, if any. Controlled by the host —
    * the editor never sets it; it emits follow/unfollow intents via
-   * `onUserFollow` (prop or imperative API) and renders the followed
-   * user's avatar highlight from this value.
+   * `onUserFollow` (prop or imperative API).
    */
   userToFollow?: UserToFollow | null;
-  /**
-   * Called before exporting to a file.
-   *
-   * Allows the host app to intercept and delay saving until async operations
-   * (e.g., images are loaded) complete.
-   *
-   * If Promise/AsyncGenerator is returned, a progress toast will be shown
-   * until the operation completes. Generator can yield progress updates.
-   */
-  onExport?: (
-    /** type of export. Currently we only call for JSON exports or
-     * JSON-embedded PNG (which is also identified as `json` type here)*/
-    type: "json",
-    data: {
-      elements: readonly ExcalidrawElement[];
-      appState: AppState;
-      files: BinaryFiles;
-    },
-    options: {
-      /** signal that gets aborted if user cancels the export (e.g. closes
-       * the native file picker dialog). In that case, you can either
-       * return immediately, or throw AbortError.
-       */
-      signal: AbortSignal;
-    },
-  ) => MaybePromise<void> | AsyncGenerator<OnExportProgress, void>;
 }
 
 export interface GoogleFontsConfig {
@@ -1510,21 +1479,6 @@ export type SceneData = {
   captureUpdate?: CaptureUpdateActionType;
 };
 
-export type ExportOpts = {
-  saveFileToDisk?: boolean;
-  onExportToBackend?: (
-    exportedElements: readonly NonDeletedExcalidrawElement[],
-    appState: UIAppState,
-    files: BinaryFiles,
-  ) => void;
-  renderCustomUI?: (
-    exportedElements: readonly NonDeletedExcalidrawElement[],
-    appState: UIAppState,
-    files: BinaryFiles,
-    canvas: HTMLCanvasElement,
-  ) => JSX.Element;
-};
-
 export type ImageOptions = Partial<{
   maxWidthOrHeight: number;
   maxFileSizeBytes: number;
@@ -1534,27 +1488,8 @@ export type ImageOptions = Partial<{
   placeholderTransitionDuration: number;
 }>;
 
-// NOTE at the moment, if action name corresponds to canvasAction prop, its
-// truthiness value will determine whether the action is rendered or not
-// (see manager renderAction). We also override canvasAction values in
-// Excalidraw package index.tsx.
-export type CanvasActions = Partial<{
-  changeViewBackgroundColor: boolean;
-  export: false | ExportOpts;
-  loadScene: boolean;
-  saveToActiveFile: boolean;
-  /**
-   * defaults to true if `props.theme` is omitted or `props.onThemeChange`
-   * is supplied (at which point the theme is considered as host-app controlled),
-   * else default to false
-   * */
-  toggleTheme: boolean | null;
-  saveAsImage: boolean;
-}>;
-
 export type UIOptions = Partial<{
   dockedSidebarBreakpoint: number;
-  canvasActions: CanvasActions;
   tools: {
     image: boolean;
   };
@@ -1573,12 +1508,7 @@ export type UIOptions = Partial<{
 export type AppProps = Merge<
   ExcalidrawProps,
   {
-    UIOptions: Merge<
-      UIOptions,
-      {
-        canvasActions: Required<CanvasActions> & { export: ExportOpts };
-      }
-    >;
+    UIOptions: UIOptions;
     imageOptions: Required<ImageOptions>;
     detectScroll: boolean;
     handleKeyboardGlobally: boolean;
@@ -1597,7 +1527,6 @@ export type AppClassProperties = {
   readonly ownerWindow: Window & typeof globalThis;
   renderEnvironment: RenderEnvironment;
   api: App["api"];
-  sessionExportThemeOverride: App["sessionExportThemeOverride"];
   interactiveCanvas: HTMLCanvasElement | null;
   /** static canvas */
   canvas: HTMLCanvasElement;
@@ -1624,11 +1553,12 @@ export type AppClassProperties = {
   editorInterface: App["editorInterface"];
   scene: App["scene"];
   syncActionResult: App["syncActionResult"];
+  reportError: App["reportError"];
+  reportErrorToast: App["reportErrorToast"];
   fonts: App["fonts"];
   clipboard: App["clipboard"];
   id: App["id"];
   onInsertElements: App["onInsertElements"];
-  onExportImage: App["onExportImage"];
   viewport: App["viewport"];
   lastViewportPosition: App["lastViewportPosition"];
   scrollToViewport: App["scrollToViewport"];
@@ -1658,7 +1588,6 @@ export type AppClassProperties = {
   cursor: App["cursor"];
   bucketFill: App["bucketFill"];
   duplicate: App["duplicate"];
-  toolDrag: App["toolDrag"];
   activeResizeHandle: App["activeResizeHandle"];
   selectionTool: App["selectionTool"];
   wrap: App["wrap"];
@@ -1965,9 +1894,7 @@ export type FrameNameBounds = {
 };
 
 export type FrameNameBoundsCache = {
-  get: (
-    frameElement: ExcalidrawFrameLikeElement | ExcalidrawMagicFrameElement,
-  ) => FrameNameBounds | null;
+  get: (frameElement: ExcalidrawFrameLikeElement) => FrameNameBounds | null;
   _cache: Map<
     string,
     FrameNameBounds & {
@@ -2119,4 +2046,4 @@ export type ViewportOffsets = Offsets & {
  * remembered; reserving uses that remembered footprint, or an approximate
  * default if the surface hasn't been rendered yet.
  */
-export type ViewportUIName = "sidebar" | "stylesPanel" | "stats";
+export type ViewportUIName = "sidebar" | "stylesPanel";

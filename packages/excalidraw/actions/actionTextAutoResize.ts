@@ -2,7 +2,6 @@ import { getFontString, KEYS, matchKey } from "@excalidraw/common";
 import { pointFrom, pointRotateRads } from "@excalidraw/math";
 
 import {
-  getElementBounds,
   getTextAnchorRatios,
   isBoundToContainer,
   isExcalidrawElement,
@@ -64,11 +63,7 @@ const toggleTextAutoResize = (
     ? null
     : Math.min(
         text.width + KEPT_TEXT_WIDTH_SLACK,
-        app.text.getMaxTextWidth(
-          app.text.getTextViewportOffsets(
-            getElementBounds(text, app.scene.getNonDeletedElementsMap()),
-          ),
-        ),
+        app.text.getMaxTextWidth(app.text.getTextViewportOffsets()),
       );
   const nextText =
     width === null
@@ -123,7 +118,6 @@ export const actionTextAutoResize = register({
   name: "autoResize",
   label: "labels.autoResize",
   icon: null,
-  trackEvent: { category: "element" },
   predicate: (elements, appState, _: unknown) => {
     const selectedElements = getSelectedElements(elements, appState);
     return (

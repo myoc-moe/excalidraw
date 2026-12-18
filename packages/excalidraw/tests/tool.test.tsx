@@ -4,9 +4,11 @@ import { vi } from "vitest";
 import {
   CURSOR_TYPE,
   resolvablePromise,
+  TOOL_TYPE,
   updateActiveTool,
 } from "@excalidraw/common";
 
+import { restoreElements } from "../data/restore";
 import { Excalidraw } from "../index";
 
 import { findShapeByKey } from "../components/Tools";
@@ -74,13 +76,56 @@ describe("setActiveTool()", () => {
     expect(h.state.activeTool.customType).toBe("comment");
   });
 
-  it("should not activate magic frames through the API", async () => {
-    expect(h.state.activeTool.type).toBe("selection");
-    act(() => {
-      excalidrawAPI.setActiveTool({ type: "magicframe" });
+  it("MyOC regression: has no magic frame tool", () => {
+    expect(Object.keys(TOOL_TYPE)).not.toContain("magicframe");
+  });
+
+  it("MyOC regression: restore turns a stored magic frame into a frame and keeps its children", () => {
+    const magicFrame = {
+      ...API.createElement({ type: "frame", id: "magic" }),
+      type: "magicframe",
+      name: "AI",
+    } as any;
+    const child = API.createElement({ type: "rectangle", frameId: "magic" });
+
+    const [frame, restoredChild] = restoreElements([magicFrame, child], null);
+
+    expect(frame).toMatchObject({
+      id: "magic",
+      type: "frame",
+      name: "AI",
+      width: magicFrame.width,
+      height: magicFrame.height,
     });
-    expect(h.state.activeTool.type).toBe("selection");
-    expect(h.app.isToolSupported("magicframe")).toBe(false);
+    expect(restoredChild.frameId).toBe("magic");
+  });
+
+  it("MyOC regression: updateScene with a magic frame renders it as a frame", async () => {
+    const magicFrame = {
+      ...API.createElement({
+        type: "frame",
+        id: "magic",
+        width: 200,
+        height: 200,
+      }),
+      type: "magicframe",
+    } as any;
+    const child = API.createElement({ type: "rectangle", frameId: "magic" });
+
+    expect(() =>
+      act(() => {
+        API.updateScene({ elements: [magicFrame, child] });
+      }),
+    ).not.toThrow();
+
+    await waitFor(() => {
+      expect(h.elements.map((element) => element.type)).toEqual([
+        "frame",
+        "rectangle",
+      ]);
+    });
+    expect(h.elements[0].id).toBe("magic");
+    expect(h.elements[1].frameId).toBe("magic");
   });
 });
 describe("findShapeByKey()", () => {
@@ -189,10 +234,9 @@ describe("MyOC regression: simplified toolbar", () => {
     );
   };
 
-  it("keeps the main toolbar to the MyOC simplified tool list", async () => {
+  it("MyOC regression: keeps the main toolbar to the MyOC tool list", async () => {
     await render(<Excalidraw />);
 
-    expect(window.h.state.myocSimplifiedMode).toBe(true);
     expect(queryToolbarItem("selection")).not.toBe(null);
     expect(queryToolbarItem("freedraw")).not.toBe(null);
     expect(queryToolbarItem("text")).not.toBe(null);
@@ -225,10 +269,12 @@ describe("MyOC regression: simplified toolbar", () => {
     expect(queryDocumentToolbarItem("ellipse")).not.toBe(null);
     expect(queryDocumentToolbarItem("arrow")).not.toBe(null);
     expect(queryDocumentToolbarItem("line")).not.toBe(null);
-    expect(queryDocumentToolbarItem("frame")).toBe(null);
-    expect(queryDocumentToolbarItem("embeddable")).toBe(null);
+    // MyOC: frame, embed and bucket fill are in More tools; the laser stays
+    // out until floref handles it for collaboration.
+    expect(queryDocumentToolbarItem("frame")).not.toBe(null);
+    expect(queryDocumentToolbarItem("embeddable")).not.toBe(null);
+    expect(queryDocumentToolbarItem("bucketfill")).not.toBe(null);
     expect(queryDocumentToolbarItem("laser")).toBe(null);
-    expect(queryDocumentToolbarItem("bucketfill")).toBe(null);
     expect(queryAllDocumentToolbarItems("objects-snap-mode")).toHaveLength(1);
     expect(queryDocumentToolbarItem("lock")).not.toBe(null);
   });
@@ -245,28 +291,6 @@ describe("MyOC regression: simplified toolbar", () => {
         drawToShape.compareDocumentPosition(queryDocumentToolbarItem(type)!),
       ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
-  });
-
-  it("keeps the expanded upstream toolbar when MyOC simplified mode is off", async () => {
-    await render(
-      <Excalidraw initialData={{ appState: { myocSimplifiedMode: false } }} />,
-    );
-
-    expect(queryToolbarItem("rectangle")).not.toBe(null);
-    expect(queryToolbarItem("diamond")).not.toBe(null);
-    expect(queryToolbarItem("ellipse")).not.toBe(null);
-    expect(queryToolbarItem("arrow")).not.toBe(null);
-    expect(queryToolbarItem("line")).not.toBe(null);
-
-    openExtraTools();
-
-    expect(queryDocumentToolbarItem("frame")).not.toBe(null);
-    expect(queryDocumentToolbarItem("embeddable")).not.toBe(null);
-    expect(queryDocumentToolbarItem("autoshape")).not.toBe(null);
-    expect(queryDocumentToolbarItem("laser")).not.toBe(null);
-    expect(queryDocumentToolbarItem("bucketfill")).not.toBe(null);
-    expect(queryDocumentToolbarItem("objects-snap-mode")).not.toBe(null);
-    expect(queryDocumentToolbarItem("lock")).not.toBe(null);
   });
 });
 
@@ -527,41 +551,39 @@ describe("props.activeTool (forced tool)", () => {
   it("renders non-forced toolbar buttons disabled and gates the tool lock", async () => {
     await render(
       <Excalidraw
-        activeTool={{ type: "rectangle" }}
+        activeTool={{ type: "freedraw" }}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
       />,
     );
 
-    expect(queryToolButton("rectangle")!.disabled).toBe(false);
-    expect(queryToolButton("rectangle")!.getAttribute("aria-pressed")).toBe(
+    expect(queryToolButton("freedraw")!.disabled).toBe(false);
+    expect(queryToolButton("freedraw")!.getAttribute("aria-pressed")).toBe(
       "true",
     );
-    expect(queryToolButton("freedraw")!.disabled).toBe(true);
+    expect(queryToolButton("text")!.disabled).toBe(true);
     expect(queryToolButton("eraser")!.disabled).toBe(true);
-    expect(queryToolButton("lock")).toBe(null);
 
-    // the extra-tools dropdown items are disabled as well
+    // the extra-tools dropdown items are disabled as well, and the lock item
+    // is not offered
     fireEvent.click(
       GlobalTestState.renderResult.container.querySelector(
         ".App-toolbar__extra-tools-trigger",
       )!,
     );
-    const frameItem = document.querySelector<HTMLButtonElement>(
-      '[data-testid="toolbar-frame"]',
-    );
-    expect(frameItem).not.toBe(null);
-    expect(frameItem!.disabled).toBe(true);
-    const laserItem = document.querySelector<HTMLButtonElement>(
-      '[data-testid="toolbar-laser"]',
-    );
-    expect(laserItem!.disabled).toBe(true);
+    for (const type of ["frame", "rectangle", "bucketfill"]) {
+      const item = document.querySelector<HTMLButtonElement>(
+        `[data-testid="toolbar-${type}"]`,
+      );
+      expect(item).not.toBe(null);
+      expect(item!.disabled).toBe(true);
+    }
+    expect(document.querySelector('[data-testid="toolbar-lock"]')).toBe(null);
 
     // Q (toggle tool lock) is ignored — locking is implied while forced
     expect(h.state.activeTool.locked).toBe(false);
     fireEvent.keyDown(document, { key: "q", code: "KeyQ" });
     expect(h.state.activeTool.locked).toBe(false);
-    expect(h.state.activeTool.type).toBe("rectangle");
+    expect(h.state.activeTool.type).toBe("freedraw");
   });
 
   it("cannot force the image tool", async () => {
@@ -649,16 +671,62 @@ describe("toolbar", () => {
     expect(queryTool("image")).toBe(null);
   });
 
-  it("badges tools with their letter shortcut (full toolbar)", async () => {
-    await render(
-      <Excalidraw initialData={{ appState: { myocSimplifiedMode: false } }} />,
+  const MORE_TOOLS_TAIL = [
+    "line",
+    "stickynote",
+    "frame",
+    "embeddable",
+    "bucketfill",
+  ];
+
+  const getMenuToolTypes = () =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        ".App-toolbar__extra-tools-dropdown [data-testid^='toolbar-']",
+      ),
+    ).map((item) => item.dataset.testid!.replace("toolbar-", ""));
+
+  it("MyOC regression: lists line, sticky note, frame, embed and bucket fill in that order in More tools", async () => {
+    await render(<Excalidraw />);
+    openExtraTools();
+
+    const types = getMenuToolTypes();
+    const start = types.indexOf("line");
+    expect(types.slice(start, start + MORE_TOOLS_TAIL.length)).toEqual(
+      MORE_TOOLS_TAIL,
     );
-    const badge = (type: string) =>
-      queryTool(type)?.querySelector(".ToolIcon__keybinding")?.textContent;
-    expect(badge("selection")).toBe("V");
-    expect(badge("rectangle")).toBe("R");
-    expect(badge("text")).toBe("T");
-    expect(badge("stickynote")).toBe("N");
-    expect(badge("eraser")).toBe("E");
+  });
+
+  it("MyOC regression: the mobile More tools menu lists sticky note, frame, embed and bucket fill, and no laser", async () => {
+    await render(<Excalidraw UIOptions={{ getFormFactor: () => "phone" }} />);
+    fireEvent.resize(window);
+    await waitFor(() =>
+      expect(window.h.app.editorInterface.formFactor).toBe("phone"),
+    );
+
+    fireEvent.click(
+      document.querySelector(".App-toolbar__extra-tools-trigger--mobile")!,
+    );
+
+    const types = getMenuToolTypes();
+    const start = types.indexOf("line");
+    expect(start).toBeGreaterThan(-1);
+    expect(types.slice(start, start + MORE_TOOLS_TAIL.length)).toEqual(
+      MORE_TOOLS_TAIL,
+    );
+    expect(types).not.toContain("laser");
+  });
+
+  it("MyOC regression: shows the laser on the more-tools trigger, also in collaboration", async () => {
+    await render(<Excalidraw isCollaborating />);
+    act(() => {
+      window.h.app.setActiveTool({ type: "laser" });
+    });
+    expect(
+      document.querySelector(".App-toolbar__extra-tools-trigger"),
+    ).toHaveClass("App-toolbar__extra-tools-trigger--selected");
+
+    openExtraTools();
+    expect(queryTool("laser")).toBe(null);
   });
 });

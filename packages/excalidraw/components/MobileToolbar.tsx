@@ -1,7 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import clsx from "clsx";
-
-import { capitalizeString } from "@excalidraw/common";
 
 import { actionToggleObjectsSnapMode } from "../actions";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
@@ -10,17 +8,14 @@ import { t } from "../i18n";
 import DropdownMenu from "./dropdownMenu/DropdownMenu";
 import { useKeymap } from "./App";
 import { IconButton } from "./IconButton";
-import { ToolPopover } from "./ToolPopover";
 import {
   EraserToolButton,
-  FrameToolButton,
   FreedrawToolButton,
-  FreedrawToolPopover,
   getToolShortcut,
   HandToolButton,
   ImageToolButton,
   isToolButtonDisabled,
-  MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
+  MYOC_EXTRA_TOOL_TYPES,
   SelectionToolPopover,
   TextToolButton,
   TOOLS,
@@ -30,16 +25,10 @@ import {
   TextIcon,
   ImageIcon,
   DotsIcon,
-  frameToolIcon,
-  EmbedIcon,
-  laserPointerToolIcon,
-  drawShapeToolIcon,
-  bucketFillIcon,
   LockedIcon,
   magnetIcon,
   UnlockedIcon,
   eyeDropperIcon,
-  stickyNoteToolIcon,
 } from "./icons";
 
 import "./ToolIcon.scss";
@@ -102,56 +91,8 @@ export const MobileToolbar = ({
 }: MobileToolbarProps) => {
   const keymap = useKeymap();
   const activeTool = app.state.activeTool;
-  const isMyocSimplifiedMode = app.state.myocSimplifiedMode;
   const imageToolEnabled = app.props.UIOptions.tools?.image !== false;
   const [isOtherShapesMenuOpen, setIsOtherShapesMenuOpen] = useState(false);
-  const [lastActiveGenericShape, setLastActiveGenericShape] = useState<
-    "rectangle" | "diamond" | "ellipse"
-  >("rectangle");
-  const [lastActiveLinearElement, setLastActiveLinearElement] = useState<
-    "arrow" | "line"
-  >("arrow");
-
-  // keep lastActiveGenericShape in sync with active tool if user switches via other UI
-  useEffect(() => {
-    if (
-      activeTool.type === "rectangle" ||
-      activeTool.type === "diamond" ||
-      activeTool.type === "ellipse"
-    ) {
-      setLastActiveGenericShape(activeTool.type);
-    }
-  }, [activeTool.type]);
-
-  // keep lastActiveLinearElement in sync with active tool if user switches via other UI
-  useEffect(() => {
-    if (activeTool.type === "arrow" || activeTool.type === "line") {
-      setLastActiveLinearElement(activeTool.type);
-    }
-  }, [activeTool.type]);
-
-  const frameToolSelected = activeTool.type === "frame";
-  const drawShapeToolSelected = activeTool.type === "autoshape";
-  const laserToolSelected = activeTool.type === "laser";
-  const embeddableToolSelected = activeTool.type === "embeddable";
-  const bucketFillToolSelected = activeTool.type === "bucketfill";
-  const stickyNoteToolSelected = activeTool.type === "stickynote";
-
-  const SHAPE_TOOLS = (["rectangle", "diamond", "ellipse"] as const).map(
-    (type) => ({
-      type,
-      icon: TOOLS[type].icon,
-      title: capitalizeString(t(`toolBar.${type}`)),
-      fillable: TOOLS[type].fillable,
-    }),
-  );
-
-  const LINEAR_ELEMENT_TOOLS = (["arrow", "line"] as const).map((type) => ({
-    type,
-    icon: TOOLS[type].icon,
-    title: capitalizeString(t(`toolBar.${type}`)),
-    fillable: TOOLS[type].fillable,
-  }));
 
   const [toolbarWidth, setToolbarWidth] = useState(0);
 
@@ -164,25 +105,12 @@ export const MobileToolbar = ({
   const ADDITIONAL_WIDTH = WIDTH + GAP;
 
   const showTextToolOutside = toolbarWidth >= MIN_WIDTH + 1 * ADDITIONAL_WIDTH;
-  // In simplified mode, moving Image outside also promotes the eyedropper.
+  // Moving Image outside also promotes the eyedropper.
   const showImageToolOutside =
-    imageToolEnabled &&
-    toolbarWidth >=
-      MIN_WIDTH + (isMyocSimplifiedMode ? 3 : 2) * ADDITIONAL_WIDTH;
-  const showFrameToolOutside = toolbarWidth >= MIN_WIDTH + 3 * ADDITIONAL_WIDTH;
+    imageToolEnabled && toolbarWidth >= MIN_WIDTH + 3 * ADDITIONAL_WIDTH;
 
   const extraTools: readonly typeof activeTool.type[] = (
-    isMyocSimplifiedMode
-      ? (["text", "image"] as const)
-      : ([
-          "text",
-          "image",
-          "stickynote",
-          "frame",
-          "embeddable",
-          "laser",
-          "bucketfill",
-        ] as const)
+    ["text", "image"] as const
   ).filter((tool) => {
     if (showTextToolOutside && tool === "text") {
       return false;
@@ -190,35 +118,20 @@ export const MobileToolbar = ({
     if ((!imageToolEnabled || showImageToolOutside) && tool === "image") {
       return false;
     }
-    if (showFrameToolOutside && tool === "frame") {
-      return false;
-    }
     return true;
   });
-  const myocSimplifiedToolSelected =
-    isMyocSimplifiedMode &&
-    MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES.includes(
-      activeTool.type as typeof MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES[number],
-    );
+  const menuToolSelected = MYOC_EXTRA_TOOL_TYPES.includes(
+    activeTool.type as typeof MYOC_EXTRA_TOOL_TYPES[number],
+  );
   const extraToolSelected =
-    myocSimplifiedToolSelected || extraTools.includes(activeTool.type);
+    menuToolSelected || extraTools.includes(activeTool.type);
   const extraIcon = extraToolSelected
-    ? myocSimplifiedToolSelected
+    ? menuToolSelected
       ? TOOLS[activeTool.type as ToolbarToolType].icon
       : activeTool.type === "text"
       ? TextIcon
       : activeTool.type === "image"
       ? ImageIcon
-      : activeTool.type === "frame"
-      ? frameToolIcon
-      : activeTool.type === "stickynote"
-      ? stickyNoteToolIcon
-      : activeTool.type === "embeddable"
-      ? EmbedIcon
-      : activeTool.type === "laser"
-      ? laserPointerToolIcon
-      : activeTool.type === "bucketfill"
-      ? bucketFillIcon
       : DotsIcon
     : DotsIcon;
 
@@ -263,76 +176,18 @@ export const MobileToolbar = ({
       <SelectionToolPopover {...toolProps} setAppState={setAppState} />
 
       {/* Free Draw */}
-      {isMyocSimplifiedMode ? (
-        <FreedrawToolButton {...toolProps} />
-      ) : (
-        <FreedrawToolPopover {...toolProps} />
-      )}
+      <FreedrawToolButton {...toolProps} />
 
       {/* Eraser */}
       <EraserToolButton {...toolProps} />
 
-      {/* Rectangle/Diamond/Ellipse */}
-      {!isMyocSimplifiedMode && (
-        <ToolPopover
-          app={app}
-          options={SHAPE_TOOLS}
-          activeTool={activeTool}
-          defaultOption={lastActiveGenericShape}
-          data-testid="toolbar-rectangle"
-          onToolChange={(type: string) => {
-            if (
-              type === "rectangle" ||
-              type === "diamond" ||
-              type === "ellipse"
-            ) {
-              setLastActiveGenericShape(type);
-              app.setActiveTool({ type });
-            }
-          }}
-          displayedOption={
-            SHAPE_TOOLS.find((tool) => tool.type === lastActiveGenericShape) ||
-            SHAPE_TOOLS[0]
-          }
-        />
-      )}
-
-      {/* Arrow/Line */}
-      {!isMyocSimplifiedMode && (
-        <ToolPopover
-          app={app}
-          options={LINEAR_ELEMENT_TOOLS}
-          activeTool={activeTool}
-          defaultOption={lastActiveLinearElement}
-          data-testid="toolbar-arrow"
-          onToolChange={(type: string) => {
-            if (type === "arrow" || type === "line") {
-              setLastActiveLinearElement(type);
-              app.setActiveTool({ type });
-            }
-          }}
-          displayedOption={
-            LINEAR_ELEMENT_TOOLS.find(
-              (tool) => tool.type === lastActiveLinearElement,
-            ) || LINEAR_ELEMENT_TOOLS[0]
-          }
-        />
-      )}
-
       {/* Text Tool */}
       {showTextToolOutside && <TextToolButton {...toolProps} />}
 
-      {isMyocSimplifiedMode && showImageToolOutside && (
-        <StrokeEyeDropperButton app={app} />
-      )}
+      {showImageToolOutside && <StrokeEyeDropperButton app={app} />}
 
       {/* Image */}
       {showImageToolOutside && <ImageToolButton {...toolProps} />}
-
-      {/* Frame Tool */}
-      {!isMyocSimplifiedMode && showFrameToolOutside && (
-        <FrameToolButton {...toolProps} hideShortcut />
-      )}
 
       {/* Other Shapes */}
       <DropdownMenu open={isOtherShapesMenuOpen}>
@@ -365,46 +220,22 @@ export const MobileToolbar = ({
           className="App-toolbar__extra-tools-dropdown"
           align="start"
         >
-          {isMyocSimplifiedMode &&
-            MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES.map((type) => (
-              <DropdownMenu.Item
-                key={type}
-                onSelect={() => app.setActiveTool({ type })}
-                icon={TOOLS[type].icon as React.ReactElement}
-                data-testid={`toolbar-${type}`}
-                selected={activeTool.type === type}
-                shortcut={getToolShortcut(type, keymap)}
-                disabled={isToolButtonDisabled(app, type)}
-              >
-                {t(`toolBar.${type}`)}
-              </DropdownMenu.Item>
-            ))}
-          {!isMyocSimplifiedMode && (
-            <div className="App-toolbar__dropdown-divider" />
-          )}
-          {!isMyocSimplifiedMode &&
-            actionManager.isActionEnabled(actionToggleObjectsSnapMode) && (
-              <DropdownMenu.Item
-                onSelect={() =>
-                  actionManager.executeAction(actionToggleObjectsSnapMode, "ui")
-                }
-                icon={magnetIcon}
-                data-testid="toolbar-objects-snap-mode"
-                selected={app.state.objectsSnapModeEnabled}
-                shortcut={getShortcutFromShortcutName(
-                  "objectsSnapMode",
-                  undefined,
-                  keymap,
-                )}
-              >
-                {t("buttons.objectsSnapMode")}
-              </DropdownMenu.Item>
-            )}
+          {MYOC_EXTRA_TOOL_TYPES.map((type) => (
+            <DropdownMenu.Item
+              key={type}
+              onSelect={() => app.setActiveTool({ type })}
+              icon={TOOLS[type].icon as React.ReactElement}
+              data-testid={`toolbar-${type}`}
+              selected={activeTool.type === type}
+              shortcut={getToolShortcut(type, keymap)}
+              disabled={isToolButtonDisabled(app, type)}
+            >
+              {t(`toolBar.${type}`)}
+            </DropdownMenu.Item>
+          ))}
           {app.props.activeTool == null && (
             <>
-              {isMyocSimplifiedMode && (
-                <div className="App-toolbar__dropdown-divider" />
-              )}
+              <div className="App-toolbar__dropdown-divider" />
               <DropdownMenu.Item
                 onSelect={() => app.toggleLock()}
                 icon={app.state.activeTool.locked ? LockedIcon : UnlockedIcon}
@@ -444,80 +275,10 @@ export const MobileToolbar = ({
               {t("toolBar.image")}
             </DropdownMenu.Item>
           )}
-          {!isMyocSimplifiedMode && (
-            <DropdownMenu.Item
-              onSelect={() => app.setActiveTool({ type: "stickynote" })}
-              icon={stickyNoteToolIcon}
-              shortcut={getToolShortcut("stickynote", keymap)}
-              data-testid="toolbar-stickynote"
-              selected={stickyNoteToolSelected}
-              disabled={isToolButtonDisabled(app, "stickynote")}
-            >
-              {t("toolBar.stickynote")}
-            </DropdownMenu.Item>
-          )}
-
-          {!isMyocSimplifiedMode && !showFrameToolOutside && (
-            <DropdownMenu.Item
-              onSelect={() => app.setActiveTool({ type: "frame" })}
-              icon={frameToolIcon}
-              shortcut={getToolShortcut("frame", keymap)}
-              data-testid="toolbar-frame"
-              selected={frameToolSelected}
-              disabled={isToolButtonDisabled(app, "frame")}
-            >
-              {t("toolBar.frame")}
-            </DropdownMenu.Item>
-          )}
-          {!isMyocSimplifiedMode && (
-            <>
-              <DropdownMenu.Item
-                onSelect={() => app.setActiveTool({ type: "embeddable" })}
-                icon={EmbedIcon}
-                data-testid="toolbar-embeddable"
-                selected={embeddableToolSelected}
-                disabled={isToolButtonDisabled(app, "embeddable")}
-              >
-                {t("toolBar.embeddable")}
-              </DropdownMenu.Item>
-              <DropdownMenu.Item
-                onSelect={() => app.setActiveTool({ type: "autoshape" })}
-                icon={drawShapeToolIcon}
-                shortcut={getToolShortcut("autoshape", keymap)}
-                data-testid="toolbar-autoshape"
-                selected={drawShapeToolSelected}
-                disabled={isToolButtonDisabled(app, "autoshape")}
-              >
-                {t("toolBar.autoshape")}
-              </DropdownMenu.Item>
-              <DropdownMenu.Item
-                onSelect={() => app.setActiveTool({ type: "laser" })}
-                icon={laserPointerToolIcon}
-                data-testid="toolbar-laser"
-                selected={laserToolSelected}
-                disabled={isToolButtonDisabled(app, "laser")}
-              >
-                {t("toolBar.laser")}
-              </DropdownMenu.Item>
-              <DropdownMenu.Item
-                onSelect={() => app.setActiveTool({ type: "bucketfill" })}
-                icon={bucketFillIcon}
-                data-testid="toolbar-bucketfill"
-                selected={bucketFillToolSelected}
-                disabled={isToolButtonDisabled(app, "bucketfill")}
-              >
-                {t("toolBar.bucketfill")}
-              </DropdownMenu.Item>
-            </>
-          )}
         </DropdownMenu.Content>
       </DropdownMenu>
-      {isMyocSimplifiedMode && (
-        <>
-          <div className="App-toolbar__divider" />
-          <ObjectsSnapModeButton actionManager={actionManager} app={app} />
-        </>
-      )}
+      <div className="App-toolbar__divider" />
+      <ObjectsSnapModeButton actionManager={actionManager} app={app} />
     </div>
   );
 };

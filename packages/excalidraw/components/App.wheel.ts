@@ -148,12 +148,8 @@ export class AppWheel {
     }
   };
 
-  /**
-   * Zooms by a wheel delta (positive = zoom out) — around the pointer, or
-   * around the center of the viewport (when wheeling elsewhere than over
-   * the canvas, e.g. over the minimap).
-   */
-  zoomBy = (deltaY: number, anchor: "pointer" | "center" = "pointer") => {
+  /** Zooms by a wheel delta (positive = zoom out) around the pointer. */
+  zoomBy = (deltaY: number) => {
     const { viewport } = this.app;
 
     const sign = Math.sign(deltaY);
@@ -191,13 +187,7 @@ export class AppWheel {
           return null;
         }
 
-        const { x: viewportX, y: viewportY } =
-          anchor === "center"
-            ? {
-                x: state.width / 2 + state.offsetLeft,
-                y: state.height / 2 + state.offsetTop,
-              }
-            : pointer;
+        const { x: viewportX, y: viewportY } = pointer;
 
         return {
           ...getViewportForZoomWithScrollConstraints(

@@ -7,7 +7,6 @@ import type {
   OrderedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import { trackEvent } from "../analytics";
 import { DEFAULT_BINDINGS, isBindingId, matchesBinding } from "../keymap";
 
 import type { BindingId } from "../keymap";
@@ -20,36 +19,6 @@ import type {
   PanelComponentProps,
   ActionSource,
 } from "./types";
-
-const trackAction = (
-  action: Action,
-  source: ActionSource,
-  appState: Readonly<AppState>,
-  elements: readonly ExcalidrawElement[],
-  app: AppClassProperties,
-  value: any,
-) => {
-  if (action.trackEvent) {
-    try {
-      if (typeof action.trackEvent === "object") {
-        const shouldTrack = action.trackEvent.predicate
-          ? action.trackEvent.predicate(appState, elements, value)
-          : true;
-        if (shouldTrack) {
-          trackEvent(
-            action.trackEvent.category,
-            action.trackEvent.action || action.name,
-            `${source} (${
-              app.editorInterface.formFactor === "phone" ? "mobile" : "desktop"
-            })`,
-          );
-        }
-      }
-    } catch (error) {
-      console.error("error while logging action:", error);
-    }
-  }
-};
 
 /**
  * Whether the key event triggers the binding: its resolved keys (the user
@@ -116,24 +85,6 @@ export class ActionManager {
   private isActionBlockedByViewportTransition = (action: Action) =>
     action.navigation === true && this.app.viewport.isLockedTransitionPending;
 
-  private isActionEnabledByCanvasOptions = (action: Action) => {
-    const canvasActions = this.app.props.UIOptions.canvasActions;
-
-    // Save-to-disk is configured under the export options rather than by its
-    // action name in CanvasActions.
-    if (action.name === "saveFileToDisk") {
-      return Boolean(
-        canvasActions.export &&
-          typeof canvasActions.export === "object" &&
-          canvasActions.export.saveFileToDisk,
-      );
-    }
-
-    return action.name in canvasActions
-      ? Boolean(canvasActions[action.name as keyof typeof canvasActions])
-      : true;
-  };
-
   /**
    * A bindable action matches by its resolved keys (the user `keymap`, else
    * the defaults) and its state guard, also when it has no default key; any
@@ -168,15 +119,9 @@ export class ActionManager {
       return false;
     }
 
-    const canvasActions = this.app.props.UIOptions.canvasActions;
     const data = Object.values(this.actions)
       .sort((a, b) => (b.keyPriority || 0) - (a.keyPriority || 0))
-      .filter(
-        (action) =>
-          (action.name in canvasActions
-            ? canvasActions[action.name as keyof typeof canvasActions]
-            : true) && this.matchesActionKey(action, event),
-      );
+      .filter((action) => this.matchesActionKey(action, event));
 
     if (data.length !== 1) {
       if (data.length > 1) {
@@ -207,8 +152,6 @@ export class ActionManager {
     const appState = this.getAppState();
     const value = null;
 
-    trackAction(action, "keyboard", appState, elements, this.app, null);
-
     event.preventDefault();
     event.stopPropagation();
     this.updater(data[0].perform(elements, appState, value, this.app));
@@ -238,8 +181,6 @@ export class ActionManager {
     const elements = this.getElementsIncludingDeleted();
     const appState = this.getAppState();
 
-    trackAction(action, source, appState, elements, this.app, value);
-
     this.updater(action.perform(elements, appState, value, this.app));
   }
 
@@ -247,15 +188,7 @@ export class ActionManager {
    * @param data additional data sent to the PanelComponent
    */
   renderAction = (name: ActionName, data?: PanelComponentProps["data"]) => {
-    const canvasActions = this.app.props.UIOptions.canvasActions;
-
-    if (
-      this.actions[name] &&
-      "PanelComponent" in this.actions[name] &&
-      (name in canvasActions
-        ? canvasActions[name as keyof typeof canvasActions]
-        : true)
-    ) {
+    if (this.actions[name] && "PanelComponent" in this.actions[name]) {
       const action = this.actions[name];
       const PanelComponent = action.PanelComponent!;
       PanelComponent.displayName = "PanelComponent";
@@ -266,15 +199,6 @@ export class ActionManager {
 
         // read fresh state at call time — memoized panel children may invoke
         // an `updateData` closure minted by an earlier render
-        trackAction(
-          action,
-          "ui",
-          this.getAppState(),
-          this.getElementsIncludingDeleted(),
-          this.app,
-          formState,
-        );
-
         this.updater(
           action.perform(
             this.getElementsIncludingDeleted(),
@@ -315,7 +239,6 @@ export class ActionManager {
     const appState = this.getAppState();
 
     return (
-      this.isActionEnabledByCanvasOptions(action) &&
       this.isActionEnabled(action) &&
       (!appState.viewModeEnabled || action.viewMode === true) &&
       (this.app.isInteractionEnabled() ||

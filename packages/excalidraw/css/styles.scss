@@ -517,11 +517,6 @@ body.excalidraw-cursor-resize * {
     }
   }
 
-  .App-menu_top > .layer-ui__wrapper__top-right {
-    grid-column: 3;
-    justify-self: end;
-  }
-
   .App-menu_bottom {
     position: absolute;
     bottom: 1rem;
@@ -786,7 +781,6 @@ body.excalidraw-cursor-resize * {
     margin-inline-start: 0.6em;
   }
 
-  .undo-redo-buttons,
   .eraser-buttons {
     display: grid;
     grid-auto-flow: column;
@@ -807,95 +801,6 @@ body.excalidraw-cursor-resize * {
   .rtl-mirror {
     :root[dir="rtl"] & {
       transform: scaleX(-1);
-    }
-  }
-
-  .zen-mode-visibility {
-    visibility: visible;
-    opacity: 1;
-    height: auto;
-    width: auto;
-    transition: opacity 0.5s;
-
-    &.zen-mode-visibility--hidden {
-      visibility: hidden;
-      opacity: 0;
-      height: 0;
-      width: 0;
-      transition: opacity 0.5s;
-    }
-  }
-
-  // in zen mode, canvas controls render without background/border/shadow
-  // (hover/active states still apply). Popups & dialogs are unaffected.
-  &.excalidraw--zen-mode {
-    .App-toolbar,
-    .zoom-actions {
-      background-color: transparent;
-      box-shadow: none;
-    }
-
-    // :focus-visible excluded: the keyboard focus ring is a box-shadow
-    .main-menu-trigger,
-    .scroll-back-to-content,
-    .disable-zen-mode {
-      &:not(:active, :focus-visible) {
-        border-color: transparent;
-        box-shadow: none;
-      }
-    }
-
-    .main-menu-trigger,
-    .scroll-back-to-content,
-    .disable-zen-mode {
-      &:not(:hover, :active) {
-        background-color: transparent !important;
-      }
-    }
-
-    // zoom buttons (no zoom menu): only show the zoom level (fade out in
-    // place, same as other zen-hidden UI). Hides the tooltip wrappers so they
-    // don't show tooltips either.
-    .zoom-out-button-wrapper,
-    .zoom-in-button-wrapper {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-
-      // the buttons set their own `visibility: visible`
-      // (.ToolIcon_type_button--show), which would keep them focusable
-      .zoom-button {
-        visibility: hidden;
-      }
-    }
-
-    .reset-zoom-button {
-      border-radius: var(--border-radius-lg) !important;
-    }
-
-    // shift into the hidden zoom-out button's place
-    .reset-zoom-button-wrapper {
-      transform: translateX(calc(-1 * var(--lg-button-size)));
-
-      :root[dir="rtl"] & {
-        transform: translateX(var(--lg-button-size));
-      }
-    }
-  }
-
-  // fade the chrome in/out only while toggling zen mode (see
-  // App.markZenModeTransition) so hover transitions stay instant
-  &[data-zen-mode-transition] {
-    .App-toolbar,
-    .zoom-actions,
-    .main-menu-trigger,
-    .scroll-back-to-content {
-      transition: background-color var(--zen-mode-transition-duration)
-          ease-in-out,
-        border-color var(--zen-mode-transition-duration) ease-in-out,
-        box-shadow var(--zen-mode-transition-duration) ease-in-out,
-        opacity var(--zen-mode-transition-duration) ease-in-out,
-        visibility var(--zen-mode-transition-duration);
     }
   }
 
@@ -1038,21 +943,6 @@ body.excalidraw-cursor-resize * {
       display: none;
     }
   }
-  .UserList-Wrapper {
-    margin: 0;
-    padding: 0;
-    border: none;
-    text-align: left;
-
-    legend {
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 400;
-      margin: 0 0 0.25rem;
-      padding: 0;
-    }
-  }
-
   .main-menu {
     z-index: var(--zIndex-ui-main-menu);
   }
@@ -1146,7 +1036,7 @@ body.excalidraw-cursor-resize * {
     textarea {
       width: 100%;
       margin: 10px 0;
-      font-family: "Cascadia";
+      font-family: monospace;
       font-size: 0.8em;
     }
   }

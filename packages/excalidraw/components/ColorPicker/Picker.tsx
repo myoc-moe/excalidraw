@@ -78,12 +78,9 @@ export const Picker = React.forwardRef(
         : null
       : null;
 
-    const [customColors] = React.useState(() => {
-      if (type === "canvasBackground") {
-        return [];
-      }
-      return getMostUsedCustomColors(elements, type, palette);
-    });
+    const [customColors] = React.useState(() =>
+      getMostUsedCustomColors(elements, type, palette),
+    );
 
     const [activeColorPickerSection, setActiveColorPickerSection] = useAtom(
       activeColorPickerSectionAtom,

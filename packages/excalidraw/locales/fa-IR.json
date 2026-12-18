@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "ثبت‌نام",
-    "signIn": "ورود",
     "upgrade": "ارتقا",
     "paste": "جایگذاری",
     "pasteAsPlaintext": "جایگذاری به عنوان متن ساده",
@@ -15,9 +13,6 @@
     "moveCanvas": "جابجایی بوم",
     "cut": "بریدن",
     "copy": "کپی",
-    "copyAsPng": "کپی در حافطه موقت به صورت PNG",
-    "copyAsSvg": "کپی در حافطه موقت به صورت SVG",
-    "copyText": "کپی در حافطه موقت به صورت متن",
     "copySource": "کپی منبع در حافظه موقت",
     "convertToCode": "تبدیل به کد",
     "bringForward": "جلو آوردن",
@@ -25,8 +20,6 @@
     "bringToFront": "جلو آوردن",
     "sendBackward": "پس فرستادن",
     "delete": "حذف",
-    "copyStyles": "کپی سبک",
-    "pasteStyles": "جایگذاری سبک",
     "stroke": "حاشیه",
     "textColor": "رنگ متن",
     "changeStroke": "تغییر رنگ حاشیه",
@@ -95,16 +88,13 @@
     "architect": "معمار",
     "artist": "هنرمند",
     "cartoonist": "کارتونیست",
-    "fileTitle": "نام فایل",
     "colorPicker": "انتخابگر رنگ",
     "canvasColors": "اسنفاده شده در بوم",
-    "canvasBackground": "پس‌زمینه بوم",
     "drawingCanvas": "بوم نقاشی",
     "clearCanvas": "پاکسازی بوم",
     "layers": "لایه ها",
     "actions": "عملیات",
     "language": "زبان",
-    "liveCollaboration": "همکاری آنلاین...",
     "duplicateSelection": "تکراری",
     "untitled": "بدون عنوان",
     "name": "نام",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "ساخته شده با Excalidraw",
     "group": "گروهبندی انتخابها",
     "ungroup": "حذف گروهبندی انتخابها",
-    "collaborators": "همکاران",
-    "you": "شما",
     "toggleGrid": "تغییر وضعیت خطوط شطرنجی",
-    "minimap": "نقشه کوچک",
     "zoom": "بزرگنمایی",
     "loadingScene": "باگذاری صحنه…",
     "loadScene": "بارگذاری صحنه از فایل",
@@ -131,12 +118,9 @@
     "flipHorizontal": "چرخش افقی",
     "flipVertical": "چرخش عمودی",
     "viewMode": "حالت نمایش",
-    "share": "اشتراک‌گذاری",
     "showStroke": "نمایش انتخاب کننده رنگ حاشیه",
     "showBackground": "نمایش انتخاب کننده رنگ پس زمینه",
     "showFonts": "نمایش انتخاب فونت",
-    "toggleTheme": "تغییر وضعیت پوسته روشن/تیره",
-    "theme": "پوسته",
     "decreaseFontSize": "کاهش اندازه فونت",
     "increaseFontSize": "افزایش دادن اندازه فونت",
     "unbindText": "بازکردن نوشته",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "همه آیتم های در فریم را انتخاب کنید",
     "removeAllElementsFromFrame": "حذف همه آیتم های داخل فریم",
     "eyeDropper": "انتخاب رنگ از بوم",
-    "followUs": "ما را دنبال کنید",
-    "discordChat": "چت دیسکورد",
     "zoomToFitViewport": "بزرگنمایی به اندازه نمایشگر",
     "zoomToFitSelection": "بزرگنمایی به اندازه قسمت انتخاب شده",
     "zoomToFit": "بزرگنمایی برای دیدن تمام آیتم ها",
     "installPWA": "نصب Excalidraw روی دستگاه (PWA)",
     "autoResize": "فعالسازی تنظیم خودکار سایز",
     "toggleAutoResize": "تغییر وضعیت تنظیم خودکار اندازه متن",
-    "imageCropping": "برش عکس",
-    "unCroppedDimension": "اندازه غیر برشی",
     "copyElementLink": "کپی لینک به آیتم",
     "linkToElement": "لینک به آیتم",
     "wrapSelectionInFrame": "انتخاب را در قاب قرار دهید",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "پاکسازی بوم نقاشی",
     "exportJSON": "خروجی در فایل",
-    "exportImage": "خروجی گرفتن از تصویر...",
-    "export": "ذخیره در...",
     "copyToClipboard": "کپی در حافظه موقت",
     "copyLink": "کپی لینک",
-    "save": "ذخیره در همین فایل",
-    "saveAs": "ذخیره با نام",
-    "load": "باز کردن",
     "getShareableLink": "دریافت لینک قابل اشتراک",
     "close": "بستن",
     "selectLanguage": "انتخاب زبان",
@@ -239,12 +214,8 @@
     "reset": "بازنشانی",
     "createNewRoom": "ایجاد یک اتاق جدید",
     "fullScreen": "تمام‌صفحه",
-    "darkMode": "حالت تیره",
-    "lightMode": "حالت روشن",
-    "systemMode": "حالت سیستم",
     "zenMode": "حالت ذن",
     "objectsSnapMode": "به اشیاء بچسبد",
-    "exitZenMode": "خروج از حالت تمرکز",
     "cancel": "لغو",
     "clear": "پاکسازی",
     "remove": "پاک کردن",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "این کار کل صفحه را پاک میکند. آیا مطمئنید؟",
-    "couldNotCreateShareableLink": "عدم توانایی در ساخت یک لینک قابل اشتراک.",
-    "couldNotCreateShareableLinkTooBig": "لینک قابل اشتراک گذاری ایجاد نشد: محتوای صحنه بسیار بزرگ است",
-    "couldNotLoadInvalidFile": "عدم توانایی در بازگذاری فایل نامعتبر",
-    "importBackendFailed": "بارگیری از پشت صحنه با شکست مواجه شد.",
-    "cannotExportEmptyCanvas": "بوم خالی قابل تبدیل نیست.",
-    "couldNotCopyToClipboard": "در بریده‌دان رونویسی نشد.",
-    "decryptFailed": "رمزگشایی داده ها امکان‌پذیر نیست.",
-    "uploadedSecurly": "آپلود با رمزگذاری دو طرفه انجام میشود، به این معنی که سرور Excalidraw و اشخاص ثالث نمی توانند مطالب شما را بخوانند.",
     "loadSceneOverridePrompt": "بارگزاری یک طرح خارجی محتوای فعلی رو از بین میبرد. آیا میخواهید ادامه دهید؟",
-    "collabStopOverridePrompt": "با توقف بوم نقاشی، نقشه قبلی و ذخیره شده محلی شما را بازنویسی می کند. مطمئنی؟\n\n(اگر می خواهید نقاشی محلی خود را حفظ کنید، به سادگی برگه مرورگر را ببندید.)",
     "imageDoesNotContainScene": "به نظر نمی رسد این تصویر حاوی داده های بوم نقاشی باشد. آیا جاسازی صحنه را در حین خروجی فعال کرده اید?",
-    "cannotRestoreFromImage": "صحنه را نمی توان از این فایل تصویری بازیابی کرد",
     "invalidSceneUrl": "بوم نقاشی از آدرس ارائه شده وارد نشد. این یا نادرست است، یا حاوی داده Excalidraw JSON معتبر نیست.",
-    "invalidEncryptionKey": "کلید رمزگذاری باید 22 کاراکتر باشد. همکاری زنده غیرفعال است.",
-    "collabOfflineWarning": "اتصال به اینترنت در دسترس نیست.\nتغییرات شما ذخیره نمی شود!",
     "localStorageQuotaExceeded": "فضای ذخیره‌سازی مرورگر پر شده است. تغییرات ذخیره نخواهند شد."
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "تصویر SVG وارد نشد. نشانه گذاری SVG نامعتبر به نظر می رسد.",
     "failedToFetchImage": "گرفتن تصویر ناموفق بود.",
     "cannotResolveCollabServer": "به سرور collab متصل نشد. لطفا صفحه را مجددا بارگذاری کنید و دوباره تلاش کنید.",
-    "collabSaveFailed": "در پایگاه داده باطن ذخیره نشد. اگر مشکلات همچنان ادامه داشت، باید فایل خود را به صورت محلی ذخیره کنید تا مطمئن شوید کار خود را از دست نمی دهید.",
-    "collabSaveFailed_sizeExceeded": "در پایگاه داده بکند ذخیره نشد. اگر مشکلات همچنان ادامه داشت، باید فایل خود را به صورت محلی ذخیره کنید تا مطمئن شوید کار خود را از دست نمی دهید.",
     "imageToolNotSupported": "تصاویر غیر فعال شدند.",
     "brave_measure_text_error": {
       "line1": "به نظر می‌رسد از مرورگر Brave با تنظیم <bold> مسدود کردن شدید اثرانگشت</bold> استفاده می‌کنید.",
-      "line2": "این می تواند منجر به شکستن <bold>عناصر متن</bold> در نقاشی های شما شود.",
-      "line3": "اکیداً توصیه می کنیم این تنظیم را غیرفعال کنید. برای نحوه انجام این کار می‌توانید <link>این مراحل</link> را دنبال کنید.",
-      "line4": "اگر غیرفعال کردن این تنظیم نمایش عناصر متنی را برطرف نکرد، لطفاً یک <issueLink>مشکل</issueLink> را در GitHub ما باز کنید یا برای ما در <discordLink>Discord</discordLink> بنویسید"
+      "line2": "این می تواند منجر به شکستن <bold>عناصر متن</bold> در نقاشی های شما شود."
     },
     "asyncPasteFailedOnRead": "نمی تواند جاگذاری شود (نمی تواند از کلیپبورد بخواند).",
-    "asyncPasteFailedOnParse": "نمیتواند جایگذاری شود.",
-    "copyToSystemClipboardFailed": "نمی تواند در کلیپبورد کپی شود."
+    "asyncPasteFailedOnParse": "نمیتواند جایگذاری شود."
   },
   "toolBar": {
     "selection": "گزینش",
@@ -321,24 +275,7 @@
     "noRegion": "ناحیه بسته‌ای برای رنگ‌آمیزی در اینجا پیدا نشد.",
     "tooComplex": "این ناحیه برای رنگ‌آمیزی بیش از حد پیچیده است."
   },
-  "element": {
-    "rectangle": "مستطیل",
-    "diamond": "لوزی",
-    "ellipse": "بیضی",
-    "arrow": "پیکان",
-    "line": "خط",
-    "freedraw": "کشیدن",
-    "text": "متن",
-    "image": "تصویر",
-    "group": "گروه",
-    "frame": "قاب",
-    "stickynote": "یادداشت چسبان",
-    "embeddable": "افزونه وب",
-    "selection": "انتخاب",
-    "iframe": "آی فریم"
-  },
   "headings": {
-    "canvasActions": "عملیات روی بوم",
     "selectedShapeActions": "عملیات روی شکل انتخاب شده",
     "shapes": "اشکال"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "برای برش تصویر، روی آن دوبار کلیک کنید یا {{shortcut}} را بزنید",
     "leaveCropEditor": "برای پایان برش، بیرون از تصویر کلیک کنید یا {{shortcut_1}} یا {{shortcut_2}} را بزنید"
   },
-  "canvasError": {
-    "cannotShowPreview": "پیش نمایش نشان داده نمی شود",
-    "canvasTooBig": "بوم نقاشی بسیار بزرگ است.",
-    "canvasTooBigTip": "نکته: سعی کنید دورترین عناصر را کمی به همدیگر نزدیک کنید."
-  },
   "errorSplash": {
     "headingMain": "مشکلی رخ داده. امتحان کنید <button> بارگذاری مجدد صفحه </button>.",
     "clearCanvasMessage": "اگر بازنشانی صفحه مشکل را حل نکرد <button>پاک کردن بوم</button> را امتحان کنید.",
     "clearCanvasCaveat": " این باعث میشود کارهای شما ذخیره نشود ",
-    "trackedToSentry": "خطا با شناسه {{eventId}} در سیستم ما رهگیری شد.",
-    "openIssueMessage": "ما بسیار محتاط بودیم که اطلاعات صحنه شما را در خطا لحاظ نکنیم. اگر صحنه شما خصوصی نیست، لطفاً ما را دنبال کنید\n<button> رد یابی خطا </button>. لطفاً اطلاعات زیر را با کپی و جایگذاری در مشکل GitHub وارد کنید.",
     "sceneContent": "محتوای صحنه:"
-  },
-  "shareDialog": {
-    "or": "یا"
-  },
-  "roomDialog": {
-    "desc_intro": "از دیگران برای همکاری در کار خود دعوت کنید.",
-    "desc_privacy": "نگران نباشید، این نشست به صورت پایانه-به-پایانه رمزنگاری شده است و کاملا امن است. حتی سرورهای ما نیز قادر به دیدن ترسیمات شما نیستند.",
-    "button_startSession": "شروع جلسه",
-    "button_stopSession": "پایان جلسه",
-    "desc_inProgressIntro": "جلسه همکاری آنلاین در حال انجام است.",
-    "desc_shareLink": "این لینک را با هر کسی که می خواهید با او همکاری کنید به اشتراک بگذارید:",
-    "desc_exitSession": "با پایان دادن جلسه، شما از اتاق حذف میکند، اما می توانید به صورت محلی کار خود را با بوم ادامه دهید. توجه داشته باشید که این مورد بر سایر افراد تأثیر نمی گذارد و همچنان می توانند در نسخه خود همکاری کنند.",
-    "shareTitle": "به یک جلسه همکاری زنده در Excalidraw بپیوندید"
   },
   "errorDialog": {
     "title": "خطا"
   },
   "progressDialog": {
-    "title": "در حال ذخیره‌سازی",
-    "defaultMessage": "در حال آماده‌سازی برای ذخیره..."
-  },
-  "exportDialog": {
-    "disk_title": "ذخیره در دیسک",
-    "disk_details": "داده های صحنه را به فایلی که بعداً می توانید از آن وارد کنید صادر کنید.",
-    "disk_button": "ذخیره در فایل",
-    "link_title": "لینک قابل اشتراک‌گذاری",
-    "link_details": "خروجی به عنوان یک پیوند فقط خواندنی.",
-    "link_button": "خروجی در فایل",
-    "excalidrawplus_description": "صحنه را در فضای کاری Excalidraw+‎ خود ذخیره کنید.",
-    "excalidrawplus_button": "خروجی گرفتن",
-    "excalidrawplus_exportError": "در حال حاضر نمی‌توان به Excalidraw+‎ صادر کرد..."
+    "title": "در حال ذخیره‌سازی"
   },
   "helpDialog": {
-    "blog": "بلاگ ما را بخوانید",
     "click": "کلیک",
     "deepSelect": "انتخاب عمیق",
     "deepBoxSelect": "انتخاب عمیق در کادر، و جلوگیری از کشیدن",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "پیمایش یک فلوچارت",
     "curvedArrow": "فلش خمیده",
     "curvedLine": "منحنی",
-    "documentation": "مستندات",
     "doubleClick": "دابل کلیک",
     "drag": "کشیدن",
     "editor": "ویرایشگر",
     "editLineArrowPoints": "نقاط خط/پیکان را ویرایش کنید",
     "editText": "ویرایش متن / افزودن برچسب",
-    "github": "اشکالی می بینید؟ گزارش دهید",
     "howto": "راهنمای ما را دنبال کنید",
     "or": "یا",
     "preventBinding": "مانع شدن از چسبیدن فلش ها",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "پاک کردن بوم"
   },
-  "imageExportDialog": {
-    "header": "خروجی گرفتن از تصویر",
-    "label": {
-      "withBackground": "پس زمینه",
-      "onlySelected": "فقط انتخاب شده ها",
-      "darkMode": "حالت تاریک",
-      "embedScene": "صحنه افزونه",
-      "scale": "نسبت",
-      "padding": "فاصله"
-    },
-    "tooltip": {
-      "embedScene": "داده های صحنه در فایل PNG/SVG صادر شده ذخیره می شود تا صحنه را بتوان از آن بازیابی کرد.\nاندازه فایل خروجی را افزایش می دهد."
-    },
-    "title": {
-      "exportToPng": "تبدیل به PNG",
-      "exportToSvg": "تبدیل به SVG",
-      "copyPngToClipboard": "کپی PNG در حافظه موقت"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "کپی در حافظه موقت"
-    }
-  },
   "encrypted": {
     "tooltip": "شما در یک محیط رمزگزاری شده دو طرفه در حال طراحی هستید پس Excalidraw هرگز طرح های شما را نمیبند.",
     "link": "پست وبلاگ در مورد رمزگذاری سرتاسر در Excalidraw"
   },
-  "stats": {
-    "angle": "زاویه",
-    "shapes": "اشکال",
-    "height": "ارتفاع",
-    "scene": "صحنه",
-    "selected": "انتخاب شده",
-    "storage": "حافظه",
-    "fullTitle": "ویژگی‌های بوم و شکل",
-    "title": "ویژگی‌ها",
-    "generalStats": "عمومی",
-    "elementProperties": "ویژگی‌های شکل",
-    "total": "مجموع",
-    "version": "نسخه",
-    "versionCopy": "برای کپی کردن کلیک کنید",
-    "versionNotAvailable": "نسخه غیرقابل دسترس",
-    "width": "عرض"
-  },
   "toast": {
-    "copyStyles": "سبک کپی شد.",
-    "copyToClipboard": "در کلیپ‌بورد کپی شد.",
-    "copyToClipboardAsPng": "کپی {{exportSelection}} در حافظه موقت به عنوان PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} در حافظه موقت به عنوان\n({{exportColorScheme}}) رونویسی شد",
-    "fileSaved": "فایل ذخیره شد.",
-    "fileSavedToFilename": "ذخیره در {filename}",
-    "canvas": "بوم",
-    "selection": "انتخاب",
     "pasteAsSingleElement": "از {{shortcut}} برای چسباندن به عنوان یک عنصر استفاده کنید،\nیا در یک ویرایشگر متن موجود جایگذاری کنید",
     "unableToEmbed": "قرار دادن این Url در حال حاضر مجاز نیست. درGitHub برای درخواست Url Whitelisted مشکلی ایجاد کنید",
     "unrecognizedLinkFormat": "پیوندی که افزودید با قالب مورد انتظار مطابقت ندارد. لطفاً سعی کنید رشته \"افزونه\" ارائه شده توسط سایت منبع را بچسبانید",
@@ -538,7 +391,6 @@
       "center_heading": "نقاشی‌های شما در فضای ذخیره‌سازی مرورگرتان ذخیره می‌شوند.",
       "center_heading_line2": "ممکن است فضای ذخیره‌سازی مرورگر به‌طور غیرمنتظره پاک شود.",
       "center_heading_line3": "برای اینکه کارتان از دست نرود، آن را مرتب در یک فایل ذخیره کنید.",
-      "center_heading_plus": "آیا می‌خواهید به جای آن به Excalidraw+‎ بروید؟",
       "menuHint": "خروجی، ترجیحات، زبان ها، ..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "نکته: برای سنجاق کردن هر رنگ، آن را روی رنگ‌های برگزیده‌تان بکشید",
     "resetTopPicks": "بازنشانی به رنگ‌های برگزیده پیش‌فرض"
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "صادر کردن به عنوان تصاویر",
-        "button": "صادر کردن به عنوان تصاویر",
-        "description": "خروجی از داده های صحنه به عنوان تصویر که میتوانید بعدا بیافزایید."
-      },
-      "saveToDisk": {
-        "title": "ذخیره در دیسک",
-        "button": "ذخیره در دیسک",
-        "description": "خروجی از داده های صحنه را به عنوان فایل که بعدا می توانید بیافزایید."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+‎",
-        "button": "خروجی به Excalidraw+‎",
-        "description": "ذخیره صفحه در میز کار Excalidraw+‎."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "بارگذاری از فایل",
-        "button": "بارگذاری از فایل",
-        "description": "بارگذاری از فایل <bold>جایگزین بشه با محتوای موجود</bold>.<br></br> می توانید ابتدا با استفاده از یکی از گزینه های زیر از نقاشی خود نسخه پشتیبان تهیه کنید."
-      },
-      "shareableLink": {
-        "title": "بارگذاری از پیوند",
-        "button": "جایگزینی محتوای من",
-        "description": "بارگذاری از فایل <bold>جایگزین بشه با محتوای موجود</bold>.<br></br> می توانید ابتدا با استفاده از یکی از گزینه های زیر از نقاشی خود نسخه پشتیبان تهیه کنید."
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "برای جایگزینی محتوا رها کنید",
-    "add": "برای افزودن به بوم رها کنید",
-    "importLibrary": "برای وارد کردن کتابخانه رها کنید",
-    "replaceHint": "برای حفظ محتوای فعلی، <shift>Shift</shift> را نگه دارید",
-    "keepHint": "محتوای فعلی شما حفظ می‌شود",
-    "libraryHint": "فایل‌های کتابخانه به کتابخانه شما افزوده می‌شوند",
-    "replacedToast": "محتوا جایگزین شد. برای بازگرداندن، {{shortcut}} را بزنید"
-  },
   "quickSearch": {
     "placeholder": "جستجو فوری"
   },
@@ -612,16 +424,6 @@
     "empty": "قلمی یافت نشد",
     "topPicksTip": "نکته: برای سنجاق کردن هر قلم، آن را روی قلم‌های برگزیده‌تان بکشید",
     "resetTopPicks": "بازنشانی به قلم‌های برگزیده پیش‌فرض"
-  },
-  "userList": {
-    "empty": "کاربری یافت نشد",
-    "hint": {
-      "text": "روی کاربر بزنید تا دنبالش کنید",
-      "followStatus": "هم‌اینک این کاربر را دنبال میکنید",
-      "inCall": "کاربر در تماسی صوتی است",
-      "micMuted": "میکروفون کاربر بی‌صدا است",
-      "isSpeaking": "کاربر در حال صحبت است"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",
