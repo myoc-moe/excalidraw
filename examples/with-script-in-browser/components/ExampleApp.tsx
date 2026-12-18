@@ -12,7 +12,6 @@ import initialData from "../initialData";
 import {
   resolvablePromise,
   distance2d,
-  fileOpen,
   withBatchedUpdates,
   withBatchedUpdatesThrottled,
 } from "../utils";
@@ -23,7 +22,6 @@ import ExampleSidebar from "./sidebar/ExampleSidebar";
 
 import "./ExampleApp.scss";
 
-import type { ImportedLibraryData } from "@myoc/excalidraw/data/types";
 import type * as TExcalidraw from "@myoc/excalidraw";
 
 import type {
@@ -36,7 +34,6 @@ import type {
   ExcalidrawImperativeAPI,
   ExcalidrawInitialDataState,
   Gesture,
-  LibraryItems,
   PointerDownState as ExcalidrawPointerDownState,
 } from "@myoc/excalidraw/types";
 
@@ -83,7 +80,6 @@ export default function ExampleApp({
   const {
     exportScene,
     exportToClipboard,
-    useHandleLibrary,
     MIME_TYPES,
     sceneCoordsToViewportCoords,
     viewportCoordsToSceneCoords,
@@ -94,7 +90,6 @@ export default function ExampleApp({
     MainMenu,
     convertToExcalidrawElements,
     ROUNDNESS,
-    loadSceneOrLibraryFromBlob,
   } = excalidrawLib;
   const appRef = useRef<any>(null);
   const [viewModeEnabled, setViewModeEnabled] = useState(false);
@@ -135,8 +130,6 @@ export default function ExampleApp({
 
   useCustom(excalidrawAPI, customArgs);
 
-  useHandleLibrary({ excalidrawAPI });
-
   useEffect(() => {
     if (!excalidrawAPI) {
       return;
@@ -153,6 +146,7 @@ export default function ExampleApp({
             id: "rocket" as BinaryFileData["id"],
             dataURL: reader.result as BinaryFileData["dataURL"],
             mimeType: MIME_TYPES.jpg,
+            fileName: "rocket.jpeg",
             created: 1644915140367,
             lastRetrieved: 1644915140367,
           },
@@ -183,7 +177,8 @@ export default function ExampleApp({
     const newElement = cloneElement(
       Excalidraw,
       {
-        excalidrawAPI: (api: ExcalidrawImperativeAPI) => setExcalidrawAPI(api),
+        onExcalidrawAPI: (api: ExcalidrawImperativeAPI | null) =>
+          setExcalidrawAPI(api),
         initialData: initialStatePromiseRef.current.promise,
         onChange: (
           elements: NonDeletedExcalidrawElement[],
@@ -213,9 +208,6 @@ export default function ExampleApp({
         theme,
         name: "Custom name of drawing",
         UIOptions: {
-          canvasActions: {
-            loadScene: false,
-          },
           tools: { image: !disableImageTool },
         },
         renderTopRightUI,
@@ -276,19 +268,6 @@ export default function ExampleApp({
     );
   };
 
-  const loadSceneOrLibrary = async () => {
-    const file = await fileOpen({ description: "Excalidraw or library file" });
-    const contents = await loadSceneOrLibraryFromBlob(file, null, null);
-    if (contents.type === MIME_TYPES.excalidraw) {
-      excalidrawAPI?.updateScene(contents.data as any);
-    } else if (contents.type === MIME_TYPES.excalidrawlib) {
-      excalidrawAPI?.updateLibrary({
-        libraryItems: (contents.data as ImportedLibraryData).libraryItems!,
-        openLibraryMenu: true,
-      });
-    }
-  };
-
   const updateScene = () => {
     const sceneData = {
       elements: restoreElements(
@@ -300,7 +279,6 @@ export default function ExampleApp({
             strokeWidth: 1,
             strokeStyle: "solid",
             roughness: 1,
-            angle: 0,
             x: 100.50390625,
             y: 93.67578125,
             strokeColor: "#c92a2a",
@@ -636,7 +614,6 @@ export default function ExampleApp({
       {/* TODO fix type */}
       <ExampleSidebar>
         <div className="button-wrapper">
-          <button onClick={loadSceneOrLibrary}>Load Scene or Library</button>
           <button className="update-scene" onClick={updateScene}>
             Update Scene
           </button>
@@ -647,29 +624,6 @@ export default function ExampleApp({
             }}
           >
             Reset Scene
-          </button>
-          <button
-            onClick={() => {
-              const libraryItems: LibraryItems = [
-                {
-                  status: "published",
-                  id: "1",
-                  created: 1,
-                  elements: initialData.libraryItems[1] as any,
-                },
-                {
-                  status: "unpublished",
-                  id: "2",
-                  created: 2,
-                  elements: initialData.libraryItems[1] as any,
-                },
-              ];
-              excalidrawAPI?.updateLibrary({
-                libraryItems,
-              });
-            }}
-          >
-            Update Library
           </button>
 
           <label>
