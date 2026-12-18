@@ -317,7 +317,6 @@ export type InteractiveCanvasAppState = Readonly<
     collaborators: AppState["collaborators"];
     // SnapLines
     snapLines: AppState["snapLines"];
-    zenModeEnabled: AppState["zenModeEnabled"];
     editingTextElement: AppState["editingTextElement"];
     // Cropping
     isCropping: AppState["isCropping"];

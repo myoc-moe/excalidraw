@@ -45,27 +45,6 @@
       }
     }
 
-    // UI hidden in zen mode fades out in place. `visibility` flips at the end
-    // of the fade-out (and immediately on fade-in), and makes the hidden UI
-    // non-interactive & unfocusable.
-    .zen-mode-transition {
-      transition: opacity var(--zen-mode-transition-duration) ease-in-out,
-        visibility var(--zen-mode-transition-duration);
-
-      &.transition-left,
-      &.transition-right,
-      &.layer-ui__wrapper__footer-left--transition-bottom {
-        opacity: 0;
-        visibility: hidden;
-
-        // disable interaction immediately, not only once faded out
-        &,
-        * {
-          pointer-events: none !important;
-        }
-      }
-    }
-
     .layer-ui__wrapper__footer-left,
     .footer-center,
     .layer-ui__wrapper__footer-right {

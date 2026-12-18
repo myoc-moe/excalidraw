@@ -45,13 +45,6 @@
   overflow: hidden;
 }
 
-:root[dir="ltr"]
-  .excalidraw
-  .layer-ui__wrapper
-  .zen-mode-transition.App-menu_bottom--transition-left {
-  transform: none;
-}
-
 .excalidraw .selected-shape-actions {
   text-align: left;
 }

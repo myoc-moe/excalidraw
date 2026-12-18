@@ -79,7 +79,7 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
     expect(container.querySelector(".footer-center")).toMatchInlineSnapshot(
       `
       <div
-        class="footer-center zen-mode-transition"
+        class="footer-center"
       >
         <div>
           This is a custom footer

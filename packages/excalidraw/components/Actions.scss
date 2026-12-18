@@ -44,25 +44,6 @@
   }
 }
 
-// shifted left in zen mode (the wrapper rather than the button, so that the
-// tooltip, positioned off the wrapper, moves along)
-.reset-zoom-button-wrapper {
-  transition: transform var(--zen-mode-transition-duration) ease-in-out;
-}
-
-// faded out in zen mode
-.zoom-out-button-wrapper,
-.zoom-in-button-wrapper {
-  transition: opacity var(--zen-mode-transition-duration) ease-in-out,
-    visibility var(--zen-mode-transition-duration);
-
-  // hidden along with the wrappers, at the end of their fade (see
-  // styles.scss)
-  .zoom-button {
-    transition: visibility var(--zen-mode-transition-duration);
-  }
-}
-
 .zoom-out-button {
   border-top-left-radius: var(--border-radius-lg) !important;
   border-bottom-left-radius: var(--border-radius-lg) !important;

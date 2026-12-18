@@ -165,9 +165,7 @@ const LayerUI = ({
     return (
       <Section
         heading="selectedShapeActions"
-        className={clsx("selected-shape-actions zen-mode-transition", {
-          "transition-left": appState.zenModeEnabled,
-        })}
+        className="selected-shape-actions"
       >
         {isCompactStylesPanel ? (
           <Island
@@ -253,9 +251,7 @@ const LayerUI = ({
                   <Stack.Col gap={spacing.toolbarColGap} align="start">
                     <Stack.Row
                       gap={spacing.toolbarRowGap}
-                      className={clsx("App-toolbar-container", {
-                        "zen-mode": appState.zenModeEnabled,
-                      })}
+                      className="App-toolbar-container"
                     >
                       <Toolbar
                         app={app}
