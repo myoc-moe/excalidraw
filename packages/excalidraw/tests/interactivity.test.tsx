@@ -7,7 +7,8 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { actionZoomIn } from "../actions/actionCanvas";
 import { createPasteEvent, serializeAsClipboardJSON } from "../clipboard";
-import { DefaultSidebar, Excalidraw, Footer, MainMenu } from "../index";
+import { DefaultSidebar } from "../components/DefaultSidebar";
+import { Excalidraw, Footer, MainMenu } from "../index";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";

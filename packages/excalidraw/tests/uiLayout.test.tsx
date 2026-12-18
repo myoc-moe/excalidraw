@@ -6,13 +6,8 @@ import {
   convertToExcalidrawElements,
 } from "@excalidraw/element";
 
-import {
-  DefaultSidebar,
-  Excalidraw,
-  ExcalidrawToolbarItem,
-  Footer,
-  MainMenu,
-} from "../index";
+import { DefaultSidebar } from "../components/DefaultSidebar";
+import { Excalidraw, ExcalidrawToolbarItem, Footer, MainMenu } from "../index";
 import { getUIFormFactorLayout } from "../components/UIRegionLayout";
 
 import { act, render } from "./test-utils";

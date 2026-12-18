@@ -2,6 +2,7 @@ import { queryByText, queryByTestId } from "@testing-library/react";
 
 import { THEME } from "@excalidraw/common";
 
+import * as ExcalidrawPackage from "../index";
 import { Excalidraw, Footer, MainMenu } from "../index";
 
 import {
@@ -143,6 +144,19 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
       expect(queryByText(contextMenu as HTMLElement, "Show grid")).toBe(null);
       expect(h.state.gridModeEnabled).toBe(false);
     });
+  });
+
+  it("MyOC regression: does not export removed components", () => {
+    for (const name of [
+      "DefaultSidebar",
+      "LiveCollaborationTrigger",
+      "Stats",
+      "OverwriteConfirmDialog",
+    ]) {
+      expect(ExcalidrawPackage).not.toHaveProperty(name);
+    }
+    // kept: the host can place its own footer content
+    expect(ExcalidrawPackage).toHaveProperty("Footer");
   });
 
   describe("MyOC regression: no default main menu", () => {

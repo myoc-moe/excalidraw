@@ -517,8 +517,6 @@ export {
 
 export { WelcomeScreen };
 
-export { DefaultSidebar } from "./components/DefaultSidebar";
-
 export type {
   ViewportStatusFrame,
   ElementRenderOverride,
