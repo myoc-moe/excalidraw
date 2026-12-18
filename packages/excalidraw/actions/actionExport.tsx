@@ -12,7 +12,7 @@ import { Toast } from "../components/Toast";
 import { IconButton } from "../components/IconButton";
 import { Tooltip } from "../components/Tooltip";
 import { ExportIcon, questionCircle, saveAs } from "../components/icons";
-import { loadFromJSON, saveAsJSON } from "../data";
+import { saveAsJSON } from "../data";
 import { isImageFileHandle } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
 
@@ -383,43 +383,6 @@ export const actionSaveFileToDisk = register({
       data-testid="save-as-button"
     />
   ),
-});
-
-export const actionLoadScene = register({
-  name: "loadScene",
-  label: "buttons.load",
-  trackEvent: { category: "export" },
-  predicate: (elements, appState, props, app) => {
-    return (
-      !!app.props.UIOptions.canvasActions.loadScene && !appState.viewModeEnabled
-    );
-  },
-  perform: async (elements, appState, _, app) => {
-    try {
-      const {
-        elements: loadedElements,
-        appState: loadedAppState,
-        files,
-      } = await loadFromJSON(appState, elements);
-      return {
-        elements: loadedElements,
-        appState: loadedAppState,
-        files,
-        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-      };
-    } catch (error: any) {
-      if (error?.name === "AbortError") {
-        console.warn(error);
-        return false;
-      }
-      return {
-        elements,
-        appState: { ...appState, errorMessage: error.message },
-        files: app.files,
-        captureUpdate: CaptureUpdateAction.EVENTUALLY,
-      };
-    }
-  },
 });
 
 export const actionExportWithDarkMode = register<

@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "Suelta para reemplazar el contenido",
-    "add": "Suelta para añadir al lienzo",
-    "importLibrary": "Suelta para importar la biblioteca",
-    "replaceHint": "Mantén pulsado <shift>Shift</shift> para conservar el contenido actual",
-    "keepHint": "Se conservará tu contenido actual",
-    "libraryHint": "Los archivos de biblioteca se añadirán",
-    "replacedToast": "Contenido reemplazado. {{shortcut}} para deshacer"
-  },
   "quickSearch": {
     "placeholder": "Búsqueda rápida"
   },

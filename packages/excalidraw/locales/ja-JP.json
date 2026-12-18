@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "ドロップして描画内容を置き換え",
-    "add": "ドロップしてキャンバスに追加",
-    "importLibrary": "ドロップしてライブラリを読み込み",
-    "replaceHint": "<shift>Shift</shift> を押し続けると既存の描画内容を残せます",
-    "keepHint": "既存の描画内容は残ります",
-    "libraryHint": "ライブラリに追加されます",
-    "replacedToast": "描画内容を置き換えました。{{shortcut}} で元に戻せます"
-  },
   "quickSearch": {
     "placeholder": "クイック検索"
   },

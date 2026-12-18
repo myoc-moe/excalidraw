@@ -7,7 +7,7 @@ import type { FileId, FractionalIndex } from "@excalidraw/element/types";
 import { getDefaultAppState } from "../appState";
 import * as clipboardModule from "../clipboard";
 import { exportCanvas, prepareElementsForExport } from "../data";
-import { getDataURL } from "../data/blob";
+import { getDataURL, loadFromBlob } from "../data/blob";
 import { encodePngMetadata } from "../data/image";
 import { serializeAsJSON } from "../data/json";
 import { Excalidraw } from "../index";
@@ -18,7 +18,7 @@ import {
 } from "../scene/export";
 
 import { API } from "./helpers/api";
-import { render, waitFor } from "./test-utils";
+import { render } from "./test-utils";
 
 const { h } = window;
 
@@ -62,13 +62,11 @@ describe("export", () => {
       blob: pngBlob,
       metadata: serializeAsJSON(testElements, h.state, {}, "local"),
     });
-    await API.drop([{ kind: "file", file: pngBlobEmbedded }]);
-
-    await waitFor(() => {
-      expect(h.elements).toEqual([
-        expect.objectContaining({ type: "text", text: "😀" }),
-      ]);
-    });
+    // MyOC: a dropped image never loads its scene, so decode it directly
+    const scene = await loadFromBlob(pngBlobEmbedded, null, null);
+    expect(scene.elements).toEqual([
+      expect.objectContaining({ type: "text", text: "😀" }),
+    ]);
   });
 
   it("test encoding/decoding scene for SVG export", async () => {
@@ -132,59 +130,47 @@ describe("export", () => {
   });
 
   it("import embedded png (legacy v1)", async () => {
-    await API.drop([
-      {
-        kind: "file",
-        file: await API.loadFile("./fixtures/test_embedded_v1.png"),
-      },
+    const scene = await loadFromBlob(
+      await API.loadFile("./fixtures/test_embedded_v1.png"),
+      null,
+      null,
+    );
+    expect(scene.elements).toEqual([
+      expect.objectContaining({ type: "text", text: "test" }),
     ]);
-    await waitFor(() => {
-      expect(h.elements).toEqual([
-        expect.objectContaining({ type: "text", text: "test" }),
-      ]);
-    });
   });
 
   it("import embedded png (v2)", async () => {
-    await API.drop([
-      {
-        kind: "file",
-        file: await API.loadFile("./fixtures/smiley_embedded_v2.png"),
-      },
+    const scene = await loadFromBlob(
+      await API.loadFile("./fixtures/smiley_embedded_v2.png"),
+      null,
+      null,
+    );
+    expect(scene.elements).toEqual([
+      expect.objectContaining({ type: "text", text: "😀" }),
     ]);
-    await waitFor(() => {
-      expect(h.elements).toEqual([
-        expect.objectContaining({ type: "text", text: "😀" }),
-      ]);
-    });
   });
 
   it("import embedded svg (legacy v1)", async () => {
-    await API.drop([
-      {
-        kind: "file",
-        file: await API.loadFile("./fixtures/test_embedded_v1.svg"),
-      },
+    const scene = await loadFromBlob(
+      await API.loadFile("./fixtures/test_embedded_v1.svg"),
+      null,
+      null,
+    );
+    expect(scene.elements).toEqual([
+      expect.objectContaining({ type: "text", text: "test" }),
     ]);
-    await waitFor(() => {
-      expect(h.elements).toEqual([
-        expect.objectContaining({ type: "text", text: "test" }),
-      ]);
-    });
   });
 
   it("import embedded svg (v2)", async () => {
-    await API.drop([
-      {
-        kind: "file",
-        file: await API.loadFile("./fixtures/smiley_embedded_v2.svg"),
-      },
+    const scene = await loadFromBlob(
+      await API.loadFile("./fixtures/smiley_embedded_v2.svg"),
+      null,
+      null,
+    );
+    expect(scene.elements).toEqual([
+      expect.objectContaining({ type: "text", text: "😀" }),
     ]);
-    await waitFor(() => {
-      expect(h.elements).toEqual([
-        expect.objectContaining({ type: "text", text: "😀" }),
-      ]);
-    });
   });
 
   it("exporting svg containing transformed images", async () => {

@@ -80,7 +80,6 @@ export type ActionName =
   | "changeExportScale"
   | "saveToActiveFile"
   | "saveFileToDisk"
-  | "loadScene"
   | "duplicateSelection"
   | "deleteSelectedElements"
   | "changeViewBackgroundColor"

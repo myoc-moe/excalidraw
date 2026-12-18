@@ -19,7 +19,6 @@ export type ShortcutName =
   | SubtypeOf<
       ActionName,
       | "toggleTheme"
-      | "loadScene"
       | "cut"
       | "copy"
       | "paste"
@@ -118,7 +117,6 @@ const FIXED_SHORTCUTS: Partial<Record<ShortcutName, string[]>> = {
 
 const SHORTCUT_NAMES: Record<ShortcutName, true> = {
   toggleTheme: true,
-  loadScene: true,
   cut: true,
   copy: true,
   paste: true,

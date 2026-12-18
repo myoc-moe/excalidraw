@@ -409,7 +409,6 @@ export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
   canvasActions: {
     changeViewBackgroundColor: true,
     export: { saveFileToDisk: true },
-    loadScene: true,
     saveToActiveFile: true,
     toggleTheme: null,
     saveAsImage: true,

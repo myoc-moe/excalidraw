@@ -763,7 +763,7 @@ describe("keymap: live key labels", () => {
     expect(getByTestId("button-smart-zoom")?.getAttribute("title")).toBe(
       "Smart Zoom - F",
     );
-    expect(getWelcomeShortcuts()).toEqual(["Ctrl+O", "?"]);
+    expect(getWelcomeShortcuts()).toEqual(["?"]);
   });
 
   it("shows the user keys", async () => {
@@ -772,7 +772,6 @@ describe("keymap: live key labels", () => {
       "editor:toolLock": ["Shift+K"],
       "editor:smartZoom": ["M"],
       "action:toggleShortcuts": ["Mod+H"],
-      "action:loadScene": ["Mod+L"],
     });
     expect(getZoomMenuItemShortcut("zoomIn")).toBe("Alt+J");
     expect(getByTestId("toolbar-lock")?.getAttribute("title")).toBe(
@@ -781,7 +780,7 @@ describe("keymap: live key labels", () => {
     expect(getByTestId("button-smart-zoom")?.getAttribute("title")).toBe(
       "Smart Zoom - M",
     );
-    expect(getWelcomeShortcuts()).toEqual(["Ctrl+L", "Ctrl+H"]);
+    expect(getWelcomeShortcuts()).toEqual(["Ctrl+H"]);
   });
 
   it("updates the labels when the keymap prop changes", async () => {
@@ -814,7 +813,6 @@ describe("keymap: live key labels", () => {
       "editor:toolLock": [],
       "editor:smartZoom": [],
       "action:toggleShortcuts": [],
-      "action:loadScene": [],
     });
     expect(getZoomMenuItemShortcut("zoomIn")).toBe("");
     expect(getByTestId("toolbar-lock")?.getAttribute("title")).toBe(

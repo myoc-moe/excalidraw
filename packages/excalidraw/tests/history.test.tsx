@@ -11,7 +11,6 @@ import { pointFrom } from "@excalidraw/math";
 import { newElementWith } from "@excalidraw/element";
 
 import {
-  EXPORT_DATA_TYPES,
   MIME_TYPES,
   ORIG_ID,
   KEYS,
@@ -609,79 +608,6 @@ describe("history", () => {
         expect.objectContaining({ id: rectangle.id, isDeleted: false }),
       ]);
       expect(API.getUndoStack().length).toBe(1);
-    });
-
-    it("should create new history entry on scene import via drag&drop", async () => {
-      await render(
-        <Excalidraw
-          compressImageFile={async (file) => file}
-          initialData={{
-            elements: [API.createElement({ type: "rectangle", id: "A" })],
-            appState: {
-              viewBackgroundColor: "#FFF",
-            },
-          }}
-        />,
-      );
-
-      await waitFor(() => expect(h.state.viewBackgroundColor).toBe("#FFF"));
-      await waitFor(() =>
-        expect(h.elements).toEqual([expect.objectContaining({ id: "A" })]),
-      );
-
-      await API.drop([
-        {
-          kind: "file",
-          file: new Blob(
-            [
-              JSON.stringify({
-                type: EXPORT_DATA_TYPES.excalidraw,
-                appState: {
-                  ...getDefaultAppState(),
-                  viewBackgroundColor: "#000",
-                },
-                elements: [API.createElement({ type: "rectangle", id: "B" })],
-              }),
-            ],
-            { type: MIME_TYPES.json },
-          ),
-        },
-      ]);
-
-      await waitFor(() => expect(API.getUndoStack().length).toBe(1));
-      expect(h.state.viewBackgroundColor).toBe("#000");
-      expect(API.getSnapshot()).toEqual([
-        expect.objectContaining({ id: "A", isDeleted: true }),
-        expect.objectContaining({ id: "B", isDeleted: false }),
-      ]);
-      expect(h.elements).toEqual([
-        expect.objectContaining({ id: "B", isDeleted: false }),
-      ]);
-
-      const undoAction = createUndoAction(h.history);
-      const redoAction = createRedoAction(h.history);
-      API.executeAction(undoAction);
-
-      expect(API.getSnapshot()).toEqual([
-        expect.objectContaining({ id: "A", isDeleted: false }),
-        expect.objectContaining({ id: "B", isDeleted: true }),
-      ]);
-      expect(h.elements).toEqual([
-        expect.objectContaining({ id: "A", isDeleted: false }),
-        expect.objectContaining({ id: "B", isDeleted: true }),
-      ]);
-      expect(h.state.viewBackgroundColor).toBe("#FFF");
-
-      API.executeAction(redoAction);
-      expect(h.state.viewBackgroundColor).toBe("#000");
-      expect(API.getSnapshot()).toEqual([
-        expect.objectContaining({ id: "A", isDeleted: true }),
-        expect.objectContaining({ id: "B", isDeleted: false }),
-      ]);
-      expect(h.elements).toEqual([
-        expect.objectContaining({ id: "A", isDeleted: true }),
-        expect.objectContaining({ id: "B", isDeleted: false }),
-      ]);
     });
 
     it("should create new history entry on embeddable link drag&drop", async () => {

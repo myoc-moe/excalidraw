@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "أفلِت لاستبدال المحتوى",
-    "add": "أفلِت للإضافة إلى اللوحة",
-    "importLibrary": "أفلِت لاستيراد المكتبة",
-    "replaceHint": "اضغط مطولًا على <shift>Shift</shift> للإبقاء على المحتوى الحالي",
-    "keepHint": "سيُحتفظ بمحتواك الحالي",
-    "libraryHint": "تُضاف ملفات المكتبة إلى مكتبتك",
-    "replacedToast": "تم استبدال المحتوى. {{shortcut}} للتراجع"
-  },
   "quickSearch": {
     "placeholder": "بحث سريع"
   },

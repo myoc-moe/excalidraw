@@ -160,7 +160,7 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
         //open menu
         toggleMenu(container);
         expect(queryByTestId(container, "dropdown-menu")).toBeTruthy();
-        expect(queryByTestId(container, "load-button")).toBeTruthy();
+        expect(queryByTestId(container, "load-button")).toBeNull();
         expect(queryByTestId(container, "json-export-button")).toBeTruthy();
         expect(queryByTestId(container, "image-export-button")).toBeTruthy();
         expect(queryByTestId(container, "help-menu-item")).toBeTruthy();
@@ -193,14 +193,12 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
         expect(queryByTestId(container, "image-export-button")).toBeNull();
       });
 
-      it("should hide load button when loadScene is false", async () => {
+      it("MyOC regression: has no load button, so nothing replaces the scene", async () => {
         const { container } = await render(
-          <Excalidraw
-            compressImageFile={async (file) => file}
-            UIOptions={{ canvasActions: { loadScene: false } }}
-          />,
+          <Excalidraw compressImageFile={async (file) => file} />,
         );
-
+        //open menu
+        toggleMenu(container);
         expect(queryByTestId(container, "load-button")).toBeNull();
       });
 
@@ -268,31 +266,6 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
         //open menu
         toggleMenu(container);
         expect(queryByTestId(container, "toggle-dark-mode")).toBeNull();
-      });
-
-      it("should not render default items in custom menu even if passed if the prop in `canvasActions` is set to false", async () => {
-        const { container } = await render(
-          <Excalidraw
-            compressImageFile={async (file) => file}
-            UIOptions={{ canvasActions: { loadScene: false } }}
-          >
-            <MainMenu>
-              <MainMenu.ItemCustom>
-                <button
-                  style={{ height: "2rem" }}
-                  onClick={() => window.alert("custom menu item")}
-                >
-                  custom item
-                </button>
-              </MainMenu.ItemCustom>
-              <MainMenu.DefaultItems.LoadScene />
-            </MainMenu>
-          </Excalidraw>,
-        );
-        //open menu
-        toggleMenu(container);
-        // load button shouldn't be rendered since `UIActions.canvasActions.loadScene` is `false`
-        expect(queryByTestId(container, "load-button")).toBeNull();
       });
     });
   });

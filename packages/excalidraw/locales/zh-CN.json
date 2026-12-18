@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "松开以替换内容",
-    "add": "松开以添加到画布",
-    "importLibrary": "松开以导入素材库",
-    "replaceHint": "按住<shift>Shift</shift>可保留现有内容",
-    "keepHint": "将保留您现有的内容",
-    "libraryHint": "素材库文件将追加到素材库中",
-    "replacedToast": "内容已替换。按{{shortcut}}撤销"
-  },
   "quickSearch": {
     "placeholder": "快速搜索"
   },

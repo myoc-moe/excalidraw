@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "Neerzetten om inhoud te vervangen",
-    "add": "Neerzetten om aan canvas toe te voegen",
-    "importLibrary": "Neerzetten om bibliotheek te importeren",
-    "replaceHint": "Houd <shift>Shift</shift> om bestaande inhoud te behouden",
-    "keepHint": "De bestaande inhoud blijft behouden",
-    "libraryHint": "Bibliotheekbestanden worden toegevoegd",
-    "replacedToast": "Inhoud vervangen. {{shortcut}} om ongedaan te maken"
-  },
   "quickSearch": {
     "placeholder": "Snel Zoeken"
   },

@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "Slip for at erstatte indholdet",
-    "add": "Slip for at føje til lærredet",
-    "importLibrary": "Slip for at importere bibliotek",
-    "replaceHint": "Hold <shift>Skift</shift> nede for at beholde det eksisterende indhold",
-    "keepHint": "Dit eksisterende indhold bevares",
-    "libraryHint": "Biblioteksfiler bliver tilføjet",
-    "replacedToast": "Indholdet er erstattet. {{shortcut}} for at fortryde"
-  },
   "quickSearch": {
     "placeholder": "Hurtig søgning"
   },

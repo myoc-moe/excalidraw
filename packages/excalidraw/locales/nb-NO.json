@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "Slipp for å erstatte innholdet",
-    "add": "Slipp for å legge til på lerretet",
-    "importLibrary": "Slipp for å importere biblioteket",
-    "replaceHint": "Hold <shift>Shift</shift> for å beholde eksisterende innhold",
-    "keepHint": "Ditt eksisterende innhold vil bli beholdt",
-    "libraryHint": "Bibliotekfilene vil legges til",
-    "replacedToast": "Innholdet er erstattet. {{shortcut}} for å angre"
-  },
   "quickSearch": {
     "placeholder": "Hurtigsøk"
   },

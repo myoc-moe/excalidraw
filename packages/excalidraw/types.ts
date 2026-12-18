@@ -836,8 +836,6 @@ export type CompressImageFile = (
  * - `paste`: a paste of image files, image data, SVG code or image URLs.
  * - `imageTool`: the image tool (file picker).
  * - `pasteElements`: a paste of copied elements that holds images.
- * - `sceneMerge`: a Shift-drop of a scene (`.excalidraw`, or PNG/SVG with
- *   an embedded scene) merged into the current one.
  * - `library`: elements inserted through `onInsertElements` (a library
  *   insert).
  * - `api`: `ExcalidrawImperativeAPI.addImageElementsToScene`.
@@ -847,7 +845,6 @@ export type BeforeInsertFilesSource =
   | "paste"
   | "imageTool"
   | "pasteElements"
-  | "sceneMerge"
   | "library"
   | "api";
 
@@ -1541,7 +1538,6 @@ export type ImageOptions = Partial<{
 export type CanvasActions = Partial<{
   changeViewBackgroundColor: boolean;
   export: false | ExportOpts;
-  loadScene: boolean;
   saveToActiveFile: boolean;
   /**
    * defaults to true if `props.theme` is omitted or `props.onThemeChange`

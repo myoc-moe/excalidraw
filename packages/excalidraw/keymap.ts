@@ -207,11 +207,6 @@ export const DEFAULT_BINDINGS = defineBindings({
     labelKey: "labels.increaseFontSize",
     group: "edit",
   },
-  "action:loadScene": {
-    keys: ["Mod+O"],
-    labelKey: "buttons.load",
-    group: "edit",
-  },
   "action:saveFileToDisk": {
     keys: ["Mod+Shift+S"],
     labelKey: "exportDialog.disk_title",

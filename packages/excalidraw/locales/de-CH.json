@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "Ablegen, um den Inhalt zu ersetzen",
-    "add": "Ablegen, um zur Zeichenfläche hinzuzufügen",
-    "importLibrary": "Ablegen, um die Bibliothek zu importieren",
-    "replaceHint": "Halte <shift>Umschalt</shift> gedrückt, um den vorhandenen Inhalt zu behalten",
-    "keepHint": "Dein vorhandener Inhalt bleibt erhalten",
-    "libraryHint": "Bibliotheksdateien werden der Bibliothek hinzugefügt",
-    "replacedToast": "Inhalt ersetzt. {{shortcut}} zum Rückgängigmachen"
-  },
   "quickSearch": {
     "placeholder": "Schnellsuche"
   },

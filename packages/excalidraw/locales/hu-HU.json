@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "Engedd el a tartalom lecseréléséhez",
-    "add": "Engedd el a vászonra helyezéshez",
-    "importLibrary": "Engedd el a könyvtár importálásához",
-    "replaceHint": "Tartsd lenyomva a <shift>Shift</shift> billentyűt a meglévő tartalom megtartásához",
-    "keepHint": "A meglévő tartalom megmarad",
-    "libraryHint": "A könyvtárfájlok hozzáadódnak a könyvtárhoz",
-    "replacedToast": "Tartalom lecserélve. Visszavonás: {{shortcut}}"
-  },
   "quickSearch": {
     "placeholder": "Gyorskeresés"
   },

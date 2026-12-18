@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "Déposez pour remplacer le contenu",
-    "add": "Déposez pour ajouter au canevas",
-    "importLibrary": "Déposez pour importer la bibliothèque",
-    "replaceHint": "Maintenez <shift>Maj</shift> pour conserver le contenu existant",
-    "keepHint": "Votre contenu existant sera conservé",
-    "libraryHint": "Les fichiers de bibliothèque seront ajoutés à votre bibliothèque",
-    "replacedToast": "Contenu remplacé. {{shortcut}} pour annuler"
-  },
   "quickSearch": {
     "placeholder": "Recherche rapide"
   },

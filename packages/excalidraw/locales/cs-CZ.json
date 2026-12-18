@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "Pusťte pro nahrazení obsahu",
-    "add": "Pusťte pro přidání na plátno",
-    "importLibrary": "Pusťte pro import knihovny",
-    "replaceHint": "Podržte <shift>Shift</shift> pro zachování existujícího obsahu",
-    "keepHint": "Váš existující obsah zůstane zachován",
-    "libraryHint": "Soubory knihoven budou přidány ke stávající knihovně",
-    "replacedToast": "Obsah byl nahrazen. {{shortcut}} pro vrácení zpět"
-  },
   "quickSearch": {
     "placeholder": "Rychlé vyhledávání"
   },

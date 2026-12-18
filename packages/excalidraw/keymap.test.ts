@@ -442,7 +442,6 @@ const ACTION_DEFAULT_KEYS: readonly (readonly [
     ["Mod+Shift+>", "Mod+Shift+."],
     ["Mod+Shift+>", "Mod+Shift+."],
   ],
-  ["action:loadScene", ["Mod+O"], ["Mod+O"]],
   ["action:saveFileToDisk", ["Mod+Shift+S"], ["Mod+Shift+S"]],
   ["action:arrangeElements", ["Shift+A"], ["Shift+A"]],
   ["action:alignTop", ["Mod+Shift+ArrowUp"], ["Mod+Shift+ArrowUp"]],

@@ -591,15 +591,6 @@
       }
     }
   },
-  "fileDrop": {
-    "replace": "Rilascia per sostituire il contenuto",
-    "add": "Rilascia per aggiungere alla tela",
-    "importLibrary": "Rilascia per importare la libreria",
-    "replaceHint": "Tieni premuto <shift>Shift</shift> per mantenere il contenuto esistente",
-    "keepHint": "Il contenuto esistente verrà mantenuto",
-    "libraryHint": "I file di libreria verranno aggiunti",
-    "replacedToast": "Contenuto sostituito. {{shortcut}} per annullare"
-  },
   "quickSearch": {
     "placeholder": "Ricerca rapida"
   },

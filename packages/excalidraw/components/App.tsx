@@ -302,7 +302,7 @@ import {
   type DragImageMetadata,
 } from "../clipboard";
 
-import { exportCanvas, loadFromBlob } from "../data";
+import { exportCanvas } from "../data";
 import { restoreAppState, restoreElements } from "../data/restore";
 import { getCenter, getDistance } from "../gesture";
 import {
@@ -340,7 +340,7 @@ import {
 import { Fonts } from "../fonts";
 import { setGoogleFontCssSources } from "../fonts/googleFonts";
 import { editorJotaiStore, type WritableAtom } from "../editor-jotai";
-import { ImageSceneDataError, UnsupportedImageFileTypeError } from "../errors";
+import { UnsupportedImageFileTypeError } from "../errors";
 import {
   getSnapLinesAtPointer,
   isActiveToolNonLinearSnappable,
@@ -361,7 +361,6 @@ import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { LassoTrail } from "../lasso";
 import { EraserTrail } from "../eraser";
-import { getShortcutKey } from "../shortcut";
 import {
   getDefaultKeys,
   getShortcutEventKey,
@@ -413,7 +412,6 @@ import { AppWrap } from "./App.wrap";
 import BraveMeasureTextError from "./BraveMeasureTextError";
 import { ContextMenu, CONTEXT_MENU_SEPARATOR } from "./ContextMenu";
 import { activeEyeDropperAtom } from "./EyeDropper";
-import { FileDropOverlay } from "./FileDropOverlay";
 import { ViewportStatusBorder } from "./ViewportStatusFrame/ViewportStatusFrame";
 import LayerUI from "./LayerUI";
 import { SVGLayer } from "./SVGLayer";
@@ -2716,9 +2714,6 @@ class App extends React.Component<AppProps, AppState> {
                           />
                           {this.isDefaultUIEnabled() && <CursorHint />}
                           {this.isDefaultUIEnabled() &&
-                            this.isInteractionEnabled() &&
-                            !this.state.viewModeEnabled && <FileDropOverlay />}
-                          {this.isDefaultUIEnabled() &&
                             selectedElements.length === 1 &&
                             this.state.openDialog?.name !==
                               "elementLinkSelector" &&
@@ -3487,25 +3482,6 @@ class App extends React.Component<AppProps, AppState> {
   );
 
   private initializeScene = async () => {
-    if (
-      "launchQueue" in this.ownerWindow &&
-      "LaunchParams" in this.ownerWindow
-    ) {
-      (this.ownerWindow as any).launchQueue.setConsumer(
-        async (launchParams: { files: any[] }) => {
-          if (!launchParams.files.length) {
-            return;
-          }
-          const fileHandle = launchParams.files[0];
-          const blob: Blob = await fileHandle.getFile();
-          this.loadFileToCanvas(
-            new File([blob], blob.name || "", { type: blob.type }),
-            fileHandle,
-          );
-        },
-      );
-    }
-
     if (this.props.theme) {
       this.setState({ theme: this.props.theme });
     }
@@ -4647,10 +4623,7 @@ class App extends React.Component<AppProps, AppState> {
    * @returns false if the host cancelled the insert
    */
   public addElementsAfterInsertCheck = async (
-    source: Extract<
-      BeforeInsertFilesSource,
-      "pasteElements" | "sceneMerge" | "library"
-    >,
+    source: Extract<BeforeInsertFilesSource, "pasteElements" | "library">,
     opts: Parameters<App["addElementsFromPasteOrLibrary"]>[0],
     exitViewMode = false,
   ): Promise<boolean> => {
@@ -5034,16 +5007,6 @@ class App extends React.Component<AppProps, AppState> {
   setToast = (toast: AppState["toast"]) => {
     this.setState({ toast });
   };
-
-  private showSceneReplacedToast() {
-    this.setToast({
-      message: t("fileDrop.replacedToast", {
-        shortcut: getShortcutKey("CtrlOrCmd+Z"),
-      }),
-      closable: true,
-      duration: 8000,
-    });
-  }
 
   /**
    * adds supplied files to existing files in the appState.
@@ -11882,8 +11845,6 @@ class App extends React.Component<AppProps, AppState> {
     if (!this.isInteractionEnabled()) {
       return;
     }
-    const { shiftKey, clientX, clientY } = event;
-    const insertPosition = shiftKey ? { clientX, clientY } : undefined;
     const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
       event,
       this.state,
@@ -11927,53 +11888,6 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    if (fileItems.length === 1) {
-      const { file, fileHandle } = fileItems[0];
-
-      if (
-        file &&
-        (file.type === MIME_TYPES.png || file.type === MIME_TYPES.svg)
-      ) {
-        let scene;
-        try {
-          scene = await loadFromBlob(
-            file,
-            this.state,
-            this.scene.getElementsIncludingDeleted(),
-            fileHandle,
-          );
-        } catch (error: any) {
-          if (error.name !== "EncodingError") {
-            throw new Error(t("alerts.couldNotLoadInvalidFile"));
-          }
-          // if EncodingError, fall through to insert as regular image
-        }
-        if (scene) {
-          if (insertPosition) {
-            await this.addElementsAfterInsertCheck("sceneMerge", {
-              elements: scene.elements,
-              files: scene.files,
-              position: insertPosition,
-              retainSeed: true,
-              preserveFrameChildrenOrder: true,
-            });
-            return;
-          }
-          this.syncActionResult({
-            ...scene,
-            appState: {
-              ...(scene.appState || this.state),
-              isLoading: false,
-            },
-            replaceFiles: true,
-            captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-          });
-          this.showSceneReplacedToast();
-          return;
-        }
-      }
-    }
-
     if (imageFiles.length > 0 && this.isToolSupported("image")) {
       await this.insertImages(
         imageFiles,
@@ -11988,15 +11902,9 @@ class App extends React.Component<AppProps, AppState> {
       );
       return;
     }
-    if (fileItems.length > 0) {
-      const { file, fileHandle } = fileItems[0];
-      if (file) {
-        // Attempt to parse an Excalidraw scene file.
-        if (await this.loadFileToCanvas(file, fileHandle, insertPosition)) {
-          this.showSceneReplacedToast();
-        }
-      }
-    }
+    // MyOC: a dropped scene file (or an image with a scene inside) never
+    // replaces or merges into the scene. Images insert as images, and other
+    // files do nothing.
 
     const textItem = dataTransferList.findByType(MIME_TYPES.text);
 
@@ -12018,85 +11926,6 @@ class App extends React.Component<AppProps, AppState> {
           this.setState({ selectedElementIds: { [embeddable.id]: true } });
         }
       }
-    }
-  };
-
-  /** @returns true if the file replaced the scene */
-  loadFileToCanvas = async (
-    file: File,
-    fileHandle: FileSystemFileHandle | null,
-    insertPosition?: { clientX: number; clientY: number },
-  ) => {
-    file = await normalizeFile(file);
-    try {
-      const elements = this.scene.getElementsIncludingDeleted();
-      let ret;
-      try {
-        ret = await loadFromBlob(file, this.state, elements, fileHandle);
-      } catch (error: any) {
-        const imageSceneDataError = error instanceof ImageSceneDataError;
-        if (
-          imageSceneDataError &&
-          error.code === "IMAGE_NOT_CONTAINS_SCENE_DATA" &&
-          !this.isToolSupported("image")
-        ) {
-          this.setState({
-            isLoading: false,
-            errorMessage: t("errors.imageToolNotSupported"),
-          });
-          return;
-        }
-        const errorMessage = imageSceneDataError
-          ? t("alerts.cannotRestoreFromImage")
-          : t("alerts.couldNotLoadInvalidFile");
-        this.setState({
-          isLoading: false,
-          errorMessage,
-        });
-      }
-      if (!ret) {
-        return;
-      }
-
-      // eslint-disable-next-line no-lone-blocks
-      {
-        // shift-drop merges the scene into the current one
-        if (insertPosition) {
-          await this.addElementsAfterInsertCheck("sceneMerge", {
-            elements: ret.elements,
-            files: ret.files,
-            position: insertPosition,
-            retainSeed: true,
-            preserveFrameChildrenOrder: true,
-          });
-          return;
-        }
-        // restore the fractional indices by mutating elements
-        syncInvalidIndices(elements.concat(ret.elements));
-
-        // don't capture and only update the store snapshot for old elements,
-        // otherwise we would end up with duplicated fractional indices on undo
-        this.store.scheduleMicroAction({
-          action: CaptureUpdateAction.NEVER,
-          elements,
-          appState: undefined,
-        });
-
-        this.setState({ isLoading: true });
-        this.syncActionResult({
-          elements: ret.elements,
-          files: ret.files,
-          appState: {
-            ...(ret.appState || this.state),
-            isLoading: false,
-          },
-          replaceFiles: true,
-          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-        });
-        return true;
-      }
-    } catch (error: any) {
-      this.setState({ isLoading: false, errorMessage: error.message });
     }
   };
 
