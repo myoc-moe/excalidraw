@@ -470,9 +470,7 @@ const ACTION_DEFAULT_KEYS: readonly (readonly [
   ["action:zoomToFitSelectionInViewport", [], []],
   ["action:gridMode", ["Mod+'"], ["Mod+'"]],
   ["action:objectsSnapMode", ["Alt+S"], ["Alt+S"]],
-  ["action:stats", ["Alt+/"], ["Alt+/"]],
   ["action:viewMode", ["Alt+R"], ["Alt+R"]],
-  ["action:toggleTheme", ["Shift+Alt+D"], ["Shift+Alt+D"]],
   ["action:searchMenu", ["Mod+F"], ["Mod+F"]],
   ["action:toggleShortcuts", ["?"], ["?"]],
 ];

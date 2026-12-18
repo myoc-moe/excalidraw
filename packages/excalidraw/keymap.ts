@@ -331,22 +331,10 @@ export const DEFAULT_BINDINGS = defineBindings({
     labelKey: "buttons.objectsSnapMode",
     group: "view",
   },
-  "action:stats": {
-    keys: ["Alt+/"],
-    codes: { "Alt+/": ["Slash"] },
-    labelKey: "stats.fullTitle",
-    group: "view",
-  },
   "action:viewMode": {
     keys: ["Alt+R"],
     codes: { "Alt+R": ["KeyR"] },
     labelKey: "labels.viewMode",
-    group: "view",
-  },
-  "action:toggleTheme": {
-    keys: ["Shift+Alt+D"],
-    codes: { "Shift+Alt+D": ["KeyD"] },
-    labelKey: "buttons.darkMode",
     group: "view",
   },
   "action:searchMenu": {

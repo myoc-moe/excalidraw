@@ -6,8 +6,6 @@ import {
   actionToggleObjectsSnapMode,
   actionToggleSearchMenu,
   actionToggleShowHints,
-  actionToggleMinimap,
-  actionToggleStats,
 } from "../../actions";
 import { actionToggleViewMode } from "../../actions/actionToggleViewMode";
 import { resolveInputDevice } from "../../appState";
@@ -327,46 +325,6 @@ const PreferencesMyOCDesktopUIModeItem = () => {
   );
 };
 
-const PreferencesToggleMinimapItem = () => {
-  const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
-  if (!actionManager.isActionEnabled(actionToggleMinimap)) {
-    return null;
-  }
-  return (
-    <DropdownMenuItemCheckbox
-      checked={appState.minimapEnabled}
-      onSelect={(event) => {
-        actionManager.executeAction(actionToggleMinimap);
-        event.preventDefault();
-      }}
-    >
-      {t("labels.minimap")}
-    </DropdownMenuItemCheckbox>
-  );
-};
-
-const PreferencesToggleElementPropertiesItem = () => {
-  const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
-  const keymap = useKeymap();
-
-  return (
-    <DropdownMenuItemCheckbox
-      checked={appState.stats.open}
-      shortcut={getShortcutFromShortcutName("stats", undefined, keymap)}
-      onSelect={(event) => {
-        actionManager.executeAction(actionToggleStats);
-        event.preventDefault();
-      }}
-    >
-      {t("stats.fullTitle")}
-    </DropdownMenuItemCheckbox>
-  );
-};
-
 export const Preferences = ({
   children,
   additionalItems,
@@ -390,8 +348,6 @@ export const Preferences = ({
             <PreferencesToggleSnapModeItem />
             <PreferencesToggleGridModeItem />
             <PreferencesToggleViewModeItem />
-            <PreferencesToggleMinimapItem />
-            <PreferencesToggleElementPropertiesItem />
             <PreferencesToggleArrowBindingItem />
             <PreferencesToggleMidpointSnappingItem />
             <PreferencesToggleShowHintsItem />
@@ -412,7 +368,5 @@ Preferences.ToggleMidpointSnapping = PreferencesToggleMidpointSnappingItem;
 Preferences.ToggleShowHints = PreferencesToggleShowHintsItem;
 Preferences.ToggleGridMode = PreferencesToggleGridModeItem;
 Preferences.ToggleViewMode = PreferencesToggleViewModeItem;
-Preferences.ToggleMinimap = PreferencesToggleMinimapItem;
-Preferences.ToggleElementProperties = PreferencesToggleElementPropertiesItem;
 
 Preferences.displayName = "Preferences";

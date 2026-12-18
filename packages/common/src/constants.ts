@@ -306,7 +306,6 @@ export const DEFAULT_FONT_FAMILY: FontFamilyValues = FONT_FAMILY.Excalifont;
 export const FONT_TOP_PICKS_SLOTS = 3;
 export const DEFAULT_TEXT_ALIGN = "left";
 export const DEFAULT_VERTICAL_ALIGN = "top";
-export const DEFAULT_VERSION = "{version}";
 export const DEFAULT_TRANSFORM_HANDLE_SPACING = 2;
 
 export const SIDE_RESIZING_THRESHOLD = 2 * DEFAULT_TRANSFORM_HANDLE_SPACING;
@@ -397,15 +396,6 @@ export const HYPERLINK_TOOLTIP_DELAY = 300;
 export const IDLE_THRESHOLD = 60_000;
 // Report a user active each ACTIVE_THRESHOLD milliseconds
 export const ACTIVE_THRESHOLD = 3_000;
-
-export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
-  canvasActions: {
-    toggleTheme: null,
-  },
-  tools: {
-    image: true,
-  },
-};
 
 export const MAX_DECIMALS_FOR_SVG_EXPORT = 2;
 
@@ -581,8 +571,6 @@ export const EDITOR_LS_KEYS = {
   OAI_API_KEY: "excalidraw-oai-api-key",
   // legacy naming (non)scheme
   MERMAID_TO_EXCALIDRAW: "mermaid-to-excalidraw",
-  // TEMPORARY (see MinimapAnnouncementDot)
-  MINIMAP_ANNOUNCEMENT_DISMISSED: "excalidraw-minimap-announcement-dismissed",
 } as const;
 
 /**
@@ -590,8 +578,6 @@ export const EDITOR_LS_KEYS = {
  * where filename is optional and we can't retrieve name from app state
  */
 export const DEFAULT_FILENAME = "Untitled";
-
-export const STATS_PANELS = { generalStats: 1, elementProperties: 2 } as const;
 
 export const MIN_WIDTH_OR_HEIGHT = 1;
 

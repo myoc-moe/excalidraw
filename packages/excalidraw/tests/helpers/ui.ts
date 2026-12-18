@@ -719,26 +719,4 @@ export class UI {
   static queryContextMenu = () => {
     return document.querySelector(".context-menu") as HTMLElement | null;
   };
-
-  static queryStats = () => {
-    return GlobalTestState.renderResult.container.querySelector(
-      ".exc-stats",
-    ) as HTMLElement | null;
-  };
-
-  static queryStatsProperty = (label: string) => {
-    const elementStats = UI.queryStats()?.querySelector("#elementStats");
-
-    expect(elementStats).not.toBeNull();
-
-    if (elementStats) {
-      return (
-        elementStats?.querySelector(
-          `.exc-stats__row .drag-input-container[data-testid="${label}"]`,
-        ) || null
-      );
-    }
-
-    return null;
-  };
 }

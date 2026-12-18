@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import { THEME, capitalizeString, resolvablePromise } from "@excalidraw/common";
+import { capitalizeString, resolvablePromise } from "@excalidraw/common";
 
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { getShortcutKey } from "../shortcut";
@@ -14,6 +14,7 @@ import {
   TOOLS,
 } from "../components/Tools";
 
+import { API } from "./helpers/api";
 import { act, fireEvent, GlobalTestState, render } from "./test-utils";
 
 import type { Action } from "../actions/types";
@@ -47,29 +48,36 @@ const getCatalogEntry = (api: ExcalidrawImperativeAPI, id: string) =>
 
 describe("Excalidraw command catalog API", () => {
   it("resolves live labels, action keywords, declared shortcuts, and missing shortcuts", async () => {
-    const api = await renderEditor({
-      UIOptions: { canvasActions: { toggleTheme: true } },
+    const api = await renderEditor();
+    const rectangle = API.createElement({ type: "rectangle" });
+    act(() => {
+      API.setElements([rectangle]);
+      API.setSelectedElements([rectangle]);
     });
 
-    const themeEntry = getCatalogEntry(api, "action:toggleTheme");
-    expect(themeEntry).toMatchObject({
+    const lockEntry = getCatalogEntry(api, "action:toggleElementLock");
+    expect(lockEntry).toMatchObject({
       kind: "action",
-      label: t("buttons.darkMode"),
-      keywords: ["toggle", "dark", "light", "mode", "theme"],
-      shortcut: getShortcutFromShortcutName("toggleTheme"),
+      label: t("labels.elementLock.lock"),
+      shortcut: getShortcutFromShortcutName("toggleElementLock"),
     });
-    expect(themeEntry?.icon).toBeDefined();
-    const initialThemeIcon = themeEntry?.icon;
+    expect(lockEntry?.icon).toBeDefined();
+    const initialLockIcon = lockEntry?.icon;
 
     act(() => {
-      api.updateScene({ appState: { theme: THEME.DARK } });
+      API.updateElement(rectangle, { locked: true });
     });
-    expect(getCatalogEntry(api, "action:toggleTheme")?.label).toBe(
-      t("buttons.lightMode"),
+    expect(getCatalogEntry(api, "action:toggleElementLock")?.label).toBe(
+      t("labels.elementLock.unlock"),
     );
-    expect(getCatalogEntry(api, "action:toggleTheme")?.icon).not.toBe(
-      initialThemeIcon,
+    expect(getCatalogEntry(api, "action:toggleElementLock")?.icon).not.toBe(
+      initialLockIcon,
     );
+
+    expect(getCatalogEntry(api, "action:gridMode")).toMatchObject({
+      keywords: ["snap"],
+      shortcut: getShortcutFromShortcutName("gridMode"),
+    });
 
     const searchEntry = getCatalogEntry(api, "action:searchMenu");
     expect(searchEntry).toMatchObject({
@@ -111,10 +119,8 @@ describe("Excalidraw command catalog API", () => {
     }
   });
 
-  it("reflects predicate, canvas-action, view-mode, and interaction availability", async () => {
-    const api = await renderEditor({
-      UIOptions: { canvasActions: { toggleTheme: true } },
-    });
+  it("reflects predicate, view-mode, and interaction availability", async () => {
+    const api = await renderEditor();
     const predicateAction = createAction("hostPredicateCommand", {
       viewMode: true,
       predicate: (_elements, appState) => !appState.gridModeEnabled,
@@ -140,7 +146,7 @@ describe("Excalidraw command catalog API", () => {
     expect(api.executeCommand("action:hostEditOnlyCommand")).toBe(false);
 
     const nonInteractiveApi = await renderEditor({ interaction: false });
-    expect(getCatalogEntry(nonInteractiveApi, "action:toggleTheme")).toBe(
+    expect(getCatalogEntry(nonInteractiveApi, "action:gridMode")).toBe(
       undefined,
     );
     expect(getCatalogEntry(nonInteractiveApi, "tool:freedraw")).toBeUndefined();
@@ -195,15 +201,13 @@ describe("Excalidraw command catalog API", () => {
   });
 
   it("executes available actions and tools and rejects unknown or unavailable IDs", async () => {
-    const api = await renderEditor({
-      UIOptions: { canvasActions: { toggleTheme: true } },
-    });
-    const originalTheme = api.getAppState().theme;
+    const api = await renderEditor();
+    const originalGridMode = api.getAppState().gridModeEnabled;
 
     act(() => {
-      expect(api.executeCommand("action:toggleTheme")).toBe(true);
+      expect(api.executeCommand("action:gridMode")).toBe(true);
     });
-    expect(api.getAppState().theme).not.toBe(originalTheme);
+    expect(api.getAppState().gridModeEnabled).not.toBe(originalGridMode);
 
     act(() => {
       expect(api.executeCommand("tool:rectangle")).toBe(true);
@@ -211,10 +215,6 @@ describe("Excalidraw command catalog API", () => {
     expect(api.getAppState().activeTool.type).toBe("rectangle");
     expect(api.executeCommand("action:unknown")).toBe(false);
     expect(api.executeCommand("tool:unknown")).toBe(false);
-
-    window.h.app.props.UIOptions.canvasActions.toggleTheme = false;
-    expect(getCatalogEntry(api, "action:toggleTheme")).toBeUndefined();
-    expect(api.executeCommand("action:toggleTheme")).toBe(false);
 
     window.h.app.props.UIOptions.tools = { image: false };
     expect(getCatalogEntry(api, "tool:image")).toBeUndefined();
@@ -247,6 +247,22 @@ describe("Excalidraw command catalog API", () => {
     for (const action of actions) {
       expect(action).not.toHaveProperty("trackEvent");
     }
+  });
+
+  it("MyOC regression: has no minimap, stats or theme toggle commands", async () => {
+    const api = await renderEditor();
+
+    for (const id of [
+      "action:minimap",
+      "action:stats",
+      "action:toggleTheme",
+      "action:goToCollaborator",
+    ]) {
+      expect(getCatalogEntry(api, id)).toBeUndefined();
+      expect(api.executeCommand(id)).toBe(false);
+    }
+    expect(isBindingId("action:stats")).toBe(false);
+    expect(isBindingId("action:toggleTheme")).toBe(false);
   });
 
   it("MyOC regression: has no copy-as-image, copy-text or style commands", async () => {
@@ -327,15 +343,12 @@ describe("labels read the keymap", () => {
   it("shows the user keys in the command catalog", async () => {
     const keymap: Keymap = {
       "action:selectAll": ["Mod+Shift+K"],
-      "action:toggleTheme": [],
+      "action:gridMode": [],
       "action:undo": ["Mod+Alt+U"],
       "tool:rectangle": ["W", "Shift+W"],
       "tool:text": ["Alt+F"],
     };
-    const api = await renderEditor({
-      keymap,
-      UIOptions: { canvasActions: { toggleTheme: true } },
-    });
+    const api = await renderEditor({ keymap });
 
     expect(getCatalogEntry(api, "action:selectAll")?.shortcut).toBe(
       ctrl("Shift+K"),
@@ -351,9 +364,7 @@ describe("labels read the keymap", () => {
       getShortcutKey("CtrlOrCmd+Alt+U"),
     );
     // a removed key shows no label
-    expect(
-      getCatalogEntry(api, "action:toggleTheme")?.shortcut,
-    ).toBeUndefined();
+    expect(getCatalogEntry(api, "action:gridMode")?.shortcut).toBeUndefined();
     // a binding the keymap does not name keeps its default
     expect(getCatalogEntry(api, "tool:ellipse")?.shortcut).toBe("O");
   });

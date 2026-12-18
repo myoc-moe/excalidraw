@@ -647,7 +647,6 @@ export interface AppState {
     action?: { label: string; onClick: () => void };
   } | null;
   zenModeEnabled: boolean;
-  minimapEnabled: boolean;
   theme: Theme;
   /** grid cell px size */
   gridSize: number;
@@ -668,11 +667,6 @@ export interface AppState {
 
   fileHandle: FileSystemFileHandle | null;
   collaborators: Map<SocketId, Collaborator>;
-  stats: {
-    open: boolean;
-    /** bitmap. Use `STATS_PANELS` bit values */
-    panels: number;
-  };
   showHyperlinkPopup: false | "info" | "editor";
   selectedLinearElement: LinearElementEditor | null;
   snapLines: readonly SnapLine[];
@@ -935,52 +929,29 @@ export type InteractionConfig = {
   };
 };
 
-export type UIConfig =
-  | {
-      /**
-       * Default UI controls that stay enabled while the rest of Excalidraw's
-       * default UI is hidden. Opt-in: anything omitted or `false` is
-       * disabled.
-       */
-      enabled: {
-        /**
-         * The zoom controls (zoom out, the zoom level resetting it, zoom in).
-         *
-         * @default false
-         */
-        zoom?: boolean;
-        /**
-         * The button shown when the viewport is scrolled away from all
-         * content.
-         *
-         * @default false
-         */
-        scrollBackToContent?: boolean;
-      };
-    }
-  | {
-      /**
-       * Default UI controls that are removed while the rest of Excalidraw's
-       * default UI is rendered. Opt-out: anything omitted or `false` stays.
-       */
-      disabled: {
-        /**
-         * The minimap, and every way to toggle it (its footer button, the
-         * Preferences menu item, and the command palette and context menu
-         * entries). Without the minimap toggle next to them, the zoom
-         * controls are the zoom out / zoom level / zoom in buttons instead of
-         * the zoom menu.
-         *
-         * @default false
-         */
-        minimap?: boolean;
-      };
-    };
+export type UIConfig = {
+  /**
+   * Default UI controls that stay enabled while the rest of Excalidraw's
+   * default UI is hidden. Opt-in: anything omitted or `false` is disabled.
+   */
+  enabled: {
+    /**
+     * The zoom controls (zoom out, the zoom level resetting it, zoom in).
+     *
+     * @default false
+     */
+    zoom?: boolean;
+    /**
+     * The button shown when the viewport is scrolled away from all content.
+     *
+     * @default false
+     */
+    scrollBackToContent?: boolean;
+  };
+};
 
-/** A default UI control that `UIConfig` can keep or remove. */
-export type UIControl =
-  | keyof Extract<UIConfig, { enabled: unknown }>["enabled"]
-  | keyof Extract<UIConfig, { disabled: unknown }>["disabled"];
+/** A default UI control that `UIConfig` can keep. */
+export type UIControl = keyof UIConfig["enabled"];
 
 /** Supported visual changes. Geometry, content, bindings and styles are not overridable. */
 export type ElementRenderOverride = Readonly<{
@@ -1022,7 +993,6 @@ export type ExcalidrawUIItem =
   | "hostTopRightUI"
   | "toolbar"
   | "stylesPanel"
-  | "stats"
   | "undo"
   | "redo"
   | "smartZoom"
@@ -1131,7 +1101,6 @@ export interface ExcalidrawProps {
     appState: AppState,
     files: BinaryFiles,
   ) => void;
-  onThemeChange?: (theme: Theme | "system") => void;
   /**
    * note: only subscribes if the props.onIncrement is defined on initial render
    */
@@ -1266,12 +1235,10 @@ export interface ExcalidrawProps {
    * `false`.
    *
    * Pass a config object to keep specific default controls rendered while the
-   * rest of the default UI is hidden, or to remove specific controls from the
-   * otherwise full default UI (see `UIConfig`):
+   * rest of the default UI is hidden (see `UIConfig`):
    *
    * ```tsx
    * <Excalidraw ui={{ enabled: { zoom: true } }} />
-   * <Excalidraw ui={{ disabled: { minimap: true } }} />
    * ```
    *
    * NOTE: this is WIP and what default UI is/is not rendered when ui=false
@@ -1325,10 +1292,6 @@ export interface ExcalidrawProps {
   renderCustomizations?: RenderCustomizations;
   // @TODO come with better API before v0.18.0
   name?: string;
-  renderCustomStats?: (
-    elements: readonly NonDeletedExcalidrawElement[],
-    appState: UIAppState,
-  ) => JSX.Element;
   editorPreferences?: EditorPreferences;
   onEditorPreferencesChange?: (next: EditorPreferences) => void;
   /**
@@ -1468,22 +1431,8 @@ export type ImageOptions = Partial<{
   placeholderTransitionDuration: number;
 }>;
 
-// NOTE at the moment, if action name corresponds to canvasAction prop, its
-// truthiness value will determine whether the action is rendered or not
-// (see manager renderAction). We also override canvasAction values in
-// Excalidraw package index.tsx.
-export type CanvasActions = Partial<{
-  /**
-   * defaults to true if `props.theme` is omitted or `props.onThemeChange`
-   * is supplied (at which point the theme is considered as host-app controlled),
-   * else default to false
-   * */
-  toggleTheme: boolean | null;
-}>;
-
 export type UIOptions = Partial<{
   dockedSidebarBreakpoint: number;
-  canvasActions: CanvasActions;
   tools: {
     image: boolean;
   };
@@ -1502,12 +1451,7 @@ export type UIOptions = Partial<{
 export type AppProps = Merge<
   ExcalidrawProps,
   {
-    UIOptions: Merge<
-      UIOptions,
-      {
-        canvasActions: Required<CanvasActions>;
-      }
-    >;
+    UIOptions: UIOptions;
     imageOptions: Required<ImageOptions>;
     detectScroll: boolean;
     handleKeyboardGlobally: boolean;
@@ -2043,4 +1987,4 @@ export type ViewportOffsets = Offsets & {
  * remembered; reserving uses that remembered footprint, or an approximate
  * default if the surface hasn't been rendered yet.
  */
-export type ViewportUIName = "sidebar" | "stylesPanel" | "stats";
+export type ViewportUIName = "sidebar" | "stylesPanel";

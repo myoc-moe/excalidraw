@@ -1,4 +1,4 @@
-import { MAX_ZOOM, MIN_ZOOM, THEME, ZOOM_STEP } from "@excalidraw/common";
+import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "@excalidraw/common";
 
 import { getNonDeletedElements } from "@excalidraw/element";
 import { getCommonBounds } from "@excalidraw/element";
@@ -11,8 +11,6 @@ import { useKeymap } from "../components/App";
 import { IconButton } from "../components/IconButton";
 import { Tooltip } from "../components/Tooltip";
 import {
-  MoonIcon,
-  SunIcon,
   zoomAreaIcon,
   ZoomInIcon,
   ZoomOutIcon,
@@ -327,38 +325,5 @@ export const actionZoomToFit = register({
         ...constrainScrollState(result.appState),
       },
     };
-  },
-});
-
-export const actionToggleTheme = register<AppState["theme"]>({
-  name: "toggleTheme",
-  label: (_, appState) => {
-    return appState.theme === THEME.DARK
-      ? "buttons.lightMode"
-      : "buttons.darkMode";
-  },
-  keywords: ["toggle", "dark", "light", "mode", "theme"],
-  icon: (appState, elements) =>
-    appState.theme === THEME.LIGHT ? MoonIcon : SunIcon,
-  viewMode: true,
-  perform: (_, appState, value, app) => {
-    const nextTheme =
-      value || (appState.theme === THEME.LIGHT ? THEME.DARK : THEME.LIGHT);
-
-    if (app.props.onThemeChange) {
-      app.props.onThemeChange(nextTheme);
-      return false;
-    }
-
-    return {
-      appState: {
-        ...appState,
-        theme: nextTheme,
-      },
-      captureUpdate: CaptureUpdateAction.EVENTUALLY,
-    };
-  },
-  predicate: (elements, appState, props, app) => {
-    return !!app.props.UIOptions.canvasActions.toggleTheme;
   },
 });

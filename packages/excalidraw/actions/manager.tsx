@@ -85,14 +85,6 @@ export class ActionManager {
   private isActionBlockedByViewportTransition = (action: Action) =>
     action.navigation === true && this.app.viewport.isLockedTransitionPending;
 
-  private isActionEnabledByCanvasOptions = (action: Action) => {
-    const canvasActions = this.app.props.UIOptions.canvasActions;
-
-    return action.name in canvasActions
-      ? Boolean(canvasActions[action.name as keyof typeof canvasActions])
-      : true;
-  };
-
   /**
    * A bindable action matches by its resolved keys (the user `keymap`, else
    * the defaults) and its state guard, also when it has no default key; any
@@ -127,15 +119,9 @@ export class ActionManager {
       return false;
     }
 
-    const canvasActions = this.app.props.UIOptions.canvasActions;
     const data = Object.values(this.actions)
       .sort((a, b) => (b.keyPriority || 0) - (a.keyPriority || 0))
-      .filter(
-        (action) =>
-          (action.name in canvasActions
-            ? canvasActions[action.name as keyof typeof canvasActions]
-            : true) && this.matchesActionKey(action, event),
-      );
+      .filter((action) => this.matchesActionKey(action, event));
 
     if (data.length !== 1) {
       if (data.length > 1) {
@@ -202,15 +188,7 @@ export class ActionManager {
    * @param data additional data sent to the PanelComponent
    */
   renderAction = (name: ActionName, data?: PanelComponentProps["data"]) => {
-    const canvasActions = this.app.props.UIOptions.canvasActions;
-
-    if (
-      this.actions[name] &&
-      "PanelComponent" in this.actions[name] &&
-      (name in canvasActions
-        ? canvasActions[name as keyof typeof canvasActions]
-        : true)
-    ) {
+    if (this.actions[name] && "PanelComponent" in this.actions[name]) {
       const action = this.actions[name];
       const PanelComponent = action.PanelComponent!;
       PanelComponent.displayName = "PanelComponent";
@@ -261,7 +239,6 @@ export class ActionManager {
     const appState = this.getAppState();
 
     return (
-      this.isActionEnabledByCanvasOptions(action) &&
       this.isActionEnabled(action) &&
       (!appState.viewModeEnabled || action.viewMode === true) &&
       (this.app.isInteractionEnabled() ||

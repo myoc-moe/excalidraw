@@ -9,7 +9,6 @@ import React, {
 import {
   applyDarkModeFilter,
   DEFAULT_IMAGE_OPTIONS,
-  DEFAULT_UI_OPTIONS,
   getStrokeWidthByKey,
   isShallowEqual,
 } from "@excalidraw/common";
@@ -40,6 +39,7 @@ import type {
   ExcalidrawImperativeAPI,
   ExcalidrawProps,
   UIConfig,
+  UIOptions,
 } from "./types";
 
 polyfill();
@@ -70,7 +70,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     ownerDocument = document,
     renderEnvironment,
     onChange,
-    onThemeChange,
     onIncrement,
     initialData,
     initialState,
@@ -93,7 +92,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     theme,
     renderCustomizations,
     name,
-    renderCustomStats,
     editorPreferences,
     onEditorPreferencesChange,
     keymap,
@@ -132,27 +130,14 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     uiLayout,
   } = props;
 
-  const canvasActions = props.UIOptions?.canvasActions;
-
   // FIXME normalize/set defaults in parent component so that the memo resolver
   // compares the same values
   const UIOptions: AppProps["UIOptions"] = {
     ...props.UIOptions,
-    canvasActions: {
-      ...DEFAULT_UI_OPTIONS.canvasActions,
-      ...canvasActions,
-    },
     tools: {
       image: props.UIOptions?.tools?.image ?? true,
     },
   };
-
-  if (
-    UIOptions.canvasActions.toggleTheme === null &&
-    (theme == null || onThemeChange)
-  ) {
-    UIOptions.canvasActions.toggleTheme = true;
-  }
 
   const normalizedImageOptions: AppProps["imageOptions"] = {
     maxFileSizeBytes:
@@ -226,7 +211,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           ownerDocument={ownerDocument}
           renderEnvironment={renderEnvironment}
           onChange={onChange}
-          onThemeChange={onThemeChange}
           onIncrement={onIncrement}
           initialData={initialData}
           initialState={initialState}
@@ -249,7 +233,6 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           theme={theme}
           renderCustomizations={renderCustomizations}
           name={name}
-          renderCustomStats={renderCustomStats}
           editorPreferences={editorPreferences}
           onEditorPreferencesChange={onEditorPreferencesChange}
           keymap={keymap}
@@ -294,17 +277,10 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
   );
 };
 
-/** Same form (`enabled` or `disabled`), with the same controls in it. */
+/** The same controls enabled. */
 const isUIConfigSame = (prev: UIConfig, next: UIConfig) => {
-  const getControls = (config: UIConfig) =>
-    ("enabled" in config ? config.enabled : config.disabled) as
-      | Record<string, boolean | undefined>
-      | undefined;
-  if ("enabled" in prev !== "enabled" in next) {
-    return false;
-  }
-  const prevControls = getControls(prev) ?? {};
-  const nextControls = getControls(next) ?? {};
+  const prevControls: Record<string, boolean | undefined> = prev.enabled ?? {};
+  const nextControls: Record<string, boolean | undefined> = next.enabled ?? {};
   return [
     ...new Set([...Object.keys(prevControls), ...Object.keys(nextControls)]),
   ].every((control) => !!prevControls[control] === !!nextControls[control]);
@@ -408,12 +384,8 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
   }
 
   // comparing UIOptions
-  const prevUIOptionsKeys = Object.keys(prevUIOptions) as (keyof Partial<
-    typeof DEFAULT_UI_OPTIONS
-  >)[];
-  const nextUIOptionsKeys = Object.keys(nextUIOptions) as (keyof Partial<
-    typeof DEFAULT_UI_OPTIONS
-  >)[];
+  const prevUIOptionsKeys = Object.keys(prevUIOptions) as (keyof UIOptions)[];
+  const nextUIOptionsKeys = Object.keys(nextUIOptions) as (keyof UIOptions)[];
 
   if (prevUIOptionsKeys.length !== nextUIOptionsKeys.length) {
     return false;
@@ -422,17 +394,6 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
   const isUIOptionsSame = prevUIOptionsKeys.every((key) => {
     if (key === "getFormFactor") {
       return true;
-    }
-    if (key === "canvasActions") {
-      const canvasOptionKeys = Object.keys(
-        prevUIOptions.canvasActions!,
-      ) as (keyof Partial<typeof DEFAULT_UI_OPTIONS.canvasActions>)[];
-      return canvasOptionKeys.every((key) => {
-        return (
-          prevUIOptions?.canvasActions?.[key] ===
-          nextUIOptions?.canvasActions?.[key]
-        );
-      });
     }
     return prevUIOptions[key] === nextUIOptions[key];
   });
@@ -555,7 +516,6 @@ export {
 } from "./components/App";
 
 export { WelcomeScreen };
-export { Stats } from "./components/Stats";
 
 export { DefaultSidebar } from "./components/DefaultSidebar";
 

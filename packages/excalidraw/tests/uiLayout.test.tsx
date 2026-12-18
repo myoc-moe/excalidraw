@@ -563,12 +563,11 @@ describe("responsive UI layout", () => {
     ).toBe("middleLeft");
   });
 
-  it("MyOC regression: places and hides the styles and stats groups, and has no collaborator list", async () => {
+  it("MyOC regression: hides the styles group, and has no collaborator list or stats panel", async () => {
     const { container, api } = await renderEditor("desktop", {
       desktop: {
         items: {
           stylesPanel: { visible: false },
-          stats: { region: "bottomRight" },
         },
       },
     });
@@ -587,7 +586,6 @@ describe("responsive UI layout", () => {
         collaborators: new Map([[socketId, collaborator]]),
         appState: {
           selectedElementIds: { [element.id]: true },
-          stats: { open: true, panels: 0 },
         },
       });
     });
@@ -600,14 +598,9 @@ describe("responsive UI layout", () => {
       container.querySelector('[data-ui-layout-item="collaborators"]'),
     ).toBeNull();
     expect(container.querySelector(".UserList__wrapper")).toBeNull();
-    expect(
-      container
-        .querySelector('[data-ui-layout-item="stats"]')
-        ?.parentElement?.getAttribute("data-ui-layout-region"),
-    ).toBe("bottomRight");
-    expect(
-      container.querySelector('[data-ui-layout-item="stats"] .exc-stats'),
-    ).not.toBeNull();
+    // MyOC regression: no stats panel
+    expect(container.querySelector('[data-ui-layout-item="stats"]')).toBeNull();
+    expect(container.querySelector(".exc-stats")).toBeNull();
   });
 
   it("MyOC regression: viewModeOnly cannot reveal a prohibited view-mode toggle", async () => {

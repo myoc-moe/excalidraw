@@ -907,40 +907,26 @@ export const MobileShapeActions = ({
 };
 
 /**
- * The zoom level, opening a menu of the zoom actions, along with the minimap
- * toggle. Without the minimap toggle (removed by the host's `ui` config), the
- * zoom out / zoom level (resetting it) / zoom in buttons instead.
+ * The zoom level, opening a menu of the zoom actions, in the default UI. In
+ * the reduced UI (`ui={{ enabled: { zoom: true } }}`), the zoom out / zoom
+ * level (resetting it) / zoom in buttons instead.
  */
 export const ZoomActions = ({
   actionManager,
-  zoomUIEnabled,
-  minimapUIEnabled,
-  zenModeEnabled,
+  zoomMenu,
 }: {
   actionManager: ActionManager;
-  zoomUIEnabled: boolean;
-  minimapUIEnabled: boolean;
-  zenModeEnabled: boolean;
+  zoomMenu: boolean;
 }) => (
   <div className={CLASSES.ZOOM_ACTIONS}>
-    {zoomUIEnabled &&
-      (minimapUIEnabled ? (
-        <ZoomMenu actionManager={actionManager} />
-      ) : (
-        <>
-          {actionManager.renderAction("zoomOut")}
-          {actionManager.renderAction("resetZoom")}
-          {actionManager.renderAction("zoomIn")}
-        </>
-      ))}
-    {minimapUIEnabled && (
-      <div
-        className={clsx("minimap-toggle zen-mode-transition", {
-          "layer-ui__wrapper__footer-left--transition-bottom": zenModeEnabled,
-        })}
-      >
-        {actionManager.renderAction("minimap")}
-      </div>
+    {zoomMenu ? (
+      <ZoomMenu actionManager={actionManager} />
+    ) : (
+      <>
+        {actionManager.renderAction("zoomOut")}
+        {actionManager.renderAction("resetZoom")}
+        {actionManager.renderAction("zoomIn")}
+      </>
     )}
   </div>
 );

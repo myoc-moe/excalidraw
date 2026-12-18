@@ -295,10 +295,6 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
                 shortcuts={[getShortcutKey("Alt+Shift+R")]}
               />
               <Shortcut
-                label={t("stats.fullTitle")}
-                shortcuts={keysOf("action:stats")}
-              />
-              <Shortcut
                 label={t("search.title")}
                 shortcuts={keysOf("action:searchMenu")}
               />

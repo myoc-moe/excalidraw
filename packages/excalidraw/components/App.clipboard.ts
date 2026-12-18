@@ -1,5 +1,3 @@
-import { flushSync } from "react-dom";
-
 import {
   DEFAULT_VERTICAL_ALIGN,
   MIME_TYPES,
@@ -658,10 +656,8 @@ export class AppClipboard {
         });
       });
     };
-    // laid out as if the stats panel weren't there, to see where it lands:
-    // it counts only beside it
     const offsets = this.app.text.getTextViewportOffsets();
-    let textElements = pasteWithin(offsets);
+    const textElements = pasteWithin(offsets);
     if (textElements.length === 0) {
       return;
     }
@@ -671,49 +667,7 @@ export class AppClipboard {
         this.app.state,
       );
 
-    if (this.app.viewport.getSideUIRect("stats")) {
-      // selected, it's in the stats panel, which grows to show its
-      // properties: rendered so (not captured yet), the panels are measured
-      // as they'll be — the styles panel, too, shown then, not reserved
-      flushSync(() => {
-        this.app.insertNewElements(textElements);
-        this.app.setState({ selectedElementIds: getSelectedElementIds() });
-      });
-      const besideOffsets = this.app.text.getTextViewportOffsets(
-        getCommonBounds(textElements),
-      );
-      if (
-        besideOffsets.left !== offsets.left ||
-        besideOffsets.right !== offsets.right
-      ) {
-        // beside the stats panel, or the styles panel's not as reserved:
-        // laid out again, as the same elements (for anyone who's seen them
-        // rendered already)
-        const relaid = pasteWithin(besideOffsets);
-        const pastedIds = new Set(textElements.map((element) => element.id));
-        textElements = textElements.map((element, index) => {
-          const { x, y, width, height, text, autoResize, frameId } =
-            relaid[index];
-          return newElementWith(element, {
-            x,
-            y,
-            width,
-            height,
-            text,
-            autoResize,
-            frameId,
-          });
-        });
-        this.app.scene.replaceAllElements(
-          this.app.scene
-            .getElementsIncludingDeleted()
-            .filter((element) => !pastedIds.has(element.id)),
-        );
-        this.app.insertNewElements(textElements);
-      }
-    } else {
-      this.app.insertNewElements(textElements);
-    }
+    this.app.insertNewElements(textElements);
     this.app.store.scheduleCapture();
     this.app.setState({ selectedElementIds: getSelectedElementIds() });
 

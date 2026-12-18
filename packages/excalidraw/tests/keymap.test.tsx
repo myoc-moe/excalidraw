@@ -718,7 +718,7 @@ describe("keymap: live key labels", () => {
     );
   };
 
-  // the zoom keys: in the zoom menu (upstream, with the minimap), else on the
+  // the zoom keys: in the zoom menu (the default UI), else on the
   // zoom buttons (`aria-keyshortcuts`, the first key)
   const getZoomMenuItemShortcut = (name: "zoomIn" | "zoomOut") => {
     const trigger = document.querySelector<HTMLElement>(

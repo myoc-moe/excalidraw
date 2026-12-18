@@ -1,5 +1,5 @@
-import { InlineIcon } from "../InlineIcon";
-import { collapseDownIcon, collapseUpIcon } from "../icons";
+import { InlineIcon } from "./InlineIcon";
+import { collapseDownIcon, collapseUpIcon } from "./icons";
 
 interface CollapsibleProps {
   label: React.ReactNode;

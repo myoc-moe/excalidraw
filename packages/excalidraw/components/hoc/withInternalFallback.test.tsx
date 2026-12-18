@@ -4,7 +4,7 @@ import { Excalidraw, MainMenu } from "../../index";
 import { render, queryAllByTestId } from "../../tests/test-utils";
 
 describe("Test internal component fallback rendering", () => {
-  it("should render only one menu per excalidraw instance (custom menu first scenario)", async () => {
+  it("MyOC regression: renders only the host menu (custom menu first scenario)", async () => {
     const { container } = await render(
       <div>
         <Excalidraw compressImageFile={async (file) => file}>
@@ -14,7 +14,7 @@ describe("Test internal component fallback rendering", () => {
       </div>,
     );
 
-    expect(queryAllByTestId(container, "main-menu-trigger")?.length).toBe(2);
+    expect(queryAllByTestId(container, "main-menu-trigger")?.length).toBe(1);
 
     const excalContainers = container.querySelectorAll<HTMLDivElement>(
       ".excalidraw-container",
@@ -25,10 +25,10 @@ describe("Test internal component fallback rendering", () => {
     ).toBe(1);
     expect(
       queryAllByTestId(excalContainers[1], "main-menu-trigger")?.length,
-    ).toBe(1);
+    ).toBe(0);
   });
 
-  it("should render only one menu per excalidraw instance (default menu first scenario)", async () => {
+  it("MyOC regression: renders only the host menu (no menu first scenario)", async () => {
     const { container } = await render(
       <div>
         <Excalidraw compressImageFile={async (file) => file} />
@@ -38,7 +38,7 @@ describe("Test internal component fallback rendering", () => {
       </div>,
     );
 
-    expect(queryAllByTestId(container, "main-menu-trigger")?.length).toBe(2);
+    expect(queryAllByTestId(container, "main-menu-trigger")?.length).toBe(1);
 
     const excalContainers = container.querySelectorAll<HTMLDivElement>(
       ".excalidraw-container",
@@ -46,7 +46,7 @@ describe("Test internal component fallback rendering", () => {
 
     expect(
       queryAllByTestId(excalContainers[0], "main-menu-trigger")?.length,
-    ).toBe(1);
+    ).toBe(0);
     expect(
       queryAllByTestId(excalContainers[1], "main-menu-trigger")?.length,
     ).toBe(1);
@@ -78,7 +78,7 @@ describe("Test internal component fallback rendering", () => {
     ).toBe(1);
   });
 
-  it("should render only one menu per excalidraw instance (two default menus scenario)", async () => {
+  it("MyOC regression: renders no menu without a host menu (two editors)", async () => {
     const { container } = await render(
       <div>
         <Excalidraw compressImageFile={async (file) => file} />
@@ -86,7 +86,7 @@ describe("Test internal component fallback rendering", () => {
       </div>,
     );
 
-    expect(queryAllByTestId(container, "main-menu-trigger")?.length).toBe(2);
+    expect(queryAllByTestId(container, "main-menu-trigger")?.length).toBe(0);
 
     const excalContainers = container.querySelectorAll<HTMLDivElement>(
       ".excalidraw-container",
@@ -94,9 +94,9 @@ describe("Test internal component fallback rendering", () => {
 
     expect(
       queryAllByTestId(excalContainers[0], "main-menu-trigger")?.length,
-    ).toBe(1);
+    ).toBe(0);
     expect(
       queryAllByTestId(excalContainers[1], "main-menu-trigger")?.length,
-    ).toBe(1);
+    ).toBe(0);
   });
 });

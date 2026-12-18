@@ -1202,7 +1202,6 @@ describe("textWysiwyg", () => {
             UIOptions={{ getFormFactor: () => "desktop" }}
           />,
         );
-        API.setAppState({ stats: { ...h.state.stats, open: true } });
       });
 
       const long =
@@ -1210,29 +1209,20 @@ describe("textWysiwyg", () => {
 
       /**
        * Types `text` as a new text started at (x, y), with the styles panel
-       * at the view's left, up to 216px, and the stats panel from 500px,
-       * over the view's top `statsHeight`.
+       * at `stylesPanel` (by default the view's left, up to 216px).
        */
       const typeAt = async (
         x: number,
         y: number,
         text: string,
-        statsHeight = 400,
+        stylesPanel = domRect(16, 200),
       ) => {
         UI.clickTool("text");
         mouse.clickAt(x, y);
         textarea = await getTextEditor();
-        const panel = (name: string) =>
-          document.querySelector<HTMLElement>(
-            `[data-viewport-ui="side"][data-viewport-ui-name="${name}"]`,
-          )!;
-        panel("stylesPanel").getBoundingClientRect = domRect(16, 200);
-        panel("stats").getBoundingClientRect = () =>
-          ({
-            ...domRect(500, 204)(),
-            height: statsHeight,
-            bottom: statsHeight,
-          } as DOMRect);
+        document.querySelector<HTMLElement>(
+          `[data-viewport-ui="side"][data-viewport-ui-name="stylesPanel"]`,
+        )!.getBoundingClientRect = stylesPanel;
         updateTextEditor(textarea, text);
         // the canvas follows the caret once the update's in the app's state
         await act(() => new Promise((resolve) => setTimeout(resolve)));
@@ -1241,41 +1231,16 @@ describe("textWysiwyg", () => {
         ) as ExcalidrawTextElement;
       };
 
-      it("should keep a text being edited clear of the full styles panel and the stats panel", async () => {
+      it("should keep a text being edited clear of the full styles panel", async () => {
         // starts under the styles panel's right edge
         const text = await typeAt(100, 300, long);
         expect(text.autoResize).toBe(false);
-        // it wraps at the canvas between the panels, less the room, and is
-        // brought in between them
-        expect(text.width).toBe(500 - 216 - 2 * TEXT_VIEWPORT_PADDING);
+        // it wraps at the canvas beside the panel, less the room, and is
+        // brought in beside it
+        expect(text.width).toBe(800 - 216 - 2 * TEXT_VIEWPORT_PADDING);
         expect(text.x + h.state.scrollX).toBeCloseTo(
           216 + TEXT_VIEWPORT_PADDING,
         );
-      });
-
-      it("should keep a text being edited clear of the stats panel only beside it", async () => {
-        // below it, the text runs on past it
-        let text = await typeAt(236, 300, long, 200);
-        expect(text.width).toBe(800 - 216 - 2 * TEXT_VIEWPORT_PADDING);
-        Keyboard.exitTextEditor(textarea);
-
-        text = await typeAt(236, 100, long, 200);
-        expect(text.width).toBe(500 - 216 - 2 * TEXT_VIEWPORT_PADDING);
-      });
-
-      it("should pan the canvas while typing only once the caret is under the stats panel", async () => {
-        // below it, the caret is in sight
-        let text = await typeAt(400, 300, "Excalidraw is", 200);
-        expect(text.x + text.width).toBeGreaterThan(500);
-        expect(h.state.scrollX).toBe(0);
-        Keyboard.exitTextEditor(textarea);
-
-        // under it, it's brought out, with some room to spare
-        text = await typeAt(400, 100, "Excalidraw is", 200);
-        expect(h.state.scrollX).toBeLessThan(0);
-        expect(
-          (text.x + text.width + h.state.scrollX) * h.state.zoom.value,
-        ).toBeCloseTo(500 - CARET_FOLLOW_PADDING);
       });
 
       it("should find the caret in a bidirectional line where the browser lays it out", async () => {
@@ -1291,8 +1256,14 @@ describe("textWysiwyg", () => {
           return { left: this.collapsed && isRTL ? 60 : 0 } as DOMRect;
         };
         try {
-          // from 450px, 80px long: its caret's under the stats panel
-          const text = await typeAt(450, 100, "hello\nא abcdef", 200);
+          // from 450px, 80px long: its caret's under a styles panel docked
+          // to the right, from 500px
+          const text = await typeAt(
+            450,
+            100,
+            "hello\nא abcdef",
+            domRect(500, 204),
+          );
           expect(
             (text.x + 60 + h.state.scrollX) * h.state.zoom.value,
           ).toBeCloseTo(500 - CARET_FOLLOW_PADDING);

@@ -84,12 +84,15 @@ describe("contextMenu element", () => {
         "flipViewpointHorizontal",
         "flipViewpointVertical",
         "viewMode",
-        "stats",
       ]),
     );
     expect(getContextMenuItems()).not.toEqual(
       expect.arrayContaining(["copyAsPng", "copyAsSvg"]),
     );
+    // MyOC regression: no minimap or stats panel toggles
+    for (const item of ["minimap", "stats"]) {
+      expect(getContextMenuItems()).not.toContain(item);
+    }
   });
 
   it("MyOC regression: exposes viewpoint flips on canvas and elements in both modes", () => {

@@ -18,7 +18,6 @@ import type { ActionName } from "./types";
 export type ShortcutName =
   | SubtypeOf<
       ActionName,
-      | "toggleTheme"
       | "cut"
       | "copy"
       | "paste"
@@ -33,7 +32,6 @@ export type ShortcutName =
       | "ungroup"
       | "gridMode"
       | "objectsSnapMode"
-      | "stats"
       | "viewMode"
       | "flipHorizontal"
       | "flipVertical"
@@ -104,7 +102,6 @@ const FIXED_SHORTCUTS: Partial<Record<ShortcutName, string[]>> = {
 };
 
 const SHORTCUT_NAMES: Record<ShortcutName, true> = {
-  toggleTheme: true,
   cut: true,
   copy: true,
   paste: true,
@@ -119,7 +116,6 @@ const SHORTCUT_NAMES: Record<ShortcutName, true> = {
   ungroup: true,
   gridMode: true,
   objectsSnapMode: true,
-  stats: true,
   viewMode: true,
   flipHorizontal: true,
   flipVertical: true,

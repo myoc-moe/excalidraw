@@ -258,8 +258,6 @@ import {
   actionSendToBack,
   actionSmartZoom,
   actionToggleGridMode,
-  actionToggleMinimap,
-  actionToggleStats,
   actionUnbindText,
   actionBindText,
   actionUngroup,
@@ -1345,14 +1343,9 @@ class App extends React.Component<AppProps, AppState> {
     );
   }
 
-  /**
-   * Whether Excalidraw's default UI is rendered (with `ui.disabled`, minus the
-   * controls it removes).
-   */
+  /** Whether Excalidraw's default UI is rendered. */
   public isDefaultUIEnabled(props: Pick<AppProps, "ui"> = this.props): boolean {
-    return (
-      props.ui !== false && !(isUIConfig(props.ui) && "enabled" in props.ui)
-    );
+    return props.ui !== false && !isUIConfig(props.ui);
   }
 
   /** Whether an individual default UI control is rendered. */
@@ -1361,13 +1354,7 @@ class App extends React.Component<AppProps, AppState> {
     props: Pick<AppProps, "ui"> = this.props,
   ): boolean => {
     if (isUIConfig(props.ui)) {
-      return "enabled" in props.ui
-        ? (props.ui.enabled as Partial<Record<UIControl, boolean>>)?.[
-            control
-          ] === true
-        : (props.ui.disabled as Partial<Record<UIControl, boolean>>)?.[
-            control
-          ] !== true;
+      return props.ui.enabled?.[control] === true;
     }
     return props.ui !== false;
   };
@@ -2516,7 +2503,7 @@ class App extends React.Component<AppProps, AppState> {
 
   public render() {
     const selectedElements = this.scene.getSelectedElements(this.state);
-    const { renderTopRightUI, renderTopLeftUI, renderCustomStats } = this.props;
+    const { renderTopRightUI, renderTopLeftUI } = this.props;
 
     const {
       elementsMap: renderableElementsMap,
@@ -2658,7 +2645,6 @@ class App extends React.Component<AppProps, AppState> {
                             langCode={getLanguage().code}
                             renderTopLeftUI={renderTopLeftUI}
                             renderTopRightUI={renderTopRightUI}
-                            renderCustomStats={renderCustomStats}
                             UIOptions={this.props.UIOptions}
                             renderWelcomeScreen={
                               !this.state.isLoading &&
@@ -6156,7 +6142,7 @@ class App extends React.Component<AppProps, AppState> {
     if (!this.isToolSupported(tool.type)) {
       console.warn(
         this.isInteractionEnabled()
-          ? `"${tool.type}" tool is disabled via "UIOptions.canvasActions.tools.${tool.type}"`
+          ? `"${tool.type}" tool is disabled via "UIOptions.tools.${tool.type}"`
           : `"${tool.type}" tool cannot be activated while the editor is non-interactive (see "interaction.enabled.tools")`,
       );
       return;
@@ -12151,8 +12137,6 @@ class App extends React.Component<AppProps, AppState> {
           CONTEXT_MENU_SEPARATOR,
           actionToggleGridMode,
           actionToggleViewMode,
-          actionToggleMinimap,
-          actionToggleStats,
         ];
       }
 
@@ -12171,8 +12155,6 @@ class App extends React.Component<AppProps, AppState> {
         actionFlipViewpointVertical,
         CONTEXT_MENU_SEPARATOR,
         actionToggleViewMode,
-        actionToggleMinimap,
-        actionToggleStats,
       ];
     }
 

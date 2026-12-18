@@ -2,7 +2,7 @@ import React from "react";
 
 import { KEYS } from "@excalidraw/common";
 
-import { Excalidraw } from "../../index";
+import { Excalidraw, MainMenu } from "../../index";
 import { Keyboard } from "../../tests/helpers/ui";
 import {
   render,
@@ -14,7 +14,11 @@ import {
 describe("Test <DropdownMenu/>", () => {
   it("closes on Escape", async () => {
     const { container } = await render(
-      <Excalidraw compressImageFile={async (file) => file} />,
+      <Excalidraw compressImageFile={async (file) => file}>
+        <MainMenu>
+          <MainMenu.DefaultItems.Help />
+        </MainMenu>
+      </Excalidraw>,
     );
 
     expect(window.h.state.openMenu).toBe(null);
@@ -34,7 +38,13 @@ describe("Test <DropdownMenu/>", () => {
   ])(
     "closes %s on outside pointer and touch events after reopening",
     async (_, triggerSelector) => {
-      const { container } = await render(<Excalidraw />);
+      const { container } = await render(
+        <Excalidraw>
+          <MainMenu>
+            <MainMenu.DefaultItems.Help />
+          </MainMenu>
+        </Excalidraw>,
+      );
       const trigger = container.querySelector<HTMLElement>(triggerSelector)!;
       const canvas = container.querySelector<HTMLCanvasElement>("canvas")!;
       // MyOC: freedraw is on the simplified main toolbar (rectangle is not)

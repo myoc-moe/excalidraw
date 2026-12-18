@@ -7,7 +7,6 @@ import {
   STICKY_NOTE_MIN_FONT_SIZE,
   arrayToMap,
 } from "@excalidraw/common";
-import { queryByTestId } from "@testing-library/react";
 import { pointFrom } from "@excalidraw/math";
 
 import {
@@ -25,7 +24,7 @@ import type {
   NonDeleted,
 } from "@excalidraw/element/types";
 
-import { actionBindText, actionGroup, actionUnbindText } from "../actions";
+import { actionBindText, actionUnbindText } from "../actions";
 import {
   actionChangeBackgroundColor,
   actionChangeFontSize,
@@ -41,14 +40,7 @@ import { exportScene } from "../scene/export";
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
 import { getTextEditor, updateTextEditor } from "./queries/dom";
-import {
-  act,
-  fireEvent,
-  GlobalTestState,
-  mockBoundingClientRect,
-  render,
-  restoreOriginalGetBoundingClientRect,
-} from "./test-utils";
+import { act, fireEvent, render } from "./test-utils";
 
 const { h } = window;
 const mouse = new Pointer("mouse");
@@ -977,64 +969,6 @@ describe("sticky notes", () => {
       expect(ceiling(label.id)).toBeCloseTo(
         (28 * resized.width) / DEFAULT_STICKY_NOTE_SIZE,
       );
-    });
-  });
-
-  describe("Stats", () => {
-    beforeAll(() => {
-      mockBoundingClientRect();
-    });
-    afterAll(() => {
-      restoreOriginalGetBoundingClientRect();
-    });
-
-    const openStats = () => {
-      fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-        button: 2,
-        clientX: 1,
-        clientY: 1,
-      });
-      const contextMenu = UI.queryContextMenu();
-      fireEvent.click(queryByTestId(contextMenu!, "stats")!);
-    };
-    const statsInput = (label: string) =>
-      UI.queryStatsProperty(label)?.querySelector(
-        ".drag-input",
-      ) as HTMLInputElement;
-
-    it("keeps the base height on a width edit and scales the ceiling on a group edit", () => {
-      const { note, label } = createNote({
-        id: "note",
-        text: LONG_TEXT,
-        fontSize: 28,
-      });
-      const rectangle = API.createElement({
-        type: "rectangle",
-        id: "rectangle",
-        x: 400,
-        y: 100,
-        width: 100,
-        height: DEFAULT_STICKY_NOTE_SIZE,
-      });
-      API.setElements([note, label, rectangle]);
-      layoutNotes(note.id);
-      openStats();
-
-      API.setSelectedElements([getElement(note.id)]);
-      UI.updateInput(statsInput("W"), "400");
-      let updated = getElement<ExcalidrawStickyNoteElement>(note.id);
-      expect(updated.width).toBe(400);
-      expect(updated.baseHeight).toBe(DEFAULT_STICKY_NOTE_SIZE);
-
-      API.setSelectedElements([getElement(note.id), getElement(rectangle.id)]);
-      // a group is one atomic unit with a common width (an ungrouped pair
-      // shows "Mixed"); group scaling is uniform
-      API.executeAction(actionGroup);
-      const groupWidth = statsInput("W");
-      UI.updateInput(groupWidth, String(Number(groupWidth.value) * 2));
-      updated = getElement<ExcalidrawStickyNoteElement>(note.id);
-      expect(updated.width).toBe(800);
-      expect(getElement<ExcalidrawTextElement>(label.id).baseFontSize).toBe(56);
     });
   });
 

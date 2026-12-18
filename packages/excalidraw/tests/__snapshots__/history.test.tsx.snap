@@ -12601,7 +12601,6 @@ exports[`history > singleplayer undo/redo > remounting undo/redo buttons should 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -12638,10 +12637,6 @@ exports[`history > singleplayer undo/redo > remounting undo/redo buttons should 
   "showWelcomeScreen": false,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -12870,7 +12865,6 @@ exports[`history > singleplayer undo/redo > should clear the redo stack on eleme
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -12909,10 +12903,6 @@ exports[`history > singleplayer undo/redo > should clear the redo stack on eleme
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -13141,7 +13131,6 @@ exports[`history > singleplayer undo/redo > should create entry when selecting f
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -13178,10 +13167,6 @@ exports[`history > singleplayer undo/redo > should create entry when selecting f
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -13578,7 +13563,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on e
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -13620,10 +13604,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on e
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -13822,7 +13802,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on e
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -13861,10 +13840,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on e
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -14063,7 +14038,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on i
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -14106,10 +14080,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on i
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -14410,7 +14380,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on i
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -14450,10 +14419,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on i
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -15040,7 +15005,6 @@ exports[`history > singleplayer undo/redo > should disable undo/redo buttons whe
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -15079,10 +15043,6 @@ exports[`history > singleplayer undo/redo > should disable undo/redo buttons whe
   "showWelcomeScreen": false,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -15311,7 +15271,6 @@ exports[`history > singleplayer undo/redo > should end up with no history entry 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -15350,10 +15309,6 @@ exports[`history > singleplayer undo/redo > should end up with no history entry 
   "showWelcomeScreen": false,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -15582,7 +15537,6 @@ exports[`history > singleplayer undo/redo > should iterate through the history w
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -15621,10 +15575,6 @@ exports[`history > singleplayer undo/redo > should iterate through the history w
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -15863,7 +15813,6 @@ exports[`history > singleplayer undo/redo > should not clear the redo stack on s
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -15902,10 +15851,6 @@ exports[`history > singleplayer undo/redo > should not clear the redo stack on s
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -16228,7 +16173,6 @@ exports[`history > singleplayer undo/redo > should not collapse when applying co
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -16268,10 +16212,6 @@ exports[`history > singleplayer undo/redo > should not collapse when applying co
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -16432,7 +16372,6 @@ exports[`history > singleplayer undo/redo > should not end up with history entry
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -16474,10 +16413,6 @@ exports[`history > singleplayer undo/redo > should not end up with history entry
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -16750,7 +16685,6 @@ exports[`history > singleplayer undo/redo > should not end up with history entry
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -16790,10 +16724,6 @@ exports[`history > singleplayer undo/redo > should not end up with history entry
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -17047,7 +16977,6 @@ exports[`history > singleplayer undo/redo > should not modify anything on unrela
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -17087,10 +17016,6 @@ exports[`history > singleplayer undo/redo > should not modify anything on unrela
   "showWelcomeScreen": false,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -17234,7 +17159,6 @@ exports[`history > singleplayer undo/redo > should not override appstate changes
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -17275,10 +17199,6 @@ exports[`history > singleplayer undo/redo > should not override appstate changes
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -17550,7 +17470,6 @@ exports[`history > singleplayer undo/redo > should restore elements' order when 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -17590,10 +17509,6 @@ exports[`history > singleplayer undo/redo > should restore elements' order when 
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -18039,7 +17954,6 @@ exports[`history > singleplayer undo/redo > should support appstate name or view
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -18079,10 +17993,6 @@ exports[`history > singleplayer undo/redo > should support appstate name or view
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -18235,7 +18145,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -18276,10 +18185,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -19020,7 +18925,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -19061,10 +18965,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -19703,7 +19603,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -19744,10 +19643,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -20386,7 +20281,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -20425,10 +20319,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -21172,7 +21062,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -21214,10 +21103,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -21977,7 +21862,6 @@ exports[`history > singleplayer undo/redo > should support changes in elements' 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -22019,10 +21903,6 @@ exports[`history > singleplayer undo/redo > should support changes in elements' 
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -22491,7 +22371,6 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -22535,10 +22414,6 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -23036,7 +22911,6 @@ exports[`history > singleplayer undo/redo > should support element creation, del
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -23075,10 +22949,6 @@ exports[`history > singleplayer undo/redo > should support element creation, del
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",
@@ -23529,7 +23399,6 @@ exports[`history > singleplayer undo/redo > should support linear element creati
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
-  "minimapEnabled": false,
   "multiElement": null,
   "newElement": null,
   "normaliseConfiguration": {
@@ -23570,10 +23439,6 @@ exports[`history > singleplayer undo/redo > should support linear element creati
   "showWelcomeScreen": true,
   "snapLines": [],
   "splitOnPaste": false,
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
   "suggestedBinding": null,
   "textToolHover": null,
   "theme": "light",

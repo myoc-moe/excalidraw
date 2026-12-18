@@ -9,11 +9,7 @@ import { showSelectedShapeActions } from "@excalidraw/element";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import {
-  actionShortcuts,
-  actionToggleMinimap,
-  actionToggleStats,
-} from "../actions";
+import { actionShortcuts } from "../actions";
 import { TunnelsContext, useInitializeTunnels } from "../context/tunnels";
 import { UIAppStateContext } from "../context/ui-appState";
 import { useAtom } from "../editor-jotai";
@@ -37,9 +33,7 @@ import { PasteChartDialog } from "./PasteChartDialog";
 import { Section } from "./Section";
 import Stack from "./Stack";
 import { PenModeButton } from "./PenModeButton";
-import { Minimap, MINIMAP_RESERVED_HEIGHT } from "./Minimap/Minimap";
 import { useAppProps, useEditorInterface, useStylesPanelMode } from "./App";
-import { Stats } from "./Stats";
 import ElementLinkDialog from "./ElementLinkDialog";
 import { ErrorDialog } from "./ErrorDialog";
 import { EyeDropper, activeEyeDropperAtom } from "./EyeDropper";
@@ -96,7 +90,6 @@ interface LayerUIProps {
   langCode: Language["code"];
   renderTopLeftUI?: ExcalidrawProps["renderTopLeftUI"];
   renderTopRightUI?: ExcalidrawProps["renderTopRightUI"];
-  renderCustomStats?: ExcalidrawProps["renderCustomStats"];
   UIOptions: AppProps["UIOptions"];
   renderWelcomeScreen: boolean;
   children?: React.ReactNode;
@@ -107,12 +100,6 @@ interface LayerUIProps {
   generateLinkForSelection?: AppProps["generateLinkForSelection"];
   uiLayout?: ExcalidrawProps["uiLayout"];
 }
-
-/**
- * The space (px) the floating pen mode button of the compact UI takes up
- * below the styles panel: the button (`--lg-button-size`) + the gap above.
- */
-const PEN_MODE_BUTTON_RESERVED_HEIGHT = 54;
 
 const LayerUI = ({
   actionManager,
@@ -125,7 +112,6 @@ const LayerUI = ({
   onPenModeToggle,
   renderTopLeftUI,
   renderTopRightUI,
-  renderCustomStats,
   UIOptions,
   renderWelcomeScreen,
   children,
@@ -163,8 +149,6 @@ const LayerUI = ({
 
   const [eyeDropperState, setEyeDropperState] = useAtom(activeEyeDropperAtom);
 
-  const minimapUIEnabled = actionManager.isActionEnabled(actionToggleMinimap);
-
   const renderCanvasActions = (includeSidebarTrigger = true) => (
     <div className="excalidraw-ui-top-left" style={{ position: "relative" }}>
       <tunnels.MainMenuTunnel.Out />
@@ -176,19 +160,7 @@ const LayerUI = ({
   const renderSelectedShapeActions = () => {
     // we want to make sure this doesn't overflow so subtracting the
     // approximate height of hamburgerMenu + footer
-    let stylesPanelMaxHeight = appState.height - 166;
-    // the minimap sits above the footer, in the way of this column
-    if (minimapUIEnabled && appState.minimapEnabled) {
-      stylesPanelMaxHeight -= MINIMAP_RESERVED_HEIGHT;
-      // ...which, in compact UI, ends with the pen mode button (see below)
-      if (
-        isCompactStylesPanel &&
-        appState.penDetected &&
-        !appState.viewModeEnabled
-      ) {
-        stylesPanelMaxHeight -= PEN_MODE_BUTTON_RESERVED_HEIGHT;
-      }
-    }
+    const stylesPanelMaxHeight = appState.height - 166;
 
     return (
       <Section
@@ -235,12 +207,6 @@ const LayerUI = ({
 
   const shouldRenderSelectedShapeActions =
     defaultUIEnabled && showSelectedShapeActions(appState, elements);
-  const shouldShowStats =
-    defaultUIEnabled &&
-    appState.stats.open &&
-    !appState.zenModeEnabled &&
-    !appState.viewModeEnabled &&
-    appState.openDialog?.name !== "elementLinkSelector";
 
   const renderStylePanel = () =>
     defaultUIEnabled && shouldRenderSelectedShapeActions ? (
@@ -312,15 +278,6 @@ const LayerUI = ({
     );
   };
 
-  const renderStats = () =>
-    shouldShowStats ? (
-      <Stats
-        app={app}
-        onClose={() => actionManager.executeAction(actionToggleStats)}
-        renderCustomStats={renderCustomStats}
-      />
-    ) : null;
-
   const renderFooterCenter = () => <tunnels.FooterCenterTunnel.Out />;
 
   const renderHelp = () => (
@@ -384,11 +341,6 @@ const LayerUI = ({
         content: renderTopRightUI?.(false, appState),
       },
       {
-        id: "stats" as const,
-        defaultRegion: "topRight" as const,
-        content: renderStats(),
-      },
-      {
         id: "viewMode" as const,
         defaultRegion: "bottomLeft" as const,
         islandGroup: DESKTOP_CANVAS_CONTROLS_ISLAND,
@@ -422,16 +374,11 @@ const LayerUI = ({
         defaultRegion: "bottomLeft" as const,
         islandGroup: DESKTOP_CANVAS_CONTROLS_ISLAND,
         content:
-          (zoomUIEnabled || minimapUIEnabled) && app.isNavigationEnabled() ? (
-            <>
-              {minimapUIEnabled && appState.minimapEnabled && <Minimap />}
-              <ZoomActions
-                actionManager={actionManager}
-                zoomUIEnabled={zoomUIEnabled}
-                minimapUIEnabled={minimapUIEnabled}
-                zenModeEnabled={false}
-              />
-            </>
+          zoomUIEnabled && app.isNavigationEnabled() ? (
+            <ZoomActions
+              actionManager={actionManager}
+              zoomMenu={defaultUIEnabled}
+            />
           ) : null,
       },
       {

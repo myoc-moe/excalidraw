@@ -1703,19 +1703,6 @@ describe("arrows in frames", () => {
     expect(arrow.frameId).toBe(null);
   });
 
-  it("should take an arrow out of its frame when moving its ends out of it from the stats panel", () => {
-    const arrow = createArrowAtFrameEdge();
-
-    API.setAppState({ stats: { ...h.state.stats, open: true } });
-    UI.updateInput(
-      UI.queryStatsProperty("X")!.querySelector(".drag-input")!,
-      "350",
-    );
-
-    expect(arrow.x).toBe(350);
-    expect(arrow.frameId).toBe(null);
-  });
-
   it("should take an arrow out of its frame when resizing the frame leaves its ends out", () => {
     const arrow = drawArrowBetweenFrames();
 
@@ -1824,26 +1811,6 @@ describe("arrows in frames", () => {
     expect(nextMidPoint[1]).toBeCloseTo(midPoint[1] + 100);
     expect(nextEndPoint[0]).toBeCloseTo(endPoint[0]);
     expect(nextEndPoint[1]).toBeCloseTo(endPoint[1]);
-  });
-
-  it("should keep an arrow bound to an element in another frame when moving its frame from the stats panel", () => {
-    const arrow = drawArrowBetweenFrames();
-    const [startPoint, endPoint] = getPoints(arrow);
-
-    API.setSelectedElements([frameA]);
-    API.setAppState({ stats: { ...h.state.stats, open: true } });
-    UI.updateInput(
-      UI.queryStatsProperty("Y")!.querySelector(".drag-input")!,
-      "100",
-    );
-
-    expect(h.app.scene.getElement(frameA.id)?.y).toBe(100);
-    expect(arrow.startBinding?.elementId).toBe(rectA.id);
-    expect(arrow.endBinding?.elementId).toBe(rectB.id);
-    const [nextStartPoint, nextEndPoint] = getPoints(arrow);
-    expect(nextStartPoint[0]).toBeCloseTo(startPoint[0]);
-    expect(nextStartPoint[1]).toBeCloseTo(startPoint[1] + 100);
-    expect(nextEndPoint).toEqual(endPoint);
   });
 
   it("should move an arrow bound to an element in another frame when nudging its frame", () => {

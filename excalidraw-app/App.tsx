@@ -54,13 +54,11 @@ import type {
   BinaryFiles,
   EditorPreferences,
   ExcalidrawInitialDataState,
-  UIAppState,
   ImageContextMenuItem,
 } from "@excalidraw/excalidraw/types";
 import type { ResolutionType } from "@excalidraw/common/utility-types";
 import type { ResolvablePromise } from "@excalidraw/common/utils";
 
-import CustomStats from "./CustomStats";
 import {
   Provider,
   useAtom,
@@ -857,19 +855,6 @@ const ExcalidrawWrapper = () => {
     }
   };
 
-  const renderCustomStats = (
-    elements: readonly NonDeletedExcalidrawElement[],
-    appState: UIAppState,
-  ) => {
-    return (
-      <CustomStats
-        setToast={(message) => excalidrawAPI!.setToast({ message })}
-        appState={appState}
-        elements={elements}
-      />
-    );
-  };
-
   const isOffline = useAtomValue(isOfflineAtom);
   const isCollabAvailable =
     !isCollabDisabled && (!isOffline || isCollaborating);
@@ -984,13 +969,7 @@ const ExcalidrawWrapper = () => {
         initialData={initialStatePromiseRef.current.promise}
         isCollaborating={isCollaborating}
         onPointerUpdate={collabAPI?.onPointerUpdate}
-        UIOptions={{
-          canvasActions: {
-            toggleTheme: true,
-          },
-        }}
         langCode={langCode}
-        renderCustomStats={renderCustomStats}
         detectScroll={false}
         handleKeyboardGlobally={true}
         autoFocus={true}

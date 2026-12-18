@@ -6,13 +6,7 @@ import { actionChangeArrowhead } from "@excalidraw/excalidraw/actions/actionProp
 import { actionDuplicateSelection } from "@excalidraw/excalidraw/actions/actionDuplicateSelection";
 import { API } from "@excalidraw/excalidraw/tests/helpers/api";
 import { Keyboard, Pointer, UI } from "@excalidraw/excalidraw/tests/helpers/ui";
-import {
-  act,
-  fireEvent,
-  GlobalTestState,
-  queryByTestId,
-  render,
-} from "@excalidraw/excalidraw/tests/test-utils";
+import { act, render } from "@excalidraw/excalidraw/tests/test-utils";
 import "@excalidraw/utils/test-utils";
 import { bindBindingElement, validateElbowPoints } from "@excalidraw/element";
 
@@ -256,14 +250,6 @@ describe("elbow arrow ui", () => {
         handleKeyboardGlobally={true}
       />,
     );
-
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 1,
-      clientY: 1,
-    });
-    const contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryByTestId(contextMenu!, "stats")!);
   });
 
   it("can follow bound shapes", async () => {
@@ -302,48 +288,6 @@ describe("elbow arrow ui", () => {
       [39, 0],
       [39, 200],
       [78, 200],
-    ]);
-  });
-
-  it("can follow bound rotated shapes", async () => {
-    UI.createElement("rectangle", {
-      x: -150,
-      y: -150,
-      width: 100,
-      height: 100,
-    });
-    UI.createElement("rectangle", {
-      x: 50,
-      y: 50,
-      width: 100,
-      height: 100,
-    });
-
-    UI.clickTool("arrow");
-    UI.clickOnTestId("elbow-arrow");
-
-    mouse.reset();
-    mouse.moveTo(-53, -99);
-    mouse.click();
-    mouse.moveTo(53, 99);
-    mouse.click();
-
-    const arrow = h.scene.getSelectedElements(
-      h.state,
-    )[0] as ExcalidrawArrowElement;
-
-    mouse.click(51, 51);
-
-    const inputAngle = UI.queryStatsProperty("A")?.querySelector(
-      ".drag-input",
-    ) as HTMLInputElement;
-    UI.updateInput(inputAngle, String("40"));
-
-    expect(arrow.points.map((point) => point.map(Math.round))).toEqual([
-      [0, 0],
-      [51, 0],
-      [51, 164],
-      [101, 164],
     ]);
   });
 
