@@ -11,6 +11,8 @@ export const REMOVED_FEATURES = {
   paths: [
     // no scene load or save, no export dialogs
     "packages/excalidraw/actions/actionExport.tsx",
+    // no AI features
+    "packages/excalidraw/components/MagicButton.tsx",
     "packages/excalidraw/components/ImageExportDialog.tsx",
     "packages/excalidraw/components/JSONExportDialog.tsx",
     "packages/excalidraw/components/OverwriteConfirm",
