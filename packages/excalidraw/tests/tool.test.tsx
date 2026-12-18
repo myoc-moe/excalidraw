@@ -671,6 +671,52 @@ describe("toolbar", () => {
     expect(queryTool("image")).toBe(null);
   });
 
+  const MORE_TOOLS_TAIL = [
+    "line",
+    "stickynote",
+    "frame",
+    "embeddable",
+    "bucketfill",
+  ];
+
+  const getMenuToolTypes = () =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        ".App-toolbar__extra-tools-dropdown [data-testid^='toolbar-']",
+      ),
+    ).map((item) => item.dataset.testid!.replace("toolbar-", ""));
+
+  it("MyOC regression: lists line, sticky note, frame, embed and bucket fill in that order in More tools", async () => {
+    await render(<Excalidraw />);
+    openExtraTools();
+
+    const types = getMenuToolTypes();
+    const start = types.indexOf("line");
+    expect(types.slice(start, start + MORE_TOOLS_TAIL.length)).toEqual(
+      MORE_TOOLS_TAIL,
+    );
+  });
+
+  it("MyOC regression: the mobile More tools menu lists sticky note, frame, embed and bucket fill, and no laser", async () => {
+    await render(<Excalidraw UIOptions={{ getFormFactor: () => "phone" }} />);
+    fireEvent.resize(window);
+    await waitFor(() =>
+      expect(window.h.app.editorInterface.formFactor).toBe("phone"),
+    );
+
+    fireEvent.click(
+      document.querySelector(".App-toolbar__extra-tools-trigger--mobile")!,
+    );
+
+    const types = getMenuToolTypes();
+    const start = types.indexOf("line");
+    expect(start).toBeGreaterThan(-1);
+    expect(types.slice(start, start + MORE_TOOLS_TAIL.length)).toEqual(
+      MORE_TOOLS_TAIL,
+    );
+    expect(types).not.toContain("laser");
+  });
+
   it("MyOC regression: shows the laser on the more-tools trigger, also in collaboration", async () => {
     await render(<Excalidraw isCollaborating />);
     act(() => {

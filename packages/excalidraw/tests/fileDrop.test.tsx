@@ -44,6 +44,29 @@ const drag = (
   return event as MouseEvent & { dataTransfer: { dropEffect: string } };
 };
 
+// jsdom's Blob has no text(); the SVG normalization reads it
+const blobText = Object.getOwnPropertyDescriptor(Blob.prototype, "text");
+beforeAll(() => {
+  Object.defineProperty(Blob.prototype, "text", {
+    configurable: true,
+    value(this: Blob) {
+      return new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(this);
+      });
+    },
+  });
+});
+afterAll(() => {
+  if (blobText) {
+    Object.defineProperty(Blob.prototype, "text", blobText);
+  } else {
+    Reflect.deleteProperty(Blob.prototype, "text");
+  }
+});
+
 const sceneFile = () =>
   new h.app.ownerWindow.File(
     [
@@ -91,10 +114,17 @@ describe("MyOC regression: drops never replace or merge a scene", () => {
     },
   );
 
-  it.each([false, true])(
-    "an image with a scene inside inserts as an image (Shift: %s)",
-    async (shiftKey) => {
-      const file = await API.loadFile("./fixtures/smiley_embedded_v2.png");
+  it.each([
+    ["png", false],
+    ["png", true],
+    ["svg", false],
+    ["svg", true],
+  ])(
+    "a %s image with a scene inside inserts as an image (Shift: %s)",
+    async (format, shiftKey) => {
+      const file = await API.loadFile(
+        `./fixtures/smiley_embedded_v2.${format}`,
+      );
       drag(GlobalTestState.interactiveCanvas, "drop", {
         files: [file],
         shiftKey,
