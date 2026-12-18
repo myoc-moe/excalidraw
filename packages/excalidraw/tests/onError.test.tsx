@@ -120,6 +120,15 @@ const CASES: {
   },
 ];
 
+// A rejected promise that is handled from the start, so Node does not report
+// it as an unhandled rejection before the editor awaits it (vitest fails the
+// run on one). The editor still sees the rejection.
+const rejectedInitialData = () => {
+  const promise = Promise.reject(new Error("no scene"));
+  promise.catch(() => {});
+  return promise;
+};
+
 describe("MyOC regression: onError", () => {
   beforeEach(() => {
     // the paste handler checks that the pointer is over the canvas
@@ -185,10 +194,7 @@ describe("MyOC regression: onError", () => {
     const onError = vi.fn();
     vi.spyOn(console, "error").mockImplementation(() => {});
     await render(
-      <Excalidraw
-        initialData={Promise.reject(new Error("no scene"))}
-        onError={onError}
-      />,
+      <Excalidraw initialData={rejectedInitialData()} onError={onError} />,
     );
 
     await waitFor(() =>
@@ -205,9 +211,7 @@ describe("MyOC regression: onError", () => {
 
   it("without onError, a failed initialData shows the error dialog", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await render(
-      <Excalidraw initialData={Promise.reject(new Error("no scene"))} />,
-    );
+    await render(<Excalidraw initialData={rejectedInitialData()} />);
 
     await waitFor(() => expect(h.state.errorMessage).toBe("no scene"));
   });
