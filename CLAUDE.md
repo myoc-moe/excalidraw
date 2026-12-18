@@ -1,18 +1,20 @@
 # CLAUDE.md
 
+@AGENTS.md
+
 ## Project Structure
 
-Excalidraw is a **monorepo** with a clear separation between the core library and the application:
+This is the MyOC fork of Excalidraw: a **monorepo** with a clear separation between the core library and the test bench:
 
-- **`packages/excalidraw/`** - Main React component library published to npm as `@excalidraw/excalidraw`
-- **`excalidraw-app/`** - Full-featured web application (excalidraw.com) that uses the library
-- **`packages/`** - Core packages: `@excalidraw/common`, `@excalidraw/element`, `@excalidraw/math`, `@excalidraw/utils`
+- **`packages/excalidraw/`** - Main React component library, published as `@myoc/excalidraw`
+- **`excalidraw-app/`** - The fork's local test bench (local storage only) that uses the library. It is not excalidraw.com.
+- **`packages/`** - Core packages, published as `@myoc/common`, `@myoc/element`, `@myoc/math`, `@myoc/fractional-indexing` (and `@myoc/utils`, released on its own). Source imports keep the `@excalidraw/*` path aliases.
 - **`examples/`** - Integration examples (NextJS, browser script)
 
 ## Development Workflow
 
 1. **Package Development**: Work in `packages/*` for editor features
-2. **App Development**: Work in `excalidraw-app/` for app-specific features
+2. **Test bench**: Work in `excalidraw-app/` only to try out editor features
 3. **Testing**: Always run `yarn test:update` before committing
 4. **Type Safety**: Use `yarn test:typecheck` to verify TypeScript
 
