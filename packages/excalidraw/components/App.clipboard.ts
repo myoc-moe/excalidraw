@@ -60,7 +60,7 @@ import type {
   PastedMixedContent,
 } from "../clipboard";
 import type App from "./App";
-import type { AppState, Offsets } from "../types";
+import type { AppState, ExcalidrawErrorCode, Offsets } from "../types";
 
 let IS_PLAIN_PASTE = false;
 let IS_PLAIN_PASTE_TIMER = 0;
@@ -139,7 +139,7 @@ export class AppClipboard {
 
     // ------------------- Error -------------------
     if (data.errorMessage) {
-      this.app.setState({ errorMessage: data.errorMessage });
+      this.app.reportError({ code: "pasteFailed", message: data.errorMessage });
       return;
     }
 
@@ -223,7 +223,10 @@ export class AppClipboard {
           exitViewMode,
         });
       } else {
-        this.app.setState({ errorMessage: t("errors.imageToolNotSupported") });
+        this.app.reportError({
+          code: "imageToolDisabled",
+          message: t("errors.imageToolNotSupported"),
+        });
       }
       return;
     }
@@ -486,12 +489,14 @@ export class AppClipboard {
             return { file: await ImageURLToFile(url) };
           } catch (error: any) {
             let errorMessage = error.message;
+            let code: ExcalidrawErrorCode = "imageFetchFailed";
             if (error.cause === "FETCH_ERROR") {
               errorMessage = t("errors.failedToFetchImage");
             } else if (error.cause === "UNSUPPORTED") {
               errorMessage = t("errors.unsupportedFileType");
+              code = "unsupportedFileType";
             }
-            return { errorMessage };
+            return { errorMessage, code, error };
           }
         }),
       );
@@ -503,9 +508,13 @@ export class AppClipboard {
         source: "paste",
         exitViewMode,
       });
-      const error = responses.find((response) => !!response.errorMessage);
-      if (error && error.errorMessage) {
-        this.app.setState({ errorMessage: error.errorMessage });
+      const failed = responses.find((response) => !!response.errorMessage);
+      if (failed?.errorMessage && failed.code) {
+        this.app.reportError({
+          code: failed.code,
+          message: failed.errorMessage,
+          error: failed.error,
+        });
       }
     } else {
       const textNodes = mixedContent.filter((node) => node.type === "text");

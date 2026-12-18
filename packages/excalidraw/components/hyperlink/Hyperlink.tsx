@@ -120,16 +120,12 @@ export const Hyperlink = ({
   scene,
   setAppState,
   onLinkOpen,
-  setToast,
   updateEmbedValidationStatus,
 }: {
   element: NonDeletedExcalidrawElement;
   scene: Scene;
   setAppState: React.Component<any, AppState>["setState"];
   onLinkOpen: ExcalidrawProps["onLinkOpen"];
-  setToast: (
-    toast: { message: string; closable?: boolean; duration?: number } | null,
-  ) => void;
   updateEmbedValidationStatus: (
     element: ExcalidrawEmbeddableElement,
     status: boolean,
@@ -168,7 +164,10 @@ export const Hyperlink = ({
 
       if (!embeddableURLValidator(link, appProps.validateEmbeddable)) {
         if (link) {
-          setToast({ message: t("toast.unableToEmbed"), closable: true });
+          app.reportErrorToast(
+            { code: "unableToEmbed", message: t("toast.unableToEmbed") },
+            { closable: true },
+          );
         }
         element.link && embeddableLinkCache.set(element.id, element.link);
         scene.mutateElement(element, {
@@ -179,10 +178,14 @@ export const Hyperlink = ({
         const { width, height } = element;
         const embedLink = getEmbedLink(link);
         if (embedLink?.error instanceof URIError) {
-          setToast({
-            message: t("toast.unrecognizedLinkFormat"),
-            closable: true,
-          });
+          app.reportErrorToast(
+            {
+              code: "unrecognizedLinkFormat",
+              message: t("toast.unrecognizedLinkFormat"),
+              error: embedLink.error,
+            },
+            { closable: true },
+          );
         }
         const ar = embedLink
           ? embedLink.intrinsicSize.w / embedLink.intrinsicSize.h
@@ -219,7 +222,7 @@ export const Hyperlink = ({
   }, [
     element,
     scene,
-    setToast,
+    app,
     appProps.validateEmbeddable,
     appState.activeEmbeddable,
     setAppState,

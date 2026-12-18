@@ -821,6 +821,59 @@ export type CompressImageFile = (
  *   insert).
  * - `api`: `ExcalidrawImperativeAPI.addImageElementsToScene`.
  */
+/**
+ * MyOC: the stable code of an error the editor reports to the user. With
+ * `ExcalidrawProps.onError`, the host gets these instead of the editor's own
+ * error dialog or error toast.
+ *
+ * - `copyFailed`: copy to the system clipboard failed.
+ * - `pasteReadFailed`: the paste action could not read the system clipboard.
+ * - `pasteParseFailed`: the paste action could not paste what it read.
+ * - `pasteFailed`: the pasted clipboard data had an error.
+ * - `imageToolDisabled`: images were pasted, but the image tool is disabled.
+ * - `imageFetchFailed`: a pasted image URL could not be fetched.
+ * - `unsupportedFileType`: a pasted, dropped or inserted file is not a
+ *   supported image (a dropped non-image file, a scene file included).
+ * - `fileTooBig`: an image is over `imageOptions.maxFileSizeBytes`.
+ * - `svgInsertFailed`: the SVG markup of an image is not valid.
+ * - `imageInsertFailed`: any other failure to insert an image.
+ * - `initialDataFailed`: `initialData` threw or rejected.
+ * - `braveMeasureText`: Brave blocks text measuring (fingerprinting setting).
+ * - `bucketFillTooComplex`, `bucketFillNoRegion`: bucket fill found no
+ *   region it could fill.
+ * - `unrecognizedLinkFormat`: an embed link has a format the editor does not
+ *   know.
+ * - `unableToEmbed`: an embed link is not allowed (`validateEmbeddable`).
+ * - `elementLinkNotFound`: the element of an element link is not in the
+ *   scene.
+ */
+export type ExcalidrawErrorCode =
+  | "copyFailed"
+  | "pasteReadFailed"
+  | "pasteParseFailed"
+  | "pasteFailed"
+  | "imageToolDisabled"
+  | "imageFetchFailed"
+  | "unsupportedFileType"
+  | "fileTooBig"
+  | "svgInsertFailed"
+  | "imageInsertFailed"
+  | "initialDataFailed"
+  | "braveMeasureText"
+  | "bucketFillTooComplex"
+  | "bucketFillNoRegion"
+  | "unrecognizedLinkFormat"
+  | "unableToEmbed"
+  | "elementLinkNotFound";
+
+export type ExcalidrawErrorEvent = {
+  code: ExcalidrawErrorCode;
+  /** the translated text that the editor shows without `onError` */
+  message: string;
+  /** the error that caused it, when there is one */
+  error?: unknown;
+};
+
 export type BeforeInsertFilesSource =
   | "drop"
   | "paste"
@@ -1164,6 +1217,12 @@ export interface ExcalidrawProps {
     request: BeforeInsertFilesRequest,
   ) => boolean | Promise<boolean>;
   /**
+   * MyOC: called for each error the editor would show to the user (error
+   * dialog or error toast), with a stable code. When it is set, the editor
+   * shows no error UI of its own for these errors: the host shows them.
+   */
+  onError?: (event: ExcalidrawErrorEvent) => void;
+  /**
    * Called when element(s) are duplicated so you can listen or modify as
    * needed.
    *
@@ -1494,6 +1553,8 @@ export type AppClassProperties = {
   editorInterface: App["editorInterface"];
   scene: App["scene"];
   syncActionResult: App["syncActionResult"];
+  reportError: App["reportError"];
+  reportErrorToast: App["reportErrorToast"];
   fonts: App["fonts"];
   clipboard: App["clipboard"];
   id: App["id"];

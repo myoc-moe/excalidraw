@@ -1,6 +1,7 @@
 import React from "react";
 
 import { MIME_TYPES } from "@excalidraw/common";
+import { vi } from "vitest";
 
 import { serializeAsJSON } from "../data/json";
 import { Excalidraw } from "../index";
@@ -84,9 +85,13 @@ const sceneFile = () =>
 // MyOC: nothing replaces the scene. A dropped scene file does nothing, and an
 // image with a scene inside inserts as a plain image.
 describe("MyOC regression: drops never replace or merge a scene", () => {
+  const onError = vi.fn();
+
   beforeEach(async () => {
+    onError.mockClear();
     await render(
       <Excalidraw
+        onError={onError}
         compressImageFile={async (file) => file}
         initialData={{
           elements: [API.createElement({ type: "rectangle", id: "existing" })],
@@ -106,7 +111,12 @@ describe("MyOC regression: drops never replace or merge a scene", () => {
       expect(document.querySelector(".file-drop-overlay")).toBeNull();
 
       drag(canvas, "drop", { files: [sceneFile()], shiftKey });
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      // the drop handler is done once it reports the file
+      await waitFor(() =>
+        expect(onError).toHaveBeenCalledWith(
+          expect.objectContaining({ code: "unsupportedFileType" }),
+        ),
+      );
       expect(h.elements).toEqual([original]);
       expect(h.state.viewBackgroundColor).toBe("#ffffff");
       expect(h.state.toast).toBeNull();

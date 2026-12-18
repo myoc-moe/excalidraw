@@ -27,12 +27,9 @@ export const actionCopy = register<ClipboardEvent | null>({
     try {
       await copyToClipboard(elementsToCopy, app.files, event);
     } catch (error: any) {
+      app.reportError({ code: "copyFailed", message: error.message, error });
       return {
         captureUpdate: CaptureUpdateAction.EVENTUALLY,
-        appState: {
-          ...appState,
-          errorMessage: error.message,
-        },
       };
     }
 
@@ -61,22 +58,15 @@ export const actionPaste = register({
 
       console.error(`actionPaste ${error.name}: ${error.message}`);
 
-      if (isFirefox) {
-        return {
-          captureUpdate: CaptureUpdateAction.EVENTUALLY,
-          appState: {
-            ...appState,
-            errorMessage: t("hints.firefox_clipboard_write"),
-          },
-        };
-      }
-
+      app.reportError({
+        code: "pasteReadFailed",
+        message: isFirefox
+          ? t("hints.firefox_clipboard_write")
+          : t("errors.asyncPasteFailedOnRead"),
+        error,
+      });
       return {
         captureUpdate: CaptureUpdateAction.EVENTUALLY,
-        appState: {
-          ...appState,
-          errorMessage: t("errors.asyncPasteFailedOnRead"),
-        },
       };
     }
 
@@ -84,12 +74,13 @@ export const actionPaste = register({
       app.clipboard.pasteFromClipboard(createPasteEvent({ types }));
     } catch (error: any) {
       console.error(error);
+      app.reportError({
+        code: "pasteParseFailed",
+        message: t("errors.asyncPasteFailedOnParse"),
+        error,
+      });
       return {
         captureUpdate: CaptureUpdateAction.EVENTUALLY,
-        appState: {
-          ...appState,
-          errorMessage: t("errors.asyncPasteFailedOnParse"),
-        },
       };
     }
 

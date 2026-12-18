@@ -100,6 +100,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     viewModeImageInsertBehavior,
     onViewModeImageInsertRejected,
     onBeforeInsertFiles,
+    onError,
     detectScroll = true,
     handleKeyboardGlobally = false,
     autoFocus = false,
@@ -242,6 +243,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           viewModeImageInsertBehavior={viewModeImageInsertBehavior}
           onViewModeImageInsertRejected={onViewModeImageInsertRejected}
           onBeforeInsertFiles={onBeforeInsertFiles}
+          onError={onError}
           detectScroll={detectScroll}
           handleKeyboardGlobally={handleKeyboardGlobally}
           autoFocus={autoFocus}
@@ -559,6 +561,8 @@ export type {
   CompressImageFile,
   CompressImageFileOpts,
   ExcalidrawCommandCatalogEntry,
+  ExcalidrawErrorCode,
+  ExcalidrawErrorEvent,
   GoogleFontsConfig,
   EditorPreferences,
   ImageContextMenuItem,

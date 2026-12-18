@@ -180,19 +180,25 @@ export class AppBucketFill {
         return;
       }
       if (result.reason === "too_complex") {
-        this.app.setToast({
-          message: t("bucketfill.tooComplex"),
-          duration: 3000,
-        });
+        this.app.reportErrorToast(
+          {
+            code: "bucketFillTooComplex",
+            message: t("bucketfill.tooComplex"),
+          },
+          { duration: 3000 },
+        );
       } else if (
         result.reason === "open_region" ||
         result.reason === "too_small" ||
         result.reason === "invalid_polygon"
       ) {
-        this.app.setToast({
-          message: t("bucketfill.noRegion"),
-          duration: 3000,
-        });
+        this.app.reportErrorToast(
+          {
+            code: "bucketFillNoRegion",
+            message: t("bucketfill.noRegion"),
+          },
+          { duration: 3000 },
+        );
       }
       // "no_owner" stays silent — clicking empty canvas shouldn't nag
       return;

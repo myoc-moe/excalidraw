@@ -332,7 +332,7 @@ import {
 import { Fonts } from "../fonts";
 import { setGoogleFontCssSources } from "../fonts/googleFonts";
 import { editorJotaiStore, type WritableAtom } from "../editor-jotai";
-import { UnsupportedImageFileTypeError } from "../errors";
+import { CodedError, UnsupportedImageFileTypeError } from "../errors";
 import {
   getSnapLinesAtPointer,
   isActiveToolNonLinearSnappable,
@@ -442,6 +442,7 @@ import type {
   AppState,
   BeforeInsertFilesRequest,
   BeforeInsertFilesSource,
+  ExcalidrawErrorEvent,
   ElementRenderOffsets,
   ElementRenderOverrides,
   BinaryFileData,
@@ -2681,7 +2682,6 @@ class App extends React.Component<AppProps, AppState> {
                                 scene={this.scene}
                                 setAppState={this.setAppState}
                                 onLinkOpen={this.props.onLinkOpen}
-                                setToast={this.setToast}
                                 updateEmbedValidationStatus={
                                   this.updateEmbedValidationStatus
                                 }
@@ -3414,13 +3414,13 @@ class App extends React.Component<AppProps, AppState> {
       }
     } catch (error: any) {
       console.error(error);
-      initialData = {
-        appState: {
-          errorMessage:
-            error.message ||
-            "Encountered an error during importing or restoring scene data",
-        },
-      };
+      const message =
+        error.message ||
+        "Encountered an error during importing or restoring scene data";
+      initialData = this.props.onError
+        ? null
+        : { appState: { errorMessage: message } };
+      this.reportError({ code: "initialDataFailed", message, error }, () => {});
     }
     const restoredElements = restoreElements(initialData?.elements, null, {
       repairBindings: true,
@@ -3698,9 +3698,15 @@ class App extends React.Component<AppProps, AppState> {
 
     // note that this check seems to always pass in localhost
     if (isBrave() && !isMeasureTextSupported()) {
-      this.setState({
-        errorMessage: <BraveMeasureTextError />,
-      });
+      this.reportError(
+        {
+          code: "braveMeasureText",
+          message: `${t("errors.brave_measure_text_error.line1")} ${t(
+            "errors.brave_measure_text_error.line2",
+          )}`.replace(/<\/?bold>/g, ""),
+        },
+        () => this.setState({ errorMessage: <BraveMeasureTextError /> }),
+      );
     }
 
     const mountPayload = {
@@ -4873,6 +4879,44 @@ class App extends React.Component<AppProps, AppState> {
 
   setToast = (toast: AppState["toast"]) => {
     this.setState({ toast });
+  };
+
+  /**
+   * MyOC: reports an error for the user. With `props.onError`, the host gets
+   * it and the editor shows nothing. Otherwise `showDefault` runs (by
+   * default, the error dialog with the message).
+   */
+  public reportError = (
+    event: ExcalidrawErrorEvent,
+    showDefault: () => void = () =>
+      this.setState({ errorMessage: event.message }),
+  ) => {
+    if (this.props.onError) {
+      this.props.onError(event);
+      return;
+    }
+    showDefault();
+  };
+
+  /** MyOC: reports an error as a toast when there is no `props.onError` */
+  public reportErrorToast = (
+    event: ExcalidrawErrorEvent,
+    toast: Omit<NonNullable<AppState["toast"]>, "message"> = {},
+  ) => {
+    this.reportError(event, () =>
+      this.setToast({ ...toast, message: event.message }),
+    );
+  };
+
+  /** MyOC: the code and message of an error that an image insert threw */
+  private reportImageInsertError = (error: unknown) => {
+    this.reportError({
+      code: error instanceof CodedError ? error.code : "imageInsertFailed",
+      message:
+        (error instanceof Error && error.message) ||
+        t("errors.imageInsertError"),
+      error,
+    });
   };
 
   /**
@@ -9051,10 +9095,14 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     if (embedLink.error instanceof URIError) {
-      this.setToast({
-        message: t("toast.unrecognizedLinkFormat"),
-        closable: true,
-      });
+      this.reportErrorToast(
+        {
+          code: "unrecognizedLinkFormat",
+          message: t("toast.unrecognizedLinkFormat"),
+          error: embedLink.error,
+        },
+        { closable: true },
+      );
     }
 
     const element = newEmbeddableElement({
@@ -11055,7 +11103,10 @@ class App extends React.Component<AppProps, AppState> {
     imageFile = await normalizeFile(imageFile);
 
     if (!isSupportedImageFile(imageFile)) {
-      throw new Error(t("errors.unsupportedFileType"));
+      throw new CodedError(
+        "unsupportedFileType",
+        t("errors.unsupportedFileType"),
+      );
     }
 
     if (imageFile.type === MIME_TYPES.svg) {
@@ -11066,7 +11117,10 @@ class App extends React.Component<AppProps, AppState> {
         );
       } catch (error: any) {
         console.warn(error);
-        throw new Error(t("errors.svgImageInsertError"));
+        throw new CodedError(
+          "svgInsertFailed",
+          t("errors.svgImageInsertError"),
+        );
       }
     } else if (imageFile.type !== MIME_TYPES.gif) {
       const { maxWidthOrHeight } = this.props.imageOptions;
@@ -11097,7 +11151,8 @@ class App extends React.Component<AppProps, AppState> {
       const { maxFileSizeBytes } = this.props.imageOptions;
 
       if (imageFile.size > maxFileSizeBytes) {
-        throw new Error(
+        throw new CodedError(
+          "fileTooBig",
           t("errors.fileTooBig", {
             maxSize: `${Math.trunc(maxFileSizeBytes / 1024 / 1024)}MB`,
           }),
@@ -11588,9 +11643,7 @@ class App extends React.Component<AppProps, AppState> {
               customData: imageMetadata?.[index],
             };
           } catch (error: any) {
-            this.setState({
-              errorMessage: error.message || t("errors.imageInsertError"),
-            });
+            this.reportImageInsertError(error);
             return null;
           }
         }),
@@ -11640,9 +11693,7 @@ class App extends React.Component<AppProps, AppState> {
         try {
           return await this.initializeImage(placeholder, prepared[i]);
         } catch (error: any) {
-          this.setState({
-            errorMessage: error.message || t("errors.imageInsertError"),
-          });
+          this.reportImageInsertError(error);
           return newElementWith(placeholder as ExcalidrawImageElement, {
             isDeleted: true,
           });
@@ -11744,7 +11795,25 @@ class App extends React.Component<AppProps, AppState> {
     }
     // MyOC: a dropped scene file (or an image with a scene inside) never
     // replaces or merges into the scene. Images insert as images, and other
-    // files do nothing.
+    // files are reported as `unsupportedFileType` (only to `onError`: the
+    // editor shows nothing for them).
+    if (imageFiles.length > 0) {
+      this.reportError(
+        {
+          code: "imageToolDisabled",
+          message: t("errors.imageToolNotSupported"),
+        },
+        () => {},
+      );
+    } else if (fileItems.length > 0) {
+      this.reportError(
+        {
+          code: "unsupportedFileType",
+          message: t("errors.unsupportedFileType"),
+        },
+        () => {},
+      );
+    }
 
     const textItem = dataTransferList.findByType(MIME_TYPES.text);
 

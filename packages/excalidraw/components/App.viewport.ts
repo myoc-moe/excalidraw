@@ -815,13 +815,13 @@ export class AppViewport {
 
     if (!bounds) {
       if (type === "link") {
-        this.app.setState({
-          toast: {
+        this.app.reportErrorToast(
+          {
+            code: "elementLinkNotFound",
             message: t("elementLink.notFound"),
-            duration: 3000,
-            closable: true,
           },
-        });
+          { duration: 3000, closable: true },
+        );
       }
       return;
     }
