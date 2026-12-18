@@ -169,6 +169,23 @@ describe("file drop overlay", () => {
     }
   });
 
+  it("MyOC regression: ignores a dragged web image whose file type is hidden", async () => {
+    await render(<Excalidraw />);
+    const canvas = GlobalTestState.interactiveCanvas;
+    // What Chromium reports over the canvas for an <img> dragged out of a
+    // page: the image file has an empty type until drop.
+    const image = new h.app.ownerWindow.File([], "", { type: "" });
+    const types = ["text/uri-list", "text/html", "Files"];
+    drag(canvas, "dragenter", { files: [image], types });
+    expect(overlay()).toBeNull();
+    drag(canvas, "dragover", { files: [image], types });
+    expect(overlay()).toBeNull();
+
+    // The same untyped file from the OS still shows the overlay.
+    drag(canvas, "dragenter", { files: [image] });
+    expect(overlay()?.textContent).toContain("Drop to replace content");
+  });
+
   it.each([
     { interaction: false as const },
     { ui: false as const },

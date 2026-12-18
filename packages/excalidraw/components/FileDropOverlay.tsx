@@ -39,6 +39,14 @@ export const FileDropOverlay = () => {
       Array.from(event.dataTransfer?.types ?? []).includes("Files");
 
     const update = (event: DragEvent) => {
+      // MyOC: a drag with HTML is page content (an image dragged out of a web
+      // page or the host app), never a scene file from the OS. Chromium adds
+      // the dragged image as a file whose type is empty until drop, so the
+      // image check below cannot see it.
+      if (event.dataTransfer?.types.includes("text/html")) {
+        setDragState(null);
+        return;
+      }
       const files = Array.from(event.dataTransfer?.items ?? []).filter(
         (item) => item.kind === "file",
       );
