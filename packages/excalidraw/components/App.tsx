@@ -391,7 +391,6 @@ import { AppClipboard } from "./App.clipboard";
 import { AppText } from "./App.text";
 import { AppTextTool } from "./App.textTool";
 import { AppBucketFill } from "./App.bucketFill";
-import { AppToolDrag, TOOL_DRAG_PREVIEW_OPACITY } from "./App.toolDrag";
 import { AppCursor, getViewpointAwareResizeCursor } from "./App.cursor";
 import { AppDrawShape } from "./App.drawshape";
 import { AppDuplicate } from "./App.duplicate";
@@ -431,8 +430,8 @@ import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 import {
   findShapeByKey,
   getToolShortcut,
-  MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-  MYOC_SIMPLIFIED_MAIN_TOOL_TYPES,
+  MYOC_EXTRA_TOOL_TYPES,
+  MYOC_MAIN_TOOL_TYPES,
   TOGGLE_TOOLS,
   TOOLS,
 } from "./Tools";
@@ -753,7 +752,6 @@ class App extends React.Component<AppProps, AppState> {
   public duplicate: AppDuplicate = new AppDuplicate(this, {
     getPointerCount: () => gesture.pointers.size,
   });
-  public toolDrag: AppToolDrag = new AppToolDrag(this);
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
   private gifPlayback: AppGifPlayback = new AppGifPlayback(this);
@@ -891,13 +889,10 @@ class App extends React.Component<AppProps, AppState> {
       pendingFlowchartNodes: null,
     });
 
-  private getCommandToolTypes = (): readonly ToolbarToolType[] =>
-    this.state.myocSimplifiedMode
-      ? [
-          ...MYOC_SIMPLIFIED_MAIN_TOOL_TYPES,
-          ...MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-        ]
-      : (Object.keys(TOOLS) as ToolbarToolType[]);
+  private getCommandToolTypes = (): readonly ToolbarToolType[] => [
+    ...MYOC_MAIN_TOOL_TYPES,
+    ...MYOC_EXTRA_TOOL_TYPES,
+  ];
 
   private resolveCommandToolType = (type: string): ToolbarToolType | null => {
     if (!Object.prototype.hasOwnProperty.call(TOOLS, type)) {
@@ -2563,10 +2558,6 @@ class App extends React.Component<AppProps, AppState> {
 
     const allElementsMap = this.scene.getNonDeletedElementsMap();
 
-    // a tool dragged out of the toolbar previews on the new-element canvas
-    // (it is not in the scene until dropped)
-    const previewElement = newElementCanvasElement ?? this.toolDrag.preview;
-
     const shouldBlockPointerEvents =
       // default back to `--ui-pointerEvents` flow if setPointerCapture
       // not supported
@@ -2793,10 +2784,10 @@ class App extends React.Component<AppProps, AppState> {
                               ...this.getRenderOverrideConfig(),
                             }}
                           />
-                          {previewElement && (
+                          {newElementCanvasElement && (
                             <NewElementCanvas
                               appState={this.state}
-                              newElement={previewElement}
+                              newElement={newElementCanvasElement}
                               scale={this.ownerWindow.devicePixelRatio}
                               rc={this.rc}
                               elementsMap={renderableElementsMap}
@@ -2826,14 +2817,6 @@ class App extends React.Component<AppProps, AppState> {
                                 theme: this.state.theme,
                                 ...this.getRenderOverrideConfig(),
                               }}
-                              // a tool dragged out of the toolbar previews
-                              // translucently; the element itself is drawn
-                              // exactly as it will land
-                              opacity={
-                                this.toolDrag.preview
-                                  ? TOOL_DRAG_PREVIEW_OPACITY
-                                  : undefined
-                              }
                             />
                           )}
                           <InteractiveCanvas
@@ -3847,7 +3830,6 @@ class App extends React.Component<AppProps, AppState> {
     this.removeEventListeners();
     this.laserTrails.stop();
     this.drawShape.stop();
-    this.toolDrag.cancel();
     this.eraserTrail.stop();
     this.onChangeEmitter.clear();
     this.store.onStoreIncrementEmitter.clear();

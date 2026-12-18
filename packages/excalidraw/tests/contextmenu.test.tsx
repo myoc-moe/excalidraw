@@ -49,7 +49,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
       />,
     );
   });
@@ -335,7 +334,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         imageContextMenuItems={imageContextMenuItems}
       />,
     );
@@ -410,7 +408,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         imageContextMenuItems={imageContextMenuItems}
       />,
     );
@@ -508,7 +505,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         imageContextMenuItems={imageContextMenuItems}
       />,
     );
@@ -570,7 +566,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         imageContextMenuItems={imageContextMenuItems}
       />,
     );
@@ -604,7 +599,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         imageContextMenuItems={() => []}
       />,
     );
@@ -645,7 +639,6 @@ describe("contextMenu element", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         viewModeEnabled={true}
         imageContextMenuItems={() => [
           {
@@ -715,7 +708,6 @@ describe("contextMenu spoiler item", () => {
       <Excalidraw
         compressImageFile={async (file) => file}
         handleKeyboardGlobally={true}
-        initialData={{ appState: { myocSimplifiedMode: false } }}
         onSpoileredFilesChange={onSpoileredFilesChange}
         {...props}
       />,

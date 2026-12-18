@@ -16,18 +16,13 @@ import { t } from "../i18n";
 import { useEditorInterface, useKeymap, useStylesPanelMode } from "./App";
 import { HintViewer } from "./HintViewer";
 import { Island } from "./Island";
-import { LockButton } from "./LockButton";
 import { PenModeButton } from "./PenModeButton";
 import Stack from "./Stack";
 import DropdownMenu from "./dropdownMenu/DropdownMenu";
 import { IconButton } from "./IconButton";
 import {
-  drawShapeToolIcon,
-  EmbedIcon,
-  frameToolIcon,
   LassoIcon,
   laserPointerToolIcon,
-  bucketFillIcon,
   DotsIcon,
   eyeDropperIcon,
   LockedIcon,
@@ -36,23 +31,16 @@ import {
   UnlockedIcon,
 } from "./icons";
 import {
-  ArrowToolButton,
-  DiamondToolButton,
-  EllipseToolButton,
   EraserToolButton,
-  FreedrawToolPopover,
   FreedrawToolButton,
   getToolShortcut,
   HandToolButton,
   isToolButtonDisabled,
   LassoToolButton,
-  LineToolButton,
-  MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-  RectangleToolButton,
+  MYOC_EXTRA_TOOL_TYPES,
   SelectionToolButton,
   SelectionToolPopover,
   ImageToolButton,
-  StickyNoteToolButton,
   TextToolButton,
   TOOLS,
 } from "./Tools";
@@ -248,7 +236,6 @@ export const ExtraToolsDropdown = ({
   activeTool,
   setAppState,
   UIOptions,
-  isMyocSimplifiedMode,
   actionManager,
   overflowItems = [],
 }: {
@@ -256,27 +243,20 @@ export const ExtraToolsDropdown = ({
   activeTool: UIAppState["activeTool"];
   setAppState: React.Component<any, AppState>["setState"];
   UIOptions: AppProps["UIOptions"];
-  isMyocSimplifiedMode: boolean;
   actionManager: ActionManager;
   overflowItems?: readonly ExcalidrawToolbarOverflowItemName[];
 }) => {
   const keymap = useKeymap();
   const [isExtraToolsMenuOpen, setIsExtraToolsMenuOpen] = useState(false);
   const isFullStylesPanel = useStylesPanelMode() === "full";
-  const frameToolSelected = activeTool.type === "frame";
-  const drawShapeToolSelected = activeTool.type === "autoshape";
   const laserToolSelected = activeTool.type === "laser";
-  const bucketFillToolSelected = activeTool.type === "bucketfill";
   const lassoToolSelected =
     isFullStylesPanel &&
     activeTool.type === "lasso" &&
     app.state.preferredSelectionTool.type !== "lasso";
-  const embeddableToolSelected = activeTool.type === "embeddable";
-  const myocSimplifiedToolSelected =
-    isMyocSimplifiedMode &&
-    MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES.includes(
-      activeTool.type as typeof MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES[number],
-    );
+  const extraToolSelected = MYOC_EXTRA_TOOL_TYPES.includes(
+    activeTool.type as typeof MYOC_EXTRA_TOOL_TYPES[number],
+  );
   const overflowItemSelected = overflowItems.some((item) =>
     item === "objectsSnapMode"
       ? app.state.objectsSnapModeEnabled
@@ -326,15 +306,9 @@ export const ExtraToolsDropdown = ({
       <DropdownMenu.Trigger
         className={clsx("App-toolbar__extra-tools-trigger", {
           "App-toolbar__extra-tools-trigger--selected":
-            myocSimplifiedToolSelected ||
+            extraToolSelected ||
             overflowItemSelected ||
-            frameToolSelected ||
-            embeddableToolSelected ||
-            (!isMyocSimplifiedMode &&
-              isFullStylesPanel &&
-              drawShapeToolSelected) ||
             lassoToolSelected ||
-            bucketFillToolSelected ||
             // in collab we're already highlighting the laser button
             // outside toolbar, so let's not highlight extra-tools button
             // on top of it
@@ -346,20 +320,12 @@ export const ExtraToolsDropdown = ({
         }}
         title={t("toolBar.extraTools")}
       >
-        {myocSimplifiedToolSelected
+        {extraToolSelected
           ? TOOLS[activeTool.type as ToolbarToolType].icon
-          : frameToolSelected
-          ? frameToolIcon
-          : embeddableToolSelected
-          ? EmbedIcon
-          : !isMyocSimplifiedMode && isFullStylesPanel && drawShapeToolSelected
-          ? drawShapeToolIcon
           : laserToolSelected && !app.props.isCollaborating
           ? laserPointerToolIcon
           : lassoToolSelected
           ? LassoIcon
-          : bucketFillToolSelected
-          ? bucketFillIcon
           : DotsIcon}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
@@ -367,121 +333,43 @@ export const ExtraToolsDropdown = ({
         onSelect={() => setIsExtraToolsMenuOpen(false)}
         className="App-toolbar__extra-tools-dropdown"
       >
-        {isMyocSimplifiedMode ? (
-          <>
-            {renderOverflowItems()}
-            {overflowItems.length > 0 && (
-              <div className="App-toolbar__dropdown-divider" />
-            )}
-            {isFullStylesPanel && (
-              <DropdownMenu.Item
-                onSelect={() => app.setActiveTool({ type: "lasso" })}
-                icon={LassoIcon}
-                data-testid="toolbar-lasso"
-                selected={lassoToolSelected}
-                disabled={isToolButtonDisabled(app, "lasso")}
-              >
-                {t("toolBar.lasso")}
-              </DropdownMenu.Item>
-            )}
-            {MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES.filter(
-              (type) =>
-                !isToolHiddenByOptions(type, UIOptions) &&
-                !overflowItems.includes(type),
-            ).map((type) => (
-              <ExtraToolsDropdownItem
-                key={type}
-                app={app}
-                activeTool={activeTool}
-                type={type}
-              />
-            ))}
+        <>
+          {renderOverflowItems()}
+          {overflowItems.length > 0 && (
             <div className="App-toolbar__dropdown-divider" />
-            <SearchMenuDropdownItem
-              actionManager={actionManager}
-              appState={app.state}
+          )}
+          {isFullStylesPanel && (
+            <DropdownMenu.Item
+              onSelect={() => app.setActiveTool({ type: "lasso" })}
+              icon={LassoIcon}
+              data-testid="toolbar-lasso"
+              selected={lassoToolSelected}
+              disabled={isToolButtonDisabled(app, "lasso")}
+            >
+              {t("toolBar.lasso")}
+            </DropdownMenu.Item>
+          )}
+          {MYOC_EXTRA_TOOL_TYPES.filter(
+            (type) =>
+              !isToolHiddenByOptions(type, UIOptions) &&
+              !overflowItems.includes(type),
+          ).map((type) => (
+            <ExtraToolsDropdownItem
+              key={type}
+              app={app}
+              activeTool={activeTool}
+              type={type}
             />
-            {app.props.activeTool == null && (
-              <LockActiveToolDropdownItem app={app} />
-            )}
-          </>
-        ) : (
-          <>
-            <DropdownMenu.Item
-              onSelect={() => app.setActiveTool({ type: "frame" })}
-              icon={frameToolIcon}
-              shortcut={getToolShortcut("frame", keymap)}
-              data-testid="toolbar-frame"
-              selected={frameToolSelected}
-              disabled={isToolButtonDisabled(app, "frame")}
-            >
-              {t("toolBar.frame")}
-            </DropdownMenu.Item>
-            <DropdownMenu.Item
-              onSelect={() => app.setActiveTool({ type: "embeddable" })}
-              icon={EmbedIcon}
-              data-testid="toolbar-embeddable"
-              selected={embeddableToolSelected}
-              disabled={isToolButtonDisabled(app, "embeddable")}
-            >
-              {t("toolBar.embeddable")}
-            </DropdownMenu.Item>
-            <DropdownMenu.Item
-              onSelect={() => app.setActiveTool({ type: "autoshape" })}
-              icon={drawShapeToolIcon}
-              shortcut={getToolShortcut("autoshape", keymap)}
-              data-testid="toolbar-autoshape"
-              selected={drawShapeToolSelected}
-              disabled={isToolButtonDisabled(app, "autoshape")}
-            >
-              {t("toolBar.autoshape")}
-            </DropdownMenu.Item>
-            <DropdownMenu.Item
-              onSelect={() => app.setActiveTool({ type: "laser" })}
-              icon={laserPointerToolIcon}
-              data-testid="toolbar-laser"
-              selected={laserToolSelected}
-              disabled={isToolButtonDisabled(app, "laser")}
-            >
-              {t("toolBar.laser")}
-            </DropdownMenu.Item>
-            <DropdownMenu.Item
-              onSelect={() => app.setActiveTool({ type: "bucketfill" })}
-              icon={bucketFillIcon}
-              data-testid="toolbar-bucketfill"
-              selected={bucketFillToolSelected}
-              disabled={isToolButtonDisabled(app, "bucketfill")}
-            >
-              {t("toolBar.bucketfill")}
-            </DropdownMenu.Item>
-            {isFullStylesPanel && (
-              <DropdownMenu.Item
-                onSelect={() => app.setActiveTool({ type: "lasso" })}
-                icon={LassoIcon}
-                data-testid="toolbar-lasso"
-                selected={lassoToolSelected}
-                disabled={isToolButtonDisabled(app, "lasso")}
-              >
-                {t("toolBar.lasso")}
-              </DropdownMenu.Item>
-            )}
-            <div className="App-toolbar__dropdown-divider" />
-            {renderOverflowItems()}
-            {!overflowItems.includes("objectsSnapMode") && (
-              <ObjectsSnapModeDropdownItem
-                actionManager={actionManager}
-                app={app}
-              />
-            )}
-            <SearchMenuDropdownItem
-              actionManager={actionManager}
-              appState={app.state}
-            />
-            {app.props.activeTool == null && (
-              <LockActiveToolDropdownItem app={app} />
-            )}
-          </>
-        )}
+          ))}
+          <div className="App-toolbar__dropdown-divider" />
+          <SearchMenuDropdownItem
+            actionManager={actionManager}
+            appState={app.state}
+          />
+          {app.props.activeTool == null && (
+            <LockActiveToolDropdownItem app={app} />
+          )}
+        </>
       </DropdownMenu.Content>
     </DropdownMenu>
   );
@@ -514,7 +402,6 @@ export const Toolbar = ({
 
   const activeTool = appState.activeTool;
   const toolProps = { app, activeTool };
-  const isMyocSimplifiedMode = appState.myocSimplifiedMode;
 
   const selectionTool = isCompactStylesPanel ? (
     <SelectionToolPopover {...toolProps} setAppState={setAppState} />
@@ -550,51 +437,17 @@ export const Toolbar = ({
             penDetected={appState.penDetected}
           />
         )}
-        {app.props.activeTool == null && !isMyocSimplifiedMode && (
-          <>
-            <LockButton
-              checked={appState.activeTool.locked}
-              onChange={onLockToggle}
-              title={t("toolBar.lock")}
-              // the active tool — including its lock state — is host-controlled
-              disabled={app.props.activeTool != null}
-            />
-
-            <div className="App-toolbar__divider" />
-          </>
-        )}
         <HandToolButton {...toolProps} />
         {selectionTool}
-        {isMyocSimplifiedMode ? (
-          <>
-            <FreedrawToolButton {...toolProps} />
-            <TextToolButton {...toolProps} />
-            <StrokeEyeDropperButton app={app} />
-            {UIOptions.tools?.image !== false && (
-              <ImageToolButton {...toolProps} />
-            )}
-            <EraserToolButton {...toolProps} />
-          </>
-        ) : (
-          <>
-            <RectangleToolButton {...toolProps} />
-            <DiamondToolButton {...toolProps} />
-            <EllipseToolButton {...toolProps} />
-            <ArrowToolButton {...toolProps} />
-            <LineToolButton {...toolProps} />
-            {isCompactStylesPanel ? (
-              <FreedrawToolPopover {...toolProps} />
-            ) : (
-              <FreedrawToolButton {...toolProps} />
-            )}
-            <TextToolButton {...toolProps} />
-            <StickyNoteToolButton {...toolProps} />
-            {UIOptions.tools?.image !== false && (
-              <ImageToolButton {...toolProps} />
-            )}
-            <EraserToolButton {...toolProps} />
-          </>
-        )}
+        <>
+          <FreedrawToolButton {...toolProps} />
+          <TextToolButton {...toolProps} />
+          <StrokeEyeDropperButton app={app} />
+          {UIOptions.tools?.image !== false && (
+            <ImageToolButton {...toolProps} />
+          )}
+          <EraserToolButton {...toolProps} />
+        </>
 
         <div className="App-toolbar__divider" />
 
@@ -603,15 +456,10 @@ export const Toolbar = ({
           activeTool={activeTool}
           setAppState={setAppState}
           UIOptions={UIOptions}
-          isMyocSimplifiedMode={isMyocSimplifiedMode}
           actionManager={actionManager}
         />
-        {isMyocSimplifiedMode && (
-          <>
-            <div className="App-toolbar__divider" />
-            <ObjectsSnapModeButton actionManager={actionManager} app={app} />
-          </>
-        )}
+        <div className="App-toolbar__divider" />
+        <ObjectsSnapModeButton actionManager={actionManager} app={app} />
       </Stack.Row>
     </Island>
   );

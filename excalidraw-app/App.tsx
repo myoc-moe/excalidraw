@@ -335,24 +335,6 @@ const isViewModeOnlyEnabled = () => {
   return value !== null && value !== "false";
 };
 
-const forceServedAppSimplifiedMode = <
-  T extends { appState?: ExcalidrawInitialDataState["appState"] | null },
->(
-  scene: T | null,
-): T | null => {
-  if (!scene) {
-    return scene;
-  }
-
-  return {
-    ...scene,
-    appState: {
-      ...scene.appState,
-      myocSimplifiedMode: true,
-    },
-  };
-};
-
 const mergeEditorPreferences = (
   current: ResolvedEditorPreferences,
   next: EditorPreferences,
@@ -665,9 +647,7 @@ const ExcalidrawWrapper = () => {
 
     initializeScene({ collabAPI, excalidrawAPI }).then(async (data) => {
       loadImages(data, /* isInitialLoad */ true);
-      initialStatePromiseRef.current.promise.resolve(
-        forceServedAppSimplifiedMode(data.scene),
-      );
+      initialStatePromiseRef.current.promise.resolve(data.scene);
     });
 
     const onHashChange = async (event: HashChangeEvent) => {
@@ -683,7 +663,7 @@ const ExcalidrawWrapper = () => {
       initializeScene({ collabAPI, excalidrawAPI }).then((data) => {
         loadImages(data);
         if (data.scene) {
-          const scene = forceServedAppSimplifiedMode(data.scene);
+          const scene = data.scene;
 
           excalidrawAPI.updateScene({
             elements: restoreElements(scene?.elements, null, {
@@ -706,9 +686,7 @@ const ExcalidrawWrapper = () => {
       ) {
         // don't sync if local state is newer or identical to browser state
         if (isBrowserStorageStateNewer(STORAGE_KEYS.VERSION_DATA_STATE)) {
-          const localDataState = forceServedAppSimplifiedMode(
-            importFromLocalStorage(),
-          );
+          const localDataState = importFromLocalStorage();
           const username = importUsernameFromLocalStorage();
           setLangCode(getPreferredLanguage());
           excalidrawAPI.updateScene({

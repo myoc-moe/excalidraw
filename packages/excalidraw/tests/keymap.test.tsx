@@ -717,11 +717,7 @@ describe("keymap: live key labels", () => {
 
   const renderWithWelcome = async (keymap?: Keymap) => {
     await render(
-      <Excalidraw
-        keymap={keymap}
-        handleKeyboardGlobally
-        initialData={{ appState: { myocSimplifiedMode: false } }}
-      >
+      <Excalidraw keymap={keymap} handleKeyboardGlobally>
         <WelcomeScreen />
       </Excalidraw>,
     );
@@ -757,9 +753,7 @@ describe("keymap: live key labels", () => {
     await renderWithWelcome();
     expect(getZoomMenuItemShortcut("zoomIn")).toBe("Ctrl++");
     expect(getZoomMenuItemShortcut("zoomOut")).toBe("Ctrl+-");
-    expect(getByTestId("toolbar-lock")?.getAttribute("title")).toBe(
-      "Keep selected tool active after drawing — Q",
-    );
+    expect(getByTestId("toolbar-text")?.getAttribute("title")).toBe("Text — T");
     expect(getByTestId("button-smart-zoom")?.getAttribute("title")).toBe(
       "Smart Zoom - F",
     );
@@ -769,13 +763,13 @@ describe("keymap: live key labels", () => {
   it("shows the user keys", async () => {
     await renderWithWelcome({
       "action:zoomIn": ["Alt+J"],
-      "editor:toolLock": ["Shift+K"],
+      "tool:text": ["Shift+K"],
       "editor:smartZoom": ["M"],
       "action:toggleShortcuts": ["Mod+H"],
     });
     expect(getZoomMenuItemShortcut("zoomIn")).toBe("Alt+J");
-    expect(getByTestId("toolbar-lock")?.getAttribute("title")).toBe(
-      "Keep selected tool active after drawing — Shift+K",
+    expect(getByTestId("toolbar-text")?.getAttribute("title")).toBe(
+      "Text — Shift+K",
     );
     expect(getByTestId("button-smart-zoom")?.getAttribute("title")).toBe(
       "Smart Zoom - M",
@@ -785,39 +779,32 @@ describe("keymap: live key labels", () => {
 
   it("updates the labels when the keymap prop changes", async () => {
     await renderWithWelcome();
-    expect(getByTestId("toolbar-rectangle")?.getAttribute("title")).toBe(
-      "Rectangle — R",
-    );
+    expect(getByTestId("toolbar-text")?.getAttribute("title")).toBe("Text — T");
     expect(getZoomMenuItemShortcut("zoomIn")).toBe("Ctrl++");
 
     // no other state changes
     GlobalTestState.renderResult.rerender(
       <Excalidraw
-        keymap={{ "tool:rectangle": ["J"], "action:zoomIn": ["Alt+J"] }}
+        keymap={{ "tool:text": ["J"], "action:zoomIn": ["Alt+J"] }}
         handleKeyboardGlobally
-        initialData={{ appState: { myocSimplifiedMode: false } }}
       >
         <WelcomeScreen />
       </Excalidraw>,
     );
 
-    expect(getByTestId("toolbar-rectangle")?.getAttribute("title")).toBe(
-      "Rectangle — J",
-    );
+    expect(getByTestId("toolbar-text")?.getAttribute("title")).toBe("Text — J");
     expect(getZoomMenuItemShortcut("zoomIn")).toBe("Alt+J");
   });
 
   it("shows no key for an unbound command", async () => {
     await renderWithWelcome({
       "action:zoomIn": [],
-      "editor:toolLock": [],
+      "tool:text": [],
       "editor:smartZoom": [],
       "action:toggleShortcuts": [],
     });
     expect(getZoomMenuItemShortcut("zoomIn")).toBe("");
-    expect(getByTestId("toolbar-lock")?.getAttribute("title")).toBe(
-      "Keep selected tool active after drawing",
-    );
+    expect(getByTestId("toolbar-text")?.getAttribute("title")).toBe("Text");
     expect(getByTestId("button-smart-zoom")?.getAttribute("title")).toBe(
       "Smart Zoom",
     );

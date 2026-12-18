@@ -135,10 +135,11 @@ Preserve these Myoc UI removals when merging upstream Excalidraw:
 - Keep the host image context-menu hook working. `imageContextMenuItems` should receive all selected image ids for all-image selections, the clicked image id for grouped or mixed selections, and should render after `cut` / `copy` / `paste` with a divider above the host image items.
 - Keep Myoc image layout actions available for multi-image selections: `arrangeElements` and `normaliseElements` should appear in the image right-click context menu and in the selected-element actions island, alongside selection-level Smart Zoom.
 - Keep the app example's simple image right-click `Alert ID` item so this behavior is easy to verify manually.
-- Preserve the Myoc simplified toolbar shape after upstream toolbar merges:
-  - main toolbar tools are selection/lasso selector, freedraw, text, stroke eyedropper, image, and eraser
+- The MyOC toolbar is the only toolbar (feng, 2026-12-18): the `myocSimplifiedMode` app state and upstream's full toolbar (shape buttons on the main toolbar, freedraw popover, lock button) are removed, on desktop and mobile. Keep them out when upstream changes `Toolbar.tsx` or `MobileToolbar.tsx`. Tool lists live in `MYOC_MAIN_TOOL_TYPES` and `MYOC_EXTRA_TOOL_TYPES` (`Tools.tsx`); the command catalog lists only those tools. Upstream's drag-a-tool-out-of-the-toolbar (`App.toolDrag.ts`) is removed: it only worked from a main-toolbar sticky note button.
+- Preserve the MyOC toolbar shape after upstream toolbar merges:
+  - main toolbar tools are hand, selection/lasso selector, freedraw, text, stroke eyedropper, image, and eraser
   - draw-to-shape belongs in the more-tools menu above rectangle, diamond, ellipse, arrow, and line
-  - upstream's sticky note tool belongs in the more-tools menu after line (simplified toolbar); the full toolbar shows it after text, as upstream does
+  - after line come sticky note, frame, embed and bucket fill; the laser stays out of the menu (its code stays) until floref handles it for collaboration
   - the image tool stays on the main toolbar (upstream moved it into the more-tools menu)
   - snap-to-objects remains a top-level magnet button to the right of the more-tools menu
   - lock active tool belongs in the more-tools menu

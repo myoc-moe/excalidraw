@@ -441,7 +441,6 @@ export interface AppState {
   } | null;
   showWelcomeScreen: boolean;
   isLoading: boolean;
-  myocSimplifiedMode: boolean;
   dontResizeLimitMBs: number;
   hideMainMenus: boolean;
   wheelZoomsOnDefault?: boolean;
@@ -1654,7 +1653,6 @@ export type AppClassProperties = {
   cursor: App["cursor"];
   bucketFill: App["bucketFill"];
   duplicate: App["duplicate"];
-  toolDrag: App["toolDrag"];
   activeResizeHandle: App["activeResizeHandle"];
   selectionTool: App["selectionTool"];
   wrap: App["wrap"];

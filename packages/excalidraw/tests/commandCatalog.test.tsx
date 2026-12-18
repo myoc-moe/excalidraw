@@ -8,8 +8,8 @@ import { t } from "../i18n";
 import { Excalidraw } from "../index";
 import {
   getToolShortcut,
-  MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-  MYOC_SIMPLIFIED_MAIN_TOOL_TYPES,
+  MYOC_EXTRA_TOOL_TYPES,
+  MYOC_MAIN_TOOL_TYPES,
   TOOLS,
 } from "../components/Tools";
 
@@ -151,21 +151,19 @@ describe("Excalidraw command catalog API", () => {
     expect(getCatalogEntry(nonInteractiveApi, "tool:freedraw")).toBeUndefined();
   });
 
-  it("MyOC regression: follows the declared simplified-mode tool lists and shortcuts", async () => {
+  it("MyOC regression: follows the declared MyOC tool lists and shortcuts", async () => {
     const api = await renderEditor();
     const toolEntries = api
       .getCommandCatalog()
       .filter((entry) => entry.kind === "tool");
     const toolIds = toolEntries.map((entry) => entry.id);
-    const simplifiedTypes = [
-      ...MYOC_SIMPLIFIED_MAIN_TOOL_TYPES,
-      ...MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-    ];
+    const myocTypes = [...MYOC_MAIN_TOOL_TYPES, ...MYOC_EXTRA_TOOL_TYPES];
 
-    expect(toolIds).toEqual(simplifiedTypes.map((type) => `tool:${type}`));
+    expect(toolIds).toEqual(myocTypes.map((type) => `tool:${type}`));
     expect(toolIds).not.toContain("tool:hand");
     expect(toolIds).not.toContain("tool:lasso");
-    expect(toolIds).not.toContain("tool:frame");
+    expect(toolIds).toContain("tool:frame");
+    expect(toolIds).not.toContain("tool:laser");
     expect(getCatalogEntry(api, "tool:freedraw")?.shortcut).toBe(
       getToolShortcut("freedraw"),
     );

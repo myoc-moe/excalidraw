@@ -118,7 +118,6 @@ export const ExcalidrawToolbarItem = ({
           activeTool={appState.activeTool}
           setAppState={setAppState}
           UIOptions={appProps.UIOptions}
-          isMyocSimplifiedMode={appState.myocSimplifiedMode}
           actionManager={actionManager}
           overflowItems={overflowItems}
         />

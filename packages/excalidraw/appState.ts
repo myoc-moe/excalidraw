@@ -32,7 +32,6 @@ export const getDefaultAppState = (): Omit<
 > => {
   return {
     showWelcomeScreen: false,
-    myocSimplifiedMode: true,
     dontResizeLimitMBs: 5,
     hideMainMenus: false,
     viewpointFlip: { horizontal: false, vertical: false },
@@ -187,7 +186,6 @@ const APP_STATE_STORAGE_CONF = (<
 >(config: { [K in keyof T]: K extends keyof AppState ? T[K] : never }) =>
   config)({
   showWelcomeScreen: { browser: true, export: false, server: false },
-  myocSimplifiedMode: { browser: true, export: false, server: false },
   dontResizeLimitMBs: { browser: true, export: false, server: false },
   hideMainMenus: { browser: true, export: false, server: false },
   wheelZoomsOnDefault: { browser: true, export: false, server: false },

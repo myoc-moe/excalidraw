@@ -12603,7 +12603,6 @@ exports[`history > singleplayer undo/redo > remounting undo/redo buttons should 
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -12873,7 +12872,6 @@ exports[`history > singleplayer undo/redo > should clear the redo stack on eleme
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -13145,7 +13143,6 @@ exports[`history > singleplayer undo/redo > should create entry when selecting f
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -13583,7 +13580,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on e
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -13828,7 +13824,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on e
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -14070,7 +14065,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on i
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -14418,7 +14412,6 @@ exports[`history > singleplayer undo/redo > should create new history entry on i
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -15049,7 +15042,6 @@ exports[`history > singleplayer undo/redo > should disable undo/redo buttons whe
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -15321,7 +15313,6 @@ exports[`history > singleplayer undo/redo > should end up with no history entry 
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -15593,7 +15584,6 @@ exports[`history > singleplayer undo/redo > should iterate through the history w
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -15875,7 +15865,6 @@ exports[`history > singleplayer undo/redo > should not clear the redo stack on s
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -16241,7 +16230,6 @@ exports[`history > singleplayer undo/redo > should not collapse when applying co
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -16446,7 +16434,6 @@ exports[`history > singleplayer undo/redo > should not end up with history entry
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -16765,7 +16752,6 @@ exports[`history > singleplayer undo/redo > should not end up with history entry
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -17063,7 +17049,6 @@ exports[`history > singleplayer undo/redo > should not modify anything on unrela
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -17251,7 +17236,6 @@ exports[`history > singleplayer undo/redo > should not override appstate changes
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -17568,7 +17552,6 @@ exports[`history > singleplayer undo/redo > should restore elements' order when 
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -18058,7 +18041,6 @@ exports[`history > singleplayer undo/redo > should support appstate name or view
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -18255,7 +18237,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -19041,7 +19022,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -19725,7 +19705,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -20409,7 +20388,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -21196,7 +21174,6 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -22002,7 +21979,6 @@ exports[`history > singleplayer undo/redo > should support changes in elements' 
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -22517,7 +22493,6 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -23063,7 +23038,6 @@ exports[`history > singleplayer undo/redo > should support element creation, del
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
@@ -23557,7 +23531,6 @@ exports[`history > singleplayer undo/redo > should support linear element creati
   "lockedMultiSelections": {},
   "minimapEnabled": false,
   "multiElement": null,
-  "myocSimplifiedMode": true,
   "newElement": null,
   "normaliseConfiguration": {
     "metric": "size",
