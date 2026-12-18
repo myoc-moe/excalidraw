@@ -16,10 +16,6 @@ export const actionToggleMinimap = register({
   keywords: ["map", "overview", "navigator", "navigation"],
   viewMode: true,
   navigation: true,
-  trackEvent: {
-    category: "canvas",
-    predicate: (appState) => !appState.minimapEnabled,
-  },
   perform(elements, appState) {
     return {
       appState: {

@@ -38,7 +38,6 @@ const createAction = (
   name,
   label: "buttons.zoomIn",
   perform: () => false,
-  trackEvent: false,
   keyTest: () => false,
   ...overrides,
 });
@@ -238,6 +237,16 @@ describe("Excalidraw command catalog API", () => {
       expect(api.executeCommand("action:lateRegisteredCommand")).toBe(true);
     });
     expect(perform).toHaveBeenCalledTimes(1);
+  });
+
+  it("MyOC regression: actions carry no analytics field", async () => {
+    await renderEditor();
+
+    const actions = Object.values(window.h.app.actionManager.actions);
+    expect(actions.length).toBeGreaterThan(0);
+    for (const action of actions) {
+      expect(action).not.toHaveProperty("trackEvent");
+    }
   });
 
   it("MyOC regression: has no copy-as-image, copy-text or style commands", async () => {

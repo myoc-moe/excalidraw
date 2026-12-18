@@ -7,7 +7,6 @@ import type {
   OrderedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import { trackEvent } from "../analytics";
 import { DEFAULT_BINDINGS, isBindingId, matchesBinding } from "../keymap";
 
 import type { BindingId } from "../keymap";
@@ -20,36 +19,6 @@ import type {
   PanelComponentProps,
   ActionSource,
 } from "./types";
-
-const trackAction = (
-  action: Action,
-  source: ActionSource,
-  appState: Readonly<AppState>,
-  elements: readonly ExcalidrawElement[],
-  app: AppClassProperties,
-  value: any,
-) => {
-  if (action.trackEvent) {
-    try {
-      if (typeof action.trackEvent === "object") {
-        const shouldTrack = action.trackEvent.predicate
-          ? action.trackEvent.predicate(appState, elements, value)
-          : true;
-        if (shouldTrack) {
-          trackEvent(
-            action.trackEvent.category,
-            action.trackEvent.action || action.name,
-            `${source} (${
-              app.editorInterface.formFactor === "phone" ? "mobile" : "desktop"
-            })`,
-          );
-        }
-      }
-    } catch (error) {
-      console.error("error while logging action:", error);
-    }
-  }
-};
 
 /**
  * Whether the key event triggers the binding: its resolved keys (the user
@@ -197,8 +166,6 @@ export class ActionManager {
     const appState = this.getAppState();
     const value = null;
 
-    trackAction(action, "keyboard", appState, elements, this.app, null);
-
     event.preventDefault();
     event.stopPropagation();
     this.updater(data[0].perform(elements, appState, value, this.app));
@@ -228,8 +195,6 @@ export class ActionManager {
     const elements = this.getElementsIncludingDeleted();
     const appState = this.getAppState();
 
-    trackAction(action, source, appState, elements, this.app, value);
-
     this.updater(action.perform(elements, appState, value, this.app));
   }
 
@@ -256,15 +221,6 @@ export class ActionManager {
 
         // read fresh state at call time — memoized panel children may invoke
         // an `updateData` closure minted by an earlier render
-        trackAction(
-          action,
-          "ui",
-          this.getAppState(),
-          this.getElementsIncludingDeleted(),
-          this.app,
-          formState,
-        );
-
         this.updater(
           action.perform(
             this.getElementsIncludingDeleted(),

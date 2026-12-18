@@ -288,7 +288,6 @@ import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 import { ActionManager, matchesKeyBinding } from "../actions/manager";
 import { actions } from "../actions/register";
-import { trackEvent } from "../analytics";
 import { getDefaultAppState, isEraserActive } from "../appState";
 import {
   captureDragEventData,
@@ -4803,15 +4802,6 @@ class App extends React.Component<AppProps, AppState> {
       // the active tool — including its lock state — is host-controlled
       return;
     }
-    if (!this.state.activeTool.locked) {
-      trackEvent(
-        "toolbar",
-        "toggleLock",
-        `${source} (${
-          this.editorInterface.formFactor === "phone" ? "mobile" : "desktop"
-        })`,
-      );
-    }
     this.setState((prevState) => {
       return {
         activeTool: {
@@ -5751,17 +5741,6 @@ class App extends React.Component<AppProps, AppState> {
         }
 
         if (shape) {
-          if (this.state.activeTool.type !== shape) {
-            trackEvent(
-              "toolbar",
-              shape,
-              `keyboard (${
-                this.editorInterface.formFactor === "phone"
-                  ? "mobile"
-                  : "desktop"
-              })`,
-            );
-          }
           if (shape === "arrow" && this.state.activeTool.type === "arrow") {
             const nextArrowType =
               this.state.currentItemArrowType === ARROW_TYPE.sharp
@@ -11927,8 +11906,6 @@ class App extends React.Component<AppProps, AppState> {
       container.getBoundingClientRect();
     const left = pointer.clientX - offsetLeft;
     const top = pointer.clientY - offsetTop;
-
-    trackEvent("contextMenu", "openContextMenu", type);
 
     // MyOC: the menu's element can also be a link hit or the selected linked
     // element, see contextMenuElement

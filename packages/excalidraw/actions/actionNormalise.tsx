@@ -55,7 +55,6 @@ export const actionNormaliseElements = register({
   label: "labels.normaliseElements",
   keywords: ["normalize", "normalise", "scale", "size", "image"],
   icon: NormaliseSizeIcon,
-  trackEvent: { category: "element" },
   viewMode: false,
   predicate: (_elements, appState, _appProps, app) =>
     normaliseElementsPredicate(appState, app),

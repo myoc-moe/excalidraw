@@ -35,7 +35,6 @@ export const actionLink = register({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },
-  trackEvent: { category: "hyperlink", action: "click" },
   predicate: (elements, appState) => {
     const selectedElements = getSelectedElements(elements, appState);
     return selectedElements.length === 1;

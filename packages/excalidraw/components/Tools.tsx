@@ -6,7 +6,6 @@ import { capitalizeString } from "@excalidraw/common";
 import type { PointerType } from "@excalidraw/element/types";
 
 import { getBindingLabels, joinLabels } from "../actions/shortcuts";
-import { trackEvent } from "../analytics";
 import { t } from "../i18n";
 import { matchesBinding } from "../keymap";
 
@@ -300,7 +299,6 @@ export const createToolButton = (
           }
 
           if (app.state.activeTool.type !== type) {
-            trackEvent("toolbar", type, "ui");
             app.setActiveTool({ type });
           }
         }}
@@ -333,7 +331,6 @@ export const SelectionToolButton = createToolButton("selection", {
     }
 
     if (app.state.activeTool.type !== "selection") {
-      trackEvent("toolbar", "selection", "ui");
       app.setActiveTool({ type: "selection" });
     }
   },

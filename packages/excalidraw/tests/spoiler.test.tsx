@@ -56,7 +56,6 @@ const { h } = window;
 const actionSetBackground: Action = {
   name: "setBackgroundForTest" as Action["name"],
   label: "",
-  trackEvent: false,
   perform: (_elements, appState) => ({
     appState: { ...appState, viewBackgroundColor: "#000000" },
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
