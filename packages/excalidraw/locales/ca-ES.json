@@ -15,9 +15,6 @@
     "moveCanvas": "Mou el llenç",
     "cut": "Retalla",
     "copy": "Copia",
-    "copyAsPng": "Copia al porta-retalls com a PNG",
-    "copyAsSvg": "Copia al porta-retalls com a SVG",
-    "copyText": "Copia al porta-retalls com a text",
     "copySource": "Copia al porta-retalls",
     "convertToCode": "Converteix a codi",
     "bringForward": "Porta endavant",
@@ -25,8 +22,6 @@
     "bringToFront": "Porta al davant",
     "sendBackward": "Envia al fons",
     "delete": "Elimina",
-    "copyStyles": "Copia els estils",
-    "pasteStyles": "Enganxa els estils",
     "stroke": "Color del traç",
     "textColor": "",
     "changeStroke": "Canvia el color del traç",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "No s'ha pogut carregar un fitxer no vàlid",
     "importBackendFailed": "Importació fallida.",
     "cannotExportEmptyCanvas": "No es pot exportar un llenç buit.",
-    "couldNotCopyToClipboard": "No s'ha pogut copiar al porta-retalls.",
     "decryptFailed": "No s'ha pogut desencriptar.",
     "uploadedSecurly": "La càrrega s'ha assegurat amb xifratge punta a punta, cosa que significa que el servidor Excalidraw i tercers no poden llegir el contingut.",
     "loadSceneOverridePrompt": "Si carregas aquest dibuix extern, substituirá el que tens. Vols continuar?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "Pot ser que el llenç sigui massa gran."
-  },
   "errorSplash": {
     "headingMain": "S'ha produït un error. Proveu <button>recarregar la pàgina.</button>",
     "clearCanvasMessage": "Si la recàrrega no funciona, proveu <button>esborrar el llenç.</button>",
@@ -463,12 +454,7 @@
     "width": "Amplada"
   },
   "toast": {
-    "copyStyles": "S'han copiat els estils.",
     "copyToClipboard": "S'ha copiat al porta-retalls.",
-    "copyToClipboardAsPng": "S'ha copiat {{exportSelection}} al porta-retalls en format PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "S'ha copiat {{exportSelection}} al porta-retalls com a SVG\n({{exportColorScheme}})",
-    "canvas": "el llenç",
-    "selection": "la selecció",
     "pasteAsSingleElement": "Fer servir {{shortcut}} per enganxar com un sol element,\no enganxeu-lo en un editor de text existent",
     "unableToEmbed": "Actualment no es permet incrustar aquesta URL. Planteja un problema a GitHub per sol·licitar que l'URL estigui a la llista blanca",
     "unrecognizedLinkFormat": "L'enllaç que has incrustat no coincideix amb el format esperat. Si us plau, intenta enganxar l'enllaç 'embed' proporcionada pel lloc web d'origen",

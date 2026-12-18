@@ -15,9 +15,6 @@
     "moveCanvas": "Posunout plátno",
     "cut": "Vyjmout",
     "copy": "Kopírovat",
-    "copyAsPng": "Zkopírovat do schránky jako PNG",
-    "copyAsSvg": "Zkopírovat do schránky jako SVG",
-    "copyText": "Zkopírovat do schránky jako text",
     "copySource": "Kopírovat zdroj do schránky",
     "convertToCode": "Převést na kód",
     "bringForward": "Přenést blíž",
@@ -25,8 +22,6 @@
     "bringToFront": "Přenést do popředí",
     "sendBackward": "Přenést dál",
     "delete": "Smazat",
-    "copyStyles": "Kopírovat styly",
-    "pasteStyles": "Vložit styly",
     "stroke": "Obrys",
     "textColor": "Barva textu",
     "changeStroke": "Změnit barvu ohraničení",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Nepodařilo se načíst neplatný soubor",
     "importBackendFailed": "Import z backendu se nezdařil.",
     "cannotExportEmptyCanvas": "Nelze exportovat prázdné plátno.",
-    "couldNotCopyToClipboard": "Nelze zkopírovat do schránky.",
     "decryptFailed": "Nelze dešifrovat data.",
     "uploadedSecurly": "Nahrávání je zabezpečeno koncovým šifrováním, což znamená, že server Excalidraw ani třetí strany nemohou obsah přečíst.",
     "loadSceneOverridePrompt": "Načítání externího výkresu nahradí váš existující obsah. Přejete si pokračovat?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Dvakrát klikněte na obrázek nebo stiskněte {{shortcut}} pro oříznutí obrázku",
     "leaveCropEditor": "Klikněte mimo obrázek nebo stiskněte {{shortcut_1}} či {{shortcut_2}} pro dokončení oříznutí"
   },
-  "canvasError": {
-    "canvasTooBig": "Plátno je možná příliš velké."
-  },
   "errorSplash": {
     "headingMain": "Chyba. Zkuste <button>znovu načíst stránku</button>.",
     "clearCanvasMessage": "Pokud opětovné načtení nefunguje, zkuste <button>vymazat plátno</button>.",
@@ -463,12 +454,7 @@
     "width": "Šířka"
   },
   "toast": {
-    "copyStyles": "Styly byly zkopírovány.",
     "copyToClipboard": "Zkopírováno do schránky.",
-    "copyToClipboardAsPng": "{{exportSelection}} zkopírován do schránky jako PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Zkopírováno do schránky jako SVG: {{exportSelection}}\n({{exportColorScheme}})",
-    "canvas": "plátno",
-    "selection": "výběr",
     "pasteAsSingleElement": "Pomocí {{shortcut}} vložte jako jeden objekt,\nnebo vložte do existujícího textového editoru",
     "unableToEmbed": "Vložení této URL adresy momentálně není povoleno. O přidání URL adresy na seznam povolených můžete požádat na GitHubu",
     "unrecognizedLinkFormat": "Vložený odkaz neodpovídá očekávanému formátu. Zkuste prosím vložit řetězec 'embed' poskytnutý zdrojovým webem",

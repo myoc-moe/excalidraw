@@ -15,9 +15,6 @@
     "moveCanvas": "Mover área de desenho",
     "cut": "Cortar",
     "copy": "Copiar",
-    "copyAsPng": "Copiar para a área de transferência como PNG",
-    "copyAsSvg": "Copiar para a área de transferência como SVG",
-    "copyText": "Copiar para área de transferência como texto",
     "copySource": "Copiar origem para área de transferência",
     "convertToCode": "Converter para código",
     "bringForward": "Subir para a frente de tudo",
@@ -25,8 +22,6 @@
     "bringToFront": "Subir",
     "sendBackward": "Baixar para trás de tudo",
     "delete": "Apagar",
-    "copyStyles": "Copiar estilos",
-    "pasteStyles": "Colar estilos",
     "stroke": "Contorno",
     "textColor": "",
     "changeStroke": "Alterar cor do traço",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Não foi possível carregar o ficheiro inválido",
     "importBackendFailed": "A importação do servidor falhou.",
     "cannotExportEmptyCanvas": "Não é possível exportar uma área de desenho vazia.",
-    "couldNotCopyToClipboard": "Não foi possível copiar para a área de transferência.",
     "decryptFailed": "Não foi possível desencriptar os dados.",
     "uploadedSecurly": "O envio foi protegido com encriptação de ponta a ponta, o que significa que o servidor do Excalidraw e terceiros não podem ler o conteúdo.",
     "loadSceneOverridePrompt": "Se carregar um desenho externo substituirá o conteúdo existente. Quer continuar?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Clique duas vezes na imagem ou prima {{shortcut}} para recortar a imagem",
     "leaveCropEditor": "Clique fora da imagem ou prima {{shortcut_1}} ou {{shortcut_2}} para concluir o corte"
   },
-  "canvasError": {
-    "canvasTooBig": "A área de desenho pode ser muito grande."
-  },
   "errorSplash": {
     "headingMain": "Foi encontrado um erro. Tente <button>recarregar a página</button>.",
     "clearCanvasMessage": "Se o recarregar da página não funcionar, tente <button>limpar a área de desenho</button>.",
@@ -463,12 +454,7 @@
     "width": "Largura"
   },
   "toast": {
-    "copyStyles": "Estilos copiados.",
     "copyToClipboard": "Copiado para a área de transferência.",
-    "copyToClipboardAsPng": "{{exportSelection}} copiado para a área de transferência como PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} copiado para a área de transferência como SVG\n({{exportColorScheme}})",
-    "canvas": "área de desenho",
-    "selection": "seleção",
     "pasteAsSingleElement": "Usar {{shortcut}} para colar como um único elemento,\nou colar num editor de texto existente",
     "unableToEmbed": "A incorporação deste URL não é atualmente permitida. Reporte o problema no GitHub para solicitar a inclusão do URL na lista branca para deixar de o bloquear",
     "unrecognizedLinkFormat": "A ligação que incorporou não corresponde ao formato esperado. Tente colar a cadeia de caracteres 'incorporada' fornecida pelo sítio de origem",

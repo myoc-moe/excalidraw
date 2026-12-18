@@ -15,9 +15,6 @@
     "moveCanvas": "نقل لوح الرسم",
     "cut": "قص",
     "copy": "نسخ",
-    "copyAsPng": "نسخ إلى الحافظة بصيغة PNG",
-    "copyAsSvg": "نسخ إلى الحافظة بصيغة SVG",
-    "copyText": "نسخ إلى الحافظة كنص",
     "copySource": "نسخ المصدر إلى الحافظة",
     "convertToCode": "تحويل إلى كود",
     "bringForward": "جلب للأمام",
@@ -25,8 +22,6 @@
     "bringToFront": "أحضر للأمام",
     "sendBackward": "أرسل للخلف",
     "delete": "حذف",
-    "copyStyles": "نسخ الأنماط",
-    "pasteStyles": "لصق الأنماط",
     "stroke": "الخط",
     "textColor": "لون النص",
     "changeStroke": "تغيير لون القلم",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "تعذر التحميل، الملف غير صالح",
     "importBackendFailed": "فشل الاستيراد من الخادم.",
     "cannotExportEmptyCanvas": "لا يمكن تصدير لوحة فارغة.",
-    "couldNotCopyToClipboard": "تعذر النسخ إلى الحافظة.",
     "decryptFailed": "تعذر فك تشفير البيانات.",
     "uploadedSecurly": "تم تأمين التحميل بتشفير النهاية إلى النهاية، مما يعني أن خادم Excalidraw والأطراف الثالثة لا يمكنها قراءة المحتوى.",
     "loadSceneOverridePrompt": "تحميل الرسم الخارجي سيحل محل المحتوى الموجود لديك. هل ترغب في المتابعة؟",
@@ -367,9 +361,6 @@
     "enterCropEditor": "انقر نقرًا مزدوجًا على الصورة أو اضغط {{shortcut}} لقص الصورة",
     "leaveCropEditor": "انقر خارج الصورة أو اضغط {{shortcut_1}} أو {{shortcut_2}} لإنهاء القص"
   },
-  "canvasError": {
-    "canvasTooBig": "قد تكون اللوحة كبيرة جدًا."
-  },
   "errorSplash": {
     "headingMain": "حدث خطأ. حاول <button>تحديث الصفحة</button>.",
     "clearCanvasMessage": "إذا لم تعمل إعادة التحميل، حاول مرة أخرى ",
@@ -463,12 +454,7 @@
     "width": "العرض"
   },
   "toast": {
-    "copyStyles": "تم نسخ الأنماط.",
     "copyToClipboard": "تم النسخ إلى الحافظة.",
-    "copyToClipboardAsPng": "تم نسخ {{exportSelection}} إلى الحافظة بصيغة PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "تم نسخ {{exportSelection}} إلى الحافظة بصيغة SVG\n({{exportColorScheme}})",
-    "canvas": "لوحة الرسم",
-    "selection": "العنصر المحدد",
     "pasteAsSingleElement": "استخدم {{shortcut}} للصق كعنصر واحد،\nأو لصق في محرر نص موجود",
     "unableToEmbed": "تضمين هذا الرابط غير مسموح حاليًا. افتح بلاغًا على GitHub لطلب إدراج عنوان URL في القائمة البيضاء",
     "unrecognizedLinkFormat": "الرابط الذي أدرجته لا يتطابق مع التنسيق المتوقع. الرجاء محاولة لصق النص 'المضمن' المُزوَد من موقع المصدر",

@@ -15,9 +15,6 @@
     "moveCanvas": "Smutti taɣzut n usuneɣ",
     "cut": "Gzem",
     "copy": "Nɣel",
-    "copyAsPng": "Nɣel ɣer tecfawit am PNG",
-    "copyAsSvg": "Nɣel ɣer tecfawit am SVG",
-    "copyText": "Nɣel ɣer tecfawit am uḍris",
     "copySource": "",
     "convertToCode": "",
     "bringForward": "Awi ɣer sdat",
@@ -25,8 +22,6 @@
     "bringToFront": "Err ɣer deffir",
     "sendBackward": "Awi ɣer deffir",
     "delete": "Kkes",
-    "copyStyles": "Nɣel iɣunab",
-    "pasteStyles": "Senṭeḍ iɣunab",
     "stroke": "Azizdew",
     "textColor": "",
     "changeStroke": "",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "D awezɣi asali n ufaylu armeɣtu",
     "importBackendFailed": "Takterḍ seg uɣawas n deffir ur teddi ara.",
     "cannotExportEmptyCanvas": "D awezɣi asifeḍ n teɣzut n usuneɣ tilemt.",
-    "couldNotCopyToClipboard": "Ulamek anɣal ɣer tecfawit.",
     "decryptFailed": "D awezɣi tukksa n uwgelhen i yisefka.",
     "uploadedSecurly": "Asili yettwasɣelles s uwgelhen ixef s ixef, ayagi yebɣa ad d-yini belli aqeddac n Excalidraw akked medden ur zmiren ara ad ɣren agbur.",
     "loadSceneOverridePrompt": "Asali n wunuɣ uffiɣ ad isemselsi agbur-inek (m) yellan. Tebɣiḍ ad tkemmeleḍ?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "Taɣzut n usuneɣ tezmer ad tili temeqqer aṭas."
-  },
   "errorSplash": {
     "headingMain": "Teḍra-d tuccḍa. Eɛreḍ <button>asali n usebter tikkelt-nniḍen.</button>",
     "clearCanvasMessage": "Ma yella tulsa n usali ur tefri ara ugur, eɛreḍ <button>asfaḍ n teɣzut n usuneɣ.</button>",
@@ -463,12 +454,7 @@
     "width": "Tehri"
   },
   "toast": {
-    "copyStyles": "Iɣunab yettwaneɣlen.",
     "copyToClipboard": "Yettwaɣel ɣer tecfawit.",
-    "copyToClipboardAsPng": "{{exportSelection}} yettwanɣel ɣer tecfawit am PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "",
-    "canvas": "taɣzut n usuneɣ",
-    "selection": "tafrayt",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

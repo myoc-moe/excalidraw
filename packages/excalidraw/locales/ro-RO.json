@@ -15,9 +15,6 @@
     "moveCanvas": "Mutare pânză",
     "cut": "Decupare",
     "copy": "Copiere",
-    "copyAsPng": "Copiere în memoria temporară ca PNG",
-    "copyAsSvg": "Copiere în memoria temporară ca SVG",
-    "copyText": "Copiere în memoria temporară ca text",
     "copySource": "Copiere sursă în memoria temporară",
     "convertToCode": "Convertire în cod",
     "bringForward": "Aducere în plan apropiat",
@@ -25,8 +22,6 @@
     "bringToFront": "Aducere în prim plan",
     "sendBackward": "Trimitere în plan secundar",
     "delete": "Ștergere",
-    "copyStyles": "Copiere stiluri",
-    "pasteStyles": "Lipire stiluri",
     "stroke": "Contur",
     "textColor": "Culoare text",
     "changeStroke": "Modificare culoare contur",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Fișierul invalid nu a putut fi încărcat",
     "importBackendFailed": "Importarea de la nivel de server a eșuat.",
     "cannotExportEmptyCanvas": "Nu se poate exporta pânza goală.",
-    "couldNotCopyToClipboard": "Nu s-a putut copia în memoria temporară.",
     "decryptFailed": "Datele nu au putut fi decriptate.",
     "uploadedSecurly": "Încărcarea a fost securizată prin criptare integrală, însemnând că serverul Excalidraw și terții nu pot citi conținutul.",
     "loadSceneOverridePrompt": "Încărcarea desenului extern va înlocui conținutul existent. Dorești să continui?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Dă dublu clic pe imagine sau apasă {{shortcut}} pentru a decupa imaginea",
     "leaveCropEditor": "Dă clic în afara imaginii sau apasă {{shortcut_1}} sau {{shortcut_2}} pentru a finaliza decuparea"
   },
-  "canvasError": {
-    "canvasTooBig": "Pânza poate fi prea mare."
-  },
   "errorSplash": {
     "headingMain": "A apărut o eroare. Încearcă <button>să reîncarci pagina</button>.",
     "clearCanvasMessage": "Dacă reîncărcarea nu funcționează, încearcă <button>să ștergi pânza</button>.",
@@ -463,12 +454,7 @@
     "width": "Lățime"
   },
   "toast": {
-    "copyStyles": "Stiluri copiate.",
     "copyToClipboard": "Copiat în memoria temporară.",
-    "copyToClipboardAsPng": "S-a copiat {{exportSelection}} în memoria temporară sub formă de PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "S-a copiat {{exportSelection}} în memoria temporară sub formă de SVG\n({{exportColorScheme}})",
-    "canvas": "pânza",
-    "selection": "selecția",
     "pasteAsSingleElement": "Folosește {{shortcut}} pentru a insera ca un singur element\nsau insera într-un editor de text existent",
     "unableToEmbed": "Încorporarea acestui URL nu este permisă momentan. Deschideți un tichet cu probleme pe GitHub pentru a solicita adăugarea acestui URL în lista albă",
     "unrecognizedLinkFormat": "URL-ul pe care l-ai încorporat nu coincide cu formatul așteptat. Încearcă să lipești șirul „de încorporat” furnizat de pagina sursă",

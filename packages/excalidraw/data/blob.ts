@@ -4,7 +4,6 @@ import {
   IMAGE_MIME_TYPES,
   MIME_TYPES,
   bytesToHexString,
-  isPromiseLike,
 } from "@excalidraw/common";
 
 import { getRenderEnvironment } from "@excalidraw/element/renderEnvironment";
@@ -14,7 +13,7 @@ import type { ExcalidrawElement, FileId } from "@excalidraw/element/types";
 
 import { cleanAppStateForExport } from "../appState";
 
-import { CanvasError, ImageSceneDataError } from "../errors";
+import { ImageSceneDataError } from "../errors";
 import { getScrollToContentState } from "../scene";
 import { decodeSvgBase64Payload } from "../scene/export";
 
@@ -160,28 +159,6 @@ export const loadFromBlob = async (
     }
     throw new Error("Error: invalid file");
   }
-};
-
-export const canvasToBlob = async (
-  canvas: HTMLCanvasElement | Promise<HTMLCanvasElement>,
-): Promise<Blob> => {
-  return new Promise(async (resolve, reject) => {
-    try {
-      if (isPromiseLike(canvas)) {
-        canvas = await canvas;
-      }
-      canvas.toBlob((blob) => {
-        if (!blob) {
-          return reject(
-            new CanvasError("Error: Canvas too big", "CANVAS_POSSIBLY_TOO_BIG"),
-          );
-        }
-        resolve(blob);
-      });
-    } catch (error: any) {
-      reject(error);
-    }
-  });
 };
 
 /** generates SHA-1 digest from supplied file (if not supported, falls back

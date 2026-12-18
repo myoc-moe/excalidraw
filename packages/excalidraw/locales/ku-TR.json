@@ -15,9 +15,6 @@
     "moveCanvas": "تابلۆ بجوڵێنە",
     "cut": "بڕین",
     "copy": "لەبەرگرتنەوە",
-    "copyAsPng": "PNGلەبەرگرتنەوە بۆ تەختەنووس وەک",
-    "copyAsSvg": "SVGلەبەرگرتنەوە بۆ تەختەنووس وەک",
-    "copyText": "لەبەرگرتنەوە بۆ تەختەنووس وەک نوسین",
     "copySource": "",
     "convertToCode": "",
     "bringForward": "بهێنە پێشتر",
@@ -25,8 +22,6 @@
     "bringToFront": "بهێنە پێشەوە",
     "sendBackward": "بنێرە دواتر",
     "delete": "سڕینەوە",
-    "copyStyles": "لەبەرگرتنەوەی ستایل",
-    "pasteStyles": "دانانەوەی ستایل",
     "stroke": "هێڵکار",
     "textColor": "",
     "changeStroke": "",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "ناتوانرا باربکرێت، فایلەکە دروستنییە",
     "importBackendFailed": "هاوردەکردن لە پاشکۆکە سەرکەوتوو نەبوو.",
     "cannotExportEmptyCanvas": "ناتوانرێت تابلۆی بەتاڵ هەناردەبکرێت.",
-    "couldNotCopyToClipboard": "ناتوانرا لەبەربگیرێتەوە بۆ تەختەنوس",
     "decryptFailed": "ناتوانرا داتاکان شیبکرێتەوە",
     "uploadedSecurly": "بارکردنەکە بە کۆدکردنی کۆتایی بۆ کۆتایی پارێزراوە، ئەمەش واتە سێرڤەری Excalidraw و لایەنی سێیەم ناتوانن ناوەڕۆکەکە بخوێننەوە.",
     "loadSceneOverridePrompt": "بارکردنی وێنەکێشانی دەرەکی جێگەی ناوەڕۆکی بەردەستت دەگرێتەوە. دەتەوێت بەردەوام بیت؟",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "تابلۆکە لەوانەیە زۆر گەورەبێت."
-  },
   "errorSplash": {
     "headingMain": "تووشی هەڵەیەک بوو. هەوڵ بدە <button>دووبارە بارکردنی لاپەڕەکە.</button>",
     "clearCanvasMessage": "ئەگەر دووبارە بارکردنەوە کار ناکات، هەوڵبدە <button>خاوێنکردنەوەی تابلۆکە.</button>",
@@ -463,12 +454,7 @@
     "width": "پانی"
   },
   "toast": {
-    "copyStyles": "ستایلی کۆپیکراو.",
     "copyToClipboard": "لەبەرگیرایەوە بۆ تەختەنوس.",
-    "copyToClipboardAsPng": "کۆپی کراوە {{exportSelection}} بۆ کلیپبۆرد وەک PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "",
-    "canvas": "تابلۆ",
-    "selection": "دەستنیشانکراوەکان",
     "pasteAsSingleElement": "بۆ دانانەوە وەکو یەک توخم یان دانانەوە بۆ نێو دەسکاریکەرێکی دەق کە بوونی هەیە {{shortcut}} بەکاربهێنە",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

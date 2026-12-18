@@ -15,9 +15,6 @@
     "moveCanvas": "Mugitu oihala",
     "cut": "Ebaki",
     "copy": "Kopiatu",
-    "copyAsPng": "Kopiatu arbelera PNG gisa",
-    "copyAsSvg": "Kopiatu arbelera SVG gisa",
-    "copyText": "Kopiatu arbelera testu gisa",
     "copySource": "Kopiatu jatorria arbelean",
     "convertToCode": "Kodera bihurtu",
     "bringForward": "Ekarri aurrerago",
@@ -25,8 +22,6 @@
     "bringToFront": "Ekarri aurrera",
     "sendBackward": "Eraman atzerago",
     "delete": "Ezabatu",
-    "copyStyles": "Kopiatu estiloak",
-    "pasteStyles": "Itsatsi estiloak",
     "stroke": "Marra",
     "textColor": "",
     "changeStroke": "Marraren kolorea aldatu",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Ezin izan da kargatu, fitxategiak ez du balio",
     "importBackendFailed": "Inportazioak huts egin du.",
     "cannotExportEmptyCanvas": "Ezin izan da oihal hutsa esportatu.",
-    "couldNotCopyToClipboard": "Ezin izan da arbelean kopiatu.",
     "decryptFailed": "Ezin izan da deszifratu.",
     "uploadedSecurly": "Kargatzea muturretik muturrerako zifratze bidez ziurtatu da, hau da, Excalidraw zerbitzariak eta hirugarrenek ezin dutela edukia irakurri.",
     "loadSceneOverridePrompt": "Kanpoko marrazkia kargatzeak lehendik duzun edukia ordezkatuko du. Jarraitu nahi duzu?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Klik bikoitza irudian edo sakatu {{shortcut}} irudia mozteko",
     "leaveCropEditor": "Egin klik irudi kanpoan edo sakatu {{shortcut_1}} edo {{shortcut_2}} mozketa amaitzeko"
   },
-  "canvasError": {
-    "canvasTooBig": "Agian oihala handiegia da."
-  },
   "errorSplash": {
     "headingMain": "Errore bat aurkitu da. Saiatu <button>orria birkargatzen.</button>",
     "clearCanvasMessage": "Birkargatzea ez bada burutzen, saiatu <button>oihala garbitzen.</button>",
@@ -463,12 +454,7 @@
     "width": "Zabalera"
   },
   "toast": {
-    "copyStyles": "Estiloak kopiatu dira.",
     "copyToClipboard": "Arbelean kopiatu da.",
-    "copyToClipboardAsPng": "{{exportSelection}} kopiatu da arbelean PNG gisa\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Kopiatuta {{exportSelection}} arbelean SVG gisa\n({{exportColorScheme}})",
-    "canvas": "oihala",
-    "selection": "hautapena",
     "pasteAsSingleElement": "Erabili {{shortcut}} elementu bakar gisa itsasteko,\nedo itsatsi lehendik dagoen testu-editore batean",
     "unableToEmbed": "Url hau txertatzea ez da une honetan onartzen. Sortu issue bat GitHub-en Urla zerrenda zurian sartzea eskatzeko",
     "unrecognizedLinkFormat": "Kapsulatu duzun esteka ez dator bat espero den formatuarekin. Mesedez, saiatu iturburu-guneak emandako 'kapsulatu' katea itsasten",

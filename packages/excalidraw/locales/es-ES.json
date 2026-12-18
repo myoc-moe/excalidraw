@@ -15,9 +15,6 @@
     "moveCanvas": "Mover el lienzo",
     "cut": "Cortar",
     "copy": "Copiar",
-    "copyAsPng": "Copiar al portapapeles como PNG",
-    "copyAsSvg": "Copiar al portapapeles como SVG",
-    "copyText": "Copiar al portapapeles como texto",
     "copySource": "Copiar fuente al portapapeles",
     "convertToCode": "Convertir a código",
     "bringForward": "Traer hacia delante",
@@ -25,8 +22,6 @@
     "bringToFront": "Traer al frente",
     "sendBackward": "Enviar atrás",
     "delete": "Borrar",
-    "copyStyles": "Copiar estilos",
-    "pasteStyles": "Pegar estilos",
     "stroke": "Trazo",
     "textColor": "Color del texto",
     "changeStroke": "Cambiar el color del trazo",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "No se pudo cargar el archivo no válido",
     "importBackendFailed": "La importación falló.",
     "cannotExportEmptyCanvas": "No se puede exportar un lienzo vacío.",
-    "couldNotCopyToClipboard": "No se pudo copiar al portapapeles.",
     "decryptFailed": "No se pudieron descifrar los datos.",
     "uploadedSecurly": "La carga ha sido asegurada con cifrado de principio a fin, lo que significa que el servidor de Excalidraw y terceros no pueden leer el contenido.",
     "loadSceneOverridePrompt": "Si carga este dibujo externo, reemplazará el que tiene. ¿Desea continuar?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Haz doble clic en la imagen o presiona {{shortcut}} para recortar la imagen",
     "leaveCropEditor": "Haz clic fuera de la imagen o presiona {{shortcut_1}} o {{shortcut_2}} para terminar de recortar"
   },
-  "canvasError": {
-    "canvasTooBig": "El lienzo podría ser demasiado grande."
-  },
   "errorSplash": {
     "headingMain": "Se encontró un error. Intente <button>recargando la página.</button>",
     "clearCanvasMessage": "Si la recarga no funciona, intente <button>limpiando el lienzo</button>.",
@@ -463,12 +454,7 @@
     "width": "Ancho"
   },
   "toast": {
-    "copyStyles": "Estilos copiados.",
     "copyToClipboard": "Copiado en el portapapeles.",
-    "copyToClipboardAsPng": "Copiado {{exportSelection}} al portapapeles como PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Copiado {{exportSelection}} al portapapeles como PNG\n({{exportColorScheme}})",
-    "canvas": "lienzo",
-    "selection": "selección",
     "pasteAsSingleElement": "Usa {{shortcut}} para pegar como un solo elemento,\no pegar en un editor de texto existente",
     "unableToEmbed": "Incorporar esta url no está permitido actualmente. Señale esta incidencia en nuestro GitHub para solicitar que esta url esté entre las permitidas",
     "unrecognizedLinkFormat": "El enlace que incrustó no coincide con el formato esperado. Por favor intente pegar la cadena 'embed' proporcionada por el sitio de origen",

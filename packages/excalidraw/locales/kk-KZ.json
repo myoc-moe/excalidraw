@@ -15,9 +15,6 @@
     "moveCanvas": "",
     "cut": "Қию",
     "copy": "Көшіру",
-    "copyAsPng": "",
-    "copyAsSvg": "",
-    "copyText": "",
     "copySource": "",
     "convertToCode": "",
     "bringForward": "",
@@ -25,8 +22,6 @@
     "bringToFront": "",
     "sendBackward": "",
     "delete": "Жою",
-    "copyStyles": "Стильдерді көшіру",
-    "pasteStyles": "Стильдерді қою",
     "stroke": "",
     "textColor": "",
     "changeStroke": "",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "",
     "importBackendFailed": "",
     "cannotExportEmptyCanvas": "",
-    "couldNotCopyToClipboard": "",
     "decryptFailed": "",
     "uploadedSecurly": "",
     "loadSceneOverridePrompt": "",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": ""
-  },
   "errorSplash": {
     "headingMain": "",
     "clearCanvasMessage": "",
@@ -463,12 +454,7 @@
     "width": "Ені"
   },
   "toast": {
-    "copyStyles": "Стильдер көшірілді.",
     "copyToClipboard": "",
-    "copyToClipboardAsPng": "",
-    "copyToClipboardAsSvg": "",
-    "canvas": "",
-    "selection": "таңдау",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

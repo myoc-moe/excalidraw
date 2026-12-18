@@ -1,10 +1,7 @@
 import React, { useMemo } from "react";
 import clsx from "clsx";
 
-import { isFirefox } from "@excalidraw/common";
-
 import { getBindingLabels } from "../actions/shortcuts";
-import { probablySupportsClipboardBlob } from "../clipboard";
 import { t } from "../i18n";
 import { DEFAULT_BINDINGS } from "../keymap";
 import { getShortcutKey } from "../shortcut";
@@ -400,14 +397,6 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
                   getShortcutKey(`CtrlOrCmd+${t("helpDialog.drag")}`),
                 ]}
               />
-              {/* firefox supports clipboard API under a flag, so we'll
-                show users what they can do in the error message */}
-              {(probablySupportsClipboardBlob || isFirefox) && (
-                <Shortcut
-                  label={t("labels.copyAsPng")}
-                  shortcuts={keysOf("action:copyAsPng")}
-                />
-              )}
               <Shortcut
                 label={t("labels.sendToBack")}
                 shortcuts={keysOf("action:sendToBack")}

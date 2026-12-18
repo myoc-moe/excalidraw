@@ -15,9 +15,6 @@
     "moveCanvas": "Flytta canvas",
     "cut": "Klipp ut",
     "copy": "Kopiera",
-    "copyAsPng": "Kopiera till urklipp som PNG",
-    "copyAsSvg": "Kopiera till urklipp som SVG",
-    "copyText": "Kopiera till urklipp som text",
     "copySource": "Kopiera källa till urklipp",
     "convertToCode": "Konvertera till kod",
     "bringForward": "Flytta framåt",
@@ -25,8 +22,6 @@
     "bringToFront": "Flytta främst",
     "sendBackward": "Skicka bakåt",
     "delete": "Ta bort",
-    "copyStyles": "Kopiera stil",
-    "pasteStyles": "Klistra in stil",
     "stroke": "Linje",
     "textColor": "Textfärg",
     "changeStroke": "Ändra streckfärg",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Kunde inte ladda ogiltig fil",
     "importBackendFailed": "Importering från backend misslyckades.",
     "cannotExportEmptyCanvas": "Kan inte exportera tom canvas.",
-    "couldNotCopyToClipboard": "Kunde inte kopiera till urklipp.",
     "decryptFailed": "Kunde inte avkryptera data.",
     "uploadedSecurly": "Uppladdning har säkrats med kryptering från ände till ände. vilket innebär att Excalidraw server och tredje part inte kan läsa innehållet.",
     "loadSceneOverridePrompt": "Laddning av extern skiss kommer att ersätta ditt befintliga innehåll. Vill du fortsätta?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Dubbelklicka på bilden eller tryck på {{shortcut}} för att beskära bilden",
     "leaveCropEditor": "Klicka utanför bilden eller tryck på {{shortcut_1}} eller {{shortcut_2}} för att avsluta beskärningen"
   },
-  "canvasError": {
-    "canvasTooBig": "Canvasen kan vara för stor."
-  },
   "errorSplash": {
     "headingMain": "Ett fel uppstod. Försök <button>med att läsa in sidan på nytt.</button>",
     "clearCanvasMessage": "Om omladdning inte fungerar, försök <button>rensa canvasen.</button>",
@@ -463,12 +454,7 @@
     "width": "Bredd"
   },
   "toast": {
-    "copyStyles": "Kopierade stilar.",
     "copyToClipboard": "Kopierad till urklipp.",
-    "copyToClipboardAsPng": "Kopierade {{exportSelection}} till urklipp som PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Kopierade {{exportSelection}} till urklipp som SVG\n({{exportColorScheme}})",
-    "canvas": "arbetsyta",
-    "selection": "markering",
     "pasteAsSingleElement": "Använd {{shortcut}} för att klistra in som ett enda element,\neller klistra in i en befintlig textredigerare",
     "unableToEmbed": "Att bädda in denna webbadress är för närvarande inte tillåtet. Skapa en problemrapport på GitHub för att begära att webbadressen vitlistas.",
     "unrecognizedLinkFormat": "Länken du bäddade in matchar inte det förväntade formatet. Försök klistra in 'embed'-strängen som tillhandahålls av källwebbplatsen",

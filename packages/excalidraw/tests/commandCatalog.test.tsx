@@ -5,6 +5,7 @@ import { THEME, capitalizeString, resolvablePromise } from "@excalidraw/common";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { getShortcutKey } from "../shortcut";
 import { t } from "../i18n";
+import { isBindingId } from "../keymap";
 import { Excalidraw } from "../index";
 import {
   getToolShortcut,
@@ -237,6 +238,22 @@ describe("Excalidraw command catalog API", () => {
       expect(api.executeCommand("action:lateRegisteredCommand")).toBe(true);
     });
     expect(perform).toHaveBeenCalledTimes(1);
+  });
+
+  it("MyOC regression: has no copy-as-image, copy-text or style commands", async () => {
+    const api = await renderEditor();
+
+    for (const id of [
+      "action:copyAsPng",
+      "action:copyAsSvg",
+      "action:copyText",
+      "action:copyStyles",
+      "action:pasteStyles",
+    ]) {
+      expect(getCatalogEntry(api, id)).toBeUndefined();
+      expect(api.executeCommand(id)).toBe(false);
+    }
+    expect(isBindingId("action:copyAsPng")).toBe(false);
   });
 
   it("MyOC regression: has no scene file or export commands", async () => {

@@ -15,9 +15,6 @@
     "moveCanvas": "Premakni platno",
     "cut": "Izreži",
     "copy": "Kopiraj",
-    "copyAsPng": "Kopiraj v odložišče kot PNG",
-    "copyAsSvg": "Kopiraj v odložišče kot SVG",
-    "copyText": "Kopiraj v odložišče kot besedilo",
     "copySource": "Kopiraj vir v odložišče",
     "convertToCode": "Pretvori v kodo",
     "bringForward": "Postavi naprej",
@@ -25,8 +22,6 @@
     "bringToFront": "Pomakni v ospredje",
     "sendBackward": "Pošlji nazaj",
     "delete": "Izbriši",
-    "copyStyles": "Kopiraj slog",
-    "pasteStyles": "Prilepi slog",
     "stroke": "Poteza",
     "textColor": "",
     "changeStroke": "Spremeni barvo poteze",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Neveljavne datoteke ni bilo mogoče naložiti",
     "importBackendFailed": "Uvoz iz zaledja ni uspel.",
     "cannotExportEmptyCanvas": "Izvoz prazne scene ni mogoč.",
-    "couldNotCopyToClipboard": "Kopiranje v odložišče ni uspelo.",
     "decryptFailed": "Dešifriranje podatkov ni uspelo.",
     "uploadedSecurly": "Nalaganje je bilo zaščiteno s šifriranjem od konca do konca, kar pomeni, da strežnik Excalidraw in tretje osebe ne morejo brati vsebine.",
     "loadSceneOverridePrompt": "Nalaganje zunanje risbe bo nadomestilo vašo obstoječo vsebino. Ali želite nadaljevati?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Dvokliknite sliko ali pritisnite {{shortcut}}, da jo obrežete",
     "leaveCropEditor": "Kliknite zunaj slike ali pritisnite {{shortcut_1}} ali {{shortcut_2}}, da dokončate obrezovanje"
   },
-  "canvasError": {
-    "canvasTooBig": "Morda je platno preveliko."
-  },
   "errorSplash": {
     "headingMain": "Prišlo je do napake. Poskusite <button>ponovno naložiti stran.</button>",
     "clearCanvasMessage": "Če ponovno nalaganje ne deluje, poskusite <button>počistiti platno.</button>",
@@ -463,12 +454,7 @@
     "width": "Širina"
   },
   "toast": {
-    "copyStyles": "Slogi kopirani.",
     "copyToClipboard": "Kopirano v odložišče.",
-    "copyToClipboardAsPng": "Kopirano v odložišče kot PNG ({{exportSelection}}, {{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Kopirano v odložišče kot SVG ({{exportSelection}}, {{exportColorScheme}})",
-    "canvas": "platno",
-    "selection": "izbor",
     "pasteAsSingleElement": "Uporabite {{shortcut}}, da prilepite kot en element,\n ali prilepite v obstoječ urejevalnik besedil",
     "unableToEmbed": "Vdelava tega URL-ja trenutno ni dovoljena. Ustvarite vprašanje na GitHub-u in prosite za vmestitev URL-ja na seznam dovoljenih",
     "unrecognizedLinkFormat": "Povezava, ki ste jo vdelali, se ne ujema s pričakovano obliko. Poskusite prilepiti niz za vdelavo, ki ste ga prejeli na izvorni strani",

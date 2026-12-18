@@ -15,9 +15,6 @@
     "moveCanvas": "キャンバスを移動",
     "cut": "切り取り",
     "copy": "コピー",
-    "copyAsPng": "PNGとしてクリップボードへコピー",
-    "copyAsSvg": "SVGとしてクリップボードへコピー",
-    "copyText": "テキストとしてクリップボードにコピー",
     "copySource": "ソースをクリップボードにコピー",
     "convertToCode": "コードに変換",
     "bringForward": "前面に移動",
@@ -25,8 +22,6 @@
     "bringToFront": "最前面に移動",
     "sendBackward": "背面に移動",
     "delete": "削除",
-    "copyStyles": "スタイルのコピー",
-    "pasteStyles": "スタイルの貼り付け",
     "stroke": "線",
     "textColor": "テキストの色",
     "changeStroke": "線の色を変更",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "無効なファイルを読み込めませんでした。",
     "importBackendFailed": "サーバーからの読み込みに失敗しました。",
     "cannotExportEmptyCanvas": "空のキャンバスはエクスポートできません。",
-    "couldNotCopyToClipboard": "クリップボードにコピーできませんでした。",
     "decryptFailed": "データを復号できませんでした。",
     "uploadedSecurly": "データのアップロードはエンドツーエンド暗号化によって保護されています。Excalidrawサーバーと第三者はデータの内容を見ることができません。",
     "loadSceneOverridePrompt": "外部の描画データを読み込むと、既存の描画内容が置き換わります。続行しますか？",
@@ -367,9 +361,6 @@
     "enterCropEditor": "画像をダブルクリック、または {{shortcut}} を押して切り抜き",
     "leaveCropEditor": "画像の外をクリック、または {{shortcut_1}} か {{shortcut_2}} を押して切り抜きを終了"
   },
-  "canvasError": {
-    "canvasTooBig": "キャンバスが大きすぎます。"
-  },
   "errorSplash": {
     "headingMain": "エラーが発生しました。もう一度やり直してください。<button>ページを再読み込みする。</button>",
     "clearCanvasMessage": "再読み込みがうまくいかない場合は、<button>キャンバスを消去</button>してみてください。",
@@ -463,12 +454,7 @@
     "width": "幅"
   },
   "toast": {
-    "copyStyles": "スタイルをコピーしました",
     "copyToClipboard": "クリップボードにコピーしました",
-    "copyToClipboardAsPng": "{{exportSelection}} を PNG 形式でクリップボードにコピーしました\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} を SVG 形式でクリップボードにコピーしました\n({{exportColorScheme}})",
-    "canvas": "キャンバス",
-    "selection": "選択",
     "pasteAsSingleElement": "{{shortcut}} を使用して単一の要素として貼り付けるか、\n既存のテキストエディタに貼り付け",
     "unableToEmbed": "この URL の埋め込みは現在許可されていません。URL のホワイトリストへの追加をリクエストするには、GitHub で Issue を上げてください。",
     "unrecognizedLinkFormat": "埋め込もうとしたリンクは期待するフォーマットと一致しません。埋め込み元のサイトで提供される「embed」の文字列を貼り付けてください。",

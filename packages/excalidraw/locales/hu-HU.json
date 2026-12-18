@@ -15,9 +15,6 @@
     "moveCanvas": "Vászon mozgatása",
     "cut": "Kivágás",
     "copy": "Másolás",
-    "copyAsPng": "Vágólapra másolás mint PNG",
-    "copyAsSvg": "Vágólapra másolás mint SVG",
-    "copyText": "Vágólapra másolás szövegként",
     "copySource": "Forrás másolása a vágólapra",
     "convertToCode": "Kód generálás",
     "bringForward": "Előrébb hozás",
@@ -25,8 +22,6 @@
     "bringToFront": "Előrehozás",
     "sendBackward": "Hátrébb küldés",
     "delete": "Törlés",
-    "copyStyles": "Stílus másolása",
-    "pasteStyles": "Stílus beillesztése",
     "stroke": "Körvonal",
     "textColor": "Szövegszín",
     "changeStroke": "Vonal szín megváltoztatása",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Nem sikerült betölteni a helytelen fájlt",
     "importBackendFailed": "Nem sikerült betölteni a szerverről.",
     "cannotExportEmptyCanvas": "Üres vászont nem lehet exportálni.",
-    "couldNotCopyToClipboard": "Nem lehet a vágólapra másolni.",
     "decryptFailed": "Nem sikerült visszafejteni a titkosított adatot.",
     "uploadedSecurly": "A feltöltést végpontok közötti titkosítással biztosítottuk, ami azt jelenti, hogy egy harmadik fél nem tudja megnézni a tartalmát, beleértve az Excalidraw szervereit is.",
     "loadSceneOverridePrompt": "A betöltött külső rajz felül fogja írnia meglévőt. Szeretnéd folytatni?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "A kép kivágásához kattints duplán a képre, vagy nyomd meg az {{shortcut}} billentyűt",
     "leaveCropEditor": "A kivágás befejezéséhez kattints a képen kívülre, vagy nyomd meg az {{shortcut_1}} vagy az {{shortcut_2}} billentyűt"
   },
-  "canvasError": {
-    "canvasTooBig": "A vászon talán túl nagy."
-  },
   "errorSplash": {
     "headingMain": "Hiba történt. Próbáld <button>újratölteni az oldalt.</button>",
     "clearCanvasMessage": "Ha az újratöltés nem működik, próbáld <button>letörölni a vászont.</button>",
@@ -463,12 +454,7 @@
     "width": "Szélesség"
   },
   "toast": {
-    "copyStyles": "Másolt stílusok.",
     "copyToClipboard": "Vágólapra másolva.",
-    "copyToClipboardAsPng": "Az {{exportSelection}} PNG formátumban a vágólapra másolva \n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "SVG formátumban a vágólapra másolva: {{exportSelection}}\n({{exportColorScheme}})",
-    "canvas": "rajzvászon",
-    "selection": "kijelölés",
     "pasteAsSingleElement": "Egyetlen elemként való beillesztéshez használd a {{shortcut}} billentyűkombinációt,\nvagy illeszd be egy éppen szerkesztett szövegbe",
     "unableToEmbed": "Ennek az URL-nek a beágyazása jelenleg nem engedélyezett. Nyiss egy hibajegyet a GitHubon, és kérd az URL felvételét az engedélyezett listára",
     "unrecognizedLinkFormat": "A beágyazott hivatkozás nem a várt formátumú. Próbáld meg a forrásoldal által biztosított 'embed' kódot beilleszteni",

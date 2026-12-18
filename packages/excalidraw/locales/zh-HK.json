@@ -15,9 +15,6 @@
     "moveCanvas": "移動畫布",
     "cut": "剪下",
     "copy": "複製",
-    "copyAsPng": "以 PNG 格式複製",
-    "copyAsSvg": "以 SVG 格式複製",
-    "copyText": "",
     "copySource": "",
     "convertToCode": "",
     "bringForward": "往上一層移動",
@@ -25,8 +22,6 @@
     "bringToFront": "移到最上層",
     "sendBackward": "往下一層移動",
     "delete": "刪除",
-    "copyStyles": "複製樣式",
-    "pasteStyles": "套用樣式",
     "stroke": "筆跡顏色",
     "textColor": "",
     "changeStroke": "",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "",
     "importBackendFailed": "",
     "cannotExportEmptyCanvas": "無嘢可以匯出喎～畫吓嘢先？",
-    "couldNotCopyToClipboard": "",
     "decryptFailed": "",
     "uploadedSecurly": "",
     "loadSceneOverridePrompt": "",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "塊畫布太大啦，縮細啲先啦？"
-  },
   "errorSplash": {
     "headingMain": "",
     "clearCanvasMessage": "如果重新整理頁面都係睇唔到，你可以<button>清空畫布</button>",
@@ -463,12 +454,7 @@
     "width": ""
   },
   "toast": {
-    "copyStyles": "",
     "copyToClipboard": "",
-    "copyToClipboardAsPng": "",
-    "copyToClipboardAsSvg": "",
-    "canvas": "畫布",
-    "selection": "",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

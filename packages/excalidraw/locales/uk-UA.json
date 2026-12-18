@@ -15,9 +15,6 @@
     "moveCanvas": "Перемістити полотно",
     "cut": "Вирізати",
     "copy": "Копіювати",
-    "copyAsPng": "Копіювати як PNG",
-    "copyAsSvg": "Копіювати як SVG",
-    "copyText": "Копіювати як текст",
     "copySource": "Скопіювати джерело в буфер обміну",
     "convertToCode": "Перетворити у код",
     "bringForward": "Перемістити вперед",
@@ -25,8 +22,6 @@
     "bringToFront": "На передній план",
     "sendBackward": "Перемістити назад",
     "delete": "Видалити",
-    "copyStyles": "Копіювати стилі",
-    "pasteStyles": "Вставити стилі",
     "stroke": "Контур",
     "textColor": "Колір тексту",
     "changeStroke": "Змінити колір обведення",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Файл з помилками не відкрився",
     "importBackendFailed": "Імпортування невдале.",
     "cannotExportEmptyCanvas": "Не вийшло експортувати пусте полотно.",
-    "couldNotCopyToClipboard": "Не вдалося скопіювати до буфера обміну.",
     "decryptFailed": "Не вдалося розшифрувати дані.",
     "uploadedSecurly": "Це завантаження було захищене наскрізним шифруванням, а це означає що сервер Excalidraw та інші не зможуть прочитати вміст.",
     "loadSceneOverridePrompt": "Завантаження зовнішнього креслення замінить ваш наявний контент. Продовжити?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Двічі клацніть зображення або натисніть {{shortcut}}, щоб обрізати його",
     "leaveCropEditor": "Клацніть поза зображенням або натисніть {{shortcut_1}} чи {{shortcut_2}}, щоб завершити обрізку"
   },
-  "canvasError": {
-    "canvasTooBig": "Полотно може бути завеликим."
-  },
   "errorSplash": {
     "headingMain": "Сталася помилка. Спробуйте <button>перезавантажити сторінку.</button>",
     "clearCanvasMessage": "Якщо перезавантаження не допоможе, спробуйте <button>очистити полотно.</button>",
@@ -463,12 +454,7 @@
     "width": "Ширина"
   },
   "toast": {
-    "copyStyles": "Скопійовані стилі.",
     "copyToClipboard": "Скопіювати до буферу обміну.",
-    "copyToClipboardAsPng": "Скопійовано {{exportSelection}} до буфера обміну як PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Скопійовано {{exportSelection}} до буфера обміну як SVG\n({{exportColorScheme}})",
-    "canvas": "полотно",
-    "selection": "виділення",
     "pasteAsSingleElement": "Використайте {{shortcut}} для вставки самостійного зразка або використайте в текстовому редакторі",
     "unableToEmbed": "Вбудування цієї url на даний час не допускається. Підніміть питання на GitHub, щоб попросити внести URL-адресу до білого списку",
     "unrecognizedLinkFormat": "Посилання, яке ви вставили, не відповідає очікуваному формату. Будь ласка, спробуйте вставити рядок \"embed\", наданий сайтом-джерелом",

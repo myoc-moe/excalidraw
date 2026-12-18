@@ -15,9 +15,6 @@
     "moveCanvas": "Tuvali taşı",
     "cut": "Kes",
     "copy": "Kopyala",
-    "copyAsPng": "Panoya PNG olarak kopyala",
-    "copyAsSvg": "Panoya SVG olarak kopyala",
-    "copyText": "Panoya metin olarak kopyala",
     "copySource": "Kaynağı panoya kopyala",
     "convertToCode": "Koda dönüştür",
     "bringForward": "Bir öne getir",
@@ -25,8 +22,6 @@
     "bringToFront": "En öne getir",
     "sendBackward": "Bir geriye gönder",
     "delete": "Sil",
-    "copyStyles": "Stilleri kopyala",
-    "pasteStyles": "Stilleri yapıştır",
     "stroke": "Kontur",
     "textColor": "",
     "changeStroke": "Kontur rengini değiştir",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Bilinmeyen dosya yüklenemiyor",
     "importBackendFailed": "Sunucudan içe aktarma başarısız.",
     "cannotExportEmptyCanvas": "Boş tuval dışarıya aktarılamaz.",
-    "couldNotCopyToClipboard": "Panoya kopyalanamıyor.",
     "decryptFailed": "Şifrelenmiş veri çözümlenemedi.",
     "uploadedSecurly": "Yükleme uçtan uca şifreleme ile korunmaktadır. Excalidraw sunucusu ve üçüncül şahıslar içeriği okuyamayacaktır.",
     "loadSceneOverridePrompt": "Harici çizimler yüklemek mevcut olan içeriği değiştirecektir. Devam etmek istiyor musunuz?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Görseli kırpmak için üzerine çift tıklayın veya {{shortcut}} tuşuna basın",
     "leaveCropEditor": "Kırpmayı tamamlamak için görselin dışına tıklayın veya {{shortcut_1}} ya da {{shortcut_2}} tuşuna basın"
   },
-  "canvasError": {
-    "canvasTooBig": "Tuval pek büyük olabilir."
-  },
   "errorSplash": {
     "headingMain": "Hata oluştu. Lütfen <button>sayfayı yenilemeyi deneyin.</button>.",
     "clearCanvasMessage": "Yenileme sonrası sorun sürüyorsa lütfen <button>tuvali temizlemeyi</button> deneyin.",
@@ -463,12 +454,7 @@
     "width": "Genişlik"
   },
   "toast": {
-    "copyStyles": "Stiller kopyalandı.",
     "copyToClipboard": "Panoya kopyalandı.",
-    "copyToClipboardAsPng": "{{exportSelection}} panoya PNG olarak\n({{exportColorScheme}}) kopyalandı",
-    "copyToClipboardAsSvg": "{{exportSelection}} SVG olarak panoya kopyalandı ({{exportColorScheme}})",
-    "canvas": "tuval",
-    "selection": "seçim",
     "pasteAsSingleElement": "Tekil obje olarak yapıştırmak için veya var olan bir metin editörüne yapıştırmak için {{shortcut}} kullanın",
     "unableToEmbed": "Bu URL'i yerleştirmeye şu anda izin verilmiyor. URL'in beyaz listeye alınmasını istiyorsanız GitHub'da bir issue açın",
     "unrecognizedLinkFormat": "Yerleştirdiğiniz bağlantı beklenen biçime uymuyor. Lütfen kaynak sitenin sağladığı \"yerleştir\" dizesini yapıştırmayı deneyin",

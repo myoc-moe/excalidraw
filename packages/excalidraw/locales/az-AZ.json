@@ -15,9 +15,6 @@
     "moveCanvas": "Kanvası köçürün",
     "cut": "Kəs",
     "copy": "Kopyala",
-    "copyAsPng": "PNG olaraq panoya kopyala",
-    "copyAsSvg": "SVG olaraq panoya kopyala",
-    "copyText": "Mətn olaraq panoya kopyala",
     "copySource": "Mənbəni kopyala",
     "convertToCode": "Koda çevir",
     "bringForward": "Önə daşı",
@@ -25,8 +22,6 @@
     "bringToFront": "Önə gətirin",
     "sendBackward": "Geriyə göndərin",
     "delete": "Sil",
-    "copyStyles": "Stilləri kopyalayın",
-    "pasteStyles": "Stilləri yapışdırın",
     "stroke": "Strok rəngi",
     "textColor": "Mətn rəngi",
     "changeStroke": "Ştrix rəngini dəyişdir",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Faylı açmaq müknü olmadı",
     "importBackendFailed": "İdxal zamanı xəta baş verdi.",
     "cannotExportEmptyCanvas": "Boş lövhəni ixrac etmək mümkün deyil.",
-    "couldNotCopyToClipboard": "Kopyalana bilmədi.",
     "decryptFailed": "Məlumatın şifrəsini açmaq mümkün olmadı.",
     "uploadedSecurly": "Yükləmə end-to-end şifrələmə texnologiyası ilə qorunub, yəni Excalidraw serveri və üçüncü tərəflər məzmunu oxuya bilməz.",
     "loadSceneOverridePrompt": "Xarici rəsmin yüklənməsi mövcud məzmununuzu əvəz edəcək. Davam etmək istəyirsiniz?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": ""
-  },
   "errorSplash": {
     "headingMain": "",
     "clearCanvasMessage": "",
@@ -463,12 +454,7 @@
     "width": ""
   },
   "toast": {
-    "copyStyles": "",
     "copyToClipboard": "",
-    "copyToClipboardAsPng": "",
-    "copyToClipboardAsSvg": "",
-    "canvas": "",
-    "selection": "",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

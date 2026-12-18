@@ -15,9 +15,6 @@
     "moveCanvas": "Pindahkan kanvas",
     "cut": "Potong",
     "copy": "Salin",
-    "copyAsPng": "Salin ke papan klip sebagai PNG",
-    "copyAsSvg": "Salin ke papan klip sebagai SVG",
-    "copyText": "Salin ke papan klip sebagai teks",
     "copySource": "Salin sumber ke papan klip",
     "convertToCode": "Konversi ke kode",
     "bringForward": "Bawa maju",
@@ -25,8 +22,6 @@
     "bringToFront": "Bawa ke depan",
     "sendBackward": "Kirim mundur",
     "delete": "Hapus",
-    "copyStyles": "Salin gaya",
-    "pasteStyles": "Tempelkan gaya",
     "stroke": "Guratan",
     "textColor": "",
     "changeStroke": "Ubah warna garis",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Tidak dapat memuat berkas yang tidak valid",
     "importBackendFailed": "Gagal mengimpor dari backend",
     "cannotExportEmptyCanvas": "Tidak bisa mengekspor kanvas kosong",
-    "couldNotCopyToClipboard": "Tidak bisa menyalin ke papan klip.",
     "decryptFailed": "Tidak dapat mengdekripsi data.",
     "uploadedSecurly": "Pengunggahan ini telah diamankan menggunakan enkripsi end-to-end, artinya server Excalidraw dan pihak ketiga tidak data membaca nya",
     "loadSceneOverridePrompt": "Memuat gambar external akan mengganti konten Anda yang ada. Apakah Anda ingin melanjutkan?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Klik dua kali gambar atau tekan {{shortcut}} untuk memotong gambar",
     "leaveCropEditor": "Klik di luar gambar atau tekan {{shortcut_1}} atau {{shortcut_2}} untuk menyelesaikan pemotongan"
   },
-  "canvasError": {
-    "canvasTooBig": "Kanvas mungkin terlalu besar."
-  },
   "errorSplash": {
     "headingMain": "Mengalami sebuah kesalahan. Cobalah <button>muat ulang halaman.</button>",
     "clearCanvasMessage": "Jika memuat ulang tidak bekerja, cobalah <button>bersihkan canvas.</button>",
@@ -463,12 +454,7 @@
     "width": "Lebar"
   },
   "toast": {
-    "copyStyles": "Gaya tersalin.",
     "copyToClipboard": "Tersalin ke papan klip.",
-    "copyToClipboardAsPng": "Tersalin {{exportSelection}} ke clipboard sebagai PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} tersalin ke papan klip sebagai SVG\n({{exportColorScheme}})",
-    "canvas": "kanvas",
-    "selection": "pilihan",
     "pasteAsSingleElement": "Gunakan {{shortcut}} untuk menempel unsur tunggal,\natau tempel ke penyunting teks",
     "unableToEmbed": "Menyemat URL ini saat ini tidak boleh. Ajukan \"Issue\" di GitHub untuk meminta URL masuk daftar putih",
     "unrecognizedLinkFormat": "Tautan yang disematkan tidak sesuai dengan syarat format. Coba tempel untaian 'embed' (semat) yang disediakan situs sumber",

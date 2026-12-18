@@ -15,9 +15,6 @@
     "moveCanvas": "Flytt lerretet",
     "cut": "Klipp ut",
     "copy": "Kopier",
-    "copyAsPng": "Kopier til utklippstavla som PNG",
-    "copyAsSvg": "Kopier til utklippstavla som SVG",
-    "copyText": "Kopier til utklippstavla som tekst",
     "copySource": "Kopier kjelda til utklippstavla",
     "convertToCode": "Konverter til kode",
     "bringForward": "Flytt framover",
@@ -25,8 +22,6 @@
     "bringToFront": "Flytt heilt fram",
     "sendBackward": "Send bakover",
     "delete": "Slett",
-    "copyStyles": "Kopier stilar",
-    "pasteStyles": "Lim inn stilar",
     "stroke": "Strek",
     "textColor": "Tekstfarge",
     "changeStroke": "Endre strekfarge",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Kunne ikkje laste inn ugyldig fil",
     "importBackendFailed": "Importering av backend feila.",
     "cannotExportEmptyCanvas": "Kan ikkje eksportere eit tomt lerret.",
-    "couldNotCopyToClipboard": "Klarte ikkje kopiere til utklippstavla.",
     "decryptFailed": "Kunne ikkje dekryptere data.",
     "uploadedSecurly": "Opplastinga er kryptert og er ikkje mogleg å lese av Excalidraw-serveren eller tredjepartar.",
     "loadSceneOverridePrompt": "Innlasting av ekstern teikning erstattar ditt eksisterande innhald. Ynskjer du å fortsette?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Dobbeltklikk på biletet eller trykk {{shortcut}} for å beskjere biletet",
     "leaveCropEditor": "Klikk utanfor biletet eller trykk {{shortcut_1}} eller {{shortcut_2}} for å avslutte beskjeringa"
   },
-  "canvasError": {
-    "canvasTooBig": "Lerretet er mogleg for stort."
-  },
   "errorSplash": {
     "headingMain": "Ein feil oppstod. Prøv <button>å laste sida på nytt.</button>",
     "clearCanvasMessage": "Om ny sidelasting ikkje fungerer, prøv <button>å tømme lerretet.</button>",
@@ -463,12 +454,7 @@
     "width": "Breidde"
   },
   "toast": {
-    "copyStyles": "Kopierte stilane.",
     "copyToClipboard": "Kopiert til utklippstavla.",
-    "copyToClipboardAsPng": "Kopierte {{exportSelection}} til utklippstavla som PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Kopierte {{exportSelection}} til utklippstavla som SVG\n({{exportColorScheme}})",
-    "canvas": "lerret",
-    "selection": "val",
     "pasteAsSingleElement": "Bruk {{shortcut}} for å lime inn som eitt element,\neller lim inn i eit eksisterande tekstredigeringsprogram",
     "unableToEmbed": "Innebygging av denne nettadressa er ikkje tillate for tida. Opprett ei sak på GitHub og be om at nettadressa vert lagd på kvitlista",
     "unrecognizedLinkFormat": "Lenkja du bygde inn, har ikkje det forventa formatet. Prøv å lime inn «embed»-strengen frå kjeldenettstaden",

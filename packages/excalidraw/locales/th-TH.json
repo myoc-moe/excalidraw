@@ -15,9 +15,6 @@
     "moveCanvas": "เคลื่อนย้ายผ้าใบ",
     "cut": "ตัด",
     "copy": "คัดลอก",
-    "copyAsPng": "คัดลองไปยังคลิปบอร์ดเป็น PNG",
-    "copyAsSvg": "คัดลองไปยังคลิปบอร์ดเป็น SVG",
-    "copyText": "คัดลองไปยังคลิปบอร์ดเป็นข้อความ",
     "copySource": "คัดลอกไปยังคลิปบอร์ด",
     "convertToCode": "แปลงไปยังโค้ด",
     "bringForward": "นำขึ้นข้างบน",
@@ -25,8 +22,6 @@
     "bringToFront": "นำขึ้นข้างหน้า",
     "sendBackward": "ย้ายไปข้างหลัง",
     "delete": "ลบ",
-    "copyStyles": "คัดลอกรูปแบบ",
-    "pasteStyles": "วางรูปแบบ",
     "stroke": "เส้นขอบ",
     "textColor": "สีข้อความ",
     "changeStroke": "เปลี่ยนสีเส้น",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "ไม่สามารถโหลดไฟล์ที่ผิดพลาดได้",
     "importBackendFailed": "เกิดข้อผิดพลาดจากการนำเข้าจากระบบหลังบ้าน",
     "cannotExportEmptyCanvas": "ไม่สามารถนำออกจากผืนผ้าใบที่ว่างเปล่าได้",
-    "couldNotCopyToClipboard": "ไม่สามารถคัดลอกไปยังคลิปบอร์ดได้",
     "decryptFailed": "ไม่สามารถถอดรหัสข้อมูลได้",
     "uploadedSecurly": "การอัพโหลดได้ถูกเข้ารหัสแบบ end-to-end หมายความว่าเซิร์ฟเวอร์ของ Excalidraw และบุคคลอื่นไม่สามารถอ่านข้อมูลได้",
     "loadSceneOverridePrompt": "การโหลดภาพวาดจากภายนอกจะแทนที่เนื้อหาปัจจุบันของคุณ ต้องการดำเนินการต่อหรือไม่?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "ดับเบิลคลิกที่รูปภาพหรือกด {{shortcut}} เพื่อครอบตัดรูปภาพ",
     "leaveCropEditor": "คลิกนอกรูปภาพหรือกด {{shortcut_1}} หรือ {{shortcut_2}} เพื่อเสร็จสิ้นการครอบตัด"
   },
-  "canvasError": {
-    "canvasTooBig": "ผืนผ้าใบอาจมีขนาดใหญ่เกินไป"
-  },
   "errorSplash": {
     "headingMain": "<button>กำลังรีโหลดหน้า</button>",
     "clearCanvasMessage": "ถ้าโหลดไม่ได้ ให้ลอง <button>เคลียร์ผืนผ้าใบ</button>",
@@ -463,12 +454,7 @@
     "width": "ความกว้าง"
   },
   "toast": {
-    "copyStyles": "คัดลอกรูปแบบสำเร็จแล้ว",
     "copyToClipboard": "คัดลอกไปยังคลิปบอร์ดแล้ว",
-    "copyToClipboardAsPng": "คัดลอก{{exportSelection}}ไปยังคลิปบอร์ดเป็น PNG แล้ว\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "คัดลอก{{exportSelection}}ไปยังคลิปบอร์ดเป็น SVG แล้ว\n({{exportColorScheme}})",
-    "canvas": "ผืนผ้าใบ",
-    "selection": "การเลือก",
     "pasteAsSingleElement": "ใช้ {{shortcut}} เพื่อวางเป็นองค์ประกอบเดียว\nหรือวางลงในตัวแก้ไขข้อความที่มีอยู่",
     "unableToEmbed": "ขณะนี้ไม่อนุญาตให้ฝัง URL นี้ โปรดเปิด issue บน GitHub เพื่อขอให้เพิ่ม URL นี้ในรายการที่อนุญาต",
     "unrecognizedLinkFormat": "ลิงก์ที่คุณฝังไม่ตรงกับรูปแบบที่คาดไว้ โปรดลองวางสตริง 'embed' ที่เว็บไซต์ต้นทางให้มา",

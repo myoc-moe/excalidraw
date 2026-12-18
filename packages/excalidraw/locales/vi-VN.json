@@ -15,9 +15,6 @@
     "moveCanvas": "Di chuyển canvas",
     "cut": "Cắt",
     "copy": "Sao chép",
-    "copyAsPng": "Sao chép vào bộ nhớ tạm dưới dạng PNG",
-    "copyAsSvg": "Sao chép vào bộ nhớ tạm dưới dạng SVG",
-    "copyText": "Sao chép vào bộ nhớ tạm dưới dạng chữ",
     "copySource": "Sao chép vào bộ nhớ tạm",
     "convertToCode": "Chuyển thành mã",
     "bringForward": "Đưa ra trước",
@@ -25,8 +22,6 @@
     "bringToFront": "Đưa ra đầu tiên",
     "sendBackward": "Hạ xuống cuối",
     "delete": "Xóa",
-    "copyStyles": "Sao chép định dạng",
-    "pasteStyles": "Dán định dạng",
     "stroke": "Nét",
     "textColor": "",
     "changeStroke": "Đổi màu nét vẽ",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Không thể load tập tin không hợp lệ",
     "importBackendFailed": "Nhập dữ liệu từ máy chủ thất bại.",
     "cannotExportEmptyCanvas": "Không thể xuất canvas trống.",
-    "couldNotCopyToClipboard": "Không thể sao chép vào bộ nhớ tạm.",
     "decryptFailed": "Không thể giải mã dữ liệu.",
     "uploadedSecurly": "Việc tải lên đã được bảo mật với mã hóa đầu cuối, có nghĩa là máy chủ Excalidraw và bên thứ ba không thể đọc nội dung.",
     "loadSceneOverridePrompt": "Mở bản vẽ bên ngoài sẽ thay thế nội dung hiện tại của bạn. Bạn có muốn tiếp tục không?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "Canvas này có thể hơi lớn."
-  },
   "errorSplash": {
     "headingMain": "Đã xảy ra lỗi. Hãy thử <button>tải lại trang</button>.",
     "clearCanvasMessage": "Nếu không tải lại được, hãy thử <button>dọn canvas.</button>",
@@ -463,12 +454,7 @@
     "width": "Chiều rộng"
   },
   "toast": {
-    "copyStyles": "Đã sao chép định dạng.",
     "copyToClipboard": "Đã sao chép vào bộ nhớ tạm.",
-    "copyToClipboardAsPng": "Đã sao chép {{exportSelection}} sang bộ nhớ tạm dưới định dạng PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Đã sao chép {{exportSelection}} sang bộ nhớ tạm dưới định dạng SVG\n({{exportColorScheme}})",
-    "canvas": "",
-    "selection": "lựa chọn",
     "pasteAsSingleElement": "Sử dụng {{shortcut}} để dán như một phần tử riêng lẻ hoặc dán vào một bộ soạn thảo văn bản có sẵn",
     "unableToEmbed": "Nhúng liên kết này hiện không được phép. Đưa ra vấn đề trên GitHub để yêu cầu đưa liên kết này vào danh sách được phép",
     "unrecognizedLinkFormat": "Liên kết bạn nhúng không khớp với định dạng mong đợi. Vui lòng thử dán liên kết 'embed' do trang nguồn cung cấp",

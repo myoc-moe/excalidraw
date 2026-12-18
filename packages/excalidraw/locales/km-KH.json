@@ -15,9 +15,6 @@
     "moveCanvas": "ផ្លាស់ទីបាវ",
     "cut": "កាត់",
     "copy": "ចម្លង",
-    "copyAsPng": "ចម្លងទៅក្តារតម្បៀតខ្ទាស់ជា​ PNG",
-    "copyAsSvg": "ចម្លងទៅក្តារតម្បៀតខ្ទាស់ជា​ SVG",
-    "copyText": "ចម្លងទៅក្តារតម្បៀតខ្ទាស់ជា​អត្ថបទ",
     "copySource": "",
     "convertToCode": "",
     "bringForward": "នាំយកទៅលើ",
@@ -25,8 +22,6 @@
     "bringToFront": "នាំយកទៅលើបង្អស់",
     "sendBackward": "នាំយកទៅក្រោយ",
     "delete": "លុប",
-    "copyStyles": "ចម្លងរចនាប័ទ្ម",
-    "pasteStyles": "បិទភ្ជាប់រចនាប័ទ្ម",
     "stroke": "ខ្វាច់",
     "textColor": "",
     "changeStroke": "",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "មិនអាចផ្ទុកឯកសារមិនត្រឹមត្រូវបានទេ។",
     "importBackendFailed": "ការនាំចូលពីម៉ាស៊ីនមេបានបរាជ័យ។",
     "cannotExportEmptyCanvas": "មិនអាចនាំចេញបាវទទេបានទេ។",
-    "couldNotCopyToClipboard": "មិនអាចចម្លងទៅក្ដារតម្បៀតខ្ទាស់បានទេ។",
     "decryptFailed": "មិនអាចឌិគ្រីបទិន្នន័យបានទេ។",
     "uploadedSecurly": "ការបង្ហោះត្រូវបានការពារដោយការអ៊ិនគ្រីបពីចុងដល់ចប់ មានន័យថា ទាំងម៉ាស៊ីនមេរបស់ Excalidraw ឬភាគីទីបីមិនអាចអានខ្លឹមសារបានទេ។",
     "loadSceneOverridePrompt": "ការផ្ទុកគំនូរខាងក្រៅនឹងជំនួសមាតិកាដែលមានស្រាប់របស់អ្នក។ តើអ្នកចង់បន្តទេ?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "បាវអាចមានទំហំធំពេក។"
-  },
   "errorSplash": {
     "headingMain": "បានជួបប្រទះកំហុសមួយ។ សូមព្យាយាម <button>ផ្ទុកទំព័រឡើងវិញ</button>។",
     "clearCanvasMessage": "ប្រសិនបើការផ្ទុកឡើងវិញមិនអាចដោះស្រាយកំហុសបានទេ សូមសាកល្បង <button>សម្អាតបាវ។</button>",
@@ -463,12 +454,7 @@
     "width": "ទទឹង​"
   },
   "toast": {
-    "copyStyles": "រចនាប័ទ្មត្រូវបានចម្លង។",
     "copyToClipboard": "បានចម្លងទៅក្ដារតម្បៀតខ្ទាស់។",
-    "copyToClipboardAsPng": "បានចម្លង {{exportSelection}} ទៅក្ដារតម្បៀតខ្ទាស់ជា PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "",
-    "canvas": "តំបន់គំនូរ",
-    "selection": "ការជ្រើសរើស",
     "pasteAsSingleElement": "ប្រើ {{shortcut}} ដើម្បីបិទភ្ជាប់ជាធាតុតែមួយ,\nឬបិទភ្ជាប់ទៅក្នុងកម្មវិធីនិពន្ធអត្ថបទដែលមានស្រាប់",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

@@ -15,9 +15,6 @@
     "moveCanvas": "Desplaçar lo canabàs",
     "cut": "Talhar",
     "copy": "Copiar",
-    "copyAsPng": "Copiar al quichapapièrs coma PNG",
-    "copyAsSvg": "Copiar al quichapapièrs coma SVG",
-    "copyText": "Copiar al quichapapièrs coma tèxt",
     "copySource": "Copiar la font al quichapapièrs",
     "convertToCode": "Convertir lo còdi",
     "bringForward": "En avant",
@@ -25,8 +22,6 @@
     "bringToFront": "A l’endavant",
     "sendBackward": "Endarrièr",
     "delete": "Suprimir",
-    "copyStyles": "Copiar los estiles",
-    "pasteStyles": "Pegar los estils",
     "stroke": "Contorn",
     "textColor": "",
     "changeStroke": "Modificar la color d’emplenament",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Cargament impossible d’un fichièr invalid",
     "importBackendFailed": "Importacion fracassada.",
     "cannotExportEmptyCanvas": "Impossible d’exportar los canabasses voids.",
-    "couldNotCopyToClipboard": "Còpia impossibla al quichapapièrs.",
     "decryptFailed": "Deschiframent impossible de las donadas.",
     "uploadedSecurly": "Lo telecargament es estat securizat amb un chiframent del cap a la fin, significa que los servidors d’Excalidraw o que quina tèrça part que siá pòdon pas legir lo contengut.",
     "loadSceneOverridePrompt": "Cargar un dessenh extèrn remplaçarà vòstre contengut existent. Volètz contunhar ?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "Lo canabàs pòt èsser tròp grand."
-  },
   "errorSplash": {
     "headingMain": "Una error s’es producha. Ensajatz <button>recargament de la pagina.</button>",
     "clearCanvasMessage": "Se recargar fonciona pas, ensajatz <button>d’escafar los canabasses.</button>",
@@ -463,12 +454,7 @@
     "width": "Largor"
   },
   "toast": {
-    "copyStyles": "Estiles copiats.",
     "copyToClipboard": "Copiats al quichapapièrs.",
-    "copyToClipboardAsPng": "{{exportSelection}} copiat coma PNG ({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "",
-    "canvas": "canabàs",
-    "selection": "seleccion",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

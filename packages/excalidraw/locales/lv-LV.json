@@ -15,9 +15,6 @@
     "moveCanvas": "Pārvietot tāfeli",
     "cut": "Izgriezt",
     "copy": "Kopēt",
-    "copyAsPng": "Kopēt starpliktuvē kā PNG",
-    "copyAsSvg": "Kopēt starpliktuvē kā SVG",
-    "copyText": "Kopēt starpliktuvē kā tekstu",
     "copySource": "",
     "convertToCode": "",
     "bringForward": "Pārvietot vienu slāni augstāk",
@@ -25,8 +22,6 @@
     "bringToFront": "Pārvietot uz virsējo slāni",
     "sendBackward": "Pārvietot par vienu slāni zemāk",
     "delete": "Dzēst",
-    "copyStyles": "Kopēt stilus",
-    "pasteStyles": "Ielīmēt stilus",
     "stroke": "Svītras krāsa",
     "textColor": "",
     "changeStroke": "",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Nevarēja ielādēt nederīgu datni",
     "importBackendFailed": "Ielāde no krātuves neizdevās.",
     "cannotExportEmptyCanvas": "Nevar eksportēt tukšu tāfeli.",
-    "couldNotCopyToClipboard": "Nevarēja nokopēt starpliktuvē.",
     "decryptFailed": "Nevarēja atšifrēt datus.",
     "uploadedSecurly": "Augšuplāde nodrošināta ar šifrēšanu no gala līdz galam, kas nozīmē, ka Excalidraw serveri un trešās puses nevar lasīt saturu.",
     "loadSceneOverridePrompt": "Ārēja satura ielāde aizstās jūsu pašreizējo saturu. Vai vēlaties turpināt?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "Iespējams, tāfele ir par lielu."
-  },
   "errorSplash": {
     "headingMain": "Notikusi kļūda. Mēģiniet <button>pārlādēt lapu.</button>",
     "clearCanvasMessage": "Ja pārlādēšana nestrādā, mēģiniet <button>notīrot tāfeli.</button>",
@@ -463,12 +454,7 @@
     "width": "Platums"
   },
   "toast": {
-    "copyStyles": "Nokopēja stilus.",
     "copyToClipboard": "Nokopēja starpliktuvē.",
-    "copyToClipboardAsPng": "Nokopēja {{exportSelection}} starpliktuvē kā PNG ({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "",
-    "canvas": "tāfeli",
-    "selection": "atlasi",
     "pasteAsSingleElement": "Izmantojiet {{shortcut}}, lai ielīmētu kā jaunu elementu, vai ielīmētu esošā teksta lauciņā",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

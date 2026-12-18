@@ -15,9 +15,6 @@
     "moveCanvas": "Przesuń obszar roboczy",
     "cut": "Wytnij",
     "copy": "Kopiuj",
-    "copyAsPng": "Kopiuj do schowka jako plik PNG",
-    "copyAsSvg": "Kopiuj do schowka jako plik SVG",
-    "copyText": "Kopiuj do schowka jako tekst",
     "copySource": "Kopiuj źródło do schowka",
     "convertToCode": "Skonwertuj na kod",
     "bringForward": "Przesuń warstwę wyżej",
@@ -25,8 +22,6 @@
     "bringToFront": "Przenieś na wierzch",
     "sendBackward": "Przenieś warstwę niżej",
     "delete": "Usuń",
-    "copyStyles": "Kopiuj style",
-    "pasteStyles": "Wklej style",
     "stroke": "Kreska",
     "textColor": "Kolor tekstu",
     "changeStroke": "Zmień kolor kreski",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Nie udało się otworzyć pliku. Wybrany plik jest nieprawidłowy.",
     "importBackendFailed": "Wystąpił błąd podczas importowania pliku.",
     "cannotExportEmptyCanvas": "Najpierw musisz coś narysować, aby zapisać dokument.",
-    "couldNotCopyToClipboard": "Nie udało się skopiować do schowka.",
     "decryptFailed": "Nie udało się odszyfrować danych.",
     "uploadedSecurly": "By zapewnić Ci prywatność, udostępnianie projektu jest zabezpieczone szyfrowaniem end-to-end, co oznacza, że poza tobą i osobą z którą podzielisz się linkiem, nikt nie ma dostępu do tego co udostępniasz.",
     "loadSceneOverridePrompt": "Wczytanie zewnętrznego rysunku zastąpi istniejącą zawartość. Czy chcesz kontynuować?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Kliknij dwukrotnie obraz lub naciśnij {{shortcut}}, aby przyciąć obraz",
     "leaveCropEditor": "Kliknij obszar poza obrazem albo naciśnij {{shortcut_1}} lub {{shortcut_2}}, aby zakończyć przycinanie"
   },
-  "canvasError": {
-    "canvasTooBig": "Obszar roboczy może być za duży."
-  },
   "errorSplash": {
     "headingMain": "Wystąpił błąd. Spróbuj <button>odświeżyć stronę.</button>",
     "clearCanvasMessage": "Jeśli odświeżenie strony nie zadziałało, spróbuj <button>usunąć wszystko z dokumentu.</button>",
@@ -463,12 +454,7 @@
     "width": "Szerokość"
   },
   "toast": {
-    "copyStyles": "Skopiowano style.",
     "copyToClipboard": "Skopiowano do schowka.",
-    "copyToClipboardAsPng": "Skopiowano {{exportSelection}} do schowka jako PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Skopiowano {{exportSelection}} do schowka jako SVG\n({{exportColorScheme}})",
-    "canvas": "płótno",
-    "selection": "zaznaczenie",
     "pasteAsSingleElement": "Użyj {{shortcut}}, aby wkleić jako pojedynczy element,\nlub wklej do istniejącego edytora tekstu",
     "unableToEmbed": "Osadzenie tego linku jest obecnie niedozwolone. Zgłoś propozycję na portalu GitHub, aby dodać go do listy dozwolonych wyjątków",
     "unrecognizedLinkFormat": "Osadzony link ma niewłaściwy format. Spróbuj wkleić całą zawartość pola \"embed\" z oryginalnej strony.",

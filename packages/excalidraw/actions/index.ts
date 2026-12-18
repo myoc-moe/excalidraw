@@ -35,7 +35,6 @@ export {
 export { actionFinalize } from "./actionFinalize";
 export { actionDeselect } from "./actionDeselect";
 
-export { actionCopyStyles, actionPasteStyles } from "./actionStyles";
 export { actionShortcuts } from "./actionMenu";
 
 export { actionGroup, actionUngroup } from "./actionGroup";
@@ -66,13 +65,7 @@ export {
   actionFlipViewpointVertical,
 } from "./actionFlipViewpoint";
 
-export {
-  actionCopy,
-  actionCut,
-  actionCopyAsPng,
-  actionCopyAsSvg,
-  copyText,
-} from "./actionClipboard";
+export { actionCopy, actionCut } from "./actionClipboard";
 
 export { actionToggleGridMode } from "./actionToggleGridMode";
 export { actionSmartZoom } from "./actionSmartZoom";

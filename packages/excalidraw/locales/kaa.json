@@ -15,9 +15,6 @@
     "moveCanvas": "",
     "cut": "Qıyıw",
     "copy": "Kóshirip alıw",
-    "copyAsPng": "Almasıw buferine PNG retinde kóshirip alıw",
-    "copyAsSvg": "",
-    "copyText": "",
     "copySource": "",
     "convertToCode": "",
     "bringForward": "",
@@ -25,8 +22,6 @@
     "bringToFront": "",
     "sendBackward": "",
     "delete": "Óshiriw",
-    "copyStyles": "",
-    "pasteStyles": "",
     "stroke": "Jiyek",
     "textColor": "",
     "changeStroke": "",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "",
     "importBackendFailed": "",
     "cannotExportEmptyCanvas": "",
-    "couldNotCopyToClipboard": "Almasıw buferine kóshirip alıw ámelge aspadı.",
     "decryptFailed": "",
     "uploadedSecurly": "",
     "loadSceneOverridePrompt": "",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": ""
-  },
   "errorSplash": {
     "headingMain": "",
     "clearCanvasMessage": "",
@@ -463,12 +454,7 @@
     "width": ""
   },
   "toast": {
-    "copyStyles": "",
     "copyToClipboard": "Almasıw buferine kóshirip alındı.",
-    "copyToClipboardAsPng": "",
-    "copyToClipboardAsSvg": "",
-    "canvas": "",
-    "selection": "",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

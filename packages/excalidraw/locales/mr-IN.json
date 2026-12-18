@@ -15,9 +15,6 @@
     "moveCanvas": "पटल हलवा",
     "cut": "कापा",
     "copy": "प्रतिलिपी",
-    "copyAsPng": "PNG रूपे फळी वर कॉपी करा",
-    "copyAsSvg": "SVG रूपे फळी वर कॉपी करा",
-    "copyText": "लिखित रूपे फळी वर कॉपी करा",
     "copySource": "स्त्रोत फळी वर कॉपी करा",
     "convertToCode": "सांकेतिक लिपित रूपांतरित करा",
     "bringForward": "पुढे पुढे आणा",
@@ -25,8 +22,6 @@
     "bringToFront": "सर्वात पुढे आणा",
     "sendBackward": "मागे मागे करा",
     "delete": "हटवा",
-    "copyStyles": "शैली कॉपी करा",
-    "pasteStyles": "कॉपी केलेली शैली वापरा",
     "stroke": "रेघे चा रंग",
     "textColor": "",
     "changeStroke": "रेषेचा रंग बदला",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "अवैध फ़ाइल लोड करता आली नाही",
     "importBackendFailed": "बैकएंड हून मागवणे विफल झाले.",
     "cannotExportEmptyCanvas": "रिकामा पटल जतन करता येत नाही.",
-    "couldNotCopyToClipboard": "पटल वर कॉपी नाही झाली.",
     "decryptFailed": "डीक्रिप्ट करता आले नाही.",
     "uploadedSecurly": "अपलोड या टोकापासून त्या टोकापर्यंत कूटबद्धित करून सुरक्षित केले गेले आहे, हयाचा अर्थ असा की एक्सकेलीड्रॉ सर्व्हर आणि तृतीय पक्ष मजकूर वाचू शकत नाहीत.",
     "loadSceneOverridePrompt": "बाह्य रेखाचित्र लोड केल्याने तुमची तुमचा विद्यमान मजकूर बदलेल. हे काम तुम्हाला चालू ठेवायचे आहे का?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "पटल खूप जास्त मोठा असू शकतो."
-  },
   "errorSplash": {
     "headingMain": "त्रुटि आली. परत प्रयत्न करा <button>ह्या पानाला पुनः लोड करा.</button>",
     "clearCanvasMessage": "रीलोडिंग होत नसल्यास, परत प्रयत्न करा <button>पटल स्वच्छ करित आहे.</button>",
@@ -463,12 +454,7 @@
     "width": "रुंदी"
   },
   "toast": {
-    "copyStyles": "कॉपी केलेली शैली.",
     "copyToClipboard": "फळी वर कॉपी झाली.",
-    "copyToClipboardAsPng": "{{exportSelection}} फळी वर पी-एन-जी स्वरूपात कॉपी झाली\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} फळी वर एस-वी-जी स्वरूपात कॉपी झाली\n({{exportColorScheme}})",
-    "canvas": "पटल",
-    "selection": "निवड",
     "pasteAsSingleElement": "एक घटक म्हणून चिपकावण्या साठी {{shortcut}} वापरा,\nकिंवा विद्यमान मजकूर संपादकात चिपकवा",
     "unableToEmbed": "युआरेल रूतवणे प्रतिबंधित आहेत. आपली युआरेल श्वेतसूचित आणण्या साठी कृपया एक मुद्दा ग़िटहब वर उठवा",
     "unrecognizedLinkFormat": "जी युआरेल तुम्हीं रतवली आहे, ती आपेक्षित प्रकारे नाही आहे. कृपया स्त्रोत साइट नी 'रूतवण्या साठी दिलेलि लिपि' चिपकावण्याचा प्रयास करा",

@@ -15,9 +15,6 @@
     "moveCanvas": "Flyt lærred",
     "cut": "Klip",
     "copy": "Kopiér",
-    "copyAsPng": "Kopiér til udklipsholder som PNG",
-    "copyAsSvg": "Kopiér til udklipsholder som SVG",
-    "copyText": "Kopiér til udklipsholder som tekst",
     "copySource": "Kopiér kilde til udklipsholder",
     "convertToCode": "Konvertér til kode",
     "bringForward": "Flyt fremad",
@@ -25,8 +22,6 @@
     "bringToFront": "Placer forrest",
     "sendBackward": "Flyt bagud",
     "delete": "Slet",
-    "copyStyles": "Kopiér stil",
-    "pasteStyles": "Indsæt stil",
     "stroke": "Streg",
     "textColor": "Tekstfarve",
     "changeStroke": "Ændr stregfarve",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Kunne ikke indlæse ugyldig fil",
     "importBackendFailed": "Import fra backend mislykkedes.",
     "cannotExportEmptyCanvas": "Et tomt lærred kan ikke eksporteres.",
-    "couldNotCopyToClipboard": "Der kunne ikke kopieres til udklipsholderen.",
     "decryptFailed": "Dataene kunne ikke dekrypteres.",
     "uploadedSecurly": "Overførslen er sikret med end-to-end-kryptering, så hverken Excalidraws server eller tredjeparter kan læse indholdet.",
     "loadSceneOverridePrompt": "Hvis du indlæser en ekstern tegning, erstattes dit nuværende indhold. Vil du fortsætte?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Dobbeltklik på billedet, eller tryk på {{shortcut}} for at beskære det",
     "leaveCropEditor": "Klik uden for billedet, eller tryk på {{shortcut_1}} eller {{shortcut_2}} for at afslutte beskæringen"
   },
-  "canvasError": {
-    "canvasTooBig": "Lærredet er måske for stort."
-  },
   "errorSplash": {
     "headingMain": "Der opstod en fejl. Prøv at <button>genindlæse siden</button>.",
     "clearCanvasMessage": "Hvis det ikke hjælper at genindlæse, så prøv at <button>rydde lærredet</button>.",
@@ -463,12 +454,7 @@
     "width": "Bredde"
   },
   "toast": {
-    "copyStyles": "Stil kopieret.",
     "copyToClipboard": "Kopieret til udklipsholderen.",
-    "copyToClipboardAsPng": "{{exportSelection}} er kopieret til udklipsholderen som PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} er kopieret til udklipsholderen som SVG\n({{exportColorScheme}})",
-    "canvas": "lærred",
-    "selection": "markering",
     "pasteAsSingleElement": "Brug {{shortcut}} for at indsætte som ét element,\neller indsæt i en eksisterende teksteditor",
     "unableToEmbed": "Det er i øjeblikket ikke tilladt at indlejre denne URL. Opret et issue på GitHub for at få URL'en sat på tilladelseslisten",
     "unrecognizedLinkFormat": "Det link, du har indlejret, har ikke det forventede format. Prøv at indsætte den »embed«-streng, som kildewebstedet stiller til rådighed",

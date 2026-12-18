@@ -15,9 +15,6 @@
     "moveCanvas": "Siirrä piirtoaluetta",
     "cut": "Leikkaa",
     "copy": "Kopioi",
-    "copyAsPng": "Kopioi leikepöydälle PNG-tiedostona",
-    "copyAsSvg": "Kopioi leikepöydälle SVG-tiedostona",
-    "copyText": "Kopioi tekstinä",
     "copySource": "Kopioi lähde leikepöydälle",
     "convertToCode": "Muunna koodiksi",
     "bringForward": "Tuo eteenpäin",
@@ -25,8 +22,6 @@
     "bringToFront": "Tuo eteen",
     "sendBackward": "Vie taaksepäin",
     "delete": "Poista",
-    "copyStyles": "Kopioi tyyli",
-    "pasteStyles": "Liitä tyyli",
     "stroke": "Piirto",
     "textColor": "",
     "changeStroke": "",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Virheellistä tiedostoa ei voitu avata",
     "importBackendFailed": "Palvelimelta tuonti epäonnistui.",
     "cannotExportEmptyCanvas": "Tyhjää piirtoaluetta ei voi viedä.",
-    "couldNotCopyToClipboard": "Leikepöydälle vieminen epäonnistui.",
     "decryptFailed": "Salauksen purkaminen epäonnistui.",
     "uploadedSecurly": "Lähetys on turvattu päästä-päähän-salauksella. Excalidrawin palvelin ja kolmannet osapuolet eivät voi lukea sisältöä.",
     "loadSceneOverridePrompt": "Ulkopuolisen piirroksen lataaminen korvaa nykyisen sisältösi. Jatketaanko?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "Piirtoalue saattaa olla liian suuri."
-  },
   "errorSplash": {
     "headingMain": "Tapahtui virhe. Yritä <button>sivun lataamista uudelleen.</button>",
     "clearCanvasMessage": "Mikäli sivun lataaminen uudelleen ei auta, yritä <button>tyhjentää piirtoalue.</button>",
@@ -463,12 +454,7 @@
     "width": "Leveys"
   },
   "toast": {
-    "copyStyles": "Tyylit kopioitiin.",
     "copyToClipboard": "Kopioitiin leikepöydälle.",
-    "copyToClipboardAsPng": "Kopioitiin {{exportSelection}} leikepöydälle PNG:nä\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "",
-    "canvas": "piirtoalue",
-    "selection": "valinta",
     "pasteAsSingleElement": "Käytä {{shortcut}} liittääksesi yhtenä elementtinä,\ntai liittääksesi olemassa olevaan tekstieditoriin",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

@@ -1,7 +1,4 @@
-import { isFirefox } from "@excalidraw/common";
-
 import { getBindingLabels } from "../../actions/shortcuts";
-import { probablySupportsClipboardBlob } from "../../clipboard";
 import { t } from "../../i18n";
 import { DEFAULT_BINDINGS } from "../../keymap";
 import { getShortcutKey } from "../../shortcut";
@@ -165,14 +162,6 @@ export default function BasicHelpDialog() {
           label={t("helpDialog.deepBoxSelect")}
           shortcuts={[getShortcutKey(`CtrlOrCmd+${t("helpDialog.drag")}`)]}
         />
-        {/* firefox supports clipboard API under a flag, so we'll
-                    show users what they can do in the error message */}
-        {(probablySupportsClipboardBlob || isFirefox) && (
-          <Shortcut
-            label={t("labels.copyAsPng")}
-            shortcuts={keysOf("action:copyAsPng")}
-          />
-        )}
         <Shortcut
           label={t("helpDialog.toggleElementLock")}
           shortcuts={keysOf("action:toggleElementLock")}

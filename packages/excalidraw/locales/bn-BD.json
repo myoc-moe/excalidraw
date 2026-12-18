@@ -15,9 +15,6 @@
     "moveCanvas": "ক্যানভাস সরান",
     "cut": "কাট করুন",
     "copy": "কপি করুন",
-    "copyAsPng": "পীএনজী ছবির মতন কপি করুন",
-    "copyAsSvg": "এসভীজী ছবির মতন কপি করুন",
-    "copyText": "লিখিত তথ্যের মতন কপি করুন",
     "copySource": "পিএনজি ছবি ক্লিপবোর্ডে কপি করুন",
     "convertToCode": "কোডে রূপান্তর করুন",
     "bringForward": "অধিকতর সামনে আনুন",
@@ -25,8 +22,6 @@
     "bringToFront": "সবার সামনে আনুন",
     "sendBackward": "সবার পিছনে নিয়ে যান",
     "delete": "মুছা",
-    "copyStyles": "ডিজাইন কপি করুন",
-    "pasteStyles": "ডিজাইন পেস্ট করুন",
     "stroke": "রেখাংশ",
     "textColor": "",
     "changeStroke": "Hi",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "অবৈধ ফাইল লোড করা যায়নি",
     "importBackendFailed": "ব্যাকেন্ড থেকে আপলোড ব্যর্থ হয়েছে।",
     "cannotExportEmptyCanvas": "খালি ক্যানভাস নিবদ্ধ করা যাবে না।",
-    "couldNotCopyToClipboard": "ক্লিপবোর্ডে কপি করা যায়নি।",
     "decryptFailed": "তথ্য ডিক্রিপ্ট করা যায়নি।",
     "uploadedSecurly": "আপলোডটি এন্ড-টু-এন্ড এনক্রিপশনের মাধ্যমে সুরক্ষিত করা হয়েছে, যার অর্থ হল এক্সক্যালিড্র সার্ভার এবং তৃতীয় পক্ষের দ্বারা পড়তে পারা সম্ভব নয়।",
     "loadSceneOverridePrompt": "বাহ্যিক অঙ্কন লোড করা আপনার বিদ্যমান দৃশ্য প্রতিস্থাপন করবে। আপনি কি অবিরত করতে চান?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "ক্যানভাস অনেক বড়।"
-  },
   "errorSplash": {
     "headingMain": "একটি ত্রুটির সম্মুখীন হয়েছে৷ চেষ্টা করুন <button>পৃষ্ঠাটি পুনরায় লোড করার।</button>",
     "clearCanvasMessage": "যদি পুনরায় লোড করা কাজ না করে, চেষ্টা করুন <button>ক্যানভাস পরিষ্কার করার।</button>",
@@ -463,12 +454,7 @@
     "width": "প্রস্থ"
   },
   "toast": {
-    "copyStyles": "",
     "copyToClipboard": "ক্লিপবোর্ডে কপি করা হয়েছে।",
-    "copyToClipboardAsPng": "",
-    "copyToClipboardAsSvg": "",
-    "canvas": "",
-    "selection": "বাছাই",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

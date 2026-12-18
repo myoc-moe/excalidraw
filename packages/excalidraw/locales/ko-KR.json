@@ -15,9 +15,6 @@
     "moveCanvas": "캔버스 이동",
     "cut": "잘라내기",
     "copy": "복사",
-    "copyAsPng": "클립보드로 PNG 이미지 복사",
-    "copyAsSvg": "클립보드로 SVG 이미지 복사",
-    "copyText": "클립보드로 텍스트 복사",
     "copySource": "클립보드에 복사하기",
     "convertToCode": "코드로 변환하기",
     "bringForward": "앞으로 가져오기",
@@ -25,8 +22,6 @@
     "bringToFront": "맨 앞으로 가져오기",
     "sendBackward": "뒤로 보내기",
     "delete": "삭제",
-    "copyStyles": "스타일 복사하기",
-    "pasteStyles": "스타일 붙여넣기",
     "stroke": "선 색상",
     "textColor": "텍스트 색상",
     "changeStroke": "선 색상 변경",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "유효하지 않은 파일입니다.",
     "importBackendFailed": "서버로부터 불러 오지 못했습니다.",
     "cannotExportEmptyCanvas": "빈 캔버스를 내보낼 수 없습니다.",
-    "couldNotCopyToClipboard": "클립보드로 복사하지 못했습니다.",
     "decryptFailed": "데이터를 복호화하지 못했습니다.",
     "uploadedSecurly": "업로드는 종단 간 암호화로 보호되므로 Excalidraw 서버 및 타사가 콘텐츠를 읽을 수 없습니다.",
     "loadSceneOverridePrompt": "외부 파일을 불러 오면 기존 콘텐츠가 대체됩니다. 계속 진행할까요?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "이미지를 자르려면 이미지를 더블 클릭하거나 {{shortcut}} 키를 누르세요",
     "leaveCropEditor": "자르기를 완료하려면 이미지 바깥을 클릭하거나 {{shortcut_1}} 또는 {{shortcut_2}} 키를 누르세요"
   },
-  "canvasError": {
-    "canvasTooBig": "캔버스가 너무 큽니다."
-  },
   "errorSplash": {
     "headingMain": "오류가 발생했습니다. <button>페이지 새로고침</button>",
     "clearCanvasMessage": "새로고침으로 해결되지 않을 경우, <button>캔버스 비우기</button>",
@@ -463,12 +454,7 @@
     "width": "너비"
   },
   "toast": {
-    "copyStyles": "스타일 복사.",
     "copyToClipboard": "클립보드로 복사.",
-    "copyToClipboardAsPng": "{{exportSelection}}를 클립보드에 PNG로 복사했습니다\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}}를 클립보드에 SVG로 복사했습니다\n({{exportColorScheme}})",
-    "canvas": "캔버스",
-    "selection": "선택한 요소",
     "pasteAsSingleElement": "단일 요소로 붙여넣거나, 기존 텍스트 에디터에 붙여넣으려면 {{shortcut}} 을 사용하세요.",
     "unableToEmbed": "이 URL의 임베딩이 허용되지 않았습니다. GitHub에 이슈를 남겨서 이 URL이 화이트리스트에 등재될 수 있도록 요청하세요",
     "unrecognizedLinkFormat": "임베딩하려는 링크의 형식이 잘못된 것 같습니다. 원본 사이트에서 제공하는 \"임베딩\" 텍스트를 그대로 붙여 넣어 주세요",

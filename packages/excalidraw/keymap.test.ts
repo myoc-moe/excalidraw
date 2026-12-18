@@ -419,7 +419,6 @@ const ACTION_DEFAULT_KEYS: readonly (readonly [
 ])[] = [
   ["action:undo", ["Mod+Z"], ["Mod+Z"]],
   ["action:redo", ["Mod+Shift+Z", "Mod+Y"], ["Mod+Shift+Z", "Mod+Y"]],
-  ["action:copyAsPng", ["Shift+Alt+C"], ["Shift+Alt+C"]],
   ["action:selectAll", ["Mod+A"], ["Mod+A"]],
   ["action:duplicateSelection", ["Mod+D"], ["Mod+D"]],
   ["action:group", ["Mod+G"], ["Mod+G"]],

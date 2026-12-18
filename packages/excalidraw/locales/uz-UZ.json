@@ -15,9 +15,6 @@
     "moveCanvas": "",
     "cut": "",
     "copy": "",
-    "copyAsPng": "",
-    "copyAsSvg": "",
-    "copyText": "",
     "copySource": "",
     "convertToCode": "",
     "bringForward": "",
@@ -25,8 +22,6 @@
     "bringToFront": "",
     "sendBackward": "",
     "delete": "",
-    "copyStyles": "",
-    "pasteStyles": "",
     "stroke": "",
     "textColor": "",
     "changeStroke": "",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "",
     "importBackendFailed": "",
     "cannotExportEmptyCanvas": "",
-    "couldNotCopyToClipboard": "",
     "decryptFailed": "",
     "uploadedSecurly": "",
     "loadSceneOverridePrompt": "",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": ""
-  },
   "errorSplash": {
     "headingMain": "",
     "clearCanvasMessage": "",
@@ -463,12 +454,7 @@
     "width": ""
   },
   "toast": {
-    "copyStyles": "",
     "copyToClipboard": "",
-    "copyToClipboardAsPng": "",
-    "copyToClipboardAsSvg": "",
-    "canvas": "",
-    "selection": "",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

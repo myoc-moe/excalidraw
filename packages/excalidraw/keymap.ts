@@ -129,12 +129,6 @@ export const DEFAULT_BINDINGS = defineBindings({
     labelKey: "buttons.redo",
     group: "edit",
   },
-  "action:copyAsPng": {
-    keys: ["Shift+Alt+C"],
-    codes: { "Shift+Alt+C": ["KeyC"] },
-    labelKey: "labels.copyAsPng",
-    group: "edit",
-  },
   "action:selectAll": {
     keys: ["Mod+A"],
     labelKey: "labels.selectAll",

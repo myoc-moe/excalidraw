@@ -15,9 +15,6 @@
     "moveCanvas": "Mover o lenzo",
     "cut": "Cortar",
     "copy": "Copiar",
-    "copyAsPng": "Copiar no portapapeis como PNG",
-    "copyAsSvg": "Copiar no portapapeis como SVG",
-    "copyText": "Copia no portapapeis como texto",
     "copySource": "Copiar fonte ao portapapeis",
     "convertToCode": "Converter a código",
     "bringForward": "Traer cara adiante",
@@ -25,8 +22,6 @@
     "bringToFront": "Traer á fronte",
     "sendBackward": "Enviar ao fondo",
     "delete": "Borrar",
-    "copyStyles": "Copiar estilo",
-    "pasteStyles": "Pegar estilo",
     "stroke": "Trazo",
     "textColor": "",
     "changeStroke": "",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Non se puido cargar o ficheiro non válido",
     "importBackendFailed": "A importación dende o backend fallou.",
     "cannotExportEmptyCanvas": "Non se pode exportar un lenzo baleiro.",
-    "couldNotCopyToClipboard": "Non se puido copiar ao portapapeis.",
     "decryptFailed": "Non se poideron descifrar os datos.",
     "uploadedSecurly": "A carga foi asegurada con cifrado de extremo a extremo, o que significa que o servidor de Excalidraw e terceiros non poden ler o contido.",
     "loadSceneOverridePrompt": "A carga dun debuxo externo substituirá o contido existente. Desexa continuar?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "Pode que o lenzo sexa demasiado grande."
-  },
   "errorSplash": {
     "headingMain": "Atopouse un erro. Probe <button>recargando a páxina.</button>",
     "clearCanvasMessage": "Se recargar non funcionou, probe <button>limpando o lenzo.</button>",
@@ -463,12 +454,7 @@
     "width": "Ancho"
   },
   "toast": {
-    "copyStyles": "Estilos copiados.",
     "copyToClipboard": "Copiado ao portapapeis.",
-    "copyToClipboardAsPng": "Copiar {{exportSelection}} ao portapapeis como PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "",
-    "canvas": "lenzo",
-    "selection": "selección",
     "pasteAsSingleElement": "Usa {{shortcut}} para pegar como un único elemento\nou pega nun editor de texto existente",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

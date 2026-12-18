@@ -15,9 +15,6 @@
     "moveCanvas": "Canvas verplaatsen",
     "cut": "Knippen",
     "copy": "Kopiëren",
-    "copyAsPng": "Kopieer als PNG",
-    "copyAsSvg": "Kopieer naar klembord als SVG",
-    "copyText": "Kopieer naar klembord als tekst",
     "copySource": "Bron kopiëren naar klembord",
     "convertToCode": "Zet om naar code",
     "bringForward": "Naar voren brengen",
@@ -25,8 +22,6 @@
     "bringToFront": "Naar voorgrond brengen",
     "sendBackward": "Naar achteren sturen",
     "delete": "Verwijderen",
-    "copyStyles": "Stijlen kopiëren",
-    "pasteStyles": "Stijlen plakken",
     "stroke": "Lijn",
     "textColor": "Tekstkleur",
     "changeStroke": "Verander lijn kleur",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Kan ongeldig bestand niet laden",
     "importBackendFailed": "Importeren vanuit backend mislukt.",
     "cannotExportEmptyCanvas": "Kan geen leeg canvas exporteren.",
-    "couldNotCopyToClipboard": "Kon niet naar klembord kopiëren.",
     "decryptFailed": "Kan gegevens niet decoderen.",
     "uploadedSecurly": "De upload is beveiligd met end-to-end encryptie, wat betekent dat de Excalidraw server en derden de inhoud niet kunnen lezen.",
     "loadSceneOverridePrompt": "Het inladen van een externe tekening zal je bestaande inhoud vervangen. Wil je verdergaan?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Dubbelklik op de afbeelding of druk op {{shortcut}} om de afbeelding bij te snijden",
     "leaveCropEditor": "Klik buiten de afbeelding of druk op {{shortcut_1}} of {{shortcut_2}} om het bijsnijden te voltooien"
   },
-  "canvasError": {
-    "canvasTooBig": "Het canvas is mogelijk te groot."
-  },
   "errorSplash": {
     "headingMain": "Fout opgetreden. Probeer <button>de pagina opnieuw laden.</button>",
     "clearCanvasMessage": "Als herladen niet werkt, probeer <button>het canvas te wissen.</button>",
@@ -463,12 +454,7 @@
     "width": "Breedte"
   },
   "toast": {
-    "copyStyles": "Stijlen gekopieerd.",
     "copyToClipboard": "Gekopieerd naar het klembord.",
-    "copyToClipboardAsPng": "{{exportSelection}} naar klembord gekopieerd als PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} gekopieerd naar klembord als SVG\n({{exportColorScheme}})",
-    "canvas": "canvas",
-    "selection": "selectie",
     "pasteAsSingleElement": "Gebruik {{shortcut}} om te plakken als een enkel element,\nof plak in een bestaande teksteditor",
     "unableToEmbed": "Het insluiten van deze URL is momenteel niet toegestaan. Zet een probleem op GitHub om de URL op de whitelist te zetten",
     "unrecognizedLinkFormat": "De link die u hebt ingesloten komt niet overeen met het verwachte formaat. Probeer de 'embed' string van de bronsite te plakken",

@@ -15,9 +15,6 @@
     "moveCanvas": "移動畫布",
     "cut": "剪下",
     "copy": "複製",
-    "copyAsPng": "以 PNG 格式儲存到剪貼簿",
-    "copyAsSvg": "以 SVG 格式複製到剪貼簿",
-    "copyText": "以文字格式複製至剪貼簿",
     "copySource": "複製來源至剪貼簿",
     "convertToCode": "轉換為程式碼",
     "bringForward": "上移一層",
@@ -25,8 +22,6 @@
     "bringToFront": "置於最頂層",
     "sendBackward": "往後移一層",
     "delete": "刪除",
-    "copyStyles": "複製樣式",
-    "pasteStyles": "貼上樣式",
     "stroke": "筆畫",
     "textColor": "",
     "changeStroke": "變更筆畫顏色",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "無法讀取失效的檔案。",
     "importBackendFailed": "後端讀取失敗。",
     "cannotExportEmptyCanvas": "無法輸出空白的 canvas。",
-    "couldNotCopyToClipboard": "無法複製到剪貼簿",
     "decryptFailed": "無法解密資料。",
     "uploadedSecurly": "上傳已通過 end-to-end 加密，Excalidraw 伺服器和第三方無法皆讀取其內容。",
     "loadSceneOverridePrompt": "讀取外部圖樣將取代目前的內容。是否要繼續？",
@@ -367,9 +361,6 @@
     "enterCropEditor": "按兩下圖片或按下 {{shortcut}} 以裁剪圖片",
     "leaveCropEditor": "點選圖片外部，或按下 {{shortcut_1}} 或 {{shortcut_2}} 以完成裁剪"
   },
-  "canvasError": {
-    "canvasTooBig": "畫布可能過大"
-  },
   "errorSplash": {
     "headingMain": "發生錯誤，嘗試<button>重新載入頁面。</button>",
     "clearCanvasMessage": "若重新載入仍無法解決問題，嘗試<button>清除 canvas。</button>",
@@ -463,12 +454,7 @@
     "width": "寬度"
   },
   "toast": {
-    "copyStyles": "已複製樣式",
     "copyToClipboard": "複製至剪貼簿。",
-    "copyToClipboardAsPng": "以 PNG 格式將 {{exportSelection}} 複製至剪貼簿\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "以 SVG 格式將 {{exportSelection}} 複製至剪貼簿\n({{exportColorScheme}})",
-    "canvas": "畫布",
-    "selection": "已選項目",
     "pasteAsSingleElement": "使用 {{shortcut}} 以做為單一物件貼上，\n或貼上至現有的文字編輯器",
     "unableToEmbed": "目前不允許嵌入此網址。您可至 GitHub 提出 issue 以要求將此網址加入合格名單。",
     "unrecognizedLinkFormat": "您嵌入的連結格式不符。請嘗試貼入原網站所提供的「嵌入」字串。",

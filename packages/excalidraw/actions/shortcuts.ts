@@ -22,8 +22,6 @@ export type ShortcutName =
       | "cut"
       | "copy"
       | "paste"
-      | "copyStyles"
-      | "pasteStyles"
       | "selectAll"
       | "deleteSelectedElements"
       | "duplicateSelection"
@@ -31,7 +29,6 @@ export type ShortcutName =
       | "bringForward"
       | "sendToBack"
       | "bringToFront"
-      | "copyAsPng"
       | "group"
       | "ungroup"
       | "gridMode"
@@ -101,8 +98,6 @@ const FIXED_SHORTCUTS: Partial<Record<ShortcutName, string[]>> = {
   cut: [getShortcutKey("CtrlOrCmd+X")],
   copy: [getShortcutKey("CtrlOrCmd+C")],
   paste: [getShortcutKey("CtrlOrCmd+V")],
-  copyStyles: [getShortcutKey("CtrlOrCmd+Alt+C")],
-  pasteStyles: [getShortcutKey("CtrlOrCmd+Alt+V")],
   deleteSelectedElements: [getShortcutKey("Delete")],
   flipViewpointHorizontal: [getShortcutKey("Shift+R")],
   flipViewpointVertical: [getShortcutKey("Alt+Shift+R")],
@@ -113,8 +108,6 @@ const SHORTCUT_NAMES: Record<ShortcutName, true> = {
   cut: true,
   copy: true,
   paste: true,
-  copyStyles: true,
-  pasteStyles: true,
   selectAll: true,
   deleteSelectedElements: true,
   duplicateSelection: true,
@@ -122,7 +115,6 @@ const SHORTCUT_NAMES: Record<ShortcutName, true> = {
   bringForward: true,
   sendToBack: true,
   bringToFront: true,
-  copyAsPng: true,
   group: true,
   ungroup: true,
   gridMode: true,

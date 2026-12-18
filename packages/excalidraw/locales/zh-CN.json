@@ -15,9 +15,6 @@
     "moveCanvas": "移动画布",
     "cut": "剪切",
     "copy": "拷贝",
-    "copyAsPng": "复制为 PNG 到剪贴板",
-    "copyAsSvg": "复制为 SVG 到剪贴板",
-    "copyText": "复制文本到剪贴板",
     "copySource": "复制源码到剪贴板",
     "convertToCode": "转换成代码",
     "bringForward": "上移一层",
@@ -25,8 +22,6 @@
     "bringToFront": "置于顶层",
     "sendBackward": "下移一层",
     "delete": "删除",
-    "copyStyles": "拷贝样式",
-    "pasteStyles": "粘贴样式",
     "stroke": "描边",
     "textColor": "文本颜色",
     "changeStroke": "更改描边颜色",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "无法加载无效的文件",
     "importBackendFailed": "从后端导入失败。",
     "cannotExportEmptyCanvas": "无法导出空白画布。",
-    "couldNotCopyToClipboard": "无法复制到剪贴板。",
     "decryptFailed": "无法解密数据。",
     "uploadedSecurly": "上传已被端到端加密保护，这意味着 Excalidraw 的服务器和第三方都无法读取内容。",
     "loadSceneOverridePrompt": "加载外部绘图将取代您现有的内容。您想要继续吗？",
@@ -367,9 +361,6 @@
     "enterCropEditor": "双击图片或按{{shortcut}}开始裁剪",
     "leaveCropEditor": "点击图片以外的区域或按{{shortcut_1}}或{{shortcut_2}}完成裁剪"
   },
-  "canvasError": {
-    "canvasTooBig": "画布可能过大。"
-  },
   "errorSplash": {
     "headingMain": "遇到异常。请尝试<button>重新加载页面</button>。",
     "clearCanvasMessage": "如果重新加载页面无效，请尝试<button>清除画布</button>。",
@@ -463,12 +454,7 @@
     "width": "宽度"
   },
   "toast": {
-    "copyStyles": "样式已拷贝。",
     "copyToClipboard": "已复制到剪切板。",
-    "copyToClipboardAsPng": "已将 {{exportSelection}} 作为 PNG 复制到剪贴板\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "已将 {{exportSelection}} 作为 SVG 复制到剪贴板\n({{exportColorScheme}})",
-    "canvas": "画布",
-    "selection": "所选项",
     "pasteAsSingleElement": "使用 {{shortcut}} 粘贴为单个元素，\n或粘贴到现有的文本编辑器里",
     "unableToEmbed": "目前不允许嵌入此网址。请在 GitHub 上提 issue 请求将此网址加入白名单",
     "unrecognizedLinkFormat": "您嵌入的链接不符合格式要求。请尝试粘贴源网站提供的“嵌入 (embed)”字符串",

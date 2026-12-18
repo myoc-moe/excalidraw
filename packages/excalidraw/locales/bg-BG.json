@@ -15,9 +15,6 @@
     "moveCanvas": "Премести платно",
     "cut": "Изрежи",
     "copy": "Копирай",
-    "copyAsPng": "Копиране в клипборда",
-    "copyAsSvg": "Копирано в клипборда като SVG",
-    "copyText": "Копирай в клипборда като текст",
     "copySource": "Копирай източника в клипборда",
     "convertToCode": "Конвертирай в код",
     "bringForward": "Преместване напред",
@@ -25,8 +22,6 @@
     "bringToFront": "Изнасяне отпред",
     "sendBackward": "Изпрати отзад",
     "delete": "Изтрий",
-    "copyStyles": "Копирайте стилове",
-    "pasteStyles": "Постави стилове",
     "stroke": "Щрих",
     "textColor": "",
     "changeStroke": "Смени цвета на щрих",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Невалиден файл не може да се зареди",
     "importBackendFailed": "Импортирането от бекенд не беше успешно.",
     "cannotExportEmptyCanvas": "Не може да се експортира празно платно.",
-    "couldNotCopyToClipboard": "Не можем да копираме в клипбоарда.",
     "decryptFailed": "Данните не можаха да се дешифрират.",
     "uploadedSecurly": "Качването е защитено с криптиране от край до край, което означава, че сървърът Excalidraw и трети страни не могат да четат съдържанието.",
     "loadSceneOverridePrompt": "Зареждането на външна рисунка ще презапише настоящото ви съдържание. Желаете ли да продължите?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "Платното е твърде голямо."
-  },
   "errorSplash": {
     "headingMain": "Среща грешка. Опитайте <button>презареждане на страницата.</button>",
     "clearCanvasMessage": "Ако презареждането не работи, опитайте <button>изчистване на платното.</button>",
@@ -463,12 +454,7 @@
     "width": "Широчина"
   },
   "toast": {
-    "copyStyles": "Копирани стилове.",
     "copyToClipboard": "Копирано в клипборда.",
-    "copyToClipboardAsPng": "Копира {{exportSelection}} в клипборда като PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "",
-    "canvas": "платно",
-    "selection": "селекция",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",

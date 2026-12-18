@@ -11,7 +11,6 @@ import { queryByTestId } from "@testing-library/react";
 import { pointFrom } from "@excalidraw/math";
 
 import {
-  getStickyNoteLayout,
   getTransformHandles,
   getBaseFontSize,
   resizeMultipleElements,
@@ -33,7 +32,6 @@ import {
   actionChangeRoundness,
   actionIncreaseFontSize,
 } from "../actions/actionProperties";
-import { actionCopyStyles, actionPasteStyles } from "../actions/actionStyles";
 import { activeEyeDropperAtom } from "../components/EyeDropper";
 import { getShapeActionPredicates } from "../components/shapeActionPredicates";
 import { editorJotaiStore } from "../editor-jotai";
@@ -229,40 +227,6 @@ describe("sticky notes", () => {
     expect(freed.baseFontSize).toBe(null);
     expect(emptied.boundElements ?? []).toEqual([]);
     expect(emptied.height).toBe(DEFAULT_STICKY_NOTE_SIZE);
-  });
-
-  it("pasting styles onto a grown note lays out the note together with its label", () => {
-    const source = createNote({
-      id: "source",
-      x: 600,
-      text: "source",
-      fontSize: 10,
-    });
-    const target = createNote({ id: "target", text: LONG_TEXT, fontSize: 28 });
-    API.setElements([source.note, source.label, target.note, target.label]);
-    layoutNotes(source.note.id, target.note.id);
-
-    const grownHeight = getElement<ExcalidrawStickyNoteElement>(
-      target.note.id,
-    ).height;
-    expect(grownHeight).toBeGreaterThan(DEFAULT_STICKY_NOTE_SIZE);
-
-    API.setSelectedElements([getElement(source.note.id)]);
-    API.executeAction(actionCopyStyles);
-    API.setSelectedElements([getElement(target.note.id)]);
-    API.executeAction(actionPasteStyles);
-
-    const note = getElement<ExcalidrawStickyNoteElement>(target.note.id);
-    const label = getElement<ExcalidrawTextElement>(target.label.id);
-    // the user's ceiling was copied, not the source's fitted size
-    expect(label.baseFontSize).toBe(10);
-    // the note shrank with its smaller label, and the pair is self-consistent
-    // (no phantom container: the returned note carries the new layout)
-    expect(note.height).toBeLessThan(grownHeight);
-    const layout = getStickyNoteLayout(note, label);
-    expect(note.height).toBeCloseTo(layout.container.height);
-    expect(label.fontSize).toBe(layout.text!.fontSize);
-    expect(label.y).toBeCloseTo(layout.text!.y);
   });
 
   it("leaves unselected notes untouched by property actions", () => {
@@ -711,69 +675,6 @@ describe("sticky notes", () => {
       expect(picked).not.toBe(COLOR_PALETTE.black);
       expect(getElement(note.id).strokeColor).toBe(picked);
       fireEvent.keyDown(backdrop, { key: KEYS.ESCAPE });
-    });
-  });
-
-  describe("paste styles", () => {
-    it("resolves the source ceiling from the copied snapshot after the source is gone", () => {
-      const source = createNote({
-        id: "source",
-        x: 600,
-        text: LONG_TEXT,
-        fontSize: 28,
-      });
-      const target = createNote({ id: "target", text: "hi", fontSize: 10 });
-      API.setElements([source.note, source.label, target.note, target.label]);
-      layoutNotes(source.note.id, target.note.id);
-
-      API.setSelectedElements([getElement(source.note.id)]);
-      API.executeAction(actionCopyStyles);
-      API.setElements([
-        getElement(target.note.id),
-        getElement(target.label.id),
-      ]);
-      API.setSelectedElements([getElement(target.note.id)]);
-      API.executeAction(actionPasteStyles);
-
-      expect(
-        getElement<ExcalidrawTextElement>(target.label.id).baseFontSize,
-      ).toBe(28);
-    });
-
-    it("gives a note one ink when the copied styles carry two colors", () => {
-      // a rectangle with a differently colored label: the label's color is
-      // the visible text color, so it becomes the note's ink
-      const rectangle = API.createElement({
-        type: "rectangle",
-        id: "rect",
-        x: 600,
-        y: 100,
-        width: 200,
-        height: 100,
-        strokeColor: COLOR_PALETTE.blue[4],
-        boundElements: [{ type: "text", id: "rect-label" }],
-      });
-      const rectangleLabel = API.createElement({
-        type: "text",
-        id: "rect-label",
-        x: 650,
-        y: 130,
-        text: "hi",
-        fontSize: 20,
-        containerId: "rect",
-        strokeColor: RED,
-      });
-      const target = createNote({ id: "target", text: "hi", fontSize: 20 });
-      API.setElements([rectangle, rectangleLabel, target.note, target.label]);
-      layoutNotes(target.note.id);
-
-      API.setSelectedElements([getElement(rectangle.id)]);
-      API.executeAction(actionCopyStyles);
-      API.setSelectedElements([getElement(target.note.id)]);
-      API.executeAction(actionPasteStyles);
-
-      expect(getElement(target.label.id).strokeColor).toBe(RED);
-      expect(getElement(target.note.id).strokeColor).toBe(RED);
     });
   });
 

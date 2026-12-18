@@ -15,9 +15,6 @@
     "moveCanvas": "Flytt lerretet",
     "cut": "Klipp ut",
     "copy": "Kopier",
-    "copyAsPng": "Kopier til PNG",
-    "copyAsSvg": "Kopier til utklippstavlen som SVG",
-    "copyText": "Kopier til utklippstavlen som tekst",
     "copySource": "Kopier kilde til utklippstavle",
     "convertToCode": "Konverter til kode",
     "bringForward": "Flytt framover",
@@ -25,8 +22,6 @@
     "bringToFront": "Flytt forrest",
     "sendBackward": "Send bakover",
     "delete": "Slett",
-    "copyStyles": "Kopier stiler",
-    "pasteStyles": "Lim inn stiler",
     "stroke": "Strek",
     "textColor": "Tekstfarge",
     "changeStroke": "Endre farge på omriss",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Kunne ikke laste inn ugyldig fil",
     "importBackendFailed": "Importering av backend feilet.",
     "cannotExportEmptyCanvas": "Kan ikke eksportere et tomt lerret.",
-    "couldNotCopyToClipboard": "Kunne ikke kopiere til utklippstavlen.",
     "decryptFailed": "Kunne ikke dekryptere data.",
     "uploadedSecurly": "Opplastingen er kryptert og kan ikke leses av Excalidraw-serveren eller tredjeparter.",
     "loadSceneOverridePrompt": "Å laste inn ekstern tegning vil erstatte det eksisterende innholdet. Ønsker du å fortsette?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Dobbeltklikk på bildet eller trykk {{shortcut}} for å beskjære bildet",
     "leaveCropEditor": "Klikk utenfor bildet eller trykk {{shortcut_1}} eller {{shortcut_2}} for å avslutte beskjæringen"
   },
-  "canvasError": {
-    "canvasTooBig": "Lerretet kan være for stort."
-  },
   "errorSplash": {
     "headingMain": "En feil oppsto. Prøv <button>å laste siden på nytt.</button>",
     "clearCanvasMessage": "Om ny sidelasting ikke fungerer, prøv <button>å tømme lerretet.</button>",
@@ -463,12 +454,7 @@
     "width": "Bredde"
   },
   "toast": {
-    "copyStyles": "Kopierte stiler.",
     "copyToClipboard": "Kopiert til utklippstavlen.",
-    "copyToClipboardAsPng": "Kopierte {{exportSelection}} til utklippstavlen som PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Kopierte {{exportSelection}} til utklippstavlen som SVG\n({{exportColorScheme}})",
-    "canvas": "lerret",
-    "selection": "utvalg",
     "pasteAsSingleElement": "Bruk {{shortcut}} for å lime inn som ett enkelt element,\neller lim inn i en eksisterende tekstbehandler",
     "unableToEmbed": "Innbygging av denne nettadressen er ikke tillatt. Oppret en sak på GitHub for å be om url-hvitelisting",
     "unrecognizedLinkFormat": "Linken du bygget inn samsvarer ikke med det forventede formatet. Prøv å lime inn \"bygg inn\"-strengen fra kildesiden",

@@ -15,9 +15,6 @@
     "moveCanvas": "Déplacer le canevas",
     "cut": "Couper",
     "copy": "Copier",
-    "copyAsPng": "Copier dans le presse-papier en PNG",
-    "copyAsSvg": "Copier dans le presse-papier en SVG",
-    "copyText": "Copier dans le presse-papier en tant que texte",
     "copySource": "Copier la source dans le presse-papiers",
     "convertToCode": "Convertir en code",
     "bringForward": "Envoyer vers l'avant",
@@ -25,8 +22,6 @@
     "bringToFront": "Mettre au premier plan",
     "sendBackward": "Reculer d'un plan",
     "delete": "Supprimer",
-    "copyStyles": "Copier les styles",
-    "pasteStyles": "Coller les styles",
     "stroke": "Trait",
     "textColor": "Couleur du texte",
     "changeStroke": "Changer la couleur du trait",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Impossible de charger un fichier invalide",
     "importBackendFailed": "L'importation depuis le serveur a échoué.",
     "cannotExportEmptyCanvas": "Impossible d'exporter un canevas vide.",
-    "couldNotCopyToClipboard": "Impossible de copier dans le presse-papiers.",
     "decryptFailed": "Les données n'ont pas pu être déchiffrées.",
     "uploadedSecurly": "Le téléchargement a été sécurisé avec un chiffrement de bout en bout, ce qui signifie que ni Excalidraw ni personne d'autre ne peut en lire le contenu.",
     "loadSceneOverridePrompt": "Le chargement d'un dessin externe remplacera votre contenu actuel. Souhaitez-vous continuer ?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Double-cliquez sur l'image ou appuyez sur {{shortcut}} pour recadrer l'image",
     "leaveCropEditor": "Cliquez à l'extérieur de l'image ou appuyez sur {{shortcut_1}} ou {{shortcut_2}} pour terminer le recadrage"
   },
-  "canvasError": {
-    "canvasTooBig": "Le canevas est peut-être trop grand."
-  },
   "errorSplash": {
     "headingMain": "Une erreur est survenue. Essayez <button>de recharger la page.</button>",
     "clearCanvasMessage": "Si le rechargement ne résout pas l'erreur, essayez <button>effacement du canevas.</button>",
@@ -463,12 +454,7 @@
     "width": "Largeur"
   },
   "toast": {
-    "copyStyles": "Styles copiés.",
     "copyToClipboard": "Copié dans le presse-papier.",
-    "copyToClipboardAsPng": "{{exportSelection}} copié dans le presse-papier en PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} copié dans le presse-papier en SVG\n({{exportColorScheme}})",
-    "canvas": "canevas",
-    "selection": "sélection",
     "pasteAsSingleElement": "Utiliser {{shortcut}} pour coller comme un seul élément,\nou coller dans un éditeur de texte existant",
     "unableToEmbed": "Intégrer cet URL n'est actuellement pas autorisé. Ouvrez un ticket sur GitHub pour demander son ajout à la liste blanche",
     "unrecognizedLinkFormat": "Le lien que vous avez intégré ne correspond pas au format attendu. Veuillez essayer de coller la chaîne d'intégration fournie par le site source",

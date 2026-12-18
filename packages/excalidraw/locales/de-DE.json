@@ -15,9 +15,6 @@
     "moveCanvas": "Zeichenfläche verschieben",
     "cut": "Ausschneiden",
     "copy": "Kopieren",
-    "copyAsPng": "In Zwischenablage kopieren (PNG)",
-    "copyAsSvg": "In Zwischenablage kopieren (SVG)",
-    "copyText": "Als Text in Zwischenablage kopieren",
     "copySource": "Quelle in Zwischenablage kopieren",
     "convertToCode": "In Code konvertieren",
     "bringForward": "Nach vorne",
@@ -25,8 +22,6 @@
     "bringToFront": "In den Vordergrund",
     "sendBackward": "Nach hinten",
     "delete": "Löschen",
-    "copyStyles": "Formatierung kopieren",
-    "pasteStyles": "Formatierung übernehmen",
     "stroke": "Strich",
     "textColor": "Textfarbe",
     "changeStroke": "Strichfarbe ändern",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "Ungültige Datei konnte nicht geladen werden",
     "importBackendFailed": "Import vom Server ist fehlgeschlagen.",
     "cannotExportEmptyCanvas": "Leere Zeichenfläche kann nicht exportiert werden.",
-    "couldNotCopyToClipboard": "Kopieren in die Zwischenablage fehlgeschlagen.",
     "decryptFailed": "Daten konnten nicht entschlüsselt werden.",
     "uploadedSecurly": "Der Upload wurde mit Ende-zu-Ende-Verschlüsselung gespeichert. Weder Excalidraw noch Dritte können den Inhalt einsehen.",
     "loadSceneOverridePrompt": "Das Laden einer externen Zeichnung ersetzt den vorhandenen Inhalt. Möchtest du fortfahren?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "Doppelklicke auf das Bild oder drücke {{shortcut}}, um das Bild zuzuschneiden",
     "leaveCropEditor": "Klicke außerhalb des Bildes oder drücke {{shortcut_1}} oder {{shortcut_2}}, um das Zuschneiden abzuschließen"
   },
-  "canvasError": {
-    "canvasTooBig": "Die Zeichenfläche ist möglicherweise zu groß."
-  },
   "errorSplash": {
     "headingMain": "Es ist ein Fehler aufgetreten. Versuche <button>die Seite neu zu laden.</button>",
     "clearCanvasMessage": "Wenn das Neuladen nicht funktioniert, versuche <button>die Zeichenfläche zu löschen.</button>",
@@ -463,12 +454,7 @@
     "width": "Breite"
   },
   "toast": {
-    "copyStyles": "Formatierungen kopiert.",
     "copyToClipboard": "In die Zwischenablage kopiert.",
-    "copyToClipboardAsPng": "{{exportSelection}} als PNG in die Zwischenablage kopiert\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} als SVG in die Zwischenablage kopiert ({{exportColorScheme}})",
-    "canvas": "Zeichenfläche",
-    "selection": "Auswahl",
     "pasteAsSingleElement": "Verwende {{shortcut}} , um als einzelnes Element\neinzufügen oder in einen existierenden Texteditor einzufügen",
     "unableToEmbed": "Einbetten dieser URL ist derzeit nicht zulässig. Erstelle einen Issue auf GitHub, um die URL freigeben zu lassen",
     "unrecognizedLinkFormat": "Der eingebettete Link stimmt nicht mit dem erwarteten Format überein. Bitte versuche, den Einbettungs-Code der Quellseite einzufügen",

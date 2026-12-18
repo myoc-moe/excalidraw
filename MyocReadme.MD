@@ -132,6 +132,7 @@ Preserve these Myoc UI removals when merging upstream Excalidraw:
 - These removals can span actions, types, app state, exports, locales, tests, and UI wiring. Do not rely on removing only the visible import or button.
 - Keep zen mode unavailable. Do not restore `actionToggleZenMode`, a main-menu/preferences/context-menu toggle, the `Alt+Z` shortcut, or a public `zenModeEnabled` prop. Restored/imported `appState.zenModeEnabled` should stay forced to `false`.
 - Keep omitted right-click context-menu items omitted: `copyAsPng`, `copyAsSvg`, `copyText`, `copyStyles`, and `pasteStyles`.
+- These five actions are deleted too (feng, 2026-12-19), with the `action:copyAsPng` binding (Shift+Alt+C), `actionStyles.ts`, `exportCanvas`, `prepareElementsForExport` and `data/index.ts`. Keep `copy`, `cut`, `paste` and `exportToClipboard`.
 - Keep the host image context-menu hook working. `imageContextMenuItems` should receive all selected image ids for all-image selections, the clicked image id for grouped or mixed selections, and should render after `cut` / `copy` / `paste` with a divider above the host image items.
 - Keep Myoc image layout actions available for multi-image selections: `arrangeElements` and `normaliseElements` should appear in the image right-click context menu and in the selected-element actions island, alongside selection-level Smart Zoom.
 - Keep the app example's simple image right-click `Alert ID` item so this behavior is easy to verify manually.

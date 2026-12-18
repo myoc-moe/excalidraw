@@ -15,9 +15,6 @@
     "moveCanvas": "கித்தானை நகர்த்து",
     "cut": "வெட்டு",
     "copy": "நகலெடு",
-    "copyAsPng": "நகலகத்திற்கு PNG ஆக நகலெடு",
-    "copyAsSvg": "நகலகத்திற்கு SVG ஆக நகலெடு",
-    "copyText": "நகலகத்திற்கு உரையாக நகலெடு",
     "copySource": "மூலத்தை நகலகத்திற்கு நகலெடு",
     "convertToCode": "குறியீடாக மாற்று",
     "bringForward": "முன்நோக்கி கொண்டுவா",
@@ -25,8 +22,6 @@
     "bringToFront": "முன்னே கொண்டுவா",
     "sendBackward": "பின்நோக்கி அனுப்பு",
     "delete": "அழி",
-    "copyStyles": "ஒயில்களை நகலெடு",
-    "pasteStyles": "ஒயில்களை ஒட்டு",
     "stroke": "கீறல்",
     "textColor": "",
     "changeStroke": "கீறல் நிறத்தை மாற்று",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "செல்லாத கோப்பை ஏற்ற முடியவில்லை",
     "importBackendFailed": "தேகத்திலிருந்து இறக்குமதி தோல்வி.",
     "cannotExportEmptyCanvas": "காலியான கித்தானை ஏற்றுமதிசெய்ய முடியாது.",
-    "couldNotCopyToClipboard": "நகலகத்திற்கு நகலெடுக்க முடியவில்லை.",
     "decryptFailed": "தரவை மறைநீக்க முடியவில்லை.",
     "uploadedSecurly": "பதிவேற்றம் இருமுனை மறையாகத்தால் பாதுகாக்கப்பட்டுள்ளது, எனவே எக்ஸ்கேலிட்ரா சேவையகமும் மூன்றாம் தரப்பினரும் உள்ளடக்கத்தை வாசிக்க முடியாது.",
     "loadSceneOverridePrompt": "வெளிப்புறச்சித்திரமேற்றல் இருக்கிற உள்ளடக்கத்தை இடங்கொள்ளும். தொடர விருப்பமா?",
@@ -367,9 +361,6 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "canvasTooBig": "கித்தான் மிகப்பெரிதாக இருக்கலாம்."
-  },
   "errorSplash": {
     "headingMain": "பிழையைச் சந்தித்தீரா. முயலவும் <button>பக்கத்தை மீண்டுமேற்றுகிறது.</button>",
     "clearCanvasMessage": "மீண்டுமேற்றல் வேலைசெய்யவிட்டால், முயற்சி <button>கித்தானைத் துடைக்கிறது.</button>",
@@ -463,12 +454,7 @@
     "width": "அகலம்"
   },
   "toast": {
-    "copyStyles": "ஒயில்கள் நகலெடுக்கப்பட்டன.",
     "copyToClipboard": "நகலகத்திற்கு நகலெடுக்கப்பட்டது.",
-    "copyToClipboardAsPng": "{{exportSelection}}-ஐ நகலகத்திற்கு PNG ஆக நகலெடுத்தது\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} ({{exportColorScheme}}) SVG நகல்",
-    "canvas": "கித்தான்",
-    "selection": "தெரிவு",
     "pasteAsSingleElement": "{{shortcut}} பயன்படுத்தி ஒன்றாக ஒட்டவும், அல்லது உள்ள உரை தொகுப்பியில் ஒட்டவும்",
     "unableToEmbed": "இந்த Url-ஐ நுழைக்க தற்போது அனுமதி இல்லை. Url-ஐ வெள்ளிய பட்டியலில் சேர்க்க GitHub-ல் பிரச்சனை எழுப்பவும்",
     "unrecognizedLinkFormat": "நீங்கள் நுழைத்த இணைப்பு எதிர்பார்க்கப்படும் வடிவத்துடன் பொருந்தவில்லை. மூலத்தளத்தால் வழங்கப்பட்ட 'embed' ஸ்டிரிங்கை ஒட்ட முயற்சிக்கவும்",

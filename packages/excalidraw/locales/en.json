@@ -17,9 +17,6 @@
     "moveCanvas": "Move canvas",
     "cut": "Cut",
     "copy": "Copy",
-    "copyAsPng": "Copy to clipboard as PNG",
-    "copyAsSvg": "Copy to clipboard as SVG",
-    "copyText": "Copy to clipboard as text",
     "copySource": "Copy source to clipboard",
     "convertToCode": "Convert to code",
     "bringForward": "Bring forward",
@@ -27,8 +24,6 @@
     "bringToFront": "Bring to front",
     "sendBackward": "Send backward",
     "delete": "Delete",
-    "copyStyles": "Copy styles",
-    "pasteStyles": "Paste styles",
     "stroke": "Stroke",
     "textColor": "Text color",
     "changeStroke": "Change stroke color",
@@ -268,7 +263,6 @@
     "couldNotLoadInvalidFile": "Couldn't load invalid file",
     "importBackendFailed": "Importing from backend failed.",
     "cannotExportEmptyCanvas": "Cannot export empty canvas.",
-    "couldNotCopyToClipboard": "Couldn't copy to clipboard.",
     "decryptFailed": "Couldn't decrypt data.",
     "uploadedSecurly": "The upload has been secured with end-to-end encryption, which means that Excalidraw server and third parties can't read the content.",
     "loadSceneOverridePrompt": "Loading external drawing will replace your existing content. Do you wish to continue?",
@@ -389,9 +383,6 @@
     "enterCropEditor_touch": "Double-tap to smart zoom",
     "leaveCropEditor": "Click outside the image or press {{shortcut_1}} or {{shortcut_2}} to finish cropping"
   },
-  "canvasError": {
-    "canvasTooBig": "The canvas may be too big."
-  },
   "errorSplash": {
     "headingMain": "Encountered an error. Try <button>reloading the page</button>.",
     "clearCanvasMessage": "If reloading doesn't work, try <button>clearing the canvas</button>.",
@@ -493,12 +484,7 @@
     "width": "Width"
   },
   "toast": {
-    "copyStyles": "Copied styles.",
     "copyToClipboard": "Copied to clipboard.",
-    "copyToClipboardAsPng": "Copied {{exportSelection}} to clipboard as PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Copied {{exportSelection}} to clipboard as SVG\n({{exportColorScheme}})",
-    "canvas": "canvas",
-    "selection": "selection",
     "pastedAsSingleText": "Pasted as a single text element.",
     "splitIntoTextElements": "Split into separate text elements",
     "pastedAsTextElements": "Pasted as separate text elements.",

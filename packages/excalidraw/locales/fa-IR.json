@@ -15,9 +15,6 @@
     "moveCanvas": "جابجایی بوم",
     "cut": "بریدن",
     "copy": "کپی",
-    "copyAsPng": "کپی در حافطه موقت به صورت PNG",
-    "copyAsSvg": "کپی در حافطه موقت به صورت SVG",
-    "copyText": "کپی در حافطه موقت به صورت متن",
     "copySource": "کپی منبع در حافظه موقت",
     "convertToCode": "تبدیل به کد",
     "bringForward": "جلو آوردن",
@@ -25,8 +22,6 @@
     "bringToFront": "جلو آوردن",
     "sendBackward": "پس فرستادن",
     "delete": "حذف",
-    "copyStyles": "کپی سبک",
-    "pasteStyles": "جایگذاری سبک",
     "stroke": "حاشیه",
     "textColor": "رنگ متن",
     "changeStroke": "تغییر رنگ حاشیه",
@@ -250,7 +245,6 @@
     "couldNotLoadInvalidFile": "عدم توانایی در بازگذاری فایل نامعتبر",
     "importBackendFailed": "بارگیری از پشت صحنه با شکست مواجه شد.",
     "cannotExportEmptyCanvas": "بوم خالی قابل تبدیل نیست.",
-    "couldNotCopyToClipboard": "در بریده‌دان رونویسی نشد.",
     "decryptFailed": "رمزگشایی داده ها امکان‌پذیر نیست.",
     "uploadedSecurly": "آپلود با رمزگذاری دو طرفه انجام میشود، به این معنی که سرور Excalidraw و اشخاص ثالث نمی توانند مطالب شما را بخوانند.",
     "loadSceneOverridePrompt": "بارگزاری یک طرح خارجی محتوای فعلی رو از بین میبرد. آیا میخواهید ادامه دهید؟",
@@ -367,9 +361,6 @@
     "enterCropEditor": "برای برش تصویر، روی آن دوبار کلیک کنید یا {{shortcut}} را بزنید",
     "leaveCropEditor": "برای پایان برش، بیرون از تصویر کلیک کنید یا {{shortcut_1}} یا {{shortcut_2}} را بزنید"
   },
-  "canvasError": {
-    "canvasTooBig": "بوم نقاشی بسیار بزرگ است."
-  },
   "errorSplash": {
     "headingMain": "مشکلی رخ داده. امتحان کنید <button> بارگذاری مجدد صفحه </button>.",
     "clearCanvasMessage": "اگر بازنشانی صفحه مشکل را حل نکرد <button>پاک کردن بوم</button> را امتحان کنید.",
@@ -463,12 +454,7 @@
     "width": "عرض"
   },
   "toast": {
-    "copyStyles": "سبک کپی شد.",
     "copyToClipboard": "در کلیپ‌بورد کپی شد.",
-    "copyToClipboardAsPng": "کپی {{exportSelection}} در حافظه موقت به عنوان PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} در حافظه موقت به عنوان\n({{exportColorScheme}}) رونویسی شد",
-    "canvas": "بوم",
-    "selection": "انتخاب",
     "pasteAsSingleElement": "از {{shortcut}} برای چسباندن به عنوان یک عنصر استفاده کنید،\nیا در یک ویرایشگر متن موجود جایگذاری کنید",
     "unableToEmbed": "قرار دادن این Url در حال حاضر مجاز نیست. درGitHub برای درخواست Url Whitelisted مشکلی ایجاد کنید",
     "unrecognizedLinkFormat": "پیوندی که افزودید با قالب مورد انتظار مطابقت ندارد. لطفاً سعی کنید رشته \"افزونه\" ارائه شده توسط سایت منبع را بچسبانید",
