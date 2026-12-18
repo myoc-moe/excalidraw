@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Zaregistrovat se",
-    "signIn": "Přihlásit se",
     "upgrade": "Upgradovat",
     "paste": "Vložit",
     "pasteAsPlaintext": "Vložit jako prostý text",
@@ -97,7 +95,6 @@
     "layers": "Vrstvy",
     "actions": "Akce",
     "language": "Jazyk",
-    "liveCollaboration": "Živá spolupráce...",
     "duplicateSelection": "Duplikovat",
     "untitled": "Bez názvu",
     "name": "Název",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "Toto vymaže celé plátno. Jste si jisti?",
-    "couldNotCreateShareableLink": "Nepodařilo se vytvořit sdílitelný odkaz.",
-    "couldNotCreateShareableLinkTooBig": "Nepodařilo se vytvořit sdílený odkaz: scéna je příliš velká",
     "couldNotLoadInvalidFile": "Nepodařilo se načíst neplatný soubor",
-    "importBackendFailed": "Import z backendu se nezdařil.",
-    "cannotExportEmptyCanvas": "Nelze exportovat prázdné plátno.",
-    "decryptFailed": "Nelze dešifrovat data.",
-    "uploadedSecurly": "Nahrávání je zabezpečeno koncovým šifrováním, což znamená, že server Excalidraw ani třetí strany nemohou obsah přečíst.",
     "loadSceneOverridePrompt": "Načítání externího výkresu nahradí váš existující obsah. Přejete si pokračovat?",
-    "collabStopOverridePrompt": "Zastavení relace přepíše vaše předchozí, lokálně uložené kresby. Jste si jisti?\n\n(Pokud chcete zachovat místní kresbu, jednoduše zavřete kartu prohlížeče)",
     "imageDoesNotContainScene": "Zdá se, že tento obrázek neobsahuje žádná data o scéně. Zapnuli jste při exportu vkládání scény?",
     "cannotRestoreFromImage": "Scénu nelze obnovit z tohoto souboru obrázku",
     "invalidSceneUrl": "Nelze importovat scénu z zadané URL. Je buď poškozená, nebo neobsahuje platná JSON data Excalidraw.",
-    "invalidEncryptionKey": "Šifrovací klíč musí mít 22 znaků. Live spolupráce je zakázána.",
-    "collabOfflineWarning": "Není k dispozici žádné internetové připojení.\nVaše změny nebudou uloženy!",
     "localStorageQuotaExceeded": "Kvóta úložiště prohlížeče byla překročena. Změny nebudou uloženy."
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "Nelze vložit SVG obrázek. Značení SVG je neplatné.",
     "failedToFetchImage": "Nepodařilo se načíst obrázek.",
     "cannotResolveCollabServer": "Nelze se připojit ke sdílenému serveru. Prosím obnovte stránku a zkuste to znovu.",
-    "collabSaveFailed": "Nelze uložit do databáze na serveru. Pokud problémy přetrvávají, měli byste uložit soubor lokálně, abyste se ujistili, že neztratíte svou práci.",
-    "collabSaveFailed_sizeExceeded": "Nelze uložit do databáze na serveru, plátno se zdá být příliš velké. Měli byste uložit soubor lokálně, abyste se ujistili, že neztratíte svou práci.",
     "imageToolNotSupported": "Obrázky jsou vypnuty.",
     "brave_measure_text_error": {
       "line1": "Vypadá to, že používáte Brave prohlížeč s povoleným nastavením <bold>Aggressively Block Fingerprinting</bold>.",
       "line2": "To by mohlo vést k narušení <bold>Textových objektů</bold> ve vašich výkresech."
     },
     "asyncPasteFailedOnRead": "Nepodařilo se vložit (nelze číst ze systémové schránky).",
-    "asyncPasteFailedOnParse": "Nepodařilo se vložit.",
-    "copyToSystemClipboardFailed": "Nepodařilo se zkopírovat do schránky."
+    "asyncPasteFailedOnParse": "Nepodařilo se vložit."
   },
   "toolBar": {
     "selection": "Výběr",
@@ -336,36 +321,13 @@
     "headingMain": "Chyba. Zkuste <button>znovu načíst stránku</button>.",
     "clearCanvasMessage": "Pokud opětovné načtení nefunguje, zkuste <button>vymazat plátno</button>.",
     "clearCanvasCaveat": " To povede ke ztrátě dat ",
-    "trackedToSentry": "Chyba identifikátoru {{eventId}} byl zaznamenán v našem systému.",
-    "openIssueMessage": "Byli jsme velmi opatrní, abychom neuváděli informace o Vaší scéně. Pokud vaše scéna není soukromá, zvažte prosím sledování na našem <button>bug trackeru</button>. Uveďte prosím níže uvedené informace kopírováním a vložením do problému na GitHubu.",
     "sceneContent": "Obsah scény:"
-  },
-  "shareDialog": {
-    "or": "Nebo"
-  },
-  "roomDialog": {
-    "desc_intro": "Pozvěte ostatní ke spolupráci na vaší kresbě.",
-    "desc_privacy": "Nebojte se, relace je end-to-end šifrovaná a zcela soukromá. Ani náš server nevidí, co kreslíte.",
-    "button_startSession": "Zahájit relaci",
-    "button_stopSession": "Ukončit relaci",
-    "desc_inProgressIntro": "Živá spolupráce právě probíhá.",
-    "desc_shareLink": "Sdílejte tento odkaz s každým, s kým chcete spolupracovat:",
-    "desc_exitSession": "Zastavením relace se odpojíte od místnosti, ale budete moci pokračovat v práci s touto scénou lokálně. Všimněte si, že to nebude mít vliv na ostatní lidi a budou stále moci spolupracovat na jejich verzi.",
-    "shareTitle": "Připojte se k aktivní spolupráci na Excalidraw"
   },
   "errorDialog": {
     "title": "Chyba"
   },
   "progressDialog": {
     "title": "Ukládání"
-  },
-  "exportDialog": {
-    "link_title": "Odkaz pro sdílení",
-    "link_details": "Exportovat jako odkaz pouze pro čtení.",
-    "link_button": "Exportovat do odkazu",
-    "excalidrawplus_description": "Uložit scénu do vašeho pracovního prostoru Excalidraw+.",
-    "excalidrawplus_button": "Exportovat",
-    "excalidrawplus_exportError": "Export do Excalidraw+ se v tuto chvíli nezdařil..."
   },
   "helpDialog": {
     "click": "kliknutí",
@@ -432,7 +394,6 @@
       "center_heading": "Vaše kresby se ukládají do úložiště vašeho prohlížeče.",
       "center_heading_line2": "Úložiště prohlížeče může být nečekaně vymazáno.",
       "center_heading_line3": "Pravidelně ukládejte svou práci do souboru, abyste o ni nepřišli.",
-      "center_heading_plus": "Chcete místo toho přejít na Excalidraw+?",
       "menuHint": "Export, nastavení, jazyky, ..."
     },
     "defaults": {

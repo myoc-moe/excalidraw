@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Registrera dig",
-    "signIn": "Logga in",
     "upgrade": "",
     "paste": "Klistra in",
     "pasteAsPlaintext": "Klistra som oformaterad text",
@@ -97,7 +95,6 @@
     "layers": "Lager",
     "actions": "Åtgärder",
     "language": "Språk",
-    "liveCollaboration": "Samarbeta live...",
     "duplicateSelection": "Duplicera",
     "untitled": "Namnlös",
     "name": "Namn",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "Detta rensar hela canvasen. Är du säker?",
-    "couldNotCreateShareableLink": "Kunde inte skapa delbar länk.",
-    "couldNotCreateShareableLinkTooBig": "Kunde inte skapa delbar länk: skissen är för stor",
     "couldNotLoadInvalidFile": "Kunde inte ladda ogiltig fil",
-    "importBackendFailed": "Importering från backend misslyckades.",
-    "cannotExportEmptyCanvas": "Kan inte exportera tom canvas.",
-    "decryptFailed": "Kunde inte avkryptera data.",
-    "uploadedSecurly": "Uppladdning har säkrats med kryptering från ände till ände. vilket innebär att Excalidraw server och tredje part inte kan läsa innehållet.",
     "loadSceneOverridePrompt": "Laddning av extern skiss kommer att ersätta ditt befintliga innehåll. Vill du fortsätta?",
-    "collabStopOverridePrompt": "Att stoppa sessionen kommer att skriva över din föregående, lokalt lagrade skiss. Är du säker?\n\n(Om du vill behålla din lokala skiss, stäng bara webbläsarfliken istället.)",
     "imageDoesNotContainScene": "Den här bilden verkar inte innehålla någon skissdata. Har du aktiverat inbäddning av skiss under export?",
     "cannotRestoreFromImage": "Skiss kunde inte återställas från denna bildfil",
     "invalidSceneUrl": "Det gick inte att importera skiss från den angivna webbadressen. Antingen har den fel format, eller så innehåller den ingen giltig Excalidraw JSON data.",
-    "invalidEncryptionKey": "Krypteringsnyckeln måste vara 22 tecken. Livesamarbetet är inaktiverat.",
-    "collabOfflineWarning": "Ingen internetanslutning tillgänglig.\nDina ändringar kommer inte att sparas!",
     "localStorageQuotaExceeded": "Lagringskvoten för webbläsaren har överskridits. Ändringarna sparas inte."
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "Kunde inte infoga SVG-bild. SVG-koden ser ogiltig ut.",
     "failedToFetchImage": "Kunde inte hämta bilden.",
     "cannotResolveCollabServer": "Det gick inte att ansluta till samarbets-servern. Ladda om sidan och försök igen.",
-    "collabSaveFailed": "Det gick inte att spara i backend-databasen. Om problemen kvarstår bör du spara filen lokalt för att se till att du inte förlorar ditt arbete.",
-    "collabSaveFailed_sizeExceeded": "Det gick inte att spara till backend-databasen, whiteboarden verkar vara för stor. Du bör spara filen lokalt för att du inte ska förlora ditt arbete.",
     "imageToolNotSupported": "Bilder är inaktiverade.",
     "brave_measure_text_error": {
       "line1": "Det ser ut som om du använder Brave-webbläsaren med <bold>Aggressivt Blockera fingeravtryck</bold> inställningen aktiverad.",
       "line2": "Detta kan resultera i trasiga <bold>Textelement</bold> i dina ritningar."
     },
     "asyncPasteFailedOnRead": "Det gick inte att klistra in (kunde inte läsa från urklipp).",
-    "asyncPasteFailedOnParse": "Kunde inte klistra in.",
-    "copyToSystemClipboardFailed": "Det gick inte att kopiera till urklipp."
+    "asyncPasteFailedOnParse": "Kunde inte klistra in."
   },
   "toolBar": {
     "selection": "Markering",
@@ -336,36 +321,13 @@
     "headingMain": "Ett fel uppstod. Försök <button>med att läsa in sidan på nytt.</button>",
     "clearCanvasMessage": "Om omladdning inte fungerar, försök <button>rensa canvasen.</button>",
     "clearCanvasCaveat": " Detta kommer att leda till förlust av arbete ",
-    "trackedToSentry": "Felet med identifieraren {{eventId}} spårades på vårt system.",
-    "openIssueMessage": "Vi var mycket försiktiga med att inte inkludera din skissinformation om felet. Om din skiss inte är privat, vänligen överväga att följa upp på vår <button>buggspårare.</button> Vänligen inkludera information nedan genom att kopiera och klistra in i GitHub-problemet.",
     "sceneContent": "Skissinnehåll:"
-  },
-  "shareDialog": {
-    "or": "Eller"
-  },
-  "roomDialog": {
-    "desc_intro": "Bjud in personer att samarbeta på din ritning.",
-    "desc_privacy": "Oroa dig inte, sessionen är krypterad och helt privat. Inte ens vår server kan se vad du ritar.",
-    "button_startSession": "Starta sessionen",
-    "button_stopSession": "Stoppa session",
-    "desc_inProgressIntro": "Nu pågår en live-samarbetssession.",
-    "desc_shareLink": "Dela denna länk med någon du vill samarbeta med:",
-    "desc_exitSession": "Att avbryta sessionen kommer att koppla bort dig från rummet, men du kommer att kunna fortsätta arbeta med skissen, lokalt. Observera att detta inte påverkar andra människor, och de kommer fortfarande att kunna samarbeta på deras version.",
-    "shareTitle": "Delta i en live-samarbetssession på Excalidraw"
   },
   "errorDialog": {
     "title": "Fel"
   },
   "progressDialog": {
     "title": "Sparar"
-  },
-  "exportDialog": {
-    "link_title": "Delbar länk",
-    "link_details": "Exportera som en skrivskyddad länk.",
-    "link_button": "Exportera till länk",
-    "excalidrawplus_description": "Spara skissen till din Excalidraw+ arbetsyta.",
-    "excalidrawplus_button": "Exportera",
-    "excalidrawplus_exportError": "Det gick inte att exportera till Excalidraw+ just nu..."
   },
   "helpDialog": {
     "click": "klicka",
@@ -432,7 +394,6 @@
       "center_heading": "Dina teckningar sparas i webbläsarens lagring.",
       "center_heading_line2": "Webbläsarens lagringsutrymme kan rensas oväntat.",
       "center_heading_line3": "Spara ditt arbete till en fil regelbundet för att undvika att förlora det.",
-      "center_heading_plus": "Ville du gå till Excalidraw+ istället?",
       "menuHint": "Exportera, inställningar, språk, ..."
     },
     "defaults": {

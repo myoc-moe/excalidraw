@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "Dán",
     "pasteAsPlaintext": "Dán kiểu văn bản thuần",
@@ -97,7 +95,6 @@
     "layers": "Lớp",
     "actions": "Chức năng",
     "language": "Ngôn ngữ",
-    "liveCollaboration": "Hợp tác trực tiếp...",
     "duplicateSelection": "Tạo bản sao",
     "untitled": "Không có tiêu đề",
     "name": "Tên",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "Điều này sẽ dọn hết canvas. Bạn có chắc không?",
-    "couldNotCreateShareableLink": "Không thể tạo đường dẫn chia sẻ.",
-    "couldNotCreateShareableLinkTooBig": "Không thể tạo đường dẫn chia sẻ: bản vẽ quá lớn",
     "couldNotLoadInvalidFile": "Không thể load tập tin không hợp lệ",
-    "importBackendFailed": "Nhập dữ liệu từ máy chủ thất bại.",
-    "cannotExportEmptyCanvas": "Không thể xuất canvas trống.",
-    "decryptFailed": "Không thể giải mã dữ liệu.",
-    "uploadedSecurly": "Việc tải lên đã được bảo mật với mã hóa đầu cuối, có nghĩa là máy chủ Excalidraw và bên thứ ba không thể đọc nội dung.",
     "loadSceneOverridePrompt": "Mở bản vẽ bên ngoài sẽ thay thế nội dung hiện tại của bạn. Bạn có muốn tiếp tục không?",
-    "collabStopOverridePrompt": "Dừng phiên sẽ ghi đè lên bản vẽ được lưu trữ cục bộ trước đó của bạn. Bạn có chắc không?\n\n(Nếu bạn muốn giữ bản vẽ cục bộ của mình, chỉ cần đóng tab trình duyệt.)",
     "imageDoesNotContainScene": "Hình ảnh này dường như không chứa bất kỳ dữ liệu cảnh nào. Bạn đã bật tính năng nhúng cảnh khi xuất chưa?",
     "cannotRestoreFromImage": "Không thể khôi phục bản vẽ từ tệp hình ảnh này.",
     "invalidSceneUrl": "Không thể nhập nội dung từ URL đã cung cấp. Đó có thể là do URL không đúng cú pháp hoặc không chứa dữ liệu JSON hợp lệ với Excalidraw.",
-    "invalidEncryptionKey": "Khóa mã hóa phải có 22 ký tự. Hợp tác trực tiếp bị vô hiệu hóa.",
-    "collabOfflineWarning": "Không có kết nối internet.\nThay đổi của bạn sẽ không được lưu!",
     "localStorageQuotaExceeded": ""
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "Không thể thêm ảnh SVG. Mã SVG có vẻ sai.",
     "failedToFetchImage": "Có lỗi khi tải ảnh.",
     "cannotResolveCollabServer": "Không thể kết nối với máy chủ hợp tác. Hãy tải lại trang và thử lại.",
-    "collabSaveFailed": "Không thể lưu vào cơ sở dữ liệu. Nếu vấn đề tiếp tục xảy ra, bạn nên lưu tệp vào máy để đảm bảo bạn không bị mất công việc.",
-    "collabSaveFailed_sizeExceeded": "Không thể lưu vào cơ sở dữ liệu, canvas có vẻ quá lớn. Bạn nên lưu tệp cục bộ để đảm bảo bạn không bị mất công việc.",
     "imageToolNotSupported": "Hình ảnh đã được vô hiệu hóa.",
     "brave_measure_text_error": {
       "line1": "Dường như bạn đang sử dụng trình duyệt Brave với cài đặt <bold>Aggressively Block Fingerprinting</bold> được bật.",
       "line2": "Điều này có thể gây ra lỗi cho các <bold>Text Elements</bold> trong bản vẽ của bạn."
     },
     "asyncPasteFailedOnRead": "Không thể dán (không thể đọc từ bộ nhớ tạm của hệ thống).",
-    "asyncPasteFailedOnParse": "Không thể dán.",
-    "copyToSystemClipboardFailed": "Không thể sao chép vào bộ nhớ tạm."
+    "asyncPasteFailedOnParse": "Không thể dán."
   },
   "toolBar": {
     "selection": "Lựa chọn",
@@ -336,36 +321,13 @@
     "headingMain": "Đã xảy ra lỗi. Hãy thử <button>tải lại trang</button>.",
     "clearCanvasMessage": "Nếu không tải lại được, hãy thử <button>dọn canvas.</button>",
     "clearCanvasCaveat": " Điều này sẽ dẫn đến mất dữ liệu bạn đã làm ",
-    "trackedToSentry": "",
-    "openIssueMessage": "",
     "sceneContent": "Nội dung bản vẽ:"
-  },
-  "shareDialog": {
-    "or": "Hoặc"
-  },
-  "roomDialog": {
-    "desc_intro": "Mời mọi người cùng cộng tác trong bản vẽ của bạn.",
-    "desc_privacy": "Đừng lo, phiên hoạt động đã được mã hóa đầu cuối, và hoàn toàn riêng tư. Ngay cả máy chủ của chúng tôi cũng không thể thấy những gì bạn vẽ.",
-    "button_startSession": "Bắt đầu phiên",
-    "button_stopSession": "Kết thúc phiên",
-    "desc_inProgressIntro": "Phiên làm việc trực tiếp hiện đang diễn ra.",
-    "desc_shareLink": "Chia sẻ liên kết này với người bạn muốn cộng tác cùng:",
-    "desc_exitSession": "Dừng phiên sẽ đưa bạn ra khỏi phòng, nhưng bạn vẫn có thể làm việc tiếp trên máy. Những người khác sẽ không bị ảnh hưởng và vẫn cộng tác trên bản của họ.",
-    "shareTitle": "Vào phiên làm việc chung trên Excalidraw"
   },
   "errorDialog": {
     "title": "Lỗi"
   },
   "progressDialog": {
     "title": ""
-  },
-  "exportDialog": {
-    "link_title": "Liên kết có thể chia sẻ",
-    "link_details": "Tạo liên kết chỉ xem",
-    "link_button": "Tạo liên kết",
-    "excalidrawplus_description": "Lưu bản vẽ vào không gian làm việc Excalidraw+ của bạn.",
-    "excalidrawplus_button": "Xuất",
-    "excalidrawplus_exportError": "Hiện tại không thể xuất sang Excalidraw+..."
   },
   "helpDialog": {
     "click": "Nhấp",
@@ -432,7 +394,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "",
       "menuHint": ""
     },
     "defaults": {

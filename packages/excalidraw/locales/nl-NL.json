@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Aanmelden",
-    "signIn": "Inloggen",
     "upgrade": "Upgraden",
     "paste": "Plakken",
     "pasteAsPlaintext": "Plakken als platte tekst",
@@ -97,7 +95,6 @@
     "layers": "Lagen",
     "actions": "Acties",
     "language": "Taal",
-    "liveCollaboration": "Live Samenwerking...",
     "duplicateSelection": "Dupliceren",
     "untitled": "Naamloos",
     "name": "Naam",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "Dit zal het hele canvas verwijderen. Weet je het zeker?",
-    "couldNotCreateShareableLink": "Kon geen deelbare link aanmaken.",
-    "couldNotCreateShareableLinkTooBig": "Kan geen deelbare link aanmaken: de scène is te groot",
     "couldNotLoadInvalidFile": "Kan ongeldig bestand niet laden",
-    "importBackendFailed": "Importeren vanuit backend mislukt.",
-    "cannotExportEmptyCanvas": "Kan geen leeg canvas exporteren.",
-    "decryptFailed": "Kan gegevens niet decoderen.",
-    "uploadedSecurly": "De upload is beveiligd met end-to-end encryptie, wat betekent dat de Excalidraw server en derden de inhoud niet kunnen lezen.",
     "loadSceneOverridePrompt": "Het inladen van een externe tekening zal je bestaande inhoud vervangen. Wil je verdergaan?",
-    "collabStopOverridePrompt": "Wanneer de sessie wordt gestopt, overschrijft u de eerdere, lokaal opgeslagen tekening. Weet je het zeker?\n\n(Als je de lokale tekening wilt behouden, sluit je in plaats daarvan het browsertabblad)",
     "imageDoesNotContainScene": "Deze afbeelding lijkt geen scène gegevens te bevatten. Heb je scène embedding tijdens het exporteren ingeschakeld?",
     "cannotRestoreFromImage": "Scène kan niet worden hersteld vanuit dit afbeeldingsbestand",
     "invalidSceneUrl": "Kan scène niet importeren vanuit de opgegeven URL. Het is onjuist of bevat geen geldige Excalidraw JSON-gegevens.",
-    "invalidEncryptionKey": "Encryptiesleutel moet 22 tekens zijn. Live samenwerking is uitgeschakeld.",
-    "collabOfflineWarning": "Geen internetverbinding beschikbaar.\nJe wijzigingen worden niet opgeslagen!",
     "localStorageQuotaExceeded": "Limiet voor browser opslag overschreden. Wijzigingen worden niet opgeslagen."
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "SVG-afbeelding invoegen mislukt. De SVG-opmaak ziet er niet geldig uit.",
     "failedToFetchImage": "Afbeeldingen ophalen mislukt.",
     "cannotResolveCollabServer": "Kan geen verbinding maken met de collab server. Herlaad de pagina en probeer het opnieuw.",
-    "collabSaveFailed": "Kan niet opslaan in de backend database. Als de problemen blijven bestaan, moet u het bestand lokaal opslaan om ervoor te zorgen dat u uw werk niet verliest.",
-    "collabSaveFailed_sizeExceeded": "Kan de backend database niet opslaan, het canvas lijkt te groot te zijn. U moet het bestand lokaal opslaan om ervoor te zorgen dat u uw werk niet verliest.",
     "imageToolNotSupported": "Afbeeldingen zijn uitgeschakeld.",
     "brave_measure_text_error": {
       "line1": "Het lijkt erop dat je de Brave browser gebruikt met de instelling <bold>Agressief vingerafdrukken blokkeren</bold> ingeschakeld.",
       "line2": "Dit kan leiden tot het breken van de <bold>Tekst Elementen</bold> in je tekening."
     },
     "asyncPasteFailedOnRead": "Plakken mislukt (kan niet van het systeem klembord lezen).",
-    "asyncPasteFailedOnParse": "Kon niet plakken.",
-    "copyToSystemClipboardFailed": "Kon niet naar klembord kopiëren."
+    "asyncPasteFailedOnParse": "Kon niet plakken."
   },
   "toolBar": {
     "selection": "Selectie",
@@ -336,36 +321,13 @@
     "headingMain": "Fout opgetreden. Probeer <button>de pagina opnieuw laden.</button>",
     "clearCanvasMessage": "Als herladen niet werkt, probeer <button>het canvas te wissen.</button>",
     "clearCanvasCaveat": " Dit zal leiden tot verlies van je werk ",
-    "trackedToSentry": "De fout met ID {{eventId}} was gevolgd op ons systeem.",
-    "openIssueMessage": "We waren voorzichtig om je scène-informatie niet in de fout toe te voegen. Als je scène niet privé is, overweeg dan alstublieft het opvolgen op onze <button>bugtracker.</button> Kopieer de informatie hieronder naar de GitHub issue.",
     "sceneContent": "Scène-inhoud:"
-  },
-  "shareDialog": {
-    "or": "Of"
-  },
-  "roomDialog": {
-    "desc_intro": "Nodig mensen uit om samen te werken aan je tekening.",
-    "desc_privacy": "Geen zorgen, de sessie is end-to-end versleuteld en volledig privé. Niet eens onze server kan zien wat je tekent.",
-    "button_startSession": "Start sessie",
-    "button_stopSession": "Stop sessie",
-    "desc_inProgressIntro": "De live-samenwerkingssessie is nu gestart.",
-    "desc_shareLink": "Deel deze link met iedereen waarmee je wil samenwerken:",
-    "desc_exitSession": "Het stoppen van de sessie zal je loskoppelen van de kamer, maar je kunt lokaal doorwerken met de scène.\nPas op: dit heeft geen invloed op andere mensen en dat zij nog steeds in staat zullen zijn om samen te werken aan hun versie.",
-    "shareTitle": "Neem deel aan een live samenwerkingssessie op Excalidraw"
   },
   "errorDialog": {
     "title": "Fout"
   },
   "progressDialog": {
     "title": "Bezig met opslaan"
-  },
-  "exportDialog": {
-    "link_title": "Deelbare link",
-    "link_details": "Exporteren als een alleen-lezen link.",
-    "link_button": "Exporteer naar link",
-    "excalidrawplus_description": "Sla de scène op in je Excalidraw+ werkruimte.",
-    "excalidrawplus_button": "Exporteer",
-    "excalidrawplus_exportError": "Kan op dit moment niet exporteren naar Excalidraw+..."
   },
   "helpDialog": {
     "click": "klik",
@@ -432,7 +394,6 @@
       "center_heading": "Je tekeningen worden bewaard in de opslag van je browser.",
       "center_heading_line2": "Browser opslag kan onverwacht gewist worden.",
       "center_heading_line3": "Sla je werk regelmatig op in een bestand om te voorkomen dat je het kwijtraakt.",
-      "center_heading_plus": "Wil je in plaats daarvan naar Excalidraw+ gaan?",
       "menuHint": "Exporteren, voorkeuren en meer, ..."
     },
     "defaults": {

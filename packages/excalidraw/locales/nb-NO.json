@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Registrer deg",
-    "signIn": "Logg inn",
     "upgrade": "Oppgrader",
     "paste": "Lim inn",
     "pasteAsPlaintext": "Lim inn som klartekst",
@@ -97,7 +95,6 @@
     "layers": "Lag",
     "actions": "Handlinger",
     "language": "Språk",
-    "liveCollaboration": "Sanntids-samarbeid...",
     "duplicateSelection": "Dupliser",
     "untitled": "Uten navn",
     "name": "Navn",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "Dette vil tømme lerretet. Er du sikker?",
-    "couldNotCreateShareableLink": "Kunne ikke lage delbar lenke.",
-    "couldNotCreateShareableLinkTooBig": "Kunne ikke opprette lenke til deling: scenen er for stor",
     "couldNotLoadInvalidFile": "Kunne ikke laste inn ugyldig fil",
-    "importBackendFailed": "Importering av backend feilet.",
-    "cannotExportEmptyCanvas": "Kan ikke eksportere et tomt lerret.",
-    "decryptFailed": "Kunne ikke dekryptere data.",
-    "uploadedSecurly": "Opplastingen er kryptert og kan ikke leses av Excalidraw-serveren eller tredjeparter.",
     "loadSceneOverridePrompt": "Å laste inn ekstern tegning vil erstatte det eksisterende innholdet. Ønsker du å fortsette?",
-    "collabStopOverridePrompt": "Hvis du slutter økten, overskrives din forrige, lokalt lagrede tegning. Er du sikker?\n\n(Hvis du ønsker å beholde din lokale tegning, bare lukk nettleserfanen i stedet.)",
     "imageDoesNotContainScene": "Det ser ikke ut til at dette bildet inneholder noen scenedata. Har du aktivert innebygging av scene under eksporten?",
     "cannotRestoreFromImage": "Scenen kunne ikke gjenopprettes fra denne bildefilen",
     "invalidSceneUrl": "Kunne ikke importere scene fra den oppgitte URL-en. Den er enten ødelagt, eller inneholder ikke gyldig Excalidraw JSON-data.",
-    "invalidEncryptionKey": "Krypteringsnøkkel må ha 22 tegn. Live-samarbeid er deaktivert.",
-    "collabOfflineWarning": "Ingen Internett-tilkobling tilgjengelig.\nEndringer dine vil ikke bli lagret!",
     "localStorageQuotaExceeded": "Nettleserens lagringskvote er overskredet. Endringene vil ikke bli lagret."
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "Kunne ikke sette inn SVG-bilde. SVG-koden ser ugyldig ut.",
     "failedToFetchImage": "Kunne ikke hente bilde.",
     "cannotResolveCollabServer": "Kunne ikke koble til samarbeidsserveren. Vennligst oppdater siden og prøv på nytt.",
-    "collabSaveFailed": "Kan ikke lagre i backend-databasen. Hvis problemer vedvarer, bør du lagre filen lokalt for å sikre at du ikke mister arbeidet.",
-    "collabSaveFailed_sizeExceeded": "Kunne ikke lagre til backend-databasen, lerretet ser ut til å være for stort. Du bør lagre filen lokalt for å sikre at du ikke mister arbeidet ditt.",
     "imageToolNotSupported": "Bilder er deaktivert.",
     "brave_measure_text_error": {
       "line1": "Ser ut som om du bruker Brave nettleser med <bold>Aggressivt Block Finger</bold> -innstillingen aktivert.",
       "line2": "Dette kan resultere i å bryte <bold>tekst-elementene</bold> i tegningene."
     },
     "asyncPasteFailedOnRead": "Kunne ikke lime inn (kunne ikke lese fra systemets utklippstavle).",
-    "asyncPasteFailedOnParse": "Kunne ikke lime inn.",
-    "copyToSystemClipboardFailed": "Kunne ikke kopiere til utklippstavlen."
+    "asyncPasteFailedOnParse": "Kunne ikke lime inn."
   },
   "toolBar": {
     "selection": "Velg",
@@ -336,36 +321,13 @@
     "headingMain": "En feil oppsto. Prøv <button>å laste siden på nytt.</button>",
     "clearCanvasMessage": "Om ny sidelasting ikke fungerer, prøv <button>å tømme lerretet.</button>",
     "clearCanvasCaveat": " Dette vil føre til tap av arbeid ",
-    "trackedToSentry": "Feilen med identifikator {{eventId}} ble logget i vårt system.",
-    "openIssueMessage": "Vi er veldig nøye med å ikke inkludere dine scene-opplysninger i feilen. Hvis din scene ikke er privat, vurder å følge opp i vårt <button>feilrapporteringssystem.</button> Ta med opplysningene nedenfor ved å kopiere og lime inn i GitHub-saken.",
     "sceneContent": "Scene-innhold:"
-  },
-  "shareDialog": {
-    "or": "Eller"
-  },
-  "roomDialog": {
-    "desc_intro": "Inviter folk til å samarbeide om tegningen din.",
-    "desc_privacy": "Ikke bekymre deg, økten er ende-til-ende kryptert og fullt privat. Ikke engang vår server kan se hva du tegner.",
-    "button_startSession": "Start økt",
-    "button_stopSession": "Stopp sesjon",
-    "desc_inProgressIntro": "Sanntids-samarbeidsøkt er nå i gang.",
-    "desc_shareLink": "Del denne linken med de du vil samarbeide med:",
-    "desc_exitSession": "Dersom du avslutter sesjonen blir du frakoblet rommet, men du kan fortsette å arbeide med scenen lokalt. Vær oppmerksom på at dette ikke vil påvirke andre personer, og de vil fortsatt ha mulighet til å samarbeide på deres versjon.",
-    "shareTitle": "Bli med i en live samarbeidsøkt på Excalidraw"
   },
   "errorDialog": {
     "title": "Feil"
   },
   "progressDialog": {
     "title": "Lagrer"
-  },
-  "exportDialog": {
-    "link_title": "Delbar lenke",
-    "link_details": "Eksporter som en skrivebeskyttet lenke.",
-    "link_button": "Eksporter til lenke",
-    "excalidrawplus_description": "Lagre scenen til ditt Excalidraw+ arbeidsområde.",
-    "excalidrawplus_button": "Eksporter",
-    "excalidrawplus_exportError": "Kunne ikke eksportere til Excalidraw+ for øyeblikket..."
   },
   "helpDialog": {
     "click": "klikk",
@@ -432,7 +394,6 @@
       "center_heading": "Tegningene dine lagres i nettleserens lagringsområde.",
       "center_heading_line2": "Nettleserlagringen kan tømmes uventet.",
       "center_heading_line3": "Lagre arbeidet ditt i en fil regelmessig for å unngå å miste det.",
-      "center_heading_plus": "Ønsker du å gå til Excalidraw+ i stedet?",
       "menuHint": "Eksporter, innstillinger, språk, ..."
     },
     "defaults": {

@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "註冊",
-    "signIn": "",
     "upgrade": "",
     "paste": "貼上",
     "pasteAsPlaintext": "以純文字貼上",
@@ -97,7 +95,6 @@
     "layers": "圖層",
     "actions": "動作",
     "language": "語言",
-    "liveCollaboration": "即時協作...",
     "duplicateSelection": "複製",
     "untitled": "無標題",
     "name": "名稱",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "這將會清除整個 canvas。你確定嗎？",
-    "couldNotCreateShareableLink": "無法建立共享連結。",
-    "couldNotCreateShareableLinkTooBig": "無法建立共享連結：場景太大",
     "couldNotLoadInvalidFile": "無法讀取失效的檔案。",
-    "importBackendFailed": "後端讀取失敗。",
-    "cannotExportEmptyCanvas": "無法輸出空白的 canvas。",
-    "decryptFailed": "無法解密資料。",
-    "uploadedSecurly": "上傳已通過 end-to-end 加密，Excalidraw 伺服器和第三方無法皆讀取其內容。",
     "loadSceneOverridePrompt": "讀取外部圖樣將取代目前的內容。是否要繼續？",
-    "collabStopOverridePrompt": "停止連線將覆蓋您先前於本機儲存的繪圖進度，是否確認？\n\n（如要保留原有的本機繪圖進度，直接關閉瀏覽器分頁即可。）",
     "imageDoesNotContainScene": "此圖檔中未包含場景資料。輸出檔案時是否有包含場景資料？",
     "cannotRestoreFromImage": "無法由此檔案回復場景。",
     "invalidSceneUrl": "無法由提供的 URL 匯入場景。可能是發生異常，或未包含有效的 Excalidraw JSON 資料。",
-    "invalidEncryptionKey": "加密鍵必須為22字元。即時協作已停用。",
-    "collabOfflineWarning": "沒有可用的網路連線。\n變更無法儲存！",
     "localStorageQuotaExceeded": "瀏覽器儲存空間已滿。變更將不會被儲存。"
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "無法插入 SVG 圖片。此 SVG 檔案有問題。",
     "failedToFetchImage": "無法獲取圖片。",
     "cannotResolveCollabServer": "無法連結至 collab 伺服器。請重新整理後再試一次。",
-    "collabSaveFailed": "無法儲存至後端資料庫。若此問題持續發生，請將檔案儲存於本機以確保資料不會遺失。",
-    "collabSaveFailed_sizeExceeded": "無法儲存至後端資料庫，可能的原因為畫布尺寸過大。請將檔案儲存於本機以確保資料不會遺失。",
     "imageToolNotSupported": "圖片已停用",
     "brave_measure_text_error": {
       "line1": "看起來您開啟了 Brave 瀏覽器的 <bold>Aggressively Block Fingerprinting</bold> 設定。",
       "line2": "這可能造成您畫布中 <bold>文字元素</bold> 的異常。"
     },
     "asyncPasteFailedOnRead": "無法貼上（無法由系統剪貼簿讀入）",
-    "asyncPasteFailedOnParse": "無法貼上",
-    "copyToSystemClipboardFailed": "無法複製至剪貼簿"
+    "asyncPasteFailedOnParse": "無法貼上"
   },
   "toolBar": {
     "selection": "選取",
@@ -336,36 +321,13 @@
     "headingMain": "發生錯誤，嘗試<button>重新載入頁面。</button>",
     "clearCanvasMessage": "若重新載入仍無法解決問題，嘗試<button>清除 canvas。</button>",
     "clearCanvasCaveat": "此動作將造成目前的作品被移除。",
-    "trackedToSentry": "此錯誤與其識別碼{{eventId}}將由系統記錄。",
-    "openIssueMessage": "我們將謹慎處理，你的作品內容不會被包含在錯誤報告中。若你的作品不需保持私密，請考慮使用我們的<button>bug tracker。</button>請將下列資訊複製貼上至 GitHub issue 中。",
     "sceneContent": "作品內容："
-  },
-  "shareDialog": {
-    "or": "或"
-  },
-  "roomDialog": {
-    "desc_intro": "邀請其他人一起協作",
-    "desc_privacy": "不用擔心，此連線為端到端加密且完全私有，即使是我們的伺服器也無法看見您的繪圖。",
-    "button_startSession": "開始連線",
-    "button_stopSession": "停止連線",
-    "desc_inProgressIntro": "即時協作連線正在進行中。",
-    "desc_shareLink": "將此連結分享給欲協作的對象：",
-    "desc_exitSession": "停止連線將中斷你與協作會議室的連結，但你仍可於本機編輯此作品。意指停止連線後你的編輯不會被先前共同協作的人看見，且他們可繼續共同協作另一個版本。",
-    "shareTitle": "加入 Excalidraw 上的即時協作會議室"
   },
   "errorDialog": {
     "title": "錯誤"
   },
   "progressDialog": {
     "title": "儲存中"
-  },
-  "exportDialog": {
-    "link_title": "可共享連結",
-    "link_details": "匯出為唯讀連結",
-    "link_button": "匯出為連結",
-    "excalidrawplus_description": "將此場景儲存至你的 Excalidraw+ 工作區",
-    "excalidrawplus_button": "輸出",
-    "excalidrawplus_exportError": "目前無法輸出至 Excalidraw+"
   },
   "helpDialog": {
     "click": "點擊",
@@ -432,7 +394,6 @@
       "center_heading": "你的繪圖已儲存在瀏覽器的儲存空間中。",
       "center_heading_line2": "瀏覽器儲存空間可能會意外地被清除。",
       "center_heading_line3": "請定期將作品儲存為檔案，以避免遺失。",
-      "center_heading_plus": "您是否是要前往 Excalidraw+ ？",
       "menuHint": "輸出、偏好設定、語言..."
     },
     "defaults": {

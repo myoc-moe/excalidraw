@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "貼上",
     "pasteAsPlaintext": "",
@@ -97,7 +95,6 @@
     "layers": "圖層",
     "actions": "動作",
     "language": "🌏 語言",
-    "liveCollaboration": "",
     "duplicateSelection": "製作副本",
     "untitled": "未命名的作品",
     "name": "",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "【‼️ 警告 ‼️ 無法復原的動作】你確定要清空呢塊畫布嗎？",
-    "couldNotCreateShareableLink": "",
-    "couldNotCreateShareableLinkTooBig": "",
     "couldNotLoadInvalidFile": "",
-    "importBackendFailed": "",
-    "cannotExportEmptyCanvas": "無嘢可以匯出喎～畫吓嘢先？",
-    "decryptFailed": "",
-    "uploadedSecurly": "",
     "loadSceneOverridePrompt": "",
-    "collabStopOverridePrompt": "",
     "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "",
     "invalidSceneUrl": "",
-    "invalidEncryptionKey": "",
-    "collabOfflineWarning": "",
     "localStorageQuotaExceeded": ""
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "",
     "failedToFetchImage": "",
     "cannotResolveCollabServer": "",
-    "collabSaveFailed": "",
-    "collabSaveFailed_sizeExceeded": "",
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
       "line2": ""
     },
     "asyncPasteFailedOnRead": "",
-    "asyncPasteFailedOnParse": "",
-    "copyToSystemClipboardFailed": ""
+    "asyncPasteFailedOnParse": ""
   },
   "toolBar": {
     "selection": "",
@@ -336,36 +321,13 @@
     "headingMain": "",
     "clearCanvasMessage": "如果重新整理頁面都係睇唔到，你可以<button>清空畫布</button>",
     "clearCanvasCaveat": "（注意：呢個動作會直接丟棄你嘅作品，並且無法復原）",
-    "trackedToSentry": "",
-    "openIssueMessage": "",
     "sceneContent": ""
-  },
-  "shareDialog": {
-    "or": ""
-  },
-  "roomDialog": {
-    "desc_intro": "",
-    "desc_privacy": "",
-    "button_startSession": "",
-    "button_stopSession": "",
-    "desc_inProgressIntro": "",
-    "desc_shareLink": "",
-    "desc_exitSession": "",
-    "shareTitle": ""
   },
   "errorDialog": {
     "title": ""
   },
   "progressDialog": {
     "title": ""
-  },
-  "exportDialog": {
-    "link_title": "",
-    "link_details": "",
-    "link_button": "",
-    "excalidrawplus_description": "",
-    "excalidrawplus_button": "",
-    "excalidrawplus_exportError": ""
   },
   "helpDialog": {
     "click": "",
@@ -432,7 +394,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "",
       "menuHint": ""
     },
     "defaults": {

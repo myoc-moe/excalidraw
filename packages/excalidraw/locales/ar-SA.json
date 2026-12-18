@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "أنشئ حسابًا",
-    "signIn": "سجّل الدخول",
     "upgrade": "ترقية",
     "paste": "لصق",
     "pasteAsPlaintext": "اللصق كنص عادي",
@@ -97,7 +95,6 @@
     "layers": "الطبقات",
     "actions": "الإجراءات",
     "language": "اللغة",
-    "liveCollaboration": "التعاون المباشر...",
     "duplicateSelection": "تكرار",
     "untitled": "غير معنون",
     "name": "الاسم",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "هذا سيُزيل كامل اللوحة. هل أنت متأكد؟",
-    "couldNotCreateShareableLink": "تعذر إنشاء رابط المشاركة.",
-    "couldNotCreateShareableLinkTooBig": "تعذر إنشاء رابط قابل للمشاركة: المشهد كبير جدًا",
     "couldNotLoadInvalidFile": "تعذر التحميل، الملف غير صالح",
-    "importBackendFailed": "فشل الاستيراد من الخادم.",
-    "cannotExportEmptyCanvas": "لا يمكن تصدير لوحة فارغة.",
-    "decryptFailed": "تعذر فك تشفير البيانات.",
-    "uploadedSecurly": "تم تأمين التحميل بتشفير النهاية إلى النهاية، مما يعني أن خادم Excalidraw والأطراف الثالثة لا يمكنها قراءة المحتوى.",
     "loadSceneOverridePrompt": "تحميل الرسم الخارجي سيحل محل المحتوى الموجود لديك. هل ترغب في المتابعة؟",
-    "collabStopOverridePrompt": "إيقاف الجلسة سيؤدي إلى الكتابة فوق رسومك السابقة المخزنة داخليًا. هل أنت متأكد؟\n\n(إذا كنت ترغب في الاحتفاظ برسمك المخزن داخليًا، أغلق علامة تبويب المتصفح بدلاً من ذلك.)",
     "imageDoesNotContainScene": "يبدو أن هذه الصورة لا تحتوي على أي بيانات مشهد. هل قمت بتمكين تضمين المشهد أثناء التصدير؟",
     "cannotRestoreFromImage": "تعذر استعادة المشهد من ملف الصورة",
     "invalidSceneUrl": "تعذر استيراد المشهد من عنوان URL المتوفر. إما أنها مشوهة، أو لا تحتوي على بيانات Excalidraw JSON صالحة.",
-    "invalidEncryptionKey": "مفتاح التشفير يجب أن يكون من 22 حرفًا. التعاون المباشر معطل.",
-    "collabOfflineWarning": "لا يوجد اتصال بالإنترنت.\nلن يتم حفظ التغييرات التي قمت بها!",
     "localStorageQuotaExceeded": "تجاوز حصة تخزين المتصفح. لن تُحفظ التغييرات."
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "تعذر إدراج صورة SVG. يبدو أن ترميز SVG غير صحيح.",
     "failedToFetchImage": "فشل تحميل الصورة.",
     "cannotResolveCollabServer": "تعذر الاتصال بخادم التعاون. الرجاء إعادة تحميل الصفحة والمحاولة مرة أخرى.",
-    "collabSaveFailed": "تعذر الحفظ في قاعدة البيانات. إذا استمرت المشاكل، يُفضل حفظ ملفك محليًا كي لا تفقد عملك.",
-    "collabSaveFailed_sizeExceeded": "تعذر الحفظ في قاعدة البيانات، يبدو أن القماش كبير للغاية، يُفضل حفظ الملف محليًا كي لا تفقد عملك.",
     "imageToolNotSupported": "تم تعطيل الصور.",
     "brave_measure_text_error": {
       "line1": "يبدو أنك تستخدم متصفح Brave مع إعداد <bold>حظر صارم لتتبع البصمة</bold>.",
       "line2": "قد يؤدي هذا إلى كسر <bold>عناصر النص</bold> في الرسومات الخاصة بك."
     },
     "asyncPasteFailedOnRead": "تعذر اللصق (تعذر القراءة من حافظة النظام).",
-    "asyncPasteFailedOnParse": "تعذر اللصق.",
-    "copyToSystemClipboardFailed": "تعذر النسخ إلى الحافظة."
+    "asyncPasteFailedOnParse": "تعذر اللصق."
   },
   "toolBar": {
     "selection": "تحديد",
@@ -336,36 +321,13 @@
     "headingMain": "حدث خطأ. حاول <button>تحديث الصفحة</button>.",
     "clearCanvasMessage": "إذا لم تعمل إعادة التحميل، حاول مرة أخرى ",
     "clearCanvasCaveat": "هذا سيؤدي إلى فقدان العمل",
-    "trackedToSentry": "تم تتبع الخطأ في المعرف {{eventId}} على نظامنا.",
-    "openIssueMessage": "حرصنا على عدم إضافة معلومات المشهد في بلاغ الخطأ. في حال كون مشهدك لا يحمل أي معلومات خاصة، نرجو المتابعة على <button>نظام تتبع الأخطاء</button>. نرجو إضافة المعلومات أدناه بنسخها ولصقها في محتوى البلاغ على GitHub.",
     "sceneContent": "محتوى المشهد:"
-  },
-  "shareDialog": {
-    "or": "أو"
-  },
-  "roomDialog": {
-    "desc_intro": "ادعُ الأشخاص للتعاون في الرسم الخاص بك.",
-    "desc_privacy": "لا تقلق، الجلسة مشفرة من النهاية إلى النهاية وخصوصية تمامًا. حتى خادمنا لا يستطيع رؤية ما ترسمه.",
-    "button_startSession": "بدء الجلسة",
-    "button_stopSession": "إيقاف الجلسة",
-    "desc_inProgressIntro": "تجري الآن جلسة تعاون مباشرة.",
-    "desc_shareLink": "شارك هذا الرابط مع أي شخص تريده أن يشاركك الجلسة:",
-    "desc_exitSession": "إيقاف الجلسة سيؤدي إلى قطع الاتصال الخاص بك من الغرفة، ولكن ستتمكن من مواصلة العمل مع المشهد محليًا. لاحظ أن هذا لن يؤثر على الأشخاص الآخرين، وسيظلون قادرين على التعاون في إصدارهم.",
-    "shareTitle": "الانضمام إلى جلسة تعاون مباشرة على Excalidraw"
   },
   "errorDialog": {
     "title": "خطأ"
   },
   "progressDialog": {
     "title": "يحفظ"
-  },
-  "exportDialog": {
-    "link_title": "رابط قابل للمشاركة",
-    "link_details": "تصدير الملف للمشاهدة فقط.",
-    "link_button": "تصدير كرابط",
-    "excalidrawplus_description": "حفظ المشهد إلى مساحة العمل +Excalidraw الخاصة بك.",
-    "excalidrawplus_button": "تصدير",
-    "excalidrawplus_exportError": "تعذر التصدير في الوقت الحالي إلى +Excalidraw..."
   },
   "helpDialog": {
     "click": "انقر",
@@ -432,7 +394,6 @@
       "center_heading": "رسوماتك محفوظة في تخزين متصفحك.",
       "center_heading_line2": "يُمكن محُ تخزين المتصفح بشكل غير متوقع.",
       "center_heading_line3": "احفظ عملك في ملف بانتظام لتجنب فقدانه.",
-      "center_heading_plus": "هل تريد الانتقال إلى Excalidraw+‎ بدلاً من ذلك؟",
       "menuHint": "التصدير، التفضيلات، اللغات..."
     },
     "defaults": {

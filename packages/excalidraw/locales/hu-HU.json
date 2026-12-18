@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Regisztráció",
-    "signIn": "Bejelentkezés",
     "upgrade": "Frissítés",
     "paste": "Beillesztés",
     "pasteAsPlaintext": "Beillesztés formázatlan szövegként",
@@ -97,7 +95,6 @@
     "layers": "Rétegek",
     "actions": "Műveletek",
     "language": "Nyelv",
-    "liveCollaboration": "Élő együttműködés...",
     "duplicateSelection": "Duplikálás",
     "untitled": "Névtelen",
     "name": "Név",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "Ez a művelet törli a vászont. Biztos benne?",
-    "couldNotCreateShareableLink": "Nem sikerült megosztható linket létrehozni.",
-    "couldNotCreateShareableLinkTooBig": "Nem sikerült megosztható linket látrehozni: túl nagy a jelenet",
     "couldNotLoadInvalidFile": "Nem sikerült betölteni a helytelen fájlt",
-    "importBackendFailed": "Nem sikerült betölteni a szerverről.",
-    "cannotExportEmptyCanvas": "Üres vászont nem lehet exportálni.",
-    "decryptFailed": "Nem sikerült visszafejteni a titkosított adatot.",
-    "uploadedSecurly": "A feltöltést végpontok közötti titkosítással biztosítottuk, ami azt jelenti, hogy egy harmadik fél nem tudja megnézni a tartalmát, beleértve az Excalidraw szervereit is.",
     "loadSceneOverridePrompt": "A betöltött külső rajz felül fogja írnia meglévőt. Szeretnéd folytatni?",
-    "collabStopOverridePrompt": "A munkamenet leállítása felül fogja írni az előzőleg helyben tárolt rajzot. Biztosan ezt akarod?\n(Ha meg akarod tartani a helyben tárolt rajzot, egyszerűen csak zárd be a böngésző fület)",
     "imageDoesNotContainScene": "Úgy tűnik, hogy ez a kép nem tartalmaz jelenetadatokat. Engedélyezted a jelenetbeágyazást az exportálás során?",
     "cannotRestoreFromImage": "A jelenet visszaállítása nem sikerült ebből a kép fájlból",
     "invalidSceneUrl": "Nem sikerült importálni a jelenetet a megadott URL-ről. Rossz formátumú, vagy nem tartalmaz érvényes Excalidraw JSON-adatokat.",
-    "invalidEncryptionKey": "A titkosítási kulcsnak 22 karakterből kell állnia. Az élő együttműködés le van tiltva.",
-    "collabOfflineWarning": "Nincs internetkapcsolat.\nA módosításaid nem lesznek mentve!",
     "localStorageQuotaExceeded": "Betelt a böngésző tárhelye. A módosítások nem lesznek mentve."
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "Nem sikerült beszúrni az SVG-képet. Az SVG szintaktika érvénytelennek tűnik.",
     "failedToFetchImage": "Nem sikerült lekérni a képet.",
     "cannotResolveCollabServer": "Nem sikerült csatlakozni az együttműködési szerverhez. Töltsd újra az oldalt, és próbáld újra.",
-    "collabSaveFailed": "Nem sikerült menteni a szerver adatbázisába. Ha a probléma továbbra is fennáll, mentsd el a fájlt helyben, hogy ne veszítsd el a munkádat.",
-    "collabSaveFailed_sizeExceeded": "Nem sikerült menteni a szerver adatbázisába, úgy tűnik, túl nagy a vászon. Mentsd el a fájlt helyben, hogy ne veszítsd el a munkádat.",
     "imageToolNotSupported": "A képek le vannak tiltva.",
     "brave_measure_text_error": {
       "line1": "Úgy tűnik, a Brave böngészőt használod, és be van kapcsolva az <bold>agresszív ujjlenyomat-blokkolás</bold> beállítás.",
       "line2": "Emiatt a rajzaidban lévő <bold>szöveges elemek</bold> hibásan jelenhetnek meg."
     },
     "asyncPasteFailedOnRead": "Nem sikerült a beillesztés (nem sikerült olvasni a rendszer vágólapjáról).",
-    "asyncPasteFailedOnParse": "Nem sikerült a beillesztés.",
-    "copyToSystemClipboardFailed": "Nem sikerült a vágólapra másolni."
+    "asyncPasteFailedOnParse": "Nem sikerült a beillesztés."
   },
   "toolBar": {
     "selection": "Kijelölés",
@@ -336,36 +321,13 @@
     "headingMain": "Hiba történt. Próbáld <button>újratölteni az oldalt.</button>",
     "clearCanvasMessage": "Ha az újratöltés nem működik, próbáld <button>letörölni a vászont.</button>",
     "clearCanvasCaveat": " Ezzel az eddigi munka elveszik ",
-    "trackedToSentry": "A hibakód azonosítóval {{eventId}} nyomon van követve a rendszerünkben.",
-    "openIssueMessage": "Vigyáztunk arra, hogy a jelenthez tartozó információ ne jelenjen meg a hibaüzenetben. Ha a jeleneted nem bizalmas, kérjük add hozzá a <button>hibakövető rendszerünkhöz.</button> Kérjük, másolja be az alábbi információkat a GitHub problémába.",
     "sceneContent": "Jelenet tartalma:"
-  },
-  "shareDialog": {
-    "or": "Vagy"
-  },
-  "roomDialog": {
-    "desc_intro": "Hívj meg másokat, hogy közösen dolgozzatok a rajzodon.",
-    "desc_privacy": "Ne aggódj, a munkamenet végpontok közötti titkosítással védett és teljesen privát. Még a szerverünk sem látja, mit rajzolsz.",
-    "button_startSession": "Munkamenet indítása",
-    "button_stopSession": "Munkamenet leállítása",
-    "desc_inProgressIntro": "Az élő együttműködési munkamenet folyamatban van.",
-    "desc_shareLink": "Ossza meg ezt a linket bárkivel, akivel együtt szeretne működni:",
-    "desc_exitSession": "Az munkamenet leállítása kilépteti önt a szobából, de folytathatja a munkát a saját gépén. Vegye figyelembe, hogy ez nem érinti más emberek munkáját és ők továbbra is együttműködhetnek a saját változatukon.",
-    "shareTitle": "Csatlakozás egy élő együttműködési munkamenethez az Excalidraw-ban"
   },
   "errorDialog": {
     "title": "Hiba"
   },
   "progressDialog": {
     "title": "Mentés folyamatban"
-  },
-  "exportDialog": {
-    "link_title": "Megosztható hivatkozás",
-    "link_details": "Exportálás csak olvasható hivatkozásként.",
-    "link_button": "Exportálás hivatkozásba",
-    "excalidrawplus_description": "Mentse el a jelenetet az Excalidraw+ munkaterületére.",
-    "excalidrawplus_button": "Exportálás",
-    "excalidrawplus_exportError": "Jelenleg nem lehet exportálni az Excalidraw+-ba..."
   },
   "helpDialog": {
     "click": "kattintás",
@@ -432,7 +394,6 @@
       "center_heading": "A rajzaid a böngésződ tárhelyén vannak mentve.",
       "center_heading_line2": "A böngésző tárhelye váratlanul törlődhet.",
       "center_heading_line3": "Rendszeresen mentsd fájlba a munkádat, hogy ne veszítsd el.",
-      "center_heading_plus": "Inkább az Excalidraw+ oldalra szerettél volna menni?",
       "menuHint": "Exportálás, beállítások, nyelvek, ..."
     },
     "defaults": {

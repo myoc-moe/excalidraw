@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Qeydiyyat",
-    "signIn": "Daxil ol",
     "upgrade": "",
     "paste": "Yapışdır",
     "pasteAsPlaintext": "Düz mətn kimi yapışdırın",
@@ -97,7 +95,6 @@
     "layers": "Qatlar",
     "actions": "Hərəkətlər",
     "language": "Dil",
-    "liveCollaboration": "Canlı əməkdaşlıq...",
     "duplicateSelection": "Dublikat",
     "untitled": "Başlıqsız",
     "name": "Ad",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "Bu, bütün lövhəni təmizləyəcək. Sən əminsiniz?",
-    "couldNotCreateShareableLink": "Paylaşıla bilən keçid yaratmaq mümkün olmadı.",
-    "couldNotCreateShareableLinkTooBig": "Paylaşıla bilən link yaratmaq mümkün olmadı. Səhnə çox böyükdür",
     "couldNotLoadInvalidFile": "Faylı açmaq müknü olmadı",
-    "importBackendFailed": "İdxal zamanı xəta baş verdi.",
-    "cannotExportEmptyCanvas": "Boş lövhəni ixrac etmək mümkün deyil.",
-    "decryptFailed": "Məlumatın şifrəsini açmaq mümkün olmadı.",
-    "uploadedSecurly": "Yükləmə end-to-end şifrələmə texnologiyası ilə qorunub, yəni Excalidraw serveri və üçüncü tərəflər məzmunu oxuya bilməz.",
     "loadSceneOverridePrompt": "Xarici rəsmin yüklənməsi mövcud məzmununuzu əvəz edəcək. Davam etmək istəyirsiniz?",
-    "collabStopOverridePrompt": "Sessiyanın dayandırılması əvvəlki, yerli olaraq saxlanılan çertyojunuzun üzərinə yazılacaq. Əminsiniz?",
     "imageDoesNotContainScene": "Bu təsvirdə heç bir səhnə məlumatı yoxdur. İxrac zamanı səhnə yerləşdirməni aktiv etmisiniz?",
     "cannotRestoreFromImage": "Səhnəni bu şəkil faylından bərpa etmək mümkün olmadı",
     "invalidSceneUrl": "",
-    "invalidEncryptionKey": "",
-    "collabOfflineWarning": "",
     "localStorageQuotaExceeded": ""
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "",
     "failedToFetchImage": "",
     "cannotResolveCollabServer": "",
-    "collabSaveFailed": "",
-    "collabSaveFailed_sizeExceeded": "",
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
       "line2": ""
     },
     "asyncPasteFailedOnRead": "",
-    "asyncPasteFailedOnParse": "",
-    "copyToSystemClipboardFailed": ""
+    "asyncPasteFailedOnParse": ""
   },
   "toolBar": {
     "selection": "",
@@ -336,36 +321,13 @@
     "headingMain": "",
     "clearCanvasMessage": "",
     "clearCanvasCaveat": "",
-    "trackedToSentry": "",
-    "openIssueMessage": "",
     "sceneContent": ""
-  },
-  "shareDialog": {
-    "or": ""
-  },
-  "roomDialog": {
-    "desc_intro": "",
-    "desc_privacy": "",
-    "button_startSession": "",
-    "button_stopSession": "",
-    "desc_inProgressIntro": "",
-    "desc_shareLink": "",
-    "desc_exitSession": "",
-    "shareTitle": ""
   },
   "errorDialog": {
     "title": ""
   },
   "progressDialog": {
     "title": ""
-  },
-  "exportDialog": {
-    "link_title": "",
-    "link_details": "",
-    "link_button": "",
-    "excalidrawplus_description": "",
-    "excalidrawplus_button": "",
-    "excalidrawplus_exportError": ""
   },
   "helpDialog": {
     "click": "",
@@ -432,7 +394,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "",
       "menuHint": ""
     },
     "defaults": {

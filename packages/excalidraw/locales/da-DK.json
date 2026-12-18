@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Tilmeld dig",
-    "signIn": "Log ind",
     "upgrade": "Opgrader",
     "paste": "Indsæt",
     "pasteAsPlaintext": "Indsæt som ren tekst",
@@ -97,7 +95,6 @@
     "layers": "Lag",
     "actions": "Handlinger",
     "language": "Sprog",
-    "liveCollaboration": "Livesamarbejde...",
     "duplicateSelection": "Duplikér",
     "untitled": "Unavngivet",
     "name": "Navn",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "Dette vil rydde hele lærredet. Er du sikker?",
-    "couldNotCreateShareableLink": "Kunne ikke oprette delbart link.",
-    "couldNotCreateShareableLinkTooBig": "Kunne ikke oprette delbart link: scenen er for stor",
     "couldNotLoadInvalidFile": "Kunne ikke indlæse ugyldig fil",
-    "importBackendFailed": "Import fra backend mislykkedes.",
-    "cannotExportEmptyCanvas": "Et tomt lærred kan ikke eksporteres.",
-    "decryptFailed": "Dataene kunne ikke dekrypteres.",
-    "uploadedSecurly": "Overførslen er sikret med end-to-end-kryptering, så hverken Excalidraws server eller tredjeparter kan læse indholdet.",
     "loadSceneOverridePrompt": "Hvis du indlæser en ekstern tegning, erstattes dit nuværende indhold. Vil du fortsætte?",
-    "collabStopOverridePrompt": "Hvis du stopper sessionen, overskrives din tidligere, lokalt gemte tegning. Er du sikker?\n\n(Hvis du vil beholde din lokale tegning, så luk bare browserfanen i stedet.)",
     "imageDoesNotContainScene": "Billedet ser ikke ud til at indeholde scenedata. Slog du indlejring af scenen til under eksporten?",
     "cannotRestoreFromImage": "Scenen kunne ikke gendannes fra denne billedfil",
     "invalidSceneUrl": "Scenen kunne ikke importeres fra den angivne URL. Enten er den forkert udformet, eller den indeholder ikke gyldige Excalidraw JSON-data.",
-    "invalidEncryptionKey": "Krypteringsnøglen skal være på 22 tegn. Livesamarbejde er slået fra.",
-    "collabOfflineWarning": "Der er ingen internetforbindelse.\nDine ændringer bliver ikke gemt!",
     "localStorageQuotaExceeded": "Browserens lagerkvote er opbrugt. Ændringer bliver ikke gemt."
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "SVG-billedet kunne ikke indsættes. SVG-koden ser ugyldig ud.",
     "failedToFetchImage": "Billedet kunne ikke hentes.",
     "cannotResolveCollabServer": "Der kunne ikke oprettes forbindelse til samarbejdsserveren. Genindlæs siden, og prøv igen.",
-    "collabSaveFailed": "Der kunne ikke gemmes i backend-databasen. Hvis problemet fortsætter, bør du gemme filen lokalt, så du ikke mister dit arbejde.",
-    "collabSaveFailed_sizeExceeded": "Der kunne ikke gemmes i backend-databasen, fordi lærredet ser ud til at være for stort. Gem filen lokalt, så du ikke mister dit arbejde.",
     "imageToolNotSupported": "Billeder er slået fra.",
     "brave_measure_text_error": {
       "line1": "Det ser ud til, at du bruger Brave-browseren med indstillingen <bold>Aggressively Block Fingerprinting</bold> slået til.",
       "line2": "Det kan ødelægge <bold>tekstelementerne</bold> i dine tegninger."
     },
     "asyncPasteFailedOnRead": "Der kunne ikke indsættes (systemets udklipsholder kunne ikke læses).",
-    "asyncPasteFailedOnParse": "Der kunne ikke indsættes.",
-    "copyToSystemClipboardFailed": "Der kunne ikke kopieres til udklipsholderen."
+    "asyncPasteFailedOnParse": "Der kunne ikke indsættes."
   },
   "toolBar": {
     "selection": "Markering",
@@ -336,36 +321,13 @@
     "headingMain": "Der opstod en fejl. Prøv at <button>genindlæse siden</button>.",
     "clearCanvasMessage": "Hvis det ikke hjælper at genindlæse, så prøv at <button>rydde lærredet</button>.",
     "clearCanvasCaveat": " Det betyder, at du mister dit arbejde ",
-    "trackedToSentry": "Fejlen med id {{eventId}} er registreret i vores system.",
-    "openIssueMessage": "Vi har sørget for ikke at tage oplysninger om din scene med i fejlrapporten. Hvis din scene ikke er privat, kan du overveje at følge op i vores <button>fejlsporing</button>. Kopiér oplysningerne nedenfor, og indsæt dem i GitHub-issuet.",
     "sceneContent": "Scenens indhold:"
-  },
-  "shareDialog": {
-    "or": "Eller"
-  },
-  "roomDialog": {
-    "desc_intro": "Invitér andre til at samarbejde om din tegning.",
-    "desc_privacy": "Bare rolig – sessionen er end-to-end-krypteret og helt privat. Ikke engang vores server kan se, hvad du tegner.",
-    "button_startSession": "Start session",
-    "button_stopSession": "Stop session",
-    "desc_inProgressIntro": "Der er nu en session med livesamarbejde i gang.",
-    "desc_shareLink": "Del dette link med dem, du vil samarbejde med:",
-    "desc_exitSession": "Hvis du stopper sessionen, afbrydes din forbindelse til rummet, men du kan fortsætte med at arbejde lokalt på scenen. Det påvirker ikke andre, og de kan stadig samarbejde om deres udgave.",
-    "shareTitle": "Deltag i en session med livesamarbejde i Excalidraw"
   },
   "errorDialog": {
     "title": "Fejl"
   },
   "progressDialog": {
     "title": "Gemmer"
-  },
-  "exportDialog": {
-    "link_title": "Link til deling",
-    "link_details": "Eksportér som et skrivebeskyttet link.",
-    "link_button": "Eksportér til link",
-    "excalidrawplus_description": "Gem scenen i dit Excalidraw+-arbejdsområde.",
-    "excalidrawplus_button": "Eksportér",
-    "excalidrawplus_exportError": "Der kunne ikke eksporteres til Excalidraw+ lige nu..."
   },
   "helpDialog": {
     "click": "klik",
@@ -432,7 +394,6 @@
       "center_heading": "Dine tegninger gemmes i browserens lager.",
       "center_heading_line2": "Browserens lager kan blive ryddet uventet.",
       "center_heading_line3": "Gem dit arbejde i en fil med jævne mellemrum, så du ikke mister det.",
-      "center_heading_plus": "Ville du hellere gå til Excalidraw+?",
       "menuHint": "Eksport, indstillinger, sprog ..."
     },
     "defaults": {

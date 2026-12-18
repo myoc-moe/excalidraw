@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "הדבקה",
     "pasteAsPlaintext": "הדבקה ללא עיצוב",
@@ -97,7 +95,6 @@
     "layers": "שכבות",
     "actions": "פעולות",
     "language": "שפה",
-    "liveCollaboration": "התחלת שיתוף חי…",
     "duplicateSelection": "שכפול",
     "untitled": "ללא כותרת",
     "name": "שם",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "פעולה זו תנקה את כל לוח הציור. להמשיך?",
-    "couldNotCreateShareableLink": "יצירת קישור לשיתוף נכשלה.",
-    "couldNotCreateShareableLinkTooBig": "יצירת קישור לשיתוף נכשלה: הסצנה גדולה מדי",
     "couldNotLoadInvalidFile": "טעינת קובץ לא תקין נכשלה",
-    "importBackendFailed": "ייבוא מהמנגנון נכשל.",
-    "cannotExportEmptyCanvas": "לא ניתן לייצא לוח ציור ריק.",
-    "decryptFailed": "פענוח הצפנת הנתונים נכשל.",
-    "uploadedSecurly": "ההעלאה אובטחה באמצעות הצפנה מקצה לקצה, פירוש הדבר שהשרת של Excalidraw וגורמי צד ג׳ לא יכולים לקרוא את התוכן.",
     "loadSceneOverridePrompt": "טעינה של ציור חיצוני תחליף את התוכן הקיים שלך. האם תרצה להמשיך?",
-    "collabStopOverridePrompt": "עצירת השיתוף תוביל למחיקת הציור הקודם ששמור מקומית בדפדפן. האם אתה בטוח?\n\n(אם תרצה לשמור את הציור המקומי, סגור את הטאב של הדפדפן במקום.)",
     "imageDoesNotContainScene": "נראה שהתמונה לא מכילה מידע על הסצינה. האם אפשרת הטמעת מידע הסצינה בעת השמירה?",
     "cannotRestoreFromImage": "לא הצלחנו לשחזר את הסצנה מקובץ התמונה",
     "invalidSceneUrl": "ייבוא מידע סצנה מהקישור שסופק כשל. או שהוא משובש, או שאינו מכיל מידע של Excalidraw בפורמט JSON.",
-    "invalidEncryptionKey": "מפתח ההצפנה חייב להיות בן 22 תוים. השיתוף החי מנוטרל.",
-    "collabOfflineWarning": "אין חיבור זמין לאינטרנט.\nהשינויים שלך לא ישמרו!",
     "localStorageQuotaExceeded": "הגעת למכסת השימוש בזיכרון הדפדפן. השינויים לא יישמרו."
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "לא ניתן היה להוסיף את תמונת ה-SVG. הסימונים בתוך קובץ ה-SVG עשויים להיות שגויים.",
     "failedToFetchImage": "משיכת התמונה נכשלה.",
     "cannotResolveCollabServer": "לא הצלחתי להתחבר לשרת השיתוף. אנא רענן את הדף ונסה שוב.",
-    "collabSaveFailed": "לא הצלחתי להתחבר למסד הנתונים האחורי. אם הבעיה ממשיכה, כדאי שתשמור את הקובץ מקומית כדי לוודא שלא תאבד את העבודה שלך.",
-    "collabSaveFailed_sizeExceeded": "לא הצלחתי לשמור למסד הנתונים האחורי, נראה שהקנבס שלך גדול מדי. כדאי שתשמור את הקובץ מקומית כדי לוודא שלא תאבד את העבודה שלך.",
     "imageToolNotSupported": "תמונות מושבתות.",
     "brave_measure_text_error": {
       "line1": "נראה שהנכם משתמשים בדפדפן Brave אשר מוגדר<bold>למנוע באופן אגרסיבי חתימה אלקטרונית</bold>.",
       "line2": "ההגדרה הזאת יכולה לשבור את<bold>רכיבי הטקסט</bold> בעבודתך."
     },
     "asyncPasteFailedOnRead": "לא ניתן להדביק (אי אפשר לקרוא מלוח המערכת).",
-    "asyncPasteFailedOnParse": "לא ניתן להדביק.",
-    "copyToSystemClipboardFailed": "לא ניתן להעתיק ללוח."
+    "asyncPasteFailedOnParse": "לא ניתן להדביק."
   },
   "toolBar": {
     "selection": "בחירה",
@@ -336,36 +321,13 @@
     "headingMain": "התעוררה איזו שגיאה. נא לנסות <button>לרענן את העמוד</button>.",
     "clearCanvasMessage": "אם טעינה מחדש לא עובדת, נסה ",
     "clearCanvasCaveat": " זה יגרום לאובדן העבודה ",
-    "trackedToSentry": "השגיאה עם המזהה {{eventId}} במעקב במערכת שלך.",
-    "openIssueMessage": "אנו נזהרים מאוד לא להכניס מידע על הסצנה שלך בתוך דיווח התקלה. אם הסצנה אינה פרטית, אנא שקלו לשלוח אותה ל<button>מעקב השגיאות שלנו</button>. אנא הוסיפו בתחתית הבאג מידע על ידי העתקה והדבקה לתוך הסוגיה ב-GitHub.",
     "sceneContent": "תוכן הקנבאס:"
-  },
-  "shareDialog": {
-    "or": "או"
-  },
-  "roomDialog": {
-    "desc_intro": "הזמנת משתתפים לעבודה משותפת.",
-    "desc_privacy": "אל דאגה, סשן העבודה מוצפן מקצה לקצה והוא פרטי לגמרי. אפילו השרתים שלנו לא יכולים לראות מה ציירתם.",
-    "button_startSession": "התחל שיתוף",
-    "button_stopSession": "הפסק שיתוף",
-    "desc_inProgressIntro": "שיתוף חי פעיל כרגע.",
-    "desc_shareLink": "שתף את הקישור עם כל מי שאתה מעוניין לעבוד אתו:",
-    "desc_exitSession": "עצירת השיתוף תנתק אותך מהחדר, אבל עדיין תוכל להמשיך לעבוד על הקנבאס, מקומית. שים לב שזה לא ישפיע על אנשים אחרים, והם עדיין יוכלו לבצע שיתוף עם הגרסה שלהם.",
-    "shareTitle": "הצטרף לשיתוף לעבודה משותפת חיה, בזמן אמת, על גבי Excalidraw"
   },
   "errorDialog": {
     "title": "שגיאה"
   },
   "progressDialog": {
     "title": "שמירה"
-  },
-  "exportDialog": {
-    "link_title": "קבל קישור לשיתוף",
-    "link_details": "ייצוא כקישור לקריאה בלבד.",
-    "link_button": "ייצוא לקישור",
-    "excalidrawplus_description": "שמור את הקנבאס לסביבת העבודה שלך ב- +Excalidraw.",
-    "excalidrawplus_button": "ייצוא",
-    "excalidrawplus_exportError": "לא הצלחתי לייצא ל- +Excalidraw כרגע..."
   },
   "helpDialog": {
     "click": "קליק",
@@ -432,7 +394,6 @@
       "center_heading": "השרטוטים שלך נשמרים באחסון הדפדפן שלך.",
       "center_heading_line2": "זיכרון הדפדפן יכול להתנקות באופן לא צפוי.",
       "center_heading_line3": "כדאי לשמור את העבודה שלך תדיר בתור קובץ בשביל שהיא לא תיאבד.",
-      "center_heading_plus": "אתה רוצה ללכת אל Excalidraw+‎ במקום?",
       "menuHint": "ייצוא, העדפות, שפות, ..."
     },
     "defaults": {

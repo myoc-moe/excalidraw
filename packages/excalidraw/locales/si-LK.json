@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "අලවන්න",
     "pasteAsPlaintext": "සරල පෙළ ලෙස අලවන්න",
@@ -97,7 +95,6 @@
     "layers": "ලේයර",
     "actions": "ක්‍රියාකාරකම",
     "language": "භාෂාව",
-    "liveCollaboration": "සජීවී සහයෝගිතාව",
     "duplicateSelection": "තෝරාගැනීම පිටපත් කරන්න",
     "untitled": "නිර්නාමික",
     "name": "නම",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "පිරිසිදු කිරීම හා යළි සැකසීම ගැන ඇඟවීම",
-    "couldNotCreateShareableLink": "බෙදාහැරිය හැකි සබැඳියක් සෑදීමට නොහැකි විය",
-    "couldNotCreateShareableLinkTooBig": "බෙදාහැරිය හැකි සබැඳියක් ඉතා විශාල බැවින් සෑදීමට නොහැකි විය",
     "couldNotLoadInvalidFile": "වලංගු නොවන ගොනුවක් පූරණය කළ නොහැක",
-    "importBackendFailed": "පසුබිම ආයාතය අසාර්ථකයි",
-    "cannotExportEmptyCanvas": "හිස් කැන්වසයක් නිර්යාත කළ නොහැක",
-    "decryptFailed": "විකේතනය අසාර්ථකයි",
-    "uploadedSecurly": "ආරක්ෂිතව උඩුගත කරන ලදි",
     "loadSceneOverridePrompt": "දර්ශනය පූරණය කිරීම ආවරණය ගැන ඇඟවීම",
-    "collabStopOverridePrompt": "සහයෝගිතාව නැවැත්වීම ආවරණය ගැන ඇඟවීම",
     "imageDoesNotContainScene": "පින්තූරයේ දර්ශනයක් අඩංගු නොවේ",
     "cannotRestoreFromImage": "පින්තූරයෙන් ප්‍රතිස්ථාපනය කළ නොහැක",
     "invalidSceneUrl": "වලංගු නොවන දර්ශන URL",
-    "invalidEncryptionKey": "වලංගු නොවන ගුප්තකේතන යතුර",
-    "collabOfflineWarning": "සහයෝගිතාව ඕෆ්ලයින් ඇඟවීම",
     "localStorageQuotaExceeded": ""
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "SVG පින්තූර ඇතුළත් කිරීමේ දෝෂය",
     "failedToFetchImage": "පින්තූරය ලබා ගැනීමට අසමත් විය",
     "cannotResolveCollabServer": "සහයෝගිතා සේවාදායකය විසඳිය නොහැක",
-    "collabSaveFailed": "සහයෝගිතා සුරැකීම අසාර්ථකයි",
-    "collabSaveFailed_sizeExceeded": "ප්‍රමාණය ඉක්මවූ බැවින් සහයෝගිතා සුරැකීම අසාර්ථකයි",
     "imageToolNotSupported": "පින්තූර මෙවලම සහාය නොදක්වයි",
     "brave_measure_text_error": {
       "line1": "බ්‍රේව් බ්‍රව්සරයේ පෙළ මැනීමේ දෝෂය",
       "line2": "මෙම දෝෂය බ්‍රේව් බ්‍රව්සරයේ ගැටලුවකි"
     },
     "asyncPasteFailedOnRead": "අසින්ක් ඇලවීම කියවීමේදී අසාර්ථකයි",
-    "asyncPasteFailedOnParse": "අසින්ක් ඇලවීම විග්‍රහ කිරීමේදී අසාර්ථකයි",
-    "copyToSystemClipboardFailed": "පද්ධති ක්ලිප්බෝඩ් එකට පිටපත් කිරීම අසාර්ථකයි"
+    "asyncPasteFailedOnParse": "අසින්ක් ඇලවීම විග්‍රහ කිරීමේදී අසාර්ථකයි"
   },
   "toolBar": {
     "selection": "තේරීම",
@@ -336,36 +321,13 @@
     "headingMain": "ප්‍රධාන දෝෂය",
     "clearCanvasMessage": "කැන්වසය පිරිසිදු කිරීමේ පණිවිඩය",
     "clearCanvasCaveat": "කැන්වසය පිරිසිදු කිරීමේ සීමාව",
-    "trackedToSentry": "Sentry වෙත ලුහුබඳින ලදි",
-    "openIssueMessage": "නිකුතුව විවෘත කිරීමේ පණිවිඩය",
     "sceneContent": "දර්ශන අන්තර්ගතය"
-  },
-  "shareDialog": {
-    "or": ""
-  },
-  "roomDialog": {
-    "desc_intro": "කාමර සංවාද හැඳින්වීම",
-    "desc_privacy": "පෞද්ගලිකත්ව විස්තර",
-    "button_startSession": "සැසිය ආරම්භ කරන්න",
-    "button_stopSession": "සැසිය නවත්වන්න",
-    "desc_inProgressIntro": "පවත්නා සැසි හැඳින්වීම",
-    "desc_shareLink": "බෙදාහැරිය හැකි සබැඳි විස්තර",
-    "desc_exitSession": "සැසියෙන් ඉවත්වීමේ විස්තර",
-    "shareTitle": "බෙදාහැරීමේ මාතෘකාව"
   },
   "errorDialog": {
     "title": "දෝෂ සංවාද මාතෘකාව"
   },
   "progressDialog": {
     "title": ""
-  },
-  "exportDialog": {
-    "link_title": "සබැඳි මාතෘකාව",
-    "link_details": "සබැඳි විස්තර",
-    "link_button": "සබැඳි බොත්තම",
-    "excalidrawplus_description": "ExcalidrawPlus විස්තර",
-    "excalidrawplus_button": "ExcalidrawPlus බොත්තම",
-    "excalidrawplus_exportError": "ExcalidrawPlus නිර්යාත දෝෂය"
   },
   "helpDialog": {
     "click": "ක්ලික්",
@@ -432,7 +394,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "අයදුම් මධ්‍ය ශීර්ෂය Plus",
       "menuHint": "මෙනු ඉඟිය"
     },
     "defaults": {

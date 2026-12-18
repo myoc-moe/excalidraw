@@ -9,8 +9,6 @@ import { createHtmlPlugin } from "vite-plugin-html";
 import Sitemap from "vite-plugin-sitemap";
 import { woff2BrowserPlugin } from "../scripts/woff2/woff2-vite-plugins";
 
-import { APP_ROUTES } from "./app_routes";
-
 export default defineConfig(({ mode }) => {
   // To load .env variables
   const envVars = loadEnv(mode, `../`);
@@ -178,16 +176,10 @@ export default defineConfig(({ mode }) => {
         },
 
         workbox: {
-          // Serve the cached app shell only for the paths the app lives on
+          // Serve the cached app shell only for the path the app lives on
           // (matched against pathname + search). Anything else goes to the
           // network, so that unknown paths get the server's 404.
-          // To add a path, add it to APP_ROUTES.
-          navigateFallbackAllowlist: [
-            /^\/(\?|$)/,
-            ...Object.values(APP_ROUTES).map(
-              (route) => new RegExp(`^${route}(\\?|$)`),
-            ),
-          ],
+          navigateFallbackAllowlist: [/^\/(\?|$)/],
           // don't precache fonts, locales and separate chunks
           globIgnores: [
             "404.html",
@@ -200,9 +192,6 @@ export default defineConfig(({ mode }) => {
             // via a static import from the main bundle, defeating lazy
             // loading. So we exclude it by name instead.
             "**/CodeMirrorEditor-*.js",
-            // lazy-loaded Firebase SDK, only needed for collab/sharing, which
-            // require network anyway
-            "**/firebaseSDK-*.js",
           ],
           runtimeCaching: [
             {

@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "新規登録",
-    "signIn": "ログイン",
     "upgrade": "アップグレード",
     "paste": "貼り付け",
     "pasteAsPlaintext": "書式なしテキストとして貼り付け",
@@ -97,7 +95,6 @@
     "layers": "レイヤー",
     "actions": "操作",
     "language": "言語",
-    "liveCollaboration": "共同編集...",
     "duplicateSelection": "複製",
     "untitled": "無題",
     "name": "名前",
@@ -230,20 +227,11 @@
   },
   "alerts": {
     "clearReset": "キャンバス全体を消去します。本当によろしいですか？",
-    "couldNotCreateShareableLink": "共有URLを作成できませんでした。",
-    "couldNotCreateShareableLinkTooBig": "共有可能なリンクを作成できませんでした: シーンが大きすぎます",
     "couldNotLoadInvalidFile": "無効なファイルを読み込めませんでした。",
-    "importBackendFailed": "サーバーからの読み込みに失敗しました。",
-    "cannotExportEmptyCanvas": "空のキャンバスはエクスポートできません。",
-    "decryptFailed": "データを復号できませんでした。",
-    "uploadedSecurly": "データのアップロードはエンドツーエンド暗号化によって保護されています。Excalidrawサーバーと第三者はデータの内容を見ることができません。",
     "loadSceneOverridePrompt": "外部の描画データを読み込むと、既存の描画内容が置き換わります。続行しますか？",
-    "collabStopOverridePrompt": "セッションを停止すると、ローカルに保存されている図が上書きされます。本当によろしいですか？\n\n(ローカルの図を保持したい場合は、セッションを停止せずにブラウザーのタブを閉じてください。)",
     "imageDoesNotContainScene": "この画像にはシーンデータが含まれていないようです。エクスポート時にシーンの埋め込みを有効にしましたか？",
     "cannotRestoreFromImage": "このイメージファイルからシーンを復元できませんでした",
     "invalidSceneUrl": "指定された URL からシーンをインポートできませんでした。不正な形式であるか、有効な Excalidraw JSON データが含まれていません。",
-    "invalidEncryptionKey": "暗号化キーは22文字でなければなりません。共同編集は無効化されています。",
-    "collabOfflineWarning": "インターネットに接続されていません。\n変更は保存されません！",
     "localStorageQuotaExceeded": "ブラウザーのストレージ容量を超えました。変更は保存されません。"
   },
   "errors": {
@@ -253,16 +241,13 @@
     "svgImageInsertError": "SVGイメージを挿入できませんでした。SVGマークアップは無効に見えます。",
     "failedToFetchImage": "画像の読み込みに失敗しました。",
     "cannotResolveCollabServer": "コラボレーションサーバに接続できませんでした。ページを再読み込みして、もう一度お試しください。",
-    "collabSaveFailed": "バックエンドデータベースに保存できませんでした。問題が解決しない場合は、作業を失わないようにローカルにファイルを保存してください。",
-    "collabSaveFailed_sizeExceeded": "キャンバスが大きすぎるため、バックエンドデータベースに保存できませんでした。問題が解決しない場合は、作業を失わないようにローカルにファイルを保存してください。",
     "imageToolNotSupported": "画像ツールは使用不可です。",
     "brave_measure_text_error": {
       "line1": "<bold>Aggressly Block Fingerprinting</bold> 設定が有効なBraveブラウザーを使用しているようです。",
       "line2": "これにより、描画内の<bold>テキスト要素</bold>が壊れる可能性があります。"
     },
     "asyncPasteFailedOnRead": "貼り付けできませんでした (システムのクリップボードを読み取れませんでした)。",
-    "asyncPasteFailedOnParse": "貼り付けできませんでした。",
-    "copyToSystemClipboardFailed": "クリップボードにコピーできませんでした。"
+    "asyncPasteFailedOnParse": "貼り付けできませんでした。"
   },
   "toolBar": {
     "selection": "選択",
@@ -336,36 +321,13 @@
     "headingMain": "エラーが発生しました。もう一度やり直してください。<button>ページを再読み込みする。</button>",
     "clearCanvasMessage": "再読み込みがうまくいかない場合は、<button>キャンバスを消去</button>してみてください。",
     "clearCanvasCaveat": " これにより作業が失われます ",
-    "trackedToSentry": "エラー (識別子: {{eventId}}) はシステムに記録されました。",
-    "openIssueMessage": "エラーにシーン情報が含まれないよう配慮しています。シーンが非公開でなければ、<button>バグ報告</button>へのご協力をお願いします。以下の情報をコピーしてGitHub Issueに貼り付けてください。",
     "sceneContent": "シーンの内容:"
-  },
-  "shareDialog": {
-    "or": "または"
-  },
-  "roomDialog": {
-    "desc_intro": "他の人を描画の共同編集に招待しましょう。",
-    "desc_privacy": "心配しないでください、セッションはエンドツーエンドで暗号化されており、完全にプライベートです。私たちのサーバーでさえも、あなたが描いたものを見ることができません。",
-    "button_startSession": "セッションを開始する",
-    "button_stopSession": "セッションを終了する",
-    "desc_inProgressIntro": "共同編集セッションが有効になっています。",
-    "desc_shareLink": "下記URLを共同編集したい人に共有してください：",
-    "desc_exitSession": "セッションを終了するとあなたはルームから切断されますが、ローカルで作業を続けることができます。セッションを終了しても他のメンバには影響はなく、引き続き共同作業を行うことができます。",
-    "shareTitle": "Excalidrawの共同編集セッションに参加する"
   },
   "errorDialog": {
     "title": "エラー"
   },
   "progressDialog": {
     "title": "保存中"
-  },
-  "exportDialog": {
-    "link_title": "共有可能なリンク",
-    "link_details": "読み取り専用リンクとしてエクスポート",
-    "link_button": "リンクとしてエクスポート",
-    "excalidrawplus_description": "Excalidraw+ ワークスペースにシーンを保存します。",
-    "excalidrawplus_button": "エクスポート",
-    "excalidrawplus_exportError": "Excalidraw+ にエクスポートできませんでした..."
   },
   "helpDialog": {
     "click": "クリック",
@@ -432,7 +394,6 @@
       "center_heading": "描画データはブラウザーのストレージに保存されます。",
       "center_heading_line2": "ブラウザーのストレージは予期せず消去されることがあります。",
       "center_heading_line3": "作業を失わないよう、定期的にファイルに保存してください。",
-      "center_heading_plus": "代わりにExcalidraw+を開きますか？",
       "menuHint": "エクスポート、設定、言語..."
     },
     "defaults": {
