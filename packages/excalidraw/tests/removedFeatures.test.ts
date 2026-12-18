@@ -19,7 +19,7 @@ const readSource = (file: string) =>
 /** the text of a type or interface body, from its declaration to its end */
 const getDeclarationBody = (source: string, declaration: string) => {
   const start = source.indexOf(declaration);
-  expect(start, `${declaration} not found`).toBeGreaterThan(-1);
+  expect(start).toBeGreaterThan(-1);
   const end = source.indexOf("\n}", start);
   return source.slice(start, end === -1 ? undefined : end);
 };
@@ -61,7 +61,9 @@ describe("MyOC regression: removed features stay removed", () => {
     // the parse works: a kept action is found
     expect(declaredActions.has("copy")).toBe(true);
     for (const action of REMOVED_FEATURES.actions) {
-      expect(declaredActions.has(action), action).toBe(false);
+      expect({ [action]: declaredActions.has(action) }).toEqual({
+        [action]: false,
+      });
     }
   });
 
@@ -86,7 +88,7 @@ describe("MyOC regression: removed features stay removed", () => {
     // the parse works: a kept prop is found
     expect(props.has("onChange")).toBe(true);
     for (const prop of REMOVED_FEATURES.props) {
-      expect(props.has(prop), prop).toBe(false);
+      expect({ [prop]: props.has(prop) }).toEqual({ [prop]: false });
     }
     const uiOptions = getDeclarationBody(
       types,
@@ -94,7 +96,9 @@ describe("MyOC regression: removed features stay removed", () => {
     );
     expect(getMembers(uiOptions).has("tools")).toBe(true);
     for (const option of REMOVED_FEATURES.uiOptions) {
-      expect(getMembers(uiOptions).has(option), option).toBe(false);
+      expect({ [option]: getMembers(uiOptions).has(option) }).toEqual({
+        [option]: false,
+      });
     }
   });
 
@@ -110,7 +114,7 @@ describe("MyOC regression: removed features stay removed", () => {
       const found = removed.endsWith(".")
         ? keys.filter((key) => key.startsWith(removed))
         : keys.filter((key) => key === removed);
-      expect(found, removed).toEqual([]);
+      expect({ [removed]: found }).toEqual({ [removed]: [] });
     }
   });
 });
