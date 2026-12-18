@@ -38,30 +38,6 @@ function App() {
 }
 ```
 
-## renderCustomStats
-
-A function that can be used to render custom stats (returns JSX) in the `nerd stats` dialog.
-
-![Nerd Stats](../../../../assets/nerd-stats.png)
-
-For example you can use this prop to render the size of the elements in the storage as do in [excalidraw.com](https://excalidraw.com).
-
-```jsx live
-function App() {
-  return (
-    <div style={{ height: "500px" }}>
-      <Excalidraw
-        renderCustomStats={() => (
-          <p style={{ color: "#70b1ec", fontWeight: "bold" }}>
-            Dummy stats will be shown here
-          </p>
-        )}
-      />
-    </div>
-  );
-}
-```
-
 ## renderEmbeddable
 
 <pre>

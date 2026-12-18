@@ -1,6 +1,6 @@
 # MainMenu
 
-By default Excalidraw will render the `MainMenu` with default options. If you want to customise the `MainMenu`, you can pass the `MainMenu` component with the list options.
+The editor has no main menu of its own. To show one, pass the `MainMenu` component with its items as a child of `<Excalidraw>`.
 
 **Usage**
 
@@ -25,7 +25,7 @@ function App() {
 
 ### `<MainMenu>`
 
-This is the `MainMenu` component. If you render it, you will need to populate the menu with your own items as we will not render any ourselves at that point.
+This is the `MainMenu` component. Populate it with your own items and with the default items below.
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | :-: | :-: | --- |
@@ -110,7 +110,7 @@ function App() {
 
 ### MainMenu.DefaultItems
 
-For the items which are shown in the menu in [excalidraw.com](https://excalidraw.com), you can use `MainMenu.DefaultItems`
+The editor supplies these default items in `MainMenu.DefaultItems`: `SearchMenu`, `Help`, `Preferences` and `PreferencesToggleGridModeItem`.
 
 ```jsx live
 function App() {
@@ -118,8 +118,8 @@ function App() {
     <div style={{ height: "500px" }}>
       <Excalidraw>
         <MainMenu>
-          <MainMenu.DefaultItems.Socials />
-          <MainMenu.DefaultItems.Export />
+          <MainMenu.DefaultItems.SearchMenu />
+          <MainMenu.DefaultItems.Help />
           <MainMenu.Item onSelect={() => window.alert("Item1")}>
             Item1
           </MainMenu.Item>
@@ -133,7 +133,7 @@ function App() {
 }
 ```
 
-Here is a [complete list](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/components/main-menu/DefaultItems.tsx) of the default items.
+The default items are in `packages/excalidraw/components/main-menu/DefaultItems.tsx`.
 
 ### MainMenu.Group
 
@@ -146,8 +146,8 @@ function App() {
       <Excalidraw>
         <MainMenu>
           <MainMenu.Group title="Excalidraw items">
-            <MainMenu.DefaultItems.Socials />
-            <MainMenu.DefaultItems.Export />
+            <MainMenu.DefaultItems.SearchMenu />
+            <MainMenu.DefaultItems.Help />
           </MainMenu.Group>
           <MainMenu.Group title="custom items">
             <MainMenu.Item onSelect={() => window.alert("Item1")}>
