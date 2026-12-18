@@ -198,7 +198,6 @@
     "exportJSON": "Xuất ra tập tin",
     "copyToClipboard": "Sao chép vào bộ nhớ tạm",
     "copyLink": "Sao chép liên kết",
-    "load": "Mở",
     "getShareableLink": "Tạo liên kết để chia sẻ",
     "close": "Đóng",
     "selectLanguage": "Chọn ngôn ngữ",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Điều này sẽ dọn hết canvas. Bạn có chắc không?",
-    "couldNotLoadInvalidFile": "Không thể load tập tin không hợp lệ",
     "loadSceneOverridePrompt": "Mở bản vẽ bên ngoài sẽ thay thế nội dung hiện tại của bạn. Bạn có muốn tiếp tục không?",
     "imageDoesNotContainScene": "Hình ảnh này dường như không chứa bất kỳ dữ liệu cảnh nào. Bạn đã bật tính năng nhúng cảnh khi xuất chưa?",
-    "cannotRestoreFromImage": "Không thể khôi phục bản vẽ từ tệp hình ảnh này.",
     "invalidSceneUrl": "Không thể nhập nội dung từ URL đã cung cấp. Đó có thể là do URL không đúng cú pháp hoặc không chứa dữ liệu JSON hợp lệ với Excalidraw.",
     "localStorageQuotaExceeded": ""
   },

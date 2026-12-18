@@ -198,7 +198,6 @@
     "exportJSON": "Eksporter til fil",
     "copyToClipboard": "Kopier til utklippstavle",
     "copyLink": "Kopier lenke",
-    "load": "Åpne",
     "getShareableLink": "Få delingslenke",
     "close": "Lukk",
     "selectLanguage": "Velg språk",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Dette vil tømme lerretet. Er du sikker?",
-    "couldNotLoadInvalidFile": "Kunne ikke laste inn ugyldig fil",
     "loadSceneOverridePrompt": "Å laste inn ekstern tegning vil erstatte det eksisterende innholdet. Ønsker du å fortsette?",
     "imageDoesNotContainScene": "Det ser ikke ut til at dette bildet inneholder noen scenedata. Har du aktivert innebygging av scene under eksporten?",
-    "cannotRestoreFromImage": "Scenen kunne ikke gjenopprettes fra denne bildefilen",
     "invalidSceneUrl": "Kunne ikke importere scene fra den oppgitte URL-en. Den er enten ødelagt, eller inneholder ikke gyldig Excalidraw JSON-data.",
     "localStorageQuotaExceeded": "Nettleserens lagringskvote er overskredet. Endringene vil ikke bli lagret."
   },

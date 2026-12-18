@@ -198,7 +198,6 @@
     "exportJSON": "Exportálás fájlba",
     "copyToClipboard": "Vágólapra másolás",
     "copyLink": "Link másolása",
-    "load": "Megnyitás",
     "getShareableLink": "Megosztható link létrehozása",
     "close": "Bezárás",
     "selectLanguage": "Nyelv kiválasztása",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Ez a művelet törli a vászont. Biztos benne?",
-    "couldNotLoadInvalidFile": "Nem sikerült betölteni a helytelen fájlt",
     "loadSceneOverridePrompt": "A betöltött külső rajz felül fogja írnia meglévőt. Szeretnéd folytatni?",
     "imageDoesNotContainScene": "Úgy tűnik, hogy ez a kép nem tartalmaz jelenetadatokat. Engedélyezted a jelenetbeágyazást az exportálás során?",
-    "cannotRestoreFromImage": "A jelenet visszaállítása nem sikerült ebből a kép fájlból",
     "invalidSceneUrl": "Nem sikerült importálni a jelenetet a megadott URL-ről. Rossz formátumú, vagy nem tartalmaz érvényes Excalidraw JSON-adatokat.",
     "localStorageQuotaExceeded": "Betelt a böngésző tárhelye. A módosítások nem lesznek mentve."
   },

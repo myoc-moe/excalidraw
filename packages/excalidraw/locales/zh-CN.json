@@ -198,7 +198,6 @@
     "exportJSON": "导出为文件",
     "copyToClipboard": "复制到剪贴板",
     "copyLink": "复制链接",
-    "load": "打开",
     "getShareableLink": "获取共享链接",
     "close": "关闭",
     "selectLanguage": "选择语言",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "这将会清除整个画布。您是否要继续?",
-    "couldNotLoadInvalidFile": "无法加载无效的文件",
     "loadSceneOverridePrompt": "加载外部绘图将取代您现有的内容。您想要继续吗？",
     "imageDoesNotContainScene": "此图像似乎不包含任何画布数据。您是否在导出时启用了画布嵌入功能？",
-    "cannotRestoreFromImage": "无法从此图像文件恢复画布",
     "invalidSceneUrl": "无法从提供的 URL 导入场景。它或者格式不正确，或者不包含有效的 Excalidraw JSON 数据。",
     "localStorageQuotaExceeded": "超过浏览器存储配额。更改将不会被保存。"
   },

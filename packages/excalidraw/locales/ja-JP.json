@@ -198,7 +198,6 @@
     "exportJSON": "ファイルへエクスポート",
     "copyToClipboard": "クリップボードにコピー",
     "copyLink": "リンクをコピー",
-    "load": "開く",
     "getShareableLink": "共有可能なリンクを取得する",
     "close": "閉じる",
     "selectLanguage": "言語の選択",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "キャンバス全体を消去します。本当によろしいですか？",
-    "couldNotLoadInvalidFile": "無効なファイルを読み込めませんでした。",
     "loadSceneOverridePrompt": "外部の描画データを読み込むと、既存の描画内容が置き換わります。続行しますか？",
     "imageDoesNotContainScene": "この画像にはシーンデータが含まれていないようです。エクスポート時にシーンの埋め込みを有効にしましたか？",
-    "cannotRestoreFromImage": "このイメージファイルからシーンを復元できませんでした",
     "invalidSceneUrl": "指定された URL からシーンをインポートできませんでした。不正な形式であるか、有効な Excalidraw JSON データが含まれていません。",
     "localStorageQuotaExceeded": "ブラウザーのストレージ容量を超えました。変更は保存されません。"
   },

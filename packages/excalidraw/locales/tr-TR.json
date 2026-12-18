@@ -198,7 +198,6 @@
     "exportJSON": "Dosyaya aktar",
     "copyToClipboard": "Panoya kopyala",
     "copyLink": "Linki kopyala",
-    "load": "Aç",
     "getShareableLink": "Paylaşılabilir bağlantı al",
     "close": "Kapat",
     "selectLanguage": "Dil seçin",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Tuvalin tamamı temizlenecek. Emin misiniz?",
-    "couldNotLoadInvalidFile": "Bilinmeyen dosya yüklenemiyor",
     "loadSceneOverridePrompt": "Harici çizimler yüklemek mevcut olan içeriği değiştirecektir. Devam etmek istiyor musunuz?",
     "imageDoesNotContainScene": "Bu görüntü herhangi bir sahne verisi içermiyor gibi görünüyor. Dışa aktarma sırasında sahne yerleştirmeyi etkinleştirdiniz mi?",
-    "cannotRestoreFromImage": "Sahne bu resim dosyasından geri yüklenemedi",
     "invalidSceneUrl": "Verilen bağlantıdan çalışma alanı yüklenemedi. Dosya bozuk olabilir veya geçerli bir Excalidraw JSON verisi bulundurmuyor olabilir.",
     "localStorageQuotaExceeded": "Tarayıcı depolama kotası aşıldı. Değişiklikler kaydedilmeyecek."
   },

@@ -198,7 +198,6 @@
     "exportJSON": "ייצוא לקובץ",
     "copyToClipboard": "העתקה ללוח",
     "copyLink": "העתקת קישור",
-    "load": "פתיחה",
     "getShareableLink": "קבלת קישור לשיתוף",
     "close": "סגירה",
     "selectLanguage": "בחירת שפה",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "פעולה זו תנקה את כל לוח הציור. להמשיך?",
-    "couldNotLoadInvalidFile": "טעינת קובץ לא תקין נכשלה",
     "loadSceneOverridePrompt": "טעינה של ציור חיצוני תחליף את התוכן הקיים שלך. האם תרצה להמשיך?",
     "imageDoesNotContainScene": "נראה שהתמונה לא מכילה מידע על הסצינה. האם אפשרת הטמעת מידע הסצינה בעת השמירה?",
-    "cannotRestoreFromImage": "לא הצלחנו לשחזר את הסצנה מקובץ התמונה",
     "invalidSceneUrl": "ייבוא מידע סצנה מהקישור שסופק כשל. או שהוא משובש, או שאינו מכיל מידע של Excalidraw בפורמט JSON.",
     "localStorageQuotaExceeded": "הגעת למכסת השימוש בזיכרון הדפדפן. השינויים לא יישמרו."
   },

@@ -198,7 +198,6 @@
     "exportJSON": "Exportovat do souboru",
     "copyToClipboard": "Kopírovat do schránky",
     "copyLink": "Kopírovat odkaz",
-    "load": "Otevřít",
     "getShareableLink": "Získat odkaz pro sdílení",
     "close": "Zavřít",
     "selectLanguage": "Zvolit jazyk",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Toto vymaže celé plátno. Jste si jisti?",
-    "couldNotLoadInvalidFile": "Nepodařilo se načíst neplatný soubor",
     "loadSceneOverridePrompt": "Načítání externího výkresu nahradí váš existující obsah. Přejete si pokračovat?",
     "imageDoesNotContainScene": "Zdá se, že tento obrázek neobsahuje žádná data o scéně. Zapnuli jste při exportu vkládání scény?",
-    "cannotRestoreFromImage": "Scénu nelze obnovit z tohoto souboru obrázku",
     "invalidSceneUrl": "Nelze importovat scénu z zadané URL. Je buď poškozená, nebo neobsahuje platná JSON data Excalidraw.",
     "localStorageQuotaExceeded": "Kvóta úložiště prohlížeče byla překročena. Změny nebudou uloženy."
   },

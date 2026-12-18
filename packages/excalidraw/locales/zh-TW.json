@@ -198,7 +198,6 @@
     "exportJSON": "匯出至檔案",
     "copyToClipboard": "複製至剪貼簿",
     "copyLink": "複製連結",
-    "load": "開啟",
     "getShareableLink": "取得共享連結",
     "close": "關閉",
     "selectLanguage": "選擇語言",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "這將會清除整個 canvas。你確定嗎？",
-    "couldNotLoadInvalidFile": "無法讀取失效的檔案。",
     "loadSceneOverridePrompt": "讀取外部圖樣將取代目前的內容。是否要繼續？",
     "imageDoesNotContainScene": "此圖檔中未包含場景資料。輸出檔案時是否有包含場景資料？",
-    "cannotRestoreFromImage": "無法由此檔案回復場景。",
     "invalidSceneUrl": "無法由提供的 URL 匯入場景。可能是發生異常，或未包含有效的 Excalidraw JSON 資料。",
     "localStorageQuotaExceeded": "瀏覽器儲存空間已滿。變更將不會被儲存。"
   },

@@ -198,7 +198,6 @@
     "exportJSON": "",
     "copyToClipboard": "",
     "copyLink": "",
-    "load": "",
     "getShareableLink": "",
     "close": "",
     "selectLanguage": "",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Bu, bütün lövhəni təmizləyəcək. Sən əminsiniz?",
-    "couldNotLoadInvalidFile": "Faylı açmaq müknü olmadı",
     "loadSceneOverridePrompt": "Xarici rəsmin yüklənməsi mövcud məzmununuzu əvəz edəcək. Davam etmək istəyirsiniz?",
     "imageDoesNotContainScene": "Bu təsvirdə heç bir səhnə məlumatı yoxdur. İxrac zamanı səhnə yerləşdirməni aktiv etmisiniz?",
-    "cannotRestoreFromImage": "Səhnəni bu şəkil faylından bərpa etmək mümkün olmadı",
     "invalidSceneUrl": "",
     "localStorageQuotaExceeded": ""
   },

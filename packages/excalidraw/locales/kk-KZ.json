@@ -198,7 +198,6 @@
     "exportJSON": "",
     "copyToClipboard": "",
     "copyLink": "",
-    "load": "",
     "getShareableLink": "",
     "close": "Жабу",
     "selectLanguage": "Тілді таңдау",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "",
-    "couldNotLoadInvalidFile": "",
     "loadSceneOverridePrompt": "",
     "imageDoesNotContainScene": "",
-    "cannotRestoreFromImage": "",
     "invalidSceneUrl": "",
     "localStorageQuotaExceeded": ""
   },

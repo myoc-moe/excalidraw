@@ -198,7 +198,6 @@
     "exportJSON": "Exporta a un fitxer",
     "copyToClipboard": "Copia al porta-retalls",
     "copyLink": "Copia l'enllaç",
-    "load": "Obrir",
     "getShareableLink": "Obté l'enllaç per a compartir",
     "close": "Tanca",
     "selectLanguage": "Trieu la llengua",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "S'esborrarà tot el llenç. N'esteu segur?",
-    "couldNotLoadInvalidFile": "No s'ha pogut carregar un fitxer no vàlid",
     "loadSceneOverridePrompt": "Si carregas aquest dibuix extern, substituirá el que tens. Vols continuar?",
     "imageDoesNotContainScene": "Aquesta imatge no sembla contenir cap dada d'escena. Heu activat l'incrustació de l'escena durant l'exportació?",
-    "cannotRestoreFromImage": "L’escena no s’ha pogut restaurar des d’aquest fitxer d’imatge",
     "invalidSceneUrl": "No s'ha pogut importar l'escena des de l'adreça URL proporcionada. Està malformada o no conté dades Excalidraw JSON vàlides.",
     "localStorageQuotaExceeded": ""
   },

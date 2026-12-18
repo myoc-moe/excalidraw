@@ -198,7 +198,6 @@
     "exportJSON": "Exportar en fichièr",
     "copyToClipboard": "Copiar al quichapapièrs",
     "copyLink": "Copiar ligam",
-    "load": "Dobrir",
     "getShareableLink": "Obténer lo ligam de partatge",
     "close": "Tampar",
     "selectLanguage": "Causir una lenga",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Aquò suprimirà lo canabàs complèt. O volètz vertadièrament ?",
-    "couldNotLoadInvalidFile": "Cargament impossible d’un fichièr invalid",
     "loadSceneOverridePrompt": "Cargar un dessenh extèrn remplaçarà vòstre contengut existent. Volètz contunhar ?",
     "imageDoesNotContainScene": "Aqueste imatge sembla pas conténer cap de donadas de scèna. Avètz activat l’integracion de scèna pendent l’exportacion ?",
-    "cannotRestoreFromImage": "Restauracion impossibla de la scèna a partir del fichièr imatge",
     "invalidSceneUrl": "Importacion impossibla de la scèna a partir de l’URL provesida. Es siá mal formatada o siá conten pas cap de donada JSON Excalidraw valida.",
     "localStorageQuotaExceeded": ""
   },

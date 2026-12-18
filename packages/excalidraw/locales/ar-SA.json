@@ -198,7 +198,6 @@
     "exportJSON": "صدر الملف",
     "copyToClipboard": "نسخ إلى الحافظة",
     "copyLink": "نسخ الرابط",
-    "load": "فتح",
     "getShareableLink": "احصل على رابط المشاركة",
     "close": "إغلاق",
     "selectLanguage": "اختر اللغة",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "هذا سيُزيل كامل اللوحة. هل أنت متأكد؟",
-    "couldNotLoadInvalidFile": "تعذر التحميل، الملف غير صالح",
     "loadSceneOverridePrompt": "تحميل الرسم الخارجي سيحل محل المحتوى الموجود لديك. هل ترغب في المتابعة؟",
     "imageDoesNotContainScene": "يبدو أن هذه الصورة لا تحتوي على أي بيانات مشهد. هل قمت بتمكين تضمين المشهد أثناء التصدير؟",
-    "cannotRestoreFromImage": "تعذر استعادة المشهد من ملف الصورة",
     "invalidSceneUrl": "تعذر استيراد المشهد من عنوان URL المتوفر. إما أنها مشوهة، أو لا تحتوي على بيانات Excalidraw JSON صالحة.",
     "localStorageQuotaExceeded": "تجاوز حصة تخزين المتصفح. لن تُحفظ التغييرات."
   },

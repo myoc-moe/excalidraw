@@ -198,7 +198,6 @@
     "exportJSON": "Esportatu fitxategira",
     "copyToClipboard": "Kopiatu arbelera",
     "copyLink": "Kopiatu esteka",
-    "load": "Ireki",
     "getShareableLink": "Lortu partekatzeko esteka",
     "close": "Itxi",
     "selectLanguage": "Hautatu hizkuntza",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Honek oihal osoa garbituko du. Ziur zaude?",
-    "couldNotLoadInvalidFile": "Ezin izan da kargatu, fitxategiak ez du balio",
     "loadSceneOverridePrompt": "Kanpoko marrazkia kargatzeak lehendik duzun edukia ordezkatuko du. Jarraitu nahi duzu?",
     "imageDoesNotContainScene": "Irudi honek ez dirudi eszena daturik duenik. Eszena kapsulatzea gaitu al duzu esportazioan?",
-    "cannotRestoreFromImage": "Ezin izan da eszena leheneratu irudi fitxategi honetatik",
     "invalidSceneUrl": "Ezin izan da eszena inportatu emandako URLtik. Gaizki eratuta dago edo ez du baliozko Excalidraw JSON daturik.",
     "localStorageQuotaExceeded": "Nabigatzailearen biltegiratze muga bete da. Aldaketak ez dira gordeko."
   },

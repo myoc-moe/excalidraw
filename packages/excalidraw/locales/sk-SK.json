@@ -198,7 +198,6 @@
     "exportJSON": "Exportovať do súboru",
     "copyToClipboard": "Kopírovať do schránky",
     "copyLink": "Kopírovať odkaz",
-    "load": "Otvoriť",
     "getShareableLink": "Získať odkaz na zdieľanie",
     "close": "Zavrieť",
     "selectLanguage": "Zvoliť jazyk",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Týmto sa vyčistí celé plátno. Ste si istí?",
-    "couldNotLoadInvalidFile": "Nepodarilo sa načítať nevalidný súbor",
     "loadSceneOverridePrompt": "Nahratie externej kresby nahradí existujúci obsah. Prajete si pokračovať?",
     "imageDoesNotContainScene": "Tento obrázok neobsahuje žiadne údaje scény. Zvolili ste možnosť zahrnúť scénu počas exportu?",
-    "cannotRestoreFromImage": "Nepodarilo sa obnoviť scénu z tohto obrázkového súboru",
     "invalidSceneUrl": "Nepodarilo sa načítať scénu z poskytnutej URL. Je nevalidná alebo neobsahuje žiadne validné Excalidraw JSON dáta.",
     "localStorageQuotaExceeded": "Pamäť prehliadača je plná. Zmeny nebudú uložené."
   },

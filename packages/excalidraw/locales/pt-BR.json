@@ -198,7 +198,6 @@
     "exportJSON": "Exportar arquivo",
     "copyToClipboard": "Copiar para a área de transferência",
     "copyLink": "Copiar link",
-    "load": "Abrir",
     "getShareableLink": "Obter um link de compartilhamento",
     "close": "Fechar",
     "selectLanguage": "Selecionar idioma",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Isto irá limpar toda a tela. Você tem certeza?",
-    "couldNotLoadInvalidFile": "Não foi possível carregar o arquivo inválido",
     "loadSceneOverridePrompt": "Carregar um desenho externo substituirá o seu conteúdo existente. Deseja continuar?",
     "imageDoesNotContainScene": "Esta imagem parece não conter dados de cenas. Você ativou a incorporação da cena durante a exportação?",
-    "cannotRestoreFromImage": "Não foi possível restaurar a cena deste arquivo de imagem",
     "invalidSceneUrl": "Não foi possível importar a cena da URL fornecida. Ela está incompleta ou não contém dados JSON válidos do Excalidraw.",
     "localStorageQuotaExceeded": "A cota de armazenamento do navegador excedida. As alterações não serão salvas."
   },

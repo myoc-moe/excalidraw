@@ -213,7 +213,6 @@
     "exportJSON": "Export to file",
     "copyToClipboard": "Copy to clipboard",
     "copyLink": "Copy link",
-    "load": "Open",
     "getShareableLink": "Get shareable link",
     "close": "Close",
     "selectLanguage": "Select language",
@@ -243,10 +242,8 @@
   },
   "alerts": {
     "clearReset": "This will clear the whole canvas. Are you sure?",
-    "couldNotLoadInvalidFile": "Couldn't load invalid file",
     "loadSceneOverridePrompt": "Loading external drawing will replace your existing content. Do you wish to continue?",
     "imageDoesNotContainScene": "This image does not seem to contain any scene data. Have you enabled scene embedding during export?",
-    "cannotRestoreFromImage": "Scene couldn't be restored from this image file",
     "invalidSceneUrl": "Couldn't import scene from the supplied URL. It's either malformed, or doesn't contain valid Excalidraw JSON data.",
     "localStorageQuotaExceeded": "Browser storage quota exceeded. Changes will not be saved."
   },

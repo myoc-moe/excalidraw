@@ -198,7 +198,6 @@
     "exportJSON": "Eksportuoti į failą",
     "copyToClipboard": "Kopijuoti į iškarpinę",
     "copyLink": "",
-    "load": "",
     "getShareableLink": "Gauti nuorodą dalinimuisi",
     "close": "Uždaryti",
     "selectLanguage": "Pasirinkite kalbą",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "",
-    "couldNotLoadInvalidFile": "",
     "loadSceneOverridePrompt": "",
     "imageDoesNotContainScene": "Panašu, jog šis paveiksliukas neturi scenos duomenų. Ar yra įjuntas scenos įtraukimas ekportavimo metu?",
-    "cannotRestoreFromImage": "Nepavyko atstatyti scenos iš šio nuotraukos failo",
     "invalidSceneUrl": "Nepavyko suimportuoti scenos iš pateiktos nuorodos (URL). Ji arba blogai suformatuota, arba savyje neturi teisingų Excalidraw JSON duomenų.",
     "localStorageQuotaExceeded": ""
   },

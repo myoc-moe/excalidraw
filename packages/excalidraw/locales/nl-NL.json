@@ -198,7 +198,6 @@
     "exportJSON": "Exporteren naar bestand",
     "copyToClipboard": "Kopieer",
     "copyLink": "Link kopiëren",
-    "load": "Openen",
     "getShareableLink": "Maak een deelbare link",
     "close": "Sluiten",
     "selectLanguage": "Taal selecteren",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Dit zal het hele canvas verwijderen. Weet je het zeker?",
-    "couldNotLoadInvalidFile": "Kan ongeldig bestand niet laden",
     "loadSceneOverridePrompt": "Het inladen van een externe tekening zal je bestaande inhoud vervangen. Wil je verdergaan?",
     "imageDoesNotContainScene": "Deze afbeelding lijkt geen scène gegevens te bevatten. Heb je scène embedding tijdens het exporteren ingeschakeld?",
-    "cannotRestoreFromImage": "Scène kan niet worden hersteld vanuit dit afbeeldingsbestand",
     "invalidSceneUrl": "Kan scène niet importeren vanuit de opgegeven URL. Het is onjuist of bevat geen geldige Excalidraw JSON-gegevens.",
     "localStorageQuotaExceeded": "Limiet voor browser opslag overschreden. Wijzigingen worden niet opgeslagen."
   },

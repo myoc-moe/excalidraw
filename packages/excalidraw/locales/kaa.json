@@ -198,7 +198,6 @@
     "exportJSON": "",
     "copyToClipboard": "Almasıw buferine kóshirip alındı",
     "copyLink": "",
-    "load": "Ashıw",
     "getShareableLink": "",
     "close": "Jabıw",
     "selectLanguage": "Tildi tańlaw",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "",
-    "couldNotLoadInvalidFile": "",
     "loadSceneOverridePrompt": "",
     "imageDoesNotContainScene": "",
-    "cannotRestoreFromImage": "",
     "invalidSceneUrl": "",
     "localStorageQuotaExceeded": ""
   },

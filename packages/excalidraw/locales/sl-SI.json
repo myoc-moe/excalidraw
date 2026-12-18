@@ -198,7 +198,6 @@
     "exportJSON": "Izvozi v datoteko",
     "copyToClipboard": "Kopiraj v odložišče",
     "copyLink": "Kopiraj povezavo",
-    "load": "Odpri",
     "getShareableLink": "Pridobi povezavo za deljenje",
     "close": "Zapri",
     "selectLanguage": "Izberi jezik",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "To bo počistilo celotno platno. Ali ste prepričani?",
-    "couldNotLoadInvalidFile": "Neveljavne datoteke ni bilo mogoče naložiti",
     "loadSceneOverridePrompt": "Nalaganje zunanje risbe bo nadomestilo vašo obstoječo vsebino. Ali želite nadaljevati?",
     "imageDoesNotContainScene": "Zdi se, da ta slika ne vsebuje podatkov o sceni. Ali ste med izvozom omogočili vdelavo scene?",
-    "cannotRestoreFromImage": "Scene ni bilo mogoče obnoviti iz te slikovne datoteke",
     "invalidSceneUrl": "S priloženega URL-ja ni bilo mogoče uvoziti scene. Je napačno oblikovana ali pa ne vsebuje veljavnih podatkov Excalidraw JSON.",
     "localStorageQuotaExceeded": "Kvota shranjevanja brskalnika je presežena. Spremembe ne bodo shranjene."
   },

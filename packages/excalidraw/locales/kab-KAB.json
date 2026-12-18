@@ -198,7 +198,6 @@
     "exportJSON": "Sifeḍ afaylu",
     "copyToClipboard": "Nɣel ɣer tecfawit",
     "copyLink": "Nɣel asaɣ",
-    "load": "Ldi",
     "getShareableLink": "Awi-d aseɣwen n beṭṭu",
     "close": "Mdel",
     "selectLanguage": "Fren tutlayt",
@@ -227,10 +226,8 @@
   },
   "alerts": {
     "clearReset": "Ayagi ad isfeḍ akk taɣzut n usuneɣ. Tetḥeqqeḍ?",
-    "couldNotLoadInvalidFile": "D awezɣi asali n ufaylu armeɣtu",
     "loadSceneOverridePrompt": "Asali n wunuɣ uffiɣ ad isemselsi agbur-inek (m) yellan. Tebɣiḍ ad tkemmeleḍ?",
     "imageDoesNotContainScene": "Tugna-agi tettban-d ur tesɛi ara isefka n usayes. Tesremdeḍ aseddu n usayes deg usifeḍ?",
-    "cannotRestoreFromImage": "Asayes ulamek ara d-yettwarr seg ufaylu-agi n tugna",
     "invalidSceneUrl": "Ulamek taktert n usayes seg URL i d-ittunefken. Ahat mačči d tameɣtut neɣ ur tegbir ara isefka JSON n Excalidraw.",
     "localStorageQuotaExceeded": ""
   },
