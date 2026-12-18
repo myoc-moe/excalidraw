@@ -517,11 +517,6 @@ body.excalidraw-cursor-resize * {
     }
   }
 
-  .App-menu_top > .layer-ui__wrapper__top-right {
-    grid-column: 3;
-    justify-self: end;
-  }
-
   .App-menu_bottom {
     position: absolute;
     bottom: 1rem;
@@ -786,7 +781,6 @@ body.excalidraw-cursor-resize * {
     margin-inline-start: 0.6em;
   }
 
-  .undo-redo-buttons,
   .eraser-buttons {
     display: grid;
     grid-auto-flow: column;
@@ -837,8 +831,7 @@ body.excalidraw-cursor-resize * {
 
     // :focus-visible excluded: the keyboard focus ring is a box-shadow
     .main-menu-trigger,
-    .scroll-back-to-content,
-    .disable-zen-mode {
+    .scroll-back-to-content {
       &:not(:active, :focus-visible) {
         border-color: transparent;
         box-shadow: none;
@@ -846,8 +839,7 @@ body.excalidraw-cursor-resize * {
     }
 
     .main-menu-trigger,
-    .scroll-back-to-content,
-    .disable-zen-mode {
+    .scroll-back-to-content {
       &:not(:hover, :active) {
         background-color: transparent !important;
       }

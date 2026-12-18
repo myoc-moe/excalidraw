@@ -4,15 +4,12 @@ import React from "react";
 
 import { isDevEnv } from "@excalidraw/common";
 
-import type { Theme } from "@excalidraw/element/types";
-
 import { LanguageList } from "../app-language/LanguageList";
 
 import { saveDebugState } from "./DebugCanvas";
 
 export const AppMainMenu: React.FC<{
   onEditorPreferencesDialogOpen: () => void;
-  theme: Theme | "system";
   refresh: () => void;
 }> = React.memo((props) => {
   return (

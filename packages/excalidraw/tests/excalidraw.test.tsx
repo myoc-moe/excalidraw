@@ -26,12 +26,7 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
 
   describe("Test zenModeEnabled prop", () => {
     it('should not show zen mode option in context menu when zenModeEnabled is "undefined"', async () => {
-      const { container } = await render(
-        <Excalidraw compressImageFile={async (file) => file} />,
-      );
-      expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
-      ).toBe(0);
+      await render(<Excalidraw compressImageFile={async (file) => file} />);
       expect(h.state.zenModeEnabled).toBe(false);
 
       fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
@@ -42,21 +37,15 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
       const contextMenu = document.querySelector(".context-menu");
       expect(queryByText(contextMenu as HTMLElement, "Zen mode")).toBe(null);
       expect(h.state.zenModeEnabled).toBe(false);
-      expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
-      ).toBe(0);
     });
 
     it("should not restore zen mode from initialData", async () => {
-      const { container } = await render(
+      await render(
         <Excalidraw
           compressImageFile={async (file) => file}
           initialData={{ appState: { zenModeEnabled: true } }}
         />,
       );
-      expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
-      ).toBe(0);
       expect(h.state.zenModeEnabled).toBe(false);
 
       fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
@@ -67,9 +56,6 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
       const contextMenu = document.querySelector(".context-menu");
       expect(queryByText(contextMenu as HTMLElement, "Zen mode")).toBe(null);
       expect(h.state.zenModeEnabled).toBe(false);
-      expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
-      ).toBe(0);
     });
   });
 
@@ -105,14 +91,9 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
 
   describe("Test gridModeEnabled prop", () => {
     it('should show grid mode in context menu when gridModeEnabled is "undefined"', async () => {
-      const { container } = await render(
-        <Excalidraw compressImageFile={async (file) => file} />,
-      );
+      await render(<Excalidraw compressImageFile={async (file) => file} />);
       expect(h.state.gridModeEnabled).toBe(false);
 
-      expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
-      ).toBe(0);
       fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
         button: 2,
         clientX: 1,
@@ -124,7 +105,7 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
     });
 
     it('should not show grid mode in context menu when gridModeEnabled is not "undefined"', async () => {
-      const { container } = await render(
+      await render(
         <Excalidraw
           compressImageFile={async (file) => file}
           gridModeEnabled={false}
@@ -132,9 +113,6 @@ describe("<Excalidraw compressImageFile={async (file) => file}/>", () => {
       );
       expect(h.state.gridModeEnabled).toBe(false);
 
-      expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
-      ).toBe(0);
       fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
         button: 2,
         clientX: 1,

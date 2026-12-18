@@ -804,12 +804,12 @@ export const textWysiwyg = ({
   };
 
   /**
-   * A caret typed in under the stats or the styles panel (see
-   * AppText.getTextSidePanels) is out of sight, yet inside the editor's box, so
-   * the browser doesn't reveal it (unlike the sidebar, the panels don't span
-   * the box's height, see updateEditorBoxInsets). Pan the canvas to bring it
-   * out from under the panel, on the canvas' side, with some room to spare —
-   * only then: a text beside or below a panel stays where it is.
+   * A caret typed in under the styles panel (see AppText.getTextSidePanels)
+   * is out of sight, yet inside the editor's box, so the browser doesn't
+   * reveal it (unlike the sidebar, the panel doesn't span the box's height,
+   * see updateEditorBoxInsets). Pan the canvas to bring it out from under the
+   * panel, on the canvas' side, with some room to spare — only then: a text
+   * beside or below the panel stays where it is.
    */
   const followCaretFromUnderPanels = () => {
     const caret = !isDestroyed && getCaretViewportBounds();

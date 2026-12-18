@@ -173,7 +173,7 @@ const mergeEditorPreferences = (
 const ExcalidrawWrapper = () => {
   const excalidrawAPI = useExcalidrawAPI();
 
-  const { editorTheme, appTheme } = useHandleAppTheme();
+  const { editorTheme } = useHandleAppTheme();
 
   const [langCode, setLangCode] = useAppLangCode();
 
@@ -655,7 +655,6 @@ const ExcalidrawWrapper = () => {
         {!excalidrawAPI?.getAppState().hideMainMenus && (
           <AppMainMenu
             onEditorPreferencesDialogOpen={onEditorPreferencesDialogOpen}
-            theme={appTheme}
             refresh={() => forceRefresh((prev) => !prev)}
           />
         )}

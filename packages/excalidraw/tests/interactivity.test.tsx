@@ -754,7 +754,6 @@ describe("ui={{ enabled: ... }}", () => {
     await render(<Excalidraw ui={{ enabled: { zoom: true } }} />);
 
     expect(queryContainer(".zoom-actions")).not.toBe(null);
-    expect(queryContainer(".undo-redo-buttons")).toBe(null);
     expect(queryContainer(".App-toolbar")).toBe(null);
     expect(queryContainer(".main-menu-trigger")).toBe(null);
     expect(queryContainer(".default-sidebar-trigger")).toBe(null);

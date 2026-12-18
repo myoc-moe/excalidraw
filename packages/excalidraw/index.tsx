@@ -279,8 +279,8 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
 
 /** The same controls enabled. */
 const isUIConfigSame = (prev: UIConfig, next: UIConfig) => {
-  const prevControls: Record<string, boolean | undefined> = prev.enabled ?? {};
-  const nextControls: Record<string, boolean | undefined> = next.enabled ?? {};
+  const prevControls: Record<string, boolean | undefined> = prev.enabled;
+  const nextControls: Record<string, boolean | undefined> = next.enabled;
   return [
     ...new Set([...Object.keys(prevControls), ...Object.keys(nextControls)]),
   ].every((control) => !!prevControls[control] === !!nextControls[control]);
