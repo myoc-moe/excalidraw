@@ -309,10 +309,7 @@ export const ExtraToolsDropdown = ({
             extraToolSelected ||
             overflowItemSelected ||
             lassoToolSelected ||
-            // in collab we're already highlighting the laser button
-            // outside toolbar, so let's not highlight extra-tools button
-            // on top of it
-            (laserToolSelected && !app.props.isCollaborating),
+            laserToolSelected,
         })}
         onToggle={() => {
           setIsExtraToolsMenuOpen(!isExtraToolsMenuOpen);
@@ -322,7 +319,7 @@ export const ExtraToolsDropdown = ({
       >
         {extraToolSelected
           ? TOOLS[activeTool.type as ToolbarToolType].icon
-          : laserToolSelected && !app.props.isCollaborating
+          : laserToolSelected
           ? laserPointerToolIcon
           : lassoToolSelected
           ? LassoIcon
@@ -333,43 +330,41 @@ export const ExtraToolsDropdown = ({
         onSelect={() => setIsExtraToolsMenuOpen(false)}
         className="App-toolbar__extra-tools-dropdown"
       >
-        <>
-          {renderOverflowItems()}
-          {overflowItems.length > 0 && (
-            <div className="App-toolbar__dropdown-divider" />
-          )}
-          {isFullStylesPanel && (
-            <DropdownMenu.Item
-              onSelect={() => app.setActiveTool({ type: "lasso" })}
-              icon={LassoIcon}
-              data-testid="toolbar-lasso"
-              selected={lassoToolSelected}
-              disabled={isToolButtonDisabled(app, "lasso")}
-            >
-              {t("toolBar.lasso")}
-            </DropdownMenu.Item>
-          )}
-          {MYOC_EXTRA_TOOL_TYPES.filter(
-            (type) =>
-              !isToolHiddenByOptions(type, UIOptions) &&
-              !overflowItems.includes(type),
-          ).map((type) => (
-            <ExtraToolsDropdownItem
-              key={type}
-              app={app}
-              activeTool={activeTool}
-              type={type}
-            />
-          ))}
+        {renderOverflowItems()}
+        {overflowItems.length > 0 && (
           <div className="App-toolbar__dropdown-divider" />
-          <SearchMenuDropdownItem
-            actionManager={actionManager}
-            appState={app.state}
+        )}
+        {isFullStylesPanel && (
+          <DropdownMenu.Item
+            onSelect={() => app.setActiveTool({ type: "lasso" })}
+            icon={LassoIcon}
+            data-testid="toolbar-lasso"
+            selected={lassoToolSelected}
+            disabled={isToolButtonDisabled(app, "lasso")}
+          >
+            {t("toolBar.lasso")}
+          </DropdownMenu.Item>
+        )}
+        {MYOC_EXTRA_TOOL_TYPES.filter(
+          (type) =>
+            !isToolHiddenByOptions(type, UIOptions) &&
+            !overflowItems.includes(type),
+        ).map((type) => (
+          <ExtraToolsDropdownItem
+            key={type}
+            app={app}
+            activeTool={activeTool}
+            type={type}
           />
-          {app.props.activeTool == null && (
-            <LockActiveToolDropdownItem app={app} />
-          )}
-        </>
+        ))}
+        <div className="App-toolbar__dropdown-divider" />
+        <SearchMenuDropdownItem
+          actionManager={actionManager}
+          appState={app.state}
+        />
+        {app.props.activeTool == null && (
+          <LockActiveToolDropdownItem app={app} />
+        )}
       </DropdownMenu.Content>
     </DropdownMenu>
   );
@@ -439,15 +434,11 @@ export const Toolbar = ({
         )}
         <HandToolButton {...toolProps} />
         {selectionTool}
-        <>
-          <FreedrawToolButton {...toolProps} />
-          <TextToolButton {...toolProps} />
-          <StrokeEyeDropperButton app={app} />
-          {UIOptions.tools?.image !== false && (
-            <ImageToolButton {...toolProps} />
-          )}
-          <EraserToolButton {...toolProps} />
-        </>
+        <FreedrawToolButton {...toolProps} />
+        <TextToolButton {...toolProps} />
+        <StrokeEyeDropperButton app={app} />
+        {UIOptions.tools?.image !== false && <ImageToolButton {...toolProps} />}
+        <EraserToolButton {...toolProps} />
 
         <div className="App-toolbar__divider" />
 

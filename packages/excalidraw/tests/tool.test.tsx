@@ -670,4 +670,17 @@ describe("toolbar", () => {
     openExtraTools();
     expect(queryTool("image")).toBe(null);
   });
+
+  it("MyOC regression: shows the laser on the more-tools trigger, also in collaboration", async () => {
+    await render(<Excalidraw isCollaborating />);
+    act(() => {
+      window.h.app.setActiveTool({ type: "laser" });
+    });
+    expect(
+      document.querySelector(".App-toolbar__extra-tools-trigger"),
+    ).toHaveClass("App-toolbar__extra-tools-trigger--selected");
+
+    openExtraTools();
+    expect(queryTool("laser")).toBe(null);
+  });
 });
