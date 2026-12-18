@@ -92,6 +92,8 @@ export const FONT_METADATA: Record<number | string, FontMetadata> = {
       lineHeight: 1.2,
     },
     deprecated: true,
+    // MyOC: the font file is not shipped (license); the system monospace is used
+    local: true,
   },
   [FONT_FAMILY["Liberation Sans"]]: {
     metrics: {
@@ -101,6 +103,8 @@ export const FONT_METADATA: Record<number | string, FontMetadata> = {
       lineHeight: 1.15,
     },
     private: true,
+    // MyOC: the font file is not shipped (license); the system sans-serif is used
+    local: true,
   },
   [FONT_FAMILY.Assistant]: {
     metrics: {

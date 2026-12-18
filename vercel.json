@@ -35,7 +35,7 @@
       ]
     },
     {
-      "source": "/(Virgil|Cascadia|Assistant-Regular).woff2",
+      "source": "/(Virgil|Assistant-Regular).woff2",
       "headers": [
         {
           "key": "Cache-Control",
