@@ -157,6 +157,7 @@ import {
   isFrameClippable,
   addElementsToFrame,
   replaceAllElementsInFrame,
+  migrateMagicFrames,
   removeArrowsWithoutEndInFrame,
   removeElementsFromFrame,
   getElementsInResizingFrame,
@@ -5242,7 +5243,10 @@ class App extends React.Component<AppProps, AppState> {
        */
       captureUpdate?: SceneData["captureUpdate"];
     }) => {
-      const { elements, appState, collaborators, captureUpdate } = sceneData;
+      const { appState, collaborators, captureUpdate } = sceneData;
+      // the store must see the same elements as the scene
+      const elements =
+        sceneData.elements && migrateMagicFrames(sceneData.elements);
 
       if (captureUpdate) {
         const nextElements = elements ? elements : undefined;

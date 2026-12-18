@@ -43,7 +43,7 @@ import {
   isValidPolygon,
   projectFixedPointOntoDiagonal,
 } from "@excalidraw/element";
-import { normalizeFixedPoint } from "@excalidraw/element";
+import { migrateMagicFrame, normalizeFixedPoint } from "@excalidraw/element";
 import {
   updateElbowArrowPoints,
   validateElbowPoints,
@@ -543,7 +543,7 @@ export const restoreElement = (
     deleteInvisibleElements?: boolean;
   },
 ): typeof element | null => {
-  element = { ...element };
+  element = { ...migrateMagicFrame(element) };
 
   switch (element.type) {
     case "text":

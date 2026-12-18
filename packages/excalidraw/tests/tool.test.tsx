@@ -76,19 +76,56 @@ describe("setActiveTool()", () => {
     expect(h.state.activeTool.customType).toBe("comment");
   });
 
-  it("MyOC regression: has no magic frame tool and drops magic frames on restore", async () => {
+  it("MyOC regression: has no magic frame tool", () => {
     expect(Object.keys(TOOL_TYPE)).not.toContain("magicframe");
-    expect(
-      restoreElements(
-        [
-          {
-            ...API.createElement({ type: "frame" }),
-            type: "magicframe",
-          } as any,
-        ],
-        null,
-      ),
-    ).toEqual([]);
+  });
+
+  it("MyOC regression: restore turns a stored magic frame into a frame and keeps its children", () => {
+    const magicFrame = {
+      ...API.createElement({ type: "frame", id: "magic" }),
+      type: "magicframe",
+      name: "AI",
+    } as any;
+    const child = API.createElement({ type: "rectangle", frameId: "magic" });
+
+    const [frame, restoredChild] = restoreElements([magicFrame, child], null);
+
+    expect(frame).toMatchObject({
+      id: "magic",
+      type: "frame",
+      name: "AI",
+      width: magicFrame.width,
+      height: magicFrame.height,
+    });
+    expect(restoredChild.frameId).toBe("magic");
+  });
+
+  it("MyOC regression: updateScene with a magic frame renders it as a frame", async () => {
+    const magicFrame = {
+      ...API.createElement({
+        type: "frame",
+        id: "magic",
+        width: 200,
+        height: 200,
+      }),
+      type: "magicframe",
+    } as any;
+    const child = API.createElement({ type: "rectangle", frameId: "magic" });
+
+    expect(() =>
+      act(() => {
+        API.updateScene({ elements: [magicFrame, child] });
+      }),
+    ).not.toThrow();
+
+    await waitFor(() => {
+      expect(h.elements.map((element) => element.type)).toEqual([
+        "frame",
+        "rectangle",
+      ]);
+    });
+    expect(h.elements[0].id).toBe("magic");
+    expect(h.elements[1].frameId).toBe("magic");
   });
 });
 describe("findShapeByKey()", () => {

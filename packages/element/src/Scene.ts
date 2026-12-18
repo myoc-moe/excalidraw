@@ -9,7 +9,7 @@ import {
   toArray,
 } from "@excalidraw/common";
 import { isNonDeletedElement } from "@excalidraw/element";
-import { isFrameLikeElement } from "@excalidraw/element";
+import { isFrameLikeElement, migrateMagicFrames } from "@excalidraw/element";
 import { getElementsInGroup } from "@excalidraw/element";
 
 import {
@@ -275,7 +275,7 @@ export class Scene {
     },
   ) {
     // we do trust the insertion order on the map, though maybe we shouldn't and should prefer order defined by fractional indices
-    const _nextElements = toArray(nextElements);
+    const _nextElements = migrateMagicFrames(toArray(nextElements));
     const nextFrameLikes: ExcalidrawFrameLikeElement[] = [];
 
     if (!options?.skipValidation) {
