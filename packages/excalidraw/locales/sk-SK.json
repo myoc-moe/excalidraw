@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Obrázky sú vypnuté.",
     "brave_measure_text_error": {
       "line1": "Vyzerá to, že používate prehliadač Brave so zapnutým nastavením pre <bold>agresívne blokovanie</bold>.",
-      "line2": "To môže spôsobiť nesprávne zobrazenie <bold>textových prvkov</bold> vo vašej kresbe.",
-      "line3": "Dôrazne odporúčame vypnutie toho nastavenia. Môžete tak spraviť vykonaním <link>týchto krokov</link>.",
-      "line4": "Ak vypnutie toho nastavenia nevyrieši problém so zobrazením textových prvkov, prosím ohláste <issueLink>problém</issueLink> na našom GitHub-e alebo nám napíšte na náš <discordLink>Discord</discordLink>"
+      "line2": "To môže spôsobiť nesprávne zobrazenie <bold>textových prvkov</bold> vo vašej kresbe."
     },
     "asyncPasteFailedOnRead": "Vloženie sa nepodarilo (nebolo možné prečítať obsah schránky).",
     "asyncPasteFailedOnParse": "Vloženie sa nepodarilo.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Nepodarilo sa vykonať export do Excalidraw+..."
   },
   "helpDialog": {
-    "blog": "Prečítajte si náš blog",
     "click": "kliknutie",
     "deepSelect": "Výber v skupine",
     "deepBoxSelect": "Výber v skupine alebo zamedzenie potiahnutia",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Navigácia v diagrame",
     "curvedArrow": "Zakrivená šípka",
     "curvedLine": "Zakrivená čiara",
-    "documentation": "Dokumentácia",
     "doubleClick": "dvojklik",
     "drag": "potiahnutie",
     "editor": "Editovanie",
     "editLineArrowPoints": "Editácia bodov čiary/šípky",
     "editText": "Editácia textu / pridanie štítku",
-    "github": "Objavili ste problém? Nahláste ho",
     "howto": "Postupujte podľa našich návodov",
     "or": "alebo",
     "preventBinding": "Zakázať pripájanie šípky",

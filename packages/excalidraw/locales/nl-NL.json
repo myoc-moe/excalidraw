@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Afbeeldingen zijn uitgeschakeld.",
     "brave_measure_text_error": {
       "line1": "Het lijkt erop dat je de Brave browser gebruikt met de instelling <bold>Agressief vingerafdrukken blokkeren</bold> ingeschakeld.",
-      "line2": "Dit kan leiden tot het breken van de <bold>Tekst Elementen</bold> in je tekening.",
-      "line3": "We raden sterk aan om deze instelling uit te zetten. Je kan <link>deze stappen</link> volgen om te zien hoe.",
-      "line4": "Als het uitschakelen van deze instelling het weergeven van tekstelementen niet oplost, open dan een <issueLink>issue</issueLink> op onze GitHub, of stuur ons een bericht op <discordLink>Discord</discordLink>"
+      "line2": "Dit kan leiden tot het breken van de <bold>Tekst Elementen</bold> in je tekening."
     },
     "asyncPasteFailedOnRead": "Plakken mislukt (kan niet van het systeem klembord lezen).",
     "asyncPasteFailedOnParse": "Kon niet plakken.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Kan op dit moment niet exporteren naar Excalidraw+..."
   },
   "helpDialog": {
-    "blog": "Lees onze blog",
     "click": "klik",
     "deepSelect": "Deep selecteer",
     "deepBoxSelect": "Diep selecteren binnen het kader en slepen voorkomen",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Navigeer naar een flowchart",
     "curvedArrow": "Gebogen pijl",
     "curvedLine": "Kromme lijn",
-    "documentation": "Documentatie",
     "doubleClick": "dubbelklikken",
     "drag": "slepen",
     "editor": "Editor",
     "editLineArrowPoints": "Lijn/pijl punten bewerken",
     "editText": "Tekst bewerken / label toevoegen",
-    "github": "Probleem gevonden? Verzenden",
     "howto": "Volg onze handleidingen",
     "or": "of",
     "preventBinding": "Pijlbinding voorkomen",

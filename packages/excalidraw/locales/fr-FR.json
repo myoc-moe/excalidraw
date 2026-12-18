@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Les images sont désactivées.",
     "brave_measure_text_error": {
       "line1": "On dirait que vous utilisez le navigateur Brave avec l'option <bold>Bloquer agressivement le fichage</bold> activée.",
-      "line2": "Cela pourrait entraîner des problèmes avec les <bold>Éléments Textuels</bold> dans vos dessins.",
-      "line3": "Nous recommandons fortement de désactiver cette option. Vous pouvez suivre <link>ces instructions</link> pour savoir comment faire.",
-      "line4": "Si désactiver cette option de résout pas le problème d'affichage des éléments textuels, veuillez ouvrir un <issueLink>ticket</issueLink> sur notre GitHub, ou écrivez-nous sur notre <discordLink>Discord</discordLink>"
+      "line2": "Cela pourrait entraîner des problèmes avec les <bold>Éléments Textuels</bold> dans vos dessins."
     },
     "asyncPasteFailedOnRead": "Impossible de coller (impossible de lire le presse-papiers système).",
     "asyncPasteFailedOnParse": "Impossible de coller.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Impossible d'exporter vers Excalidraw+ pour le moment..."
   },
   "helpDialog": {
-    "blog": "Lire notre blog",
     "click": "clic",
     "deepSelect": "Sélection dans les groupes",
     "deepBoxSelect": "Sélectionner dans les groupes, et empêcher le déplacement",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Naviguer dans un diagramme",
     "curvedArrow": "Flèche courbée",
     "curvedLine": "Ligne courbée",
-    "documentation": "Documentation",
     "doubleClick": "double-clic",
     "drag": "glisser",
     "editor": "Éditeur",
     "editLineArrowPoints": "Modifier les points de ligne/flèche",
     "editText": "Modifier le texte / ajouter un libellé",
-    "github": "Problème trouvé ? Soumettre",
     "howto": "Suivez nos guides",
     "or": "ou",
     "preventBinding": "Empêcher la liaison de flèche",

@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Bilder är inaktiverade.",
     "brave_measure_text_error": {
       "line1": "Det ser ut som om du använder Brave-webbläsaren med <bold>Aggressivt Blockera fingeravtryck</bold> inställningen aktiverad.",
-      "line2": "Detta kan resultera i trasiga <bold>Textelement</bold> i dina ritningar.",
-      "line3": "Vi rekommenderar starkt att du inaktiverar den här inställningen. Du kan följa <link>dessa steg</link> för att inaktivera den.",
-      "line4": "Om inaktivering av denna inställning inte åtgärdar visningen av textelement, öppna ett <issueLink>ärende</issueLink> på vår GitHub, eller skriv till oss på <discordLink>Discord</discordLink>"
+      "line2": "Detta kan resultera i trasiga <bold>Textelement</bold> i dina ritningar."
     },
     "asyncPasteFailedOnRead": "Det gick inte att klistra in (kunde inte läsa från urklipp).",
     "asyncPasteFailedOnParse": "Kunde inte klistra in.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Det gick inte att exportera till Excalidraw+ just nu..."
   },
   "helpDialog": {
-    "blog": "Läs vår blogg",
     "click": "klicka",
     "deepSelect": "Djupval",
     "deepBoxSelect": "Djupval inom boxen, och förhindra att dra",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Navigera ett flödesschema",
     "curvedArrow": "Böjd pil",
     "curvedLine": "Böjd linje",
-    "documentation": "Dokumentation",
     "doubleClick": "dubbelklicka",
     "drag": "dra",
     "editor": "Redigerare",
     "editLineArrowPoints": "Redigera linje-/pilpunkter",
     "editText": "Redigera text / lägg till etikett",
-    "github": "Hittat ett problem? Rapportera",
     "howto": "Följ våra guider",
     "or": "eller",
     "preventBinding": "Förhindra pilbindning",

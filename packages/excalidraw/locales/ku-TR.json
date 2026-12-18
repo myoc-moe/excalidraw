@@ -264,9 +264,7 @@
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "وادیارە وێبگەڕی Brave بەکاردەهێنیت و ڕێکخستنی <bold>Aggressively Block Fingerprinting</bold> ـت چالاک کردووە.",
-      "line2": "ئەمە ئەکرێ ببێتە هۆی تێکدانی <bold>دانە دەقییەکان</bold> لە وێنەکێشانەکانتدا.",
-      "line3": "ئێمە بە توندی پێشنیاری لەکارخستنی ئەم ڕێکخستنە دەکەین. بۆ لە کارخستنی دەتوانیت بەم <link>هەنگاوانە</link>دا بڕۆیت.",
-      "line4": "ئەگەر لەکارخستنی ئەم ڕێکخستنە نەبوە هۆی چاککردنەوەی پێشاندانی دانە دەقییەکان، تکایە <issueLink>کێشە</issueLink>یەک بکەرەوە لەسەر گیتهەبەکەمان، یان بۆمان بنوسە لەسەر <discordLink>دیسکۆرد</discordLink>"
+      "line2": "ئەمە ئەکرێ ببێتە هۆی تێکدانی <bold>دانە دەقییەکان</bold> لە وێنەکێشانەکانتدا."
     },
     "asyncPasteFailedOnRead": "",
     "asyncPasteFailedOnParse": "",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "لەم ساتەدا نەتوانرا هەناردە بکرێت بۆ Excalidrow+..."
   },
   "helpDialog": {
-    "blog": "بلۆگەکەمان بخوێنەوە",
     "click": "گرتە",
     "deepSelect": "دەستنیشانکردنی قوڵ",
     "deepBoxSelect": "لەناو بۆکسەکەدا بە قووڵی هەڵبژێرە، و ڕێگری لە ڕاکێشان بکە",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "تیری نوشتاوە",
     "curvedLine": "هێڵی نوشتاوە",
-    "documentation": "دۆکیومێنتەیشن",
     "doubleClick": "دوو گرتە",
     "drag": "راکێشان",
     "editor": "دەستکاریکەر",
     "editLineArrowPoints": "دەستکاری خاڵەکانی هێڵ/تیر بکە",
     "editText": "دەستکاری دەق بکە / لەیبڵێک زیاد بکە",
-    "github": "کێشەیەکت دۆزیەوە؟ پێشکەشکردن",
     "howto": "شوێن ڕینماییەکانمان بکەوە",
     "or": "یان",
     "preventBinding": "ڕێگریبکە لە نوشتاناوەی تیر",

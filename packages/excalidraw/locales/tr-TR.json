@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Görseller devre dışı.",
     "brave_measure_text_error": {
       "line1": "Görünüşe göre Brave tarayıcısını <bold>Agresif Olarak Parmak İzini Engelle</bold> ayarı etkin olarak kullanıyorsunuz.",
-      "line2": "Bu, çizimlerinizdeki <bold>Metin Öğelerinin</bold> kırılmasına neden olabilir.",
-      "line3": "Bu ayarı devre dışı bırakmanızı şiddetle tavsiye ederiz. Bunu nasıl yapacağınızı öğrenmek için <link>bu adımları</link> takip edebilirsiniz.",
-      "line4": "Bu ayarın devre dışı bırakılması metin öğelerinin görüntülenmesini düzeltmezse, lütfen GitHub'ımızda bir <issueLink>issue</issueLink> açın veya <discordLink>Discord</discordLink> adresinden bize yazın"
+      "line2": "Bu, çizimlerinizdeki <bold>Metin Öğelerinin</bold> kırılmasına neden olabilir."
     },
     "asyncPasteFailedOnRead": "Yapıştırılamadı (sistem panosundan okunamadı).",
     "asyncPasteFailedOnParse": "Yapıştırılamıyor.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Şu anda Excalidraw+'a aktarılamadı..."
   },
   "helpDialog": {
-    "blog": "Blog'umuzu okuyun",
     "click": "tıkla",
     "deepSelect": "Derin seçim",
     "deepBoxSelect": "Kutu içerisinde derin seçim yapın, sürüklemeyi engelleyin",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Bir akış diyagramında gezin",
     "curvedArrow": "Eğri ok",
     "curvedLine": "Eğri çizgi",
-    "documentation": "Dokümantasyon",
     "doubleClick": "çift-tıklama",
     "drag": "sürükle",
     "editor": "Düzenleyici",
     "editLineArrowPoints": "Çizgi/ok noktalarını düzenle",
     "editText": "Etiket / metin düzenle",
-    "github": "Bir hata mı buldun? Bildir",
     "howto": "Rehberlerimizi takip edin",
     "or": "veya",
     "preventBinding": "Ok bağlamayı önleyin",

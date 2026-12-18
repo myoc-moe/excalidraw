@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Bilder er deaktivert.",
     "brave_measure_text_error": {
       "line1": "Ser ut som om du bruker Brave nettleser med <bold>Aggressivt Block Finger</bold> -innstillingen aktivert.",
-      "line2": "Dette kan resultere i å bryte <bold>tekst-elementene</bold> i tegningene.",
-      "line3": "Vi anbefaler på det sterkeste å deaktivere denne innstillingen. Du kan følge <link>disse trinnene</link> om hvordan du gjør det.",
-      "line4": "Hvis deaktivering av denne innstillingen ikke fikser visningen av tekstelementer, vennligst åpne en <issueLink>sak</issueLink> på vår GitHub, eller skriv oss på <discordLink>Discord</discordLink>"
+      "line2": "Dette kan resultere i å bryte <bold>tekst-elementene</bold> i tegningene."
     },
     "asyncPasteFailedOnRead": "Kunne ikke lime inn (kunne ikke lese fra systemets utklippstavle).",
     "asyncPasteFailedOnParse": "Kunne ikke lime inn.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Kunne ikke eksportere til Excalidraw+ for øyeblikket..."
   },
   "helpDialog": {
-    "blog": "Les bloggen vår",
     "click": "klikk",
     "deepSelect": "Marker dypt",
     "deepBoxSelect": "Marker dypt innad i boks og forhindre flytting",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Naviger et flytdiagram",
     "curvedArrow": "Buet pil",
     "curvedLine": "Buet linje",
-    "documentation": "Dokumentasjon",
     "doubleClick": "dobbeltklikk",
     "drag": "dra",
     "editor": "Redigeringsvisning",
     "editLineArrowPoints": "Rediger linje/pilpunkter",
     "editText": "Rediger tekst / legg til etikett",
-    "github": "Funnet et problem? Send inn",
     "howto": "Følg våre veiledninger",
     "or": "eller",
     "preventBinding": "Forhindre pilbinding",

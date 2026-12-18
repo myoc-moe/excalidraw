@@ -264,9 +264,7 @@
     "imageToolNotSupported": "תמונות מושבתות.",
     "brave_measure_text_error": {
       "line1": "נראה שהנכם משתמשים בדפדפן Brave אשר מוגדר<bold>למנוע באופן אגרסיבי חתימה אלקטרונית</bold>.",
-      "line2": "ההגדרה הזאת יכולה לשבור את<bold>רכיבי הטקסט</bold> בעבודתך.",
-      "line3": "אנו ממליצים לבטל את ההגדרה הזו. תוכלו ללמוד <link>כאן</link> כיצד לעשות זאת.",
-      "line4": "אם ביטול ההגדרה אינו מתקן את הצגת רכיבי הטקסט אנא פתחו סוגיה בדף ה<issueLink>גיטהאב</issueLink> או כתבו לנו <discordLink>בדיסקורד</discordLink>"
+      "line2": "ההגדרה הזאת יכולה לשבור את<bold>רכיבי הטקסט</bold> בעבודתך."
     },
     "asyncPasteFailedOnRead": "לא ניתן להדביק (אי אפשר לקרוא מלוח המערכת).",
     "asyncPasteFailedOnParse": "לא ניתן להדביק.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "לא הצלחתי לייצא ל- +Excalidraw כרגע..."
   },
   "helpDialog": {
-    "blog": "קרא את הבלוג שלנו",
     "click": "קליק",
     "deepSelect": "בחירה עמוקה",
     "deepBoxSelect": "בחירה עמוקה בתוך קופסה ומניעת גרירה",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "ניווט בתוך תרשים הזרימה",
     "curvedArrow": "חץ מעוגל",
     "curvedLine": "קו מעוגל",
-    "documentation": "תיעוד",
     "doubleClick": "לחיצה כפולה",
     "drag": "גרור",
     "editor": "עורך",
     "editLineArrowPoints": "עריכת נקודות קו/חץ",
     "editText": "עריכת טקסט / הוספת תווית",
-    "github": "מצאת בעיה? דווח",
     "howto": "עקוב אחר המדריכים שלנו",
     "or": "או",
     "preventBinding": "למנוע נעיצת חיצים",

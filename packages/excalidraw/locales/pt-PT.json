@@ -264,9 +264,7 @@
     "imageToolNotSupported": "As imagens estão desativadas.",
     "brave_measure_text_error": {
       "line1": "Parece que está a utilizar o navegador Brave com a configuração <bold>Bloquear impressões digitais (fingerprinting) no modo restrito/agressivo</bold> ativada.",
-      "line2": "Isto pode resultar na quebra dos <bold>Elementos de texto</bold> nos seus desenhos.",
-      "line3": "Recomendamos vivamente a desativação desta configuração. Pode seguir <link>estes passos</link> para saber como o fazer.",
-      "line4": "Se a desativação desta configuração não corrigir a apresentação de elementos de texto, reporte um <issueLink>problema</issueLink> no nosso GitHub ou diga-nos no <discordLink>Discord</discordLink>"
+      "line2": "Isto pode resultar na quebra dos <bold>Elementos de texto</bold> nos seus desenhos."
     },
     "asyncPasteFailedOnRead": "Não foi possível colar (não foi possível ler da área de transferência do sistema).",
     "asyncPasteFailedOnParse": "Não foi possível colar.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Não foi possível exportar para o Excalidraw+ neste momento..."
   },
   "helpDialog": {
-    "blog": "Leia o nosso blogue",
     "click": "clicar",
     "deepSelect": "Seleção profunda",
     "deepBoxSelect": "Seleção profunda dentro da caixa, impedindo que seja arrastada",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Navegar num fluxograma",
     "curvedArrow": "Seta curva",
     "curvedLine": "Linha curva",
-    "documentation": "Documentação",
     "doubleClick": "clique duplo",
     "drag": "arrastar",
     "editor": "Editor",
     "editLineArrowPoints": "Editar pontos da linha / seta",
     "editText": "Editar texto / adicionar etiqueta",
-    "github": "Encontrou algum problema? Informe-nos",
     "howto": "Siga os nossos guias",
     "or": "ou",
     "preventBinding": "Prevenir fixação de seta",

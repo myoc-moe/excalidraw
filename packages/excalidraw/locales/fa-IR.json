@@ -264,9 +264,7 @@
     "imageToolNotSupported": "تصاویر غیر فعال شدند.",
     "brave_measure_text_error": {
       "line1": "به نظر می‌رسد از مرورگر Brave با تنظیم <bold> مسدود کردن شدید اثرانگشت</bold> استفاده می‌کنید.",
-      "line2": "این می تواند منجر به شکستن <bold>عناصر متن</bold> در نقاشی های شما شود.",
-      "line3": "اکیداً توصیه می کنیم این تنظیم را غیرفعال کنید. برای نحوه انجام این کار می‌توانید <link>این مراحل</link> را دنبال کنید.",
-      "line4": "اگر غیرفعال کردن این تنظیم نمایش عناصر متنی را برطرف نکرد، لطفاً یک <issueLink>مشکل</issueLink> را در GitHub ما باز کنید یا برای ما در <discordLink>Discord</discordLink> بنویسید"
+      "line2": "این می تواند منجر به شکستن <bold>عناصر متن</bold> در نقاشی های شما شود."
     },
     "asyncPasteFailedOnRead": "نمی تواند جاگذاری شود (نمی تواند از کلیپبورد بخواند).",
     "asyncPasteFailedOnParse": "نمیتواند جایگذاری شود.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "در حال حاضر نمی‌توان به Excalidraw+‎ صادر کرد..."
   },
   "helpDialog": {
-    "blog": "بلاگ ما را بخوانید",
     "click": "کلیک",
     "deepSelect": "انتخاب عمیق",
     "deepBoxSelect": "انتخاب عمیق در کادر، و جلوگیری از کشیدن",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "پیمایش یک فلوچارت",
     "curvedArrow": "فلش خمیده",
     "curvedLine": "منحنی",
-    "documentation": "مستندات",
     "doubleClick": "دابل کلیک",
     "drag": "کشیدن",
     "editor": "ویرایشگر",
     "editLineArrowPoints": "نقاط خط/پیکان را ویرایش کنید",
     "editText": "ویرایش متن / افزودن برچسب",
-    "github": "اشکالی می بینید؟ گزارش دهید",
     "howto": "راهنمای ما را دنبال کنید",
     "or": "یا",
     "preventBinding": "مانع شدن از چسبیدن فلش ها",

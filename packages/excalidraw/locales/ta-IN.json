@@ -264,9 +264,7 @@
     "imageToolNotSupported": "படங்கள் முடக்கப்பட்டுள்ளன.",
     "brave_measure_text_error": {
       "line1": "",
-      "line2": "",
-      "line3": "",
-      "line4": ""
+      "line2": ""
     },
     "asyncPasteFailedOnRead": "ஒட்ட முடியவில்லை (கணினி கிளிப்போர்டிலிருந்து வாசிக்க முடியவில்லை).",
     "asyncPasteFailedOnParse": "ஒட்ட முடியவில்லை.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "இத்தருணத்தில் எக்ஸ்கேலிட்ரா+ க்கு ஏற்றுமதிசெய்ய முடியவில்லை..."
   },
   "helpDialog": {
-    "blog": "எமது வலைப்பூவை வாசி",
     "click": "சொடுக்கு",
     "deepSelect": "ஆழ்ந்துத் தேர்",
     "deepBoxSelect": "பெட்டியினுள் ஆழ்ந்துத் தேர், மற்றும் பிடித்திழுத்தலைத் தவிர்",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "வளைந்த அம்பு",
     "curvedLine": "வளைந்த வரி",
-    "documentation": "ஆவணமாக்கல்",
     "doubleClick": "இரு-சொடுக்கு",
     "drag": "பிடித்திழு",
     "editor": "திருத்தி",
     "editLineArrowPoints": "வரி/அம்பு புள்ளிகளைத் திருத்து",
     "editText": "உரையைத் திருத்து / முத்திரையைச் சேர்",
-    "github": "சிக்கலைக் கண்டீரா? சமர்ப்பி",
     "howto": "எங்கள் கையேடுகளைப் பின்பற்றுக",
     "or": "அ",
     "preventBinding": "அம்பு பிணைதலைத் தவிர்",

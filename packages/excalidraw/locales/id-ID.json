@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Gambar dinonaktifkan.",
     "brave_measure_text_error": {
       "line1": "Sepertinya Anda menggunkan peramban Brave dengan pengaturan <bold>Blokir Fingerprinting yang Agresif</bold> diaktifkan.",
-      "line2": "Ini dapat merusak <bold>Unsur Teks</bold> pada gambarmu.",
-      "line3": "Kami sangat menyarankan mematikan pengaturan ini. Anda dapat mengikuti <link>langkah-langkah ini</link> untuk melakukannya.",
-      "line4": "Jika mematikan pengaturan ini tidak memperbaiki unsur teks, silakan buka <issueLink>issue</issueLink> di GitHub kami, atau hubungi kami di <discordLink>Discord</discordLink>"
+      "line2": "Ini dapat merusak <bold>Unsur Teks</bold> pada gambarmu."
     },
     "asyncPasteFailedOnRead": "Tidak dapat menempel (tidak dapat membaca dari papan klip sistem).",
     "asyncPasteFailedOnParse": "Tidak dapat menempel.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Tidak dapat ekspor ke Excalidraw+ saat ini..."
   },
   "helpDialog": {
-    "blog": "Baca blog kami",
     "click": "klik",
     "deepSelect": "Pilih dalam",
     "deepBoxSelect": "Pilih dalam kotak, dan cegah penggeseran",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Menavigasi bagan alir",
     "curvedArrow": "Panah lengkung",
     "curvedLine": "Garis lengkung",
-    "documentation": "Dokumentasi",
     "doubleClick": "klik-ganda",
     "drag": "seret",
     "editor": "Penyunting",
     "editLineArrowPoints": "Edit titik garis/panah",
     "editText": "Edit teks / tambah label",
-    "github": "Menemukan masalah? Kirimkan",
     "howto": "Ikuti panduan kami",
     "or": "atau",
     "preventBinding": "Cegah pengikatan panah",

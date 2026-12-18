@@ -264,9 +264,7 @@
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
-      "line2": "",
-      "line3": "",
-      "line4": ""
+      "line2": ""
     },
     "asyncPasteFailedOnRead": "",
     "asyncPasteFailedOnParse": "",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": ""
   },
   "helpDialog": {
-    "blog": "",
     "click": "paspaudimas",
     "deepSelect": "",
     "deepBoxSelect": "",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "Banguota rodyklė",
     "curvedLine": "Banguota linija",
-    "documentation": "Dokumentacija",
     "doubleClick": "dvigubas paspaudimas",
     "drag": "vilkti",
     "editor": "Redaktorius",
     "editLineArrowPoints": "",
     "editText": "",
-    "github": "Radai klaidą? Pateik",
     "howto": "Vadovaukis mūsų gidu",
     "or": "arba",
     "preventBinding": "",

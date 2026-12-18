@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Bilder sind deaktiviert.",
     "brave_measure_text_error": {
       "line1": "Sieht so aus, als ob du den Brave-Browser verwendest und die <bold>aggressive Blockierung von Fingerabdrücken</bold> aktiviert hast.",
-      "line2": "Dies könnte dazu führen, dass die <bold>Textelemente</bold> in deinen Zeichnungen nicht korrekt dargestellt werden.",
-      "line3": "Wir empfehlen dringend, diese Einstellung zu deaktivieren. Dazu kannst du <link>diesen Schritten</link> folgen.",
-      "line4": "Wenn die Deaktivierung dieser Einstellung die fehlerhafte Anzeige von Textelementen nicht behebt, öffne bitte ein <issueLink>Ticket</issueLink> auf unserem GitHub oder schreibe uns auf <discordLink>Discord</discordLink>"
+      "line2": "Dies könnte dazu führen, dass die <bold>Textelemente</bold> in deinen Zeichnungen nicht korrekt dargestellt werden."
     },
     "asyncPasteFailedOnRead": "Einfügen fehlgeschlagen (konnte aus der Zwischenablage des Systems nicht gelesen werden).",
     "asyncPasteFailedOnParse": "Einfügen fehlgeschlagen.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Konnte nicht nach Excalidraw+ exportieren..."
   },
   "helpDialog": {
-    "blog": "Lies unseren Blog",
     "click": "klicken",
     "deepSelect": "Auswahl innerhalb der Gruppe",
     "deepBoxSelect": "Auswahl innerhalb der Gruppe, und Ziehen vermeiden",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Durch ein Flussdiagramm navigieren",
     "curvedArrow": "Gebogener Pfeil",
     "curvedLine": "Gebogene Linie",
-    "documentation": "Dokumentation",
     "doubleClick": "doppelklicken",
     "drag": "ziehen",
     "editor": "Editor",
     "editLineArrowPoints": "Linien-/Pfeil-Punkte bearbeiten",
     "editText": "Text bearbeiten / Label hinzufügen",
-    "github": "Ein Problem gefunden? Informiere uns",
     "howto": "Folge unseren Anleitungen",
     "or": "oder",
     "preventBinding": "Pfeil-Bindung verhindern",

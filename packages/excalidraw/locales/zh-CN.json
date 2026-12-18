@@ -264,9 +264,7 @@
     "imageToolNotSupported": "图片已被禁用。",
     "brave_measure_text_error": {
       "line1": "您似乎正在使用 Brave 浏览器并启用了<bold>积极阻止指纹识别</bold>的设置。",
-      "line2": "这可能会破坏绘图中的 <bold>文本元素</bold>。",
-      "line3": "我们强烈建议禁用此设置。您可以按照<link>这些步骤</link>来设置。",
-      "line4": "如果禁用此设置无法修复文本元素的显示，请在 GitHub 上提交一个 <issueLink>issue</issueLink> ，或者在 <discordLink>Discord</discordLink> 上反馈"
+      "line2": "这可能会破坏绘图中的 <bold>文本元素</bold>。"
     },
     "asyncPasteFailedOnRead": "无法粘贴（无法读取系统剪贴板）。",
     "asyncPasteFailedOnParse": "无法粘贴。",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "暂时无法导出到 Excalidraw+ ..."
   },
   "helpDialog": {
-    "blog": "浏览我们的博客",
     "click": "单击",
     "deepSelect": "深度选择",
     "deepBoxSelect": "在方框内深度选择并避免拖拽",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "在流程图元素间移动",
     "curvedArrow": "曲线箭头",
     "curvedLine": "曲线",
-    "documentation": "文档",
     "doubleClick": "双击",
     "drag": "拖动",
     "editor": "编辑器",
     "editLineArrowPoints": "编辑线条或箭头的点",
     "editText": "添加或编辑文本",
-    "github": "提交问题",
     "howto": "帮助文档",
     "or": "或",
     "preventBinding": "禁用箭头吸附",

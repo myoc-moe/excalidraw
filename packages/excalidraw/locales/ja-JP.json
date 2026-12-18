@@ -264,9 +264,7 @@
     "imageToolNotSupported": "画像ツールは使用不可です。",
     "brave_measure_text_error": {
       "line1": "<bold>Aggressly Block Fingerprinting</bold> 設定が有効なBraveブラウザーを使用しているようです。",
-      "line2": "これにより、描画内の<bold>テキスト要素</bold>が壊れる可能性があります。",
-      "line3": "この設定を無効にすることを強く推奨します。 <link>設定手順</link> をこちらから確認できます。",
-      "line4": "この設定を無効にすると、テキスト要素の表示が修正されません。GitHub で <issueLink>Issue</issueLink> を開くか、<discordLink>Discord</discordLink> にご記入ください"
+      "line2": "これにより、描画内の<bold>テキスト要素</bold>が壊れる可能性があります。"
     },
     "asyncPasteFailedOnRead": "貼り付けできませんでした (システムのクリップボードを読み取れませんでした)。",
     "asyncPasteFailedOnParse": "貼り付けできませんでした。",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Excalidraw+ にエクスポートできませんでした..."
   },
   "helpDialog": {
-    "blog": "公式ブログを読む",
     "click": "クリック",
     "deepSelect": "深い選択",
     "deepBoxSelect": "ボックス内の深い選択、およびドラッグの抑止",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "フローチャート内を移動",
     "curvedArrow": "カーブした矢印",
     "curvedLine": "曲線",
-    "documentation": "ドキュメント",
     "doubleClick": "ダブルクリック",
     "drag": "ドラッグ",
     "editor": "エディタ",
     "editLineArrowPoints": "線/矢印の点を編集",
     "editText": "テキストの編集 / ラベルの追加",
-    "github": "不具合報告はこちら",
     "howto": "ヘルプ・マニュアル",
     "or": "または",
     "preventBinding": "矢印を結合しない",

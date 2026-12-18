@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Dodawanie obrazów jest wyłączone.",
     "brave_measure_text_error": {
       "line1": "Wygląda na to, że używasz przeglądarki Brave z włączonym ustawieniem <bold>Agressively Block Fingerprinting</bold>.",
-      "line2": "Może to doprowadzić do złamania <bold>elementów tekstu</bold> na rysunkach.",
-      "line3": "Zdecydowanie zalecamy wyłączenie tego ustawienia. Możesz wykonać <link>te kroki</link>, aby to zrobić.",
-      "line4": "Jeśli wyłączenie tego ustawienia nie naprawia wyświetlania elementów tekstowych, zgłoś <issueLink>problem</issueLink> na naszym GitHubie lub napisz do nas na <discordLink>Discordzie</discordLink>"
+      "line2": "Może to doprowadzić do złamania <bold>elementów tekstu</bold> na rysunkach."
     },
     "asyncPasteFailedOnRead": "Nie udało się wkleić (nie udało się odczytać ze schowka systemowego).",
     "asyncPasteFailedOnParse": "Nie udało się wkleić.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "W tej chwili nie można wyeksportować do Excalidraw+..."
   },
   "helpDialog": {
-    "blog": "Przeczytaj na naszym blogu",
     "click": "kliknięcie",
     "deepSelect": "Wybór w obrębie grupy",
     "deepBoxSelect": "Wybór w obrębie grupy i unikanie przeciągania",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Nawiguj diagram",
     "curvedArrow": "Zakrzywiona strzałka",
     "curvedLine": "Zakrzywiona linia",
-    "documentation": "Dokumentacja",
     "doubleClick": "podwójne kliknięcie",
     "drag": "przeciągnij",
     "editor": "Edytor",
     "editLineArrowPoints": "Edytuj punkty linii/strzałki",
     "editText": "Edytuj tekst/dodaj etykietę",
-    "github": "Znalazłeś problem? Prześlij",
     "howto": "Skorzystaj z instrukcji",
     "or": "lub",
     "preventBinding": "Zapobiegaj wiązaniu strzałek",

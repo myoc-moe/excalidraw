@@ -264,9 +264,7 @@
     "imageToolNotSupported": "A képek le vannak tiltva.",
     "brave_measure_text_error": {
       "line1": "Úgy tűnik, a Brave böngészőt használod, és be van kapcsolva az <bold>agresszív ujjlenyomat-blokkolás</bold> beállítás.",
-      "line2": "Emiatt a rajzaidban lévő <bold>szöveges elemek</bold> hibásan jelenhetnek meg.",
-      "line3": "Erősen javasoljuk, hogy kapcsold ki ezt a beállítást. Ehhez kövesd <link>ezeket a lépéseket</link>.",
-      "line4": "Ha a beállítás kikapcsolása nem javítja a szöveges elemek megjelenítését, nyiss egy <issueLink>hibajegyet</issueLink> a GitHubon, vagy írj nekünk a <discordLink>Discordon</discordLink>"
+      "line2": "Emiatt a rajzaidban lévő <bold>szöveges elemek</bold> hibásan jelenhetnek meg."
     },
     "asyncPasteFailedOnRead": "Nem sikerült a beillesztés (nem sikerült olvasni a rendszer vágólapjáról).",
     "asyncPasteFailedOnParse": "Nem sikerült a beillesztés.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Jelenleg nem lehet exportálni az Excalidraw+-ba..."
   },
   "helpDialog": {
-    "blog": "Olvasd a blogunkat",
     "click": "kattintás",
     "deepSelect": "Mély kijelölés",
     "deepBoxSelect": "Mély kijelölés a dobozon belül, és a húzás megakadályozása",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Navigálás a folyamatábrában",
     "curvedArrow": "Ívelt nyíl",
     "curvedLine": "Ívelt vonal",
-    "documentation": "Dokumentáció",
     "doubleClick": "dupla kattintás",
     "drag": "vonszolás",
     "editor": "Szerkesztő",
     "editLineArrowPoints": "Vonal/nyíl pontjainak szerkesztése",
     "editText": "Szöveg szerkesztése / címke hozzáadása",
-    "github": "Hibát találtál? Küld be",
     "howto": "Kövesd az útmutatóinkat",
     "or": "vagy",
     "preventBinding": "A nyíl ne ragadjon",

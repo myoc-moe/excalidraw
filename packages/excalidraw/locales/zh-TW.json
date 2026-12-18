@@ -264,9 +264,7 @@
     "imageToolNotSupported": "圖片已停用",
     "brave_measure_text_error": {
       "line1": "看起來您開啟了 Brave 瀏覽器的 <bold>Aggressively Block Fingerprinting</bold> 設定。",
-      "line2": "這可能造成您畫布中 <bold>文字元素</bold> 的異常。",
-      "line3": "我們強烈建議您關閉此設定。您可以依照 <link>這些步驟</link> 來進行。",
-      "line4": "若關閉此設定並未修復文字元素的顯示問題，請回報於我們 GitHub 上的 <issueLink>issue</issueLink>，或在 <discordLink>Discord</discordLink> 上告訴我們。"
+      "line2": "這可能造成您畫布中 <bold>文字元素</bold> 的異常。"
     },
     "asyncPasteFailedOnRead": "無法貼上（無法由系統剪貼簿讀入）",
     "asyncPasteFailedOnParse": "無法貼上",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "目前無法輸出至 Excalidraw+"
   },
   "helpDialog": {
-    "blog": "閱讀部落格",
     "click": "點擊",
     "deepSelect": "深度選取",
     "deepBoxSelect": "在容器內深度選取並避免拖曳",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "導覽流程圖",
     "curvedArrow": "曲箭頭",
     "curvedLine": "曲線",
-    "documentation": "文件",
     "doubleClick": "雙擊",
     "drag": "拖曳",
     "editor": "編輯器",
     "editLineArrowPoints": "編輯線/箭頭控制點",
     "editText": "編輯文字/增加標籤",
-    "github": "發現異常？回報問題",
     "howto": "參照我們的說明",
     "or": "或",
     "preventBinding": "避免箭號連結",

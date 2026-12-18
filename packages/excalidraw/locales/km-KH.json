@@ -264,9 +264,7 @@
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "អ្នកហាក់ដូចជាកំពុងប្រើប្រាស់កម្មវិធីរុករកតាមអ៊ីនធឺណិត Brave ជាមួយនឹងការកំណត់ <bold>ការពារស្នាមម្រាមដៃយ៉ាងធ្ងន់ធ្ងរ</bold> ត្រូវបានបើក។",
-      "line2": "វាអាចបណ្តាលឱ្យមានការបំបែក <bold>ធាតុអត្ថបទ</bold> នៅក្នុងគំនូររបស់អ្នក។",
-      "line3": "យើងណែនាំយ៉ាងមុតមាំឱ្យបិទការកំណត់នេះ។ អ្នកអាចអនុវត្តតាម <link>ជំហានទាំងនេះ</link> ដើម្បីបិទការកំណត់នេះ។",
-      "line4": "ប្រសិនបើការបិទការកំណត់នេះមិនបានជួសជុលការបង្ហាញធាតុអត្ថបទទេ សូមដាក់ <issueLink>issue</issueLink> នៅលើ GitHub ឬរាយការណ៍នៅលើ <discordLink>Discord</discordLink> របស់យើង"
+      "line2": "វាអាចបណ្តាលឱ្យមានការបំបែក <bold>ធាតុអត្ថបទ</bold> នៅក្នុងគំនូររបស់អ្នក។"
     },
     "asyncPasteFailedOnRead": "",
     "asyncPasteFailedOnParse": "",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "មិនអាចនាំចេញទៅ Excalidraw+ បានទេនៅពេលនេះ..."
   },
   "helpDialog": {
-    "blog": "អានប្លក់របស់យើង",
     "click": "ចុច",
     "deepSelect": "ការជ្រើសរើសជាក្រុម",
     "deepBoxSelect": "ជ្រើសរើសជាក្រុម និង ជៀសវាងការអូសទាញផ្លាស់ទី",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "ព្រួញកោង",
     "curvedLine": "ព្រួញកោង",
-    "documentation": "ឯកសារ",
     "doubleClick": "ចុច​ពីរ​ដង",
     "drag": "អូស",
     "editor": "កម្មវិធីនិពន្ធ",
     "editLineArrowPoints": "កែសម្រួលចំណុចនៃបន្ទាត់ ឬព្រួញ",
     "editText": "បន្ថែម ឬកែសម្រួលអត្ថបទ",
-    "github": "រកឃើញបញ្ហា? ដាក់ស្នើ",
     "howto": "ឯកសារជំនួយ",
     "or": "ឬ",
     "preventBinding": "ទប់ស្កាត់ការចងព្រួញ",

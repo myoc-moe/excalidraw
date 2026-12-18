@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Las imágenes están desactivadas.",
     "brave_measure_text_error": {
       "line1": "Parece que estás usando el navegador Brave con el ajuste <bold>Forzar el bloqueo de huellas digitales</bold> habilitado.",
-      "line2": "Esto podría resultar en errores en los <bold>Elementos de Texto</bold> en tus dibujos.",
-      "line3": "Recomendamos fuertemente deshabilitar esta configuración. Puedes seguir <link>estos pasos</link> sobre cómo hacerlo.",
-      "line4": "Si deshabilitar esta opción no arregla la visualización de elementos conformados por texto, por favor abre un <issueLink>problema</issueLink> en nuestro GitHub o escríbanos en <discordLink>Discord</discordLink>"
+      "line2": "Esto podría resultar en errores en los <bold>Elementos de Texto</bold> en tus dibujos."
     },
     "asyncPasteFailedOnRead": "No se pudo pegar (no se pudo leer desde el portapapeles del sistema).",
     "asyncPasteFailedOnParse": "No se pudo pegar.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "No se pudo exportar a Excalidraw+ en este momento..."
   },
   "helpDialog": {
-    "blog": "Lea nuestro blog",
     "click": "clic",
     "deepSelect": "Selección profunda",
     "deepBoxSelect": "Seleccione en profundidad dentro de la caja, y evite arrastrar",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Navegar un diagrama de flujo",
     "curvedArrow": "Flecha curva",
     "curvedLine": "Línea curva",
-    "documentation": "Documentación",
     "doubleClick": "doble clic",
     "drag": "arrastrar",
     "editor": "Editor",
     "editLineArrowPoints": "Editar puntos de línea/flecha",
     "editText": "Editar texto / añadir etiqueta",
-    "github": "¿Ha encontrado un problema? Envíelo",
     "howto": "Siga nuestras guías",
     "or": "o",
     "preventBinding": "Evitar enlace de flechas",

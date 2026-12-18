@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Los imatges son desactivats.",
     "brave_measure_text_error": {
       "line1": "Semblatz utilizar lo navegador Brave amb lo paramètre <bold>Blocatge agressiu de las emprentas numericas</bold> activat.",
-      "line2": "Aquò pòt menar a copar <bold>l’element Tèxte</bold> de vòstres dessenhs.",
-      "line3": "Recomandam fòrt de desactivar aqueste paramètre. Podètz seguir <link>aquestas etapas</link> per veire cossí o far.",
-      "line4": "Se la desactivacion d'aqueste paramètre corregís pas l'afichatge dels elements de tèxt, vos convidam a dobrir un <issueLink>tiquet</issueLink> sus nòstre GitHub, o a nos escriure sus <discordLink>Discord</discordLink>"
+      "line2": "Aquò pòt menar a copar <bold>l’element Tèxte</bold> de vòstres dessenhs."
     },
     "asyncPasteFailedOnRead": "Empegatge impossible (lectura impossibla a partir del quichapapièrs).",
     "asyncPasteFailedOnParse": "Empegatge impossible.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Export impossibla cap a Excalidraw+ pel moment..."
   },
   "helpDialog": {
-    "blog": "Legir nòstre blog",
     "click": "clic",
     "deepSelect": "Seleccion prigonda",
     "deepBoxSelect": "Seleccionar demest un grop e empacha lo desplaçament",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "Sageta corba",
     "curvedLine": "Linha corba",
-    "documentation": "Documentacion",
     "doubleClick": "doble clic",
     "drag": "lisar",
     "editor": "Editor",
     "editLineArrowPoints": "Modificar los ponches de linha/sageta",
     "editText": "Modificar tèxt / apondre etiqueta",
-    "github": "Problèma trobat ? Senhalatz-lo",
     "howto": "Seguissètz nòstras guidas",
     "or": "o",
     "preventBinding": "Empachar la fixacion de sagetas",

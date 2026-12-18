@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Bilete er slått av.",
     "brave_measure_text_error": {
       "line1": "Det ser ut til at du bruker nettlesaren Brave med innstillinga <bold>Aggressively Block Fingerprinting</bold> slått på.",
-      "line2": "Dette kan føre til at <bold>tekstelementa</bold> i teikningane dine vert øydelagde.",
-      "line3": "Vi rår sterkt til å slå av denne innstillinga. Du kan følgje <link>desse stega</link> for å gjere det.",
-      "line4": "Viss det ikkje hjelper å slå av innstillinga, og tekstelementa framleis ikkje vert viste rett, kan du opne ei <issueLink>sak</issueLink> på GitHub eller skrive til oss på <discordLink>Discord</discordLink>"
+      "line2": "Dette kan føre til at <bold>tekstelementa</bold> i teikningane dine vert øydelagde."
     },
     "asyncPasteFailedOnRead": "Klarte ikkje lime inn (klarte ikkje lese frå utklippstavla i systemet).",
     "asyncPasteFailedOnParse": "Klarte ikkje lime inn.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Kunne ikkje eksportere til Excalidraw+ akkurat no..."
   },
   "helpDialog": {
-    "blog": "Les bloggen vår",
     "click": "klikk",
     "deepSelect": "Marker djupt",
     "deepBoxSelect": "Marker djupt inni boksen og forhindr flytting",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Naviger i eit flytdiagram",
     "curvedArrow": "Boga pil",
     "curvedLine": "Boga linje",
-    "documentation": "Dokumentasjon",
     "doubleClick": "dobbelklikk",
     "drag": "dra",
     "editor": "Redigering",
     "editLineArrowPoints": "Rediger linje-/pilpunkt",
     "editText": "Rediger tekst / legg til etikett",
-    "github": "Funne eit problem? Send inn",
     "howto": "Følg vegleiinga vår",
     "or": "eller",
     "preventBinding": "Hindre pilkopling",

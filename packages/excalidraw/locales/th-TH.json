@@ -264,9 +264,7 @@
     "imageToolNotSupported": "รูปภาพถูกปิดใช้งาน",
     "brave_measure_text_error": {
       "line1": "ดูเหมือนว่าคุณกำลังใช้เบราว์เซอร์ Brave โดยเปิดใช้การตั้งค่า <bold>Aggressively Block Fingerprinting</bold>",
-      "line2": "ซึ่งอาจทำให้<bold>องค์ประกอบข้อความ</bold>ในภาพวาดของคุณแสดงผลผิดพลาด",
-      "line3": "เราขอแนะนำอย่างยิ่งให้ปิดการตั้งค่านี้ คุณสามารถทำตาม<link>ขั้นตอนเหล่านี้</link>เพื่อปิดได้",
-      "line4": "หากการปิดใช้งานการตั้งค่านี้ไม่สามารถแก้ไขการแสดงผลขององค์ประกอบข้อความได้ โปรดเปิด <issueLink>issue</issueLink> บน GitHub ของเรา หรือเขียนถึงเราผ่าน <discordLink>Discord</discordLink>"
+      "line2": "ซึ่งอาจทำให้<bold>องค์ประกอบข้อความ</bold>ในภาพวาดของคุณแสดงผลผิดพลาด"
     },
     "asyncPasteFailedOnRead": "ไม่สามารถวางได้ (อ่านจากคลิปบอร์ดของระบบไม่ได้)",
     "asyncPasteFailedOnParse": "ไม่สามารถวางได้",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "ไม่สามารถส่งออกไปที่ Excalidraw+ ได้ในขณะนี้"
   },
   "helpDialog": {
-    "blog": "อ่านบล็อกของพวกเรา",
     "click": "คลิก",
     "deepSelect": "การเลือเชิงลึก",
     "deepBoxSelect": "เลือกเชิงลึกภายในกรอบการเลือก และป้องกันการลาก",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "นำทางในผังงาน",
     "curvedArrow": "ลูกศรโค้ง",
     "curvedLine": "เส้นโค้ง",
-    "documentation": "เอกสารคู่มือ",
     "doubleClick": "ดับเบิลคลิก",
     "drag": "ลาก",
     "editor": "ตัวแก้ไข",
     "editLineArrowPoints": "แก้ไขจุดของเส้น/ลูกศร",
     "editText": "แก้ไขข้อความ / เพิ่มข้อความ",
-    "github": "พบปัญหา? ส่งรายงาน",
     "howto": "ดูคู่มือของเรา",
     "or": "หรือ",
     "preventBinding": "ป้องกันการผูกลูกศร",

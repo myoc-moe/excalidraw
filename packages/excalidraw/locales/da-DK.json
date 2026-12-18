@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Billeder er slået fra.",
     "brave_measure_text_error": {
       "line1": "Det ser ud til, at du bruger Brave-browseren med indstillingen <bold>Aggressively Block Fingerprinting</bold> slået til.",
-      "line2": "Det kan ødelægge <bold>tekstelementerne</bold> i dine tegninger.",
-      "line3": "Vi anbefaler kraftigt, at du slår indstillingen fra. Du kan følge <link>disse trin</link> for at gøre det.",
-      "line4": "Hvis det ikke løser visningen af tekstelementer at slå indstillingen fra, så opret et <issueLink>issue</issueLink> på vores GitHub, eller skriv til os på <discordLink>Discord</discordLink>"
+      "line2": "Det kan ødelægge <bold>tekstelementerne</bold> i dine tegninger."
     },
     "asyncPasteFailedOnRead": "Der kunne ikke indsættes (systemets udklipsholder kunne ikke læses).",
     "asyncPasteFailedOnParse": "Der kunne ikke indsættes.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Der kunne ikke eksporteres til Excalidraw+ lige nu..."
   },
   "helpDialog": {
-    "blog": "Læs vores blog",
     "click": "klik",
     "deepSelect": "Dybdemarkering",
     "deepBoxSelect": "Dybdemarkering i området, og undgå at trække",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Navigér i et rutediagram",
     "curvedArrow": "Buet pil",
     "curvedLine": "Buet linje",
-    "documentation": "Dokumentation",
     "doubleClick": "dobbeltklik",
     "drag": "træk",
     "editor": "Editor",
     "editLineArrowPoints": "Redigér punkter på linje/pil",
     "editText": "Redigér tekst / tilføj etiket",
-    "github": "Har du fundet en fejl? Indsend",
     "howto": "Følg vores vejledninger",
     "or": "eller",
     "preventBinding": "Undgå binding af pile",

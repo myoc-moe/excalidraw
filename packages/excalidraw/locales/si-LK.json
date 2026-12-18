@@ -264,9 +264,7 @@
     "imageToolNotSupported": "පින්තූර මෙවලම සහාය නොදක්වයි",
     "brave_measure_text_error": {
       "line1": "බ්‍රේව් බ්‍රව්සරයේ පෙළ මැනීමේ දෝෂය",
-      "line2": "මෙම දෝෂය බ්‍රේව් බ්‍රව්සරයේ ගැටලුවකි",
-      "line3": "කරුණාකර වෙනත් බ්‍රව්සරයක් භාවිතා කරන්න",
-      "line4": "අපගේ උපදෙස් පිටුවට පිවිසෙන්න"
+      "line2": "මෙම දෝෂය බ්‍රේව් බ්‍රව්සරයේ ගැටලුවකි"
     },
     "asyncPasteFailedOnRead": "අසින්ක් ඇලවීම කියවීමේදී අසාර්ථකයි",
     "asyncPasteFailedOnParse": "අසින්ක් ඇලවීම විග්‍රහ කිරීමේදී අසාර්ථකයි",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "ExcalidrawPlus නිර්යාත දෝෂය"
   },
   "helpDialog": {
-    "blog": "බ්ලොග්",
     "click": "ක්ලික්",
     "deepSelect": "ගැඹුරු තේරීම",
     "deepBoxSelect": "ගැඹුරු කොටු තේරීම",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "වක්‍ර ඊතලය",
     "curvedLine": "වක්‍ර රේඛාව",
-    "documentation": "ලේඛන",
     "doubleClick": "ද්විත්ව ක්ලික්",
     "drag": "අදින්න",
     "editor": "සංස්කාරක",
     "editLineArrowPoints": "රේඛා ඊතල ලක්ෂ්‍ය සංස්කරණය",
     "editText": "පෙළ සංස්කරණය",
-    "github": "GitHub",
     "howto": "කෙසේද",
     "or": "හෝ",
     "preventBinding": "බන්ධනය වැළැක්වීම",

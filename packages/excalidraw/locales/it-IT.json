@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Le immagini sono disabilitate.",
     "brave_measure_text_error": {
       "line1": "Sembra che tu stia utilizzando il browser Brave con l'impostazione <bold>Blocco aggressivo delle impronte digitali</bold> abilitata.",
-      "line2": "Ciò potrebbe causare la rottura degli <bold>Elementi di testo</bold> nei tuoi disegni.",
-      "line3": "Consigliamo vivamente di disabilitare questa impostazione. Puoi seguire <link>questi passaggi</link> su come farlo.",
-      "line4": "Se la disattivazione di questa impostazione non risolve la visualizzazione degli elementi di testo, apri un <issueLink>problema</issueLink> sul nostro GitHub o scrivici su <discordLink>Discord</discordLink>"
+      "line2": "Ciò potrebbe causare la rottura degli <bold>Elementi di testo</bold> nei tuoi disegni."
     },
     "asyncPasteFailedOnRead": "Impossibile incollare (non è possibile leggere dagli appunti di sistema).",
     "asyncPasteFailedOnParse": "Impossibile incollare.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Non è stato possibile esportare su Excalidraw+ al questo momento..."
   },
   "helpDialog": {
-    "blog": "Leggi il nostro blog",
     "click": "click",
     "deepSelect": "Selezione profonda",
     "deepBoxSelect": "Seleziona in profondità all'interno della casella e previene il trascinamento",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Naviga un diagramma di flusso",
     "curvedArrow": "Freccia curva",
     "curvedLine": "Linea curva",
-    "documentation": "Documentazione",
     "doubleClick": "doppio-click",
     "drag": "trascina",
     "editor": "Editor",
     "editLineArrowPoints": "Modifica punti linea/freccia",
     "editText": "Modifica testo / aggiungi etichetta",
-    "github": "Trovato un problema? Segnalalo",
     "howto": "Segui le nostre guide",
     "or": "oppure",
     "preventBinding": "Impedisci legame della freccia",

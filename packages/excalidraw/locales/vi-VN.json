@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Hình ảnh đã được vô hiệu hóa.",
     "brave_measure_text_error": {
       "line1": "Dường như bạn đang sử dụng trình duyệt Brave với cài đặt <bold>Aggressively Block Fingerprinting</bold> được bật.",
-      "line2": "Điều này có thể gây ra lỗi cho các <bold>Text Elements</bold> trong bản vẽ của bạn.",
-      "line3": "Chúng tôi khuyên bạn nên tắt tùy chọn này. Xem <link>hướng dẫn này</link> để biết cách thực hiện.",
-      "line4": "Nếu tắt cài đặt này vẫn không sửa được lỗi hiển thị chữ, hãy tạo <issueLink>báo cáo lỗi</issueLink> trên GitHub hoặc liên hệ qua <discordLink>Discord</discordLink>."
+      "line2": "Điều này có thể gây ra lỗi cho các <bold>Text Elements</bold> trong bản vẽ của bạn."
     },
     "asyncPasteFailedOnRead": "Không thể dán (không thể đọc từ bộ nhớ tạm của hệ thống).",
     "asyncPasteFailedOnParse": "Không thể dán.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Hiện tại không thể xuất sang Excalidraw+..."
   },
   "helpDialog": {
-    "blog": "Đọc blog của chúng tôi",
     "click": "Nhấp",
     "deepSelect": "",
     "deepBoxSelect": "",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "Mũi tên cong",
     "curvedLine": "Đường cong",
-    "documentation": "Tài liệu",
     "doubleClick": "Nhấp đúp",
     "drag": "kéo",
     "editor": "Trình chỉnh sửa",
     "editLineArrowPoints": "Chỉnh sửa điểm của đường/mũi tên",
     "editText": "Chỉnh sửa văn bản / thêm nhãn",
-    "github": "Phát hiện lỗi? Gửi phản hồi",
     "howto": "Làm theo hướng dẫn của chúng tôi",
     "or": "hoặc",
     "preventBinding": "Ngăn mũi tên tự gắn",

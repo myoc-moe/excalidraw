@@ -264,9 +264,7 @@
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
-      "line2": "",
-      "line3": "",
-      "line4": ""
+      "line2": ""
     },
     "asyncPasteFailedOnRead": "",
     "asyncPasteFailedOnParse": "",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Pašreiz nevarēja eksportēt uz Excalidraw+..."
   },
   "helpDialog": {
-    "blog": "Lasīt mūsu blogu",
     "click": "klikšķis",
     "deepSelect": "Atlasīt dziļumā",
     "deepBoxSelect": "Atlasīt dziļumā kastes ietvaros, un nepieļaut pavilkšanu",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "Liekta bulta",
     "curvedLine": "Liekta līnija",
-    "documentation": "Dokumentācija",
     "doubleClick": "dubultklikšķis",
     "drag": "vilkt",
     "editor": "Redaktors",
     "editLineArrowPoints": "Rediģēt līniju/bultu punktus",
     "editText": "Rediģēt tekstu/pievienot birku",
-    "github": "Sastapāt kļūdu? Ziņot",
     "howto": "Sekojiet mūsu instrukcijām",
     "or": "vai",
     "preventBinding": "Novērst bultu piesaistīšanos",

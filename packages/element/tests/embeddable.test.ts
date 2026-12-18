@@ -271,3 +271,14 @@ describe("Instagram embedding", () => {
     }
   });
 });
+
+describe("MyOC regression: no Excalidraw-branded embeds", () => {
+  it("does not allow link.excalidraw.com by default", () => {
+    expect(
+      embeddableURLValidator(
+        "https://link.excalidraw.com/readonly/MbbnWPSWXgadXdtmzgeO",
+        undefined,
+      ),
+    ).toBe(false);
+  });
+});

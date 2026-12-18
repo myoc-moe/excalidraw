@@ -264,9 +264,7 @@
     "imageToolNotSupported": "تم تعطيل الصور.",
     "brave_measure_text_error": {
       "line1": "يبدو أنك تستخدم متصفح Brave مع إعداد <bold>حظر صارم لتتبع البصمة</bold>.",
-      "line2": "قد يؤدي هذا إلى كسر <bold>عناصر النص</bold> في الرسومات الخاصة بك.",
-      "line3": "من المستحسن إلغاء تفعيل هذا الإعداد. يمكنك اتباع <link>هذه الخطوات</link> لفعل ذلك.",
-      "line4": "إذا لم يصلح تعطيل هذا الإعداد طريقة عرض النصوص، الرجاء كتابة <issueLink>بلاغ</issueLink> على حسابنا في GitHub، أو راسلنا على <discordLink>Discord</discordLink>"
+      "line2": "قد يؤدي هذا إلى كسر <bold>عناصر النص</bold> في الرسومات الخاصة بك."
     },
     "asyncPasteFailedOnRead": "تعذر اللصق (تعذر القراءة من حافظة النظام).",
     "asyncPasteFailedOnParse": "تعذر اللصق.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "تعذر التصدير في الوقت الحالي إلى +Excalidraw..."
   },
   "helpDialog": {
-    "blog": "اقرأ مدونتنا",
     "click": "انقر",
     "deepSelect": "تحديد عميق",
     "deepBoxSelect": "تحديد عميق داخل المربع، ومنع السحب",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "التنقل في مخطط تدفق",
     "curvedArrow": "سهم منحني",
     "curvedLine": "خط منحني",
-    "documentation": "دليل الاستخدام",
     "doubleClick": "انقر مرتين",
     "drag": "اسحب",
     "editor": "المحرر",
     "editLineArrowPoints": "تحرير نقاط السطر/السهم",
     "editText": "تعديل النص / إضافة تسمية",
-    "github": "عثرت على مشكلة؟ أرسل",
     "howto": "اتبع التعليمات",
     "or": "أو",
     "preventBinding": "منع ارتباط السهم",

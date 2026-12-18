@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Les imatges no estan habilitades.",
     "brave_measure_text_error": {
       "line1": "Sembla que feu servir el navegador Brave amb el <bold>blocatge agressiu d'indentificació única</bold> activat.",
-      "line2": "Això podria provocar problemes amb els <bold>elements de text</bold> en els vostres dissenys.",
-      "line3": "Us recomanem encaridament que desactiveu aquesta característica. Podeu seguir <link>aquests passos</link> per a fer-ho.",
-      "line4": "Si els elements de text no es mostren correctament malgrat haver desactivat aquesta opció, si us plau, obriu una <issueLink>incidència</issueLink> a la nostra pàgina de GitHub o escriviu-nos a <discordLink>Discord</discordLink>"
+      "line2": "Això podria provocar problemes amb els <bold>elements de text</bold> en els vostres dissenys."
     },
     "asyncPasteFailedOnRead": "No s'ha pogut enganxar (no s'ha pogut llegir del porta-retalls del sistema).",
     "asyncPasteFailedOnParse": "No s'ha pogut enganxar.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "No és possible exportar a Excalidraw+ ara mateix..."
   },
   "helpDialog": {
-    "blog": "Llegiu el nostre blog",
     "click": "clic",
     "deepSelect": "Selecció profunda",
     "deepBoxSelect": "Seleccioneu profundament dins del quadre i eviteu arrossegar",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Navegar per un diagrama de flux",
     "curvedArrow": "Fletxa corba",
     "curvedLine": "Línia corba",
-    "documentation": "Documentació",
     "doubleClick": "doble clic",
     "drag": "arrossega",
     "editor": "Editor",
     "editLineArrowPoints": "Edita els punts de la línia/fletxa",
     "editText": "Edita text / afegeix etiqueta",
-    "github": "Hi heu trobat un problema? Informeu-ne",
     "howto": "Seguiu les nostres guies",
     "or": "o",
     "preventBinding": "Prevenir vinculació de la fletxa",

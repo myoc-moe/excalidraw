@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Obrázky jsou vypnuty.",
     "brave_measure_text_error": {
       "line1": "Vypadá to, že používáte Brave prohlížeč s povoleným nastavením <bold>Aggressively Block Fingerprinting</bold>.",
-      "line2": "To by mohlo vést k narušení <bold>Textových objektů</bold> ve vašich výkresech.",
-      "line3": "Důrazně doporučujeme zakázat toto nastavení. Můžete sledovat <link>tyto kroky</link> jak to udělat.",
-      "line4": "Pokud vypnutí tohoto nastavení neopravuje zobrazení textových objektů, prosím, otevřete <issueLink>problém</issueLink> na našem GitHubu, nebo nám napište na <discordLink>Discord</discordLink>"
+      "line2": "To by mohlo vést k narušení <bold>Textových objektů</bold> ve vašich výkresech."
     },
     "asyncPasteFailedOnRead": "Nepodařilo se vložit (nelze číst ze systémové schránky).",
     "asyncPasteFailedOnParse": "Nepodařilo se vložit.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Export do Excalidraw+ se v tuto chvíli nezdařil..."
   },
   "helpDialog": {
-    "blog": "Přečtěte si náš blog",
     "click": "kliknutí",
     "deepSelect": "Hluboký výběr",
     "deepBoxSelect": "Hluboký výběr uvnitř boxu a zabránění táhnnutí",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Procházet vývojový diagram",
     "curvedArrow": "Zakřivená šipka",
     "curvedLine": "Zakřivená čára",
-    "documentation": "Dokumentace",
     "doubleClick": "dvojklik",
     "drag": "tažení",
     "editor": "Editor",
     "editLineArrowPoints": "Upravit body linií/šipek",
     "editText": "Upravit text / přidat popis",
-    "github": "Našel jsi problém? Nahlaš ho",
     "howto": "Sledujte naše návody",
     "or": "nebo",
     "preventBinding": "Zabránit vázání šipky",

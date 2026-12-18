@@ -264,9 +264,7 @@
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
-      "line2": "Ayagi yezmer ad d-iglu s truẓi n<bold>Iferdisen n uḍris</bold>deg wunuɣen-inek.",
-      "line3": "Ad k-nsemter ad tsexsiḍ aɣewwar-agi. Tzemreḍ ad tḍefreḍ<link>isurifen-agi</link> ɣef wamek ara txedmeḍ.",
-      "line4": ""
+      "line2": "Ayagi yezmer ad d-iglu s truẓi n<bold>Iferdisen n uḍris</bold>deg wunuɣen-inek."
     },
     "asyncPasteFailedOnRead": "",
     "asyncPasteFailedOnParse": "",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Ulamek asifeḍ ɣer Excalidraw+ akka tura..."
   },
   "helpDialog": {
-    "blog": "Ɣeṛ ablug-nneɣ",
     "click": "ssit",
     "deepSelect": "Afran s telqey",
     "deepBoxSelect": "Afran s telqey s tnaka, yerna ad tyrewleḍ i uzuɣer",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "Taneccabt izelgen",
     "curvedLine": "Izirig izelgen",
-    "documentation": "Tasemlit",
     "doubleClick": "ssit snat n tikkal",
     "drag": "zuɣer",
     "editor": "Amaẓrag",
     "editLineArrowPoints": "Ẓreg tinqiḍin n yizirig/taneccabt",
     "editText": "Ẓreg aḍris/rnu tabzimt",
-    "github": "Tufiḍ-d ugur? Azen-aɣ-d",
     "howto": "Ḍfer imniren-nneɣ",
     "or": "neɣ",
     "preventBinding": "Seḥbes tuqqna n tneccabin",

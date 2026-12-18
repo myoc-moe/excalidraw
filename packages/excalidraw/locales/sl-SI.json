@@ -264,9 +264,7 @@
     "imageToolNotSupported": "Slike so onemogočene.",
     "brave_measure_text_error": {
       "line1": "Videti je, da uporabljate brskalnik Brave z omogočeno nastavitvijo <bold>Agresivno blokiranje prstnih odtisov</bold>.",
-      "line2": "To bi lahko povzročilo motnje v obnašanju <bold>besedilnih elementov</bold> v vaših risbah.",
-      "line3": "Močno priporočamo, da onemogočite to nastavitev. Sledite <link>tem korakom</link>, kako to storiti.",
-      "line4": "Če onemogočanje te nastavitve ne popravi prikaza besedilnih elementov, odprite <issueLink>vprašanje</issueLink> na našem GitHubu ali nam pišite na <discordLink>Discord</discordLink>"
+      "line2": "To bi lahko povzročilo motnje v obnašanju <bold>besedilnih elementov</bold> v vaših risbah."
     },
     "asyncPasteFailedOnRead": "Ni bilo mogoče prilepiti (ni bilo mogoče brati iz sistemskega odložišča).",
     "asyncPasteFailedOnParse": "Ni bilo mogoče prilepiti.",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Trenutno ni bilo mogoče izvoziti v Excalidraw+..."
   },
   "helpDialog": {
-    "blog": "Preberite naš blog",
     "click": "klik",
     "deepSelect": "Globoka izbira",
     "deepBoxSelect": "Globoka izbira znotraj polja in preprečitev vlečenja",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "Krmarjenje po diagramu poteka",
     "curvedArrow": "Ukrivljena puščica",
     "curvedLine": "Ukrivljena črta",
-    "documentation": "Dokumentacija",
     "doubleClick": "dvojni klik",
     "drag": "vleci",
     "editor": "Urejevalnik",
     "editLineArrowPoints": "Uredi črto/točke puščice",
     "editText": "Uredi besedilo / dodaj oznako",
-    "github": "Ste našli težavo? Pošljite",
     "howto": "Sledite našim vodičem",
     "or": "ali",
     "preventBinding": "Prepreči vezanje puščice",

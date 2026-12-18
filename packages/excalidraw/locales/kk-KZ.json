@@ -264,9 +264,7 @@
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
-      "line2": "",
-      "line3": "",
-      "line4": ""
+      "line2": ""
     },
     "asyncPasteFailedOnRead": "",
     "asyncPasteFailedOnParse": "",
@@ -392,7 +390,6 @@
     "excalidrawplus_exportError": "Қазіргі уақытта Excalidraw+ үшін экспорттау мүмкін емес..."
   },
   "helpDialog": {
-    "blog": "Біздің блогты оқу",
     "click": "шерту",
     "deepSelect": "",
     "deepBoxSelect": "",
@@ -400,13 +397,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "Майысқан нұсқар",
     "curvedLine": "Майысқан сызық",
-    "documentation": "Құжаттама",
     "doubleClick": "қос шерту",
     "drag": "апару",
     "editor": "Өңдеу",
     "editLineArrowPoints": "",
     "editText": "",
-    "github": "Қате таптыңыз ба? Жолдаңыз",
     "howto": "Біздің нұсқаулықтарды орындаңыз",
     "or": "немесе",
     "preventBinding": "Нұсқарды байланыстыруға жол бермеу",
