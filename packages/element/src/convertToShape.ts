@@ -2,6 +2,7 @@ import {
   getBoundsFromPoints,
   getElementAbsoluteCoords,
   turnBoxAbout,
+  turnPointAbout,
 } from "@excalidraw/element/bounds";
 import {
   newArrowElement,
@@ -22,7 +23,6 @@ import {
   lineSegment,
   orientPrincipalAxes,
   pointFrom,
-  pointRotateRads,
   polygonArea,
   principalAxes,
   principalCoords,
@@ -546,7 +546,7 @@ export const convertToShape = (
   // points of `recognizedShape` are turned back about the first one.
   const levelAngle = getLevelAngle(appState);
   const turnPoint = (point: GlobalPoint, angle: Radians) =>
-    angle ? pointRotateRads(point, points[0], angle) : point;
+    turnPointAbout(point, points[0], angle);
   const recognizedShape = recognizeShape(
     points.map((point) => turnPoint(point, -levelAngle as Radians)),
     previousElement,

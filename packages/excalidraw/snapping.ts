@@ -12,6 +12,7 @@ import {
   getCommonBounds,
   getDraggedElementsBounds,
   getElementAbsoluteCoords,
+  TURN_NOISE,
 } from "@excalidraw/element";
 import { isBoundToContainer } from "@excalidraw/element";
 
@@ -1288,8 +1289,8 @@ export const snapNewElement = (
   };
 
   // MyOC: the corners of an element with an angle have float noise
-  minOffset.x = newElement.angle ? 1e-6 : 0;
-  minOffset.y = newElement.angle ? 1e-6 : 0;
+  minOffset.x = newElement.angle ? TURN_NOISE : 0;
+  minOffset.y = newElement.angle ? TURN_NOISE : 0;
   nearestSnapsX.length = 0;
   nearestSnapsY.length = 0;
 

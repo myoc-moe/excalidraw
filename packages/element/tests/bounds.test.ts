@@ -405,6 +405,32 @@ describe("elementsOverlappingBBox()", () => {
       expect(pick(44, 44)).toEqual(["child"]);
       expect(pick(30, 30)).toEqual([]);
 
+      // not by a part that the frame hides
+      const ellipse = API.createElement({
+        type: "ellipse",
+        id: "ellipse",
+        x: 70,
+        y: 40,
+        width: 38,
+        height: 20,
+        frameId: frame.id,
+      });
+      for (const [x, expected] of [
+        [106, []],
+        [99, ["ellipse"]],
+      ] as const) {
+        expect(
+          elementsOverlappingBBox({
+            elements: [frame, ellipse],
+            bounds: makeBBox(x - 2, 42 - 2, x + 2, 42 + 2),
+            angle: degreesToRadians(45 as any),
+            type: "overlap",
+          })
+            .map(({ id }) => id)
+            .filter((id) => id !== "frame"),
+        ).toEqual(expected);
+      }
+
       // a level child: half of it is in the frame
       const angle = degreesToRadians(45 as any);
       const levelChild = {

@@ -140,6 +140,7 @@ import {
   isTextElement,
   isStickyNoteElement,
   turnBoxAbout,
+  TURN_NOISE,
   getNormalizedDimensions,
   isElementCompletelyInViewport,
   isElementInViewport,
@@ -10658,7 +10659,7 @@ class App extends React.Component<AppProps, AppState> {
             -angle as Radians,
           );
           // less than the float noise of the turn is not before the origin
-          const noise = angle ? 1e-6 : 0;
+          const noise = angle ? TURN_NOISE : 0;
           nextGeometry = {
             ...turnBoxAbout(
               {

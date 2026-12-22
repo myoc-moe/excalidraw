@@ -1525,6 +1525,16 @@ export const getCenterForBounds = (bounds: Bounds): GlobalPoint =>
     bounds[1] + (bounds[3] - bounds[1]) / 2,
   );
 
+/** MyOC: more than the float noise that a turn leaves in scene coords */
+export const TURN_NOISE = 1e-6;
+
+/** MyOC: a point after it turns. Exactly the same point for the angle 0. */
+export const turnPointAbout = (
+  point: GlobalPoint,
+  pivot: GlobalPoint,
+  angle: Radians,
+): GlobalPoint => (angle ? pointRotateRads(point, pivot, angle) : point);
+
 /**
  * MyOC: the position of a box after it turns about a point. An element with this
  * position, the size of the box and the angle covers the turned box. So lay an
@@ -1793,13 +1803,13 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
   // against it.
   const selectionCenter = getCenterForBounds(selectionBounds);
   const toSelectionFrame = (point: GlobalPoint) =>
-    angle ? pointRotateRads(point, selectionCenter, -angle as Radians) : point;
+    turnPointAbout(point, selectionCenter, -angle as Radians);
   const boundsToSelectionFrame = (bounds: Bounds) =>
     angle
       ? getBoundsFromPoints(getBoundsCorners(bounds).map(toSelectionFrame))
       : bounds;
   const selectionCorners = getBoundsCorners(selectionBounds).map((corner) =>
-    angle ? pointRotateRads(corner, selectionCenter, angle) : corner,
+    turnPointAbout(corner, selectionCenter, angle),
   );
   const selectionSceneAABB = angle
     ? getBoundsFromPoints(selectionCorners)
@@ -1890,8 +1900,11 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
     if (angle) {
       // around the turned bounds, so larger than the element
       if (
-        !doBoundsIntersect(selectionBounds, elementBounds) &&
-        !doBoundsIntersect(selectionBounds, labelBounds)
+        (!doBoundsIntersect(selectionBounds, elementBounds) &&
+          !doBoundsIntersect(selectionBounds, labelBounds)) ||
+        // also keeps a box off what a frame hides
+        (!doBoundsIntersect(selectionSceneAABB, elementAABB) &&
+          !doBoundsIntersect(selectionSceneAABB, labelAABB))
       ) {
         continue;
       }

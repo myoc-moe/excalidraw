@@ -26,6 +26,7 @@ import type { GlobalPoint, Radians, Vector } from "@excalidraw/math";
 
 import type { AppState } from "@excalidraw/excalidraw/types";
 
+import { turnPointAbout } from "./bounds";
 import { getBindingGap, normalizeFixedPoint } from "./binding";
 import {
   HEADING_DOWN,
@@ -300,13 +301,11 @@ export const getEndpointBoundTextDragAnchor = (
     x + width * anchorRatio.x,
     y + height * anchorRatio.y,
   );
-  const [anchorX, anchorY] = angle
-    ? pointRotateRads(
-        anchorPoint,
-        pointFrom<GlobalPoint>(x + width / 2, y + height / 2),
-        angle,
-      )
-    : anchorPoint;
+  const [anchorX, anchorY] = turnPointAbout(
+    anchorPoint,
+    pointFrom<GlobalPoint>(x + width / 2, y + height / 2),
+    angle,
+  );
 
   return { anchorRatio, anchor: { x: anchorX, y: anchorY } };
 };

@@ -24,6 +24,7 @@ import {
   DRAGGING_THRESHOLD,
   KEYS,
   getLevelAngle,
+  SHIFT_LOCKING_ANGLE,
   shouldRotateWithDiscreteAngle,
   getGridPoint,
   invariant,
@@ -51,6 +52,8 @@ import {
 } from "./binding";
 import {
   getElementAbsoluteCoords,
+  TURN_NOISE,
+  turnPointAbout,
   getElementPointsCoords,
   getMinMaxXYFromCurvePathOps,
 } from "./bounds";
@@ -275,13 +278,11 @@ export class LinearElementEditor {
     const nextSelectedPoints = pointsSceneCoords
       // MyOC: the box is turned in a turned view
       .map((point) =>
-        angle
-          ? pointRotateRads(
-              point,
-              pointFrom<GlobalPoint>(cx, cy),
-              -angle as Radians,
-            )
-          : point,
+        turnPointAbout(
+          point,
+          pointFrom<GlobalPoint>(cx, cy),
+          -angle as Radians,
+        ),
       )
       .reduce((acc: number[], point, index) => {
         if (
@@ -1953,20 +1954,27 @@ export class LinearElementEditor {
       gridSize,
     );
 
-    const [pointerX, pointerY] = levelAngle
-      ? pointRotateRads(
-          pointFrom<GlobalPoint>(gridX, gridY),
-          referencePointCoords,
-          -levelAngle as Radians,
-        )
-      : [gridX, gridY];
+    const [pointerX, pointerY] = turnPointAbout(
+      pointFrom<GlobalPoint>(gridX, gridY),
+      referencePointCoords,
+      -levelAngle as Radians,
+    );
+
+    // MyOC: in a turned view, a line that is at a step already has no custom
+    // angle, so that it locks evenly to both sides
+    const customSteps =
+      ((customLineAngle ?? 0) - levelAngle) / SHIFT_LOCKING_ANGLE;
+    const isAtStep =
+      Math.abs(customSteps - Math.round(customSteps)) < TURN_NOISE;
 
     const { width, height } = getLockedLinearCursorAlignSize(
       referencePointCoords[0],
       referencePointCoords[1],
       pointerX,
       pointerY,
-      customLineAngle && customLineAngle - levelAngle,
+      levelAngle && isAtStep
+        ? undefined
+        : customLineAngle && customLineAngle - levelAngle,
     );
 
     return pointRotateRads(

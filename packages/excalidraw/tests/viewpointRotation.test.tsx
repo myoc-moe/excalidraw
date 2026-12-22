@@ -12,7 +12,11 @@ import {
   viewportBoxToSceneBounds,
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
-import { getCommonBounds } from "@excalidraw/element";
+import {
+  getCommonBounds,
+  getCommonBoundsInView,
+  getViewportBox,
+} from "@excalidraw/element";
 
 import type { ViewpointFlip } from "@excalidraw/common";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
@@ -890,18 +894,21 @@ describe.each(VIEWS)(
       const other = createAt(600, 0.3);
       API.setElements([single, other]);
       API.setSelectedElements([single, other]);
-      const box = sceneBoundsToViewportBox(
-        getCommonBounds([single, other]),
-        h.state,
-      );
+      const getBox = () =>
+        getViewportBox(
+          getCommonBoundsInView(
+            [single, other],
+            h.scene.getNonDeletedElementsMap(),
+            h.state,
+          ),
+          h.state,
+        );
+      const box = getBox();
       expectPoint(getPopupCorner(), { x: box.left, y: box.bottom });
 
       // it follows a turn while it is open
       API.setAppState({ viewpointRotation: toRadians(degrees + 40) });
-      const turned = sceneBoundsToViewportBox(
-        getCommonBounds([single, other]),
-        h.state,
-      );
+      const turned = getBox();
       expectPoint(getPopupCorner(), { x: turned.left, y: turned.bottom });
 
       act(() => editorJotaiStore.set(convertElementTypePopupAtom, null));

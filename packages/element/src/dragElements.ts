@@ -5,7 +5,7 @@ import {
   getFontString,
   DRAGGING_THRESHOLD,
 } from "@excalidraw/common";
-import { pointFrom, pointRotateRads } from "@excalidraw/math";
+import { pointFrom } from "@excalidraw/math";
 
 import type { GlobalPoint, Radians } from "@excalidraw/math";
 
@@ -25,7 +25,12 @@ import {
   unbindBindingElement,
   updateBoundElements,
 } from "./binding";
-import { getCommonBounds, turnBoxAbout } from "./bounds";
+import {
+  getCommonBounds,
+  turnBoxAbout,
+  TURN_NOISE,
+  turnPointAbout,
+} from "./bounds";
 import { getPerfectElementSize } from "./sizeHelpers";
 import { getBoundTextElement } from "./textElement";
 import { getMinTextElementWidth } from "./textMeasurements";
@@ -285,13 +290,12 @@ export const dragNewTextElement = ({
 }) => {
   const { angle, height } = newElement;
   // along the lines of the text, which has an angle in a turned view
-  const offset = angle
-    ? pointRotateRads(
-        pointFrom<GlobalPoint>(pointer.x, pointer.y),
-        pointFrom<GlobalPoint>(anchor.x, anchor.y),
-        -angle as Radians,
-      )[0] - anchor.x
-    : pointer.x - anchor.x;
+  const offset =
+    turnPointAbout(
+      pointFrom<GlobalPoint>(pointer.x, pointer.y),
+      pointFrom<GlobalPoint>(anchor.x, anchor.y),
+      -angle as Radians,
+    )[0] - anchor.x;
 
   // how far the pointer has travelled away from the anchor along the direction
   // the box may grow — negative once it heads back the other way
@@ -373,14 +377,17 @@ export const dragNewElement = ({
 }) => {
   const { angle } = newElement;
   const pointer = { x, y };
+  // MyOC: size the element along its own axes, as if it had no angle, then turn
+  // it about the origin of the drag
+  [x, y] = turnPointAbout(
+    pointFrom<GlobalPoint>(x, y),
+    pointFrom<GlobalPoint>(originX, originY),
+    -angle as Radians,
+  );
   if (angle) {
-    // MyOC: size the element along its own axes, as if it had no angle, then
-    // turn it about the origin of the drag
-    [x, y] = pointRotateRads(
-      pointFrom<GlobalPoint>(x, y),
-      pointFrom<GlobalPoint>(originX, originY),
-      -angle as Radians,
-    );
+    // a drag along one axis has no size along the other one
+    x = Math.abs(x - originX) < TURN_NOISE ? originX : x;
+    y = Math.abs(y - originY) < TURN_NOISE ? originY : y;
   }
   let width = Math.abs(x - originX);
   let height = Math.abs(y - originY);

@@ -329,6 +329,38 @@ describe.each(LEVEL_VIEWS)(
       });
     });
 
+    it("keeps the corner of its shape in place when the shape grows", async () => {
+      for (const height of [
+        80,
+        // lower than a line
+        20,
+      ]) {
+        const shape = createLevelElement(
+          "rectangle",
+          { x: 600, y: 400 },
+          200,
+          height,
+        );
+        API.setElements([shape]);
+        API.setSelectedElements([shape]);
+        const [topLeft] = getScreenCorners(h.elements[0]);
+        const expectInPlace = () => {
+          getLevelScreenBox(h.elements[0]);
+          expectNear(getScreenCorners(h.elements[0])[0], topLeft);
+        };
+        Keyboard.keyPress(KEYS.ENTER);
+        const editor = await getTextEditor();
+        expectInPlace();
+        updateTextEditor(editor, "one\ntwo\nthree\nfour\nfive");
+        expect(h.elements[0].height * ZOOM).toBeGreaterThan(height + 50);
+        expectInPlace();
+        updateTextEditor(editor, "one");
+        expectInPlace();
+        Keyboard.exitTextEditor(editor);
+        expectInPlace();
+      }
+    });
+
     it("finds a level shape at a double-click by the box that shows", async () => {
       const shape = createLevelElement(
         "rectangle",

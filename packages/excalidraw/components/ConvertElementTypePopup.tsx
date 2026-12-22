@@ -18,7 +18,11 @@ import {
   isUsingAdaptiveRadius,
 } from "@excalidraw/element";
 
-import { getCommonBounds, getElementAbsoluteCoords } from "@excalidraw/element";
+import {
+  getCommonBoundsInView,
+  getViewportBox,
+  getElementAbsoluteCoords,
+} from "@excalidraw/element";
 
 import {
   getBoundTextElement,
@@ -39,7 +43,6 @@ import {
   mapFind,
   reduceToCommonValue,
   ROUNDNESS,
-  sceneBoundsToViewportBox,
   sceneCoordsToViewportCoords,
   updateActiveTool,
 } from "@excalidraw/common";
@@ -271,8 +274,12 @@ const Panel = ({
         sceneCoordsToViewportCoords({ sceneX, sceneY }, app.state),
       );
     } else {
-      const { left, bottom } = sceneBoundsToViewportBox(
-        getCommonBounds(elements),
+      const { left, bottom } = getViewportBox(
+        getCommonBoundsInView(
+          elements,
+          app.scene.getNonDeletedElementsMap(),
+          app.state,
+        ),
         app.state,
       );
       setPanelPosition({ x: left, y: bottom });

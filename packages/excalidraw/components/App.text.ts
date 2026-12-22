@@ -1031,6 +1031,21 @@ export class AppText {
       this.app.scene.mutateElement(container, {
         height: newHeight,
         width: newWidth,
+        // MyOC: the top left corner of a level shape stays in place
+        ...(this.app.state.viewpointRotation &&
+          turnBoxAbout(
+            {
+              x: container.x,
+              y: container.y,
+              width: newWidth,
+              height: newHeight,
+            },
+            {
+              x: container.x + container.width / 2,
+              y: container.y + container.height / 2,
+            },
+            container.angle,
+          )),
       });
       sceneX = container.x + newWidth / 2;
       sceneY = container.y + newHeight / 2;

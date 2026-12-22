@@ -197,6 +197,25 @@ describe.each(LEVEL_VIEWS)(
         }
       });
 
+      it("is not left behind by a drag along one axis", () => {
+        // also at an angle whose sine and cosine are not round
+        for (const turn of [0, 7]) {
+          API.setAppState({
+            viewpointRotation: (viewpointRotation +
+              (turn * Math.PI) / 180) as Radians,
+          });
+          for (const to of [
+            { x: 800, y: 400 },
+            { x: 600, y: 250 },
+          ]) {
+            UI.clickTool("rectangle");
+            drag(from, to);
+            mouse.up();
+            expect(h.elements).toEqual([]);
+          }
+        }
+      });
+
       it("has two opposite corners on the grid", () => {
         API.setAppState({ gridModeEnabled: true, gridSize: 20 });
         UI.clickTool("rectangle");
@@ -401,6 +420,38 @@ describe.each(LEVEL_VIEWS)(
         });
         const [a, b] = getPoints(h.elements[0]);
         expect(getScreenAngle(a, b)).toBeCloseTo(-30, 3);
+      });
+
+      it("locks a level line to the nearest step", () => {
+        const start = toScene({ x: 600, y: 400 });
+        const end = toScene({ x: 800, y: 400 });
+        for (const [y, degrees] of [
+          [435, 15], // at 10 degrees
+          [380, 0], // at -6 degrees
+        ]) {
+          API.setElements([
+            API.createElement({
+              type: "line",
+              x: start.x,
+              y: start.y,
+              points: [
+                pointFrom<LocalPoint>(0, 0),
+                pointFrom<LocalPoint>(end.x - start.x, end.y - start.y),
+              ],
+            }),
+          ]);
+          API.setAppState({
+            selectedElementIds: {},
+            selectedLinearElement: null,
+          });
+          mouse.clickAt(700, 400);
+          Keyboard.withModifierKeys({ shift: true }, () => {
+            drag({ x: 800, y: 400 }, { x: 800, y });
+            mouse.up();
+          });
+          const [a, b] = getPoints(h.elements[0]);
+          expect(getScreenAngle(a, b)).toBeCloseTo(degrees, 3);
+        }
       });
     });
 
