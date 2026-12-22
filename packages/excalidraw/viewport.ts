@@ -214,7 +214,8 @@ const constrainScrollAxis = (
  * Returns the input scroll/zoom unchanged when there is no lock.
  * `overscroll` (screen px, zoom-independent) is rubberband give past the
  * resting clamp — pass 0 for a hard clamp.
- * MyOC: a turned view stays in the box with all 4 corners.
+ * MyOC: a turned view stays in the box with all 4 corners, so off a right
+ * angle the corners of the box cannot come into view when it is zoomed in.
  */
 export const constrainScrollState = (
   state: Viewport & View & Pick<AppState, "scrollConstraints">,

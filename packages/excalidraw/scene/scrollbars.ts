@@ -22,8 +22,8 @@ export const getScrollBars = (
   viewportHeight: number,
   appState: InteractiveCanvasAppState,
 ): ScrollBars => {
-  // MyOC: a bar is along an axis of the screen, and in a turned view that is no
-  // axis of the scene
+  // MyOC: a bar is along an axis of the screen, which is in general no axis of
+  // the scene in a turned view. Hidden at right angles, too: one rule.
   if (!elements.size || appState.viewpointRotation) {
     return {
       horizontal: null,

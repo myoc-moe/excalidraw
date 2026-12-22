@@ -151,7 +151,6 @@ const resolveViewportTarget = (
   }
 
   if (isBoundsInView(target)) {
-    // (not for a lock: this is no box on the axes of the scene)
     const { center, width, height } = target;
     return {
       bounds: [
@@ -841,10 +840,14 @@ export class AppViewport {
    * Navigating stops following a collaborator, as a user's pan does.
    */
   setViewport = (
-    opts: Merge<
-      SetViewportOptions,
-      { target: SetViewportOptions["target"] | BoundsInView }
-    > | null,
+    opts:
+      | SetViewportOptions
+      // no lock: these bounds are no box on the axes of the scene
+      | Merge<
+          SetViewportOptions,
+          { target: Bounds | BoundsInView; lock?: undefined }
+        >
+      | null,
   ) => {
     if (opts === null) {
       this.cancelTransition();

@@ -1498,6 +1498,10 @@ export const getViewportBox = (
 
 /**
  * returns scene coords of user's editor viewport (visible canvas area) bounds
+ *
+ * MyOC: of the upright view. The scroll and the zoom are those of the upright
+ * view too, so these bounds do not change when the view turns about its centre.
+ * Use `viewportBoxToSceneBounds` for the scene that a turned view shows.
  */
 export const getVisibleSceneBounds = ({
   scrollX,

@@ -28,11 +28,11 @@ export const applyViewTransform = (
     return;
   }
 
-  const centreX = width / zoom.value / 2;
-  const centreY = height / zoom.value / 2;
-  context.translate(centreX, centreY);
+  const centerX = width / zoom.value / 2;
+  const centerY = height / zoom.value / 2;
+  context.translate(centerX, centerY);
   applyViewOrientation(context, appState);
-  context.translate(-centreX, -centreY);
+  context.translate(-centerX, -centerY);
 
   if (viewpointRotation && isRightAngleRads(viewpointRotation)) {
     // A quarter turn puts the scene half a device pixel off the pixel grid

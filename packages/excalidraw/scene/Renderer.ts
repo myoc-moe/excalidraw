@@ -2,11 +2,17 @@ import {
   getCommonFrameId,
   getFrameChildrenInsertionIndex,
   getContainerElement,
+  isElementInViewBounds,
   isElementInViewport,
   isTextElement,
 } from "@excalidraw/element";
 
-import { arrayToMap, memoize, toBrandedType } from "@excalidraw/common";
+import {
+  arrayToMap,
+  memoize,
+  toBrandedType,
+  viewportBoxToSceneBounds,
+} from "@excalidraw/common";
 
 import type {
   ExcalidrawElement,
@@ -226,27 +232,29 @@ export class Renderer {
     viewpointFlip: AppState["viewpointFlip"];
     viewpointRotation: AppState["viewpointRotation"];
   }): readonly NonDeletedExcalidrawElement[] {
+    // once for all elements: this runs on each frame of a pan
+    const viewBounds = viewportBoxToSceneBounds(
+      {
+        left: offsetLeft,
+        top: offsetTop,
+        right: offsetLeft + width,
+        bottom: offsetTop + height,
+      },
+      {
+        zoom,
+        offsetLeft,
+        offsetTop,
+        scrollX,
+        scrollY,
+        width,
+        height,
+        viewpointFlip,
+        viewpointRotation,
+      },
+    );
     const visibleElements: NonDeletedExcalidrawElement[] = [];
     for (const element of elementsMap.values()) {
-      if (
-        isElementInViewport(
-          element,
-          width,
-          height,
-          {
-            zoom,
-            offsetLeft,
-            offsetTop,
-            scrollX,
-            scrollY,
-            width,
-            height,
-            viewpointFlip,
-            viewpointRotation,
-          },
-          elementsMap,
-        )
-      ) {
+      if (isElementInViewBounds(element, viewBounds, elementsMap)) {
         visibleElements.push(element);
       }
     }

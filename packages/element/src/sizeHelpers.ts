@@ -11,7 +11,7 @@ import {
 
 import { pointsEqual } from "@excalidraw/math";
 
-import type { ViewportTransformState } from "@excalidraw/common";
+import type { Bounds, ViewportTransformState } from "@excalidraw/common";
 
 import type { AppState, Offsets } from "@excalidraw/excalidraw/types";
 
@@ -83,6 +83,16 @@ export const isInvisiblySmallElement = (
   return element.width === 0 && element.height === 0;
 };
 
+/** Whether the element is at least partly in the scene bounds of a view. */
+export const isElementInViewBounds = (
+  element: ExcalidrawElement,
+  [minX, minY, maxX, maxY]: Bounds,
+  elementsMap: ElementsMap,
+) => {
+  const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates
+  return minX <= x2 && minY <= y2 && maxX >= x1 && maxY >= y1;
+};
+
 export const isElementInViewport = (
   element: ExcalidrawElement,
   width: number,
@@ -90,8 +100,7 @@ export const isElementInViewport = (
   viewTransformations: Required<ViewportTransformState>,
   elementsMap: ElementsMap,
 ) => {
-  const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates
-  const [minX, minY, maxX, maxY] = viewportBoxToSceneBounds(
+  const viewBounds = viewportBoxToSceneBounds(
     {
       left: viewTransformations.offsetLeft,
       top: viewTransformations.offsetTop,
@@ -101,7 +110,7 @@ export const isElementInViewport = (
     viewTransformations,
   );
 
-  return minX <= x2 && minY <= y2 && maxX >= x1 && maxY >= y1;
+  return isElementInViewBounds(element, viewBounds, elementsMap);
 };
 
 /**
