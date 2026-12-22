@@ -3084,21 +3084,20 @@ class App extends React.Component<AppProps, AppState> {
     if (event.key !== KEYS.PAGE_UP && event.key !== KEYS.PAGE_DOWN) {
       return false;
     }
-    let offset =
-      (event.shiftKey ? this.state.width : this.state.height) /
-      this.state.zoom.value;
-    if (event.key === KEYS.PAGE_DOWN) {
-      offset = -offset;
-    }
-    if (event.shiftKey) {
-      this.viewport.translate((state) => ({
-        scrollX: state.scrollX + offset,
-      }));
-    } else {
-      this.viewport.translate((state) => ({
-        scrollY: state.scrollY + offset,
-      }));
-    }
+    const direction = event.key === KEYS.PAGE_DOWN ? -1 : 1;
+    const { shiftKey } = event;
+    this.viewport.translate((state) => {
+      const page = viewportVectorToSceneVector(
+        shiftKey
+          ? { x: direction * state.width, y: 0 }
+          : { x: 0, y: direction * state.height },
+        state,
+      );
+      return {
+        scrollX: state.scrollX + page.x,
+        scrollY: state.scrollY + page.y,
+      };
+    });
     return true;
   };
 
@@ -10101,12 +10100,14 @@ class App extends React.Component<AppProps, AppState> {
     if (pointerDownState.scrollbars.isOverHorizontal) {
       const x = event.clientX;
       const dx = x - pointerDownState.lastCoords.x;
-      this.viewport.translate({
-        scrollX:
-          this.state.scrollX -
-          (dx * (currentScrollBars.horizontal?.deltaMultiplier || 1)) /
-            this.state.zoom.value,
-      });
+      const delta = viewportVectorToSceneVector(
+        {
+          x: dx * (currentScrollBars.horizontal?.deltaMultiplier || 1),
+          y: 0,
+        },
+        this.state,
+      );
+      this.viewport.translate({ scrollX: this.state.scrollX - delta.x });
       pointerDownState.lastCoords.x = x;
       return true;
     }
@@ -10114,12 +10115,14 @@ class App extends React.Component<AppProps, AppState> {
     if (pointerDownState.scrollbars.isOverVertical) {
       const y = event.clientY;
       const dy = y - pointerDownState.lastCoords.y;
-      this.viewport.translate({
-        scrollY:
-          this.state.scrollY -
-          (dy * (currentScrollBars.vertical?.deltaMultiplier || 1)) /
-            this.state.zoom.value,
-      });
+      const delta = viewportVectorToSceneVector(
+        {
+          x: 0,
+          y: dy * (currentScrollBars.vertical?.deltaMultiplier || 1),
+        },
+        this.state,
+      );
+      this.viewport.translate({ scrollY: this.state.scrollY - delta.y });
       pointerDownState.lastCoords.y = y;
       return true;
     }

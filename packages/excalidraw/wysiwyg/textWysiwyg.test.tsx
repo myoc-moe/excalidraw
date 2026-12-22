@@ -22,6 +22,7 @@ import {
   TEXT_VIEWPORT_PADDING,
   TEXT_MAX_WRAP_WIDTH,
   TEXT_MAX_WRAP_WIDTH_ZOOMED_OUT,
+  sceneCoordsToViewportCoords,
 } from "@excalidraw/common";
 
 import type { GlobalPoint, Radians } from "@excalidraw/math";
@@ -1243,6 +1244,20 @@ describe("textWysiwyg", () => {
         );
       });
 
+      it.each([false, true])(
+        "MyOC regression: should bring the caret out from under the styles panel (flipped: %s)",
+        async (horizontal) => {
+          API.setAppState({ viewpointFlip: { horizontal, vertical: false } });
+          const text = await typeAt(120, 300, "hello");
+          // the caret is at the end of the text
+          const caret = sceneCoordsToViewportCoords(
+            { sceneX: text.x + text.width, sceneY: text.y },
+            h.state,
+          );
+          expect(caret.x).toBeCloseTo(216 + CARET_FOLLOW_PADDING);
+        },
+      );
+
       it("should find the caret in a bidirectional line where the browser lays it out", async () => {
         // "א abcdef", a paragraph of its own, goes right to left, as
         // "abcdef א": the caret after the "f" is 60px in (not at the line's
@@ -1392,6 +1407,24 @@ describe("textWysiwyg", () => {
       expect(editorBox.scrollTop).toBe(50);
       expect(h.state.scrollY).toBe(lastScrollY);
       editorBox.scrollTop = 0;
+    });
+
+    it("MyOC regression: should pan a flipped canvas the way the editor scrolls", () => {
+      API.setAppState({
+        zoom: { value: 2 as typeof h.state.zoom.value },
+        viewpointFlip: { horizontal: true, vertical: true },
+      });
+      const editorBox = textarea.parentElement!;
+      const { left, top } = getEditorOffset(textarea);
+
+      editorBox.scrollTop = 120;
+      editorBox.scrollLeft = 40;
+      fireEvent.scroll(editorBox);
+
+      expect(getEditorOffset(textarea)).toEqual({
+        left: left - (40 + CARET_FOLLOW_PADDING),
+        top: top - (120 + CARET_FOLLOW_PADDING),
+      });
     });
 
     it("should pan the canvas by a wheel-button drag on the editor and keep editing", async () => {

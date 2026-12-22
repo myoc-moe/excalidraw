@@ -12,6 +12,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
 import { getNormalizedZoom } from "../scene";
+import { getScrollBars } from "../scene/scrollbars";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer } from "./helpers/ui";
@@ -65,7 +66,7 @@ describe.each([
       right: WIDTH,
       bottom: HEIGHT,
     });
-    await render(<Excalidraw handleKeyboardGlobally />);
+    await render(<Excalidraw handleKeyboardGlobally renderScrollbars />);
     await waitFor(() => expect(h.state.width).toBe(WIDTH));
     API.setAppState({
       viewpointFlip,
@@ -288,5 +289,81 @@ describe.each([
     expect(setViewport).toHaveBeenCalledTimes(1);
     act(() => h.app.revealIfHidden([elementAt(WIDTH - 60, 20)]));
     expect(setViewport).toHaveBeenCalledTimes(2);
+  });
+
+  it("scrolls by a page in the screen direction of Page Up and Down", () => {
+    const press = (key: string, shift = false) =>
+      getContentMove(() =>
+        Keyboard.withModifierKeys({ shift }, () => Keyboard.keyPress(key)),
+      );
+
+    expectMove(press(KEYS.PAGE_DOWN), { x: 0, y: -HEIGHT });
+    expectMove(press(KEYS.PAGE_UP), { x: 0, y: HEIGHT });
+    expectMove(press(KEYS.PAGE_DOWN, true), { x: -WIDTH, y: 0 });
+    expectMove(press(KEYS.PAGE_UP, true), { x: WIDTH, y: 0 });
+  });
+
+  it("moves the content against a scrollbar drag, and the thumb with it", async () => {
+    // far past each edge of the view, and further past the right and bottom
+    // edges of the scene
+    API.setElements([
+      API.createElement({ type: "rectangle", x: -1000, y: -1000 }),
+      API.createElement({ type: "rectangle", x: 4000, y: 3000 }),
+    ]);
+    const nextFrame = () =>
+      act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    const getThumbs = () => {
+      const { horizontal, vertical } = getScrollBars(
+        h.app.scene.getNonDeletedElementsMap() as any,
+        WIDTH,
+        HEIGHT,
+        h.state as any,
+      );
+      return { horizontal: horizontal!, vertical: vertical! };
+    };
+    const drag = async (
+      thumb: { x: number; y: number; width: number; height: number },
+      dx: number,
+      dy: number,
+    ) => {
+      await nextFrame();
+      const mouse = new Pointer("mouse");
+      const x = thumb.x + thumb.width / 2;
+      const y = thumb.y + thumb.height / 2;
+      return getContentMove(() => {
+        mouse.downAt(x, y);
+        mouse.moveTo(x + dx, y + dy);
+        mouse.upAt(x + dx, y + dy);
+      });
+    };
+
+    const before = getThumbs();
+    const horizontal = await drag(before.horizontal, 20, 0);
+    expect(horizontal.x).toBeLessThan(0);
+    expect(horizontal.y).toBeCloseTo(0);
+    expect(getThumbs().horizontal.x).toBeCloseTo(before.horizontal.x + 20);
+
+    const vertical = await drag(getThumbs().vertical, 0, 20);
+    expect(vertical.x).toBeCloseTo(0);
+    expect(vertical.y).toBeLessThan(0);
+    expect(getThumbs().vertical.y).toBeCloseTo(before.vertical.y + 20);
+  });
+
+  it("puts the scrollbar thumb on the side of the screen that the view is on", () => {
+    // all the content is past the right and the bottom edge of the screen
+    const { x, y } = viewportCoordsToSceneCoords(
+      { clientX: WIDTH * 3, clientY: HEIGHT * 3 },
+      h.state,
+    );
+    const { horizontal, vertical } = getScrollBars(
+      new Map([
+        ["a", API.createElement({ type: "rectangle", id: "a", x, y })],
+      ]) as any,
+      WIDTH,
+      HEIGHT,
+      h.state as any,
+    );
+    expect(horizontal!.x).toBeLessThan(20);
+    expect(vertical!.y).toBeLessThan(20);
   });
 });

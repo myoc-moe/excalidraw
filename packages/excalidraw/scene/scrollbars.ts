@@ -1,4 +1,8 @@
-import { getGlobalCSSVariable } from "@excalidraw/common";
+import {
+  getGlobalCSSVariable,
+  getSceneBoxVisualTopLeft,
+  sceneToViewDirection,
+} from "@excalidraw/common";
 
 import { getCommonBounds } from "@excalidraw/element";
 
@@ -24,9 +28,15 @@ export const getScrollBars = (
       vertical: null,
     };
   }
-  // This is the bounding box of all the elements
-  const [elementsMinX, elementsMinY, elementsMaxX, elementsMaxY] =
-    getCommonBounds(elements);
+  // The bounding box of all the elements, turned with the view: the bars show
+  // the scene the way the screen does
+  const [x1, y1, x2, y2] = getCommonBounds(elements);
+  const a = sceneToViewDirection({ x: x1, y: y1 }, appState);
+  const b = sceneToViewDirection({ x: x2, y: y2 }, appState);
+  const elementsMinX = Math.min(a.x, b.x);
+  const elementsMinY = Math.min(a.y, b.y);
+  const elementsMaxX = Math.max(a.x, b.x);
+  const elementsMaxY = Math.max(a.y, b.y);
 
   // Apply zoom
   const viewportWidthWithZoom = viewportWidth / appState.zoom.value;
@@ -42,8 +52,20 @@ export const getScrollBars = (
   const isRTL = getLanguage().rtl;
 
   // The viewport is the rectangle currently visible for the user
-  const viewportMinX = -appState.scrollX + safeArea.left;
-  const viewportMinY = -appState.scrollY + safeArea.top;
+  const topLeft = sceneToViewDirection(
+    getSceneBoxVisualTopLeft(
+      {
+        x: -appState.scrollX,
+        y: -appState.scrollY,
+        width: viewportWidthWithZoom,
+        height: viewportHeightWithZoom,
+      },
+      appState,
+    ),
+    appState,
+  );
+  const viewportMinX = topLeft.x + safeArea.left;
+  const viewportMinY = topLeft.y + safeArea.top;
   const viewportMaxX = viewportMinX + viewportWidthWithZoom - safeArea.right;
   const viewportMaxY = viewportMinY + viewportHeightWithZoom - safeArea.bottom;
 
