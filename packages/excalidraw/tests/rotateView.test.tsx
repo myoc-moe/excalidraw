@@ -258,6 +258,16 @@ describe("MyOC regression: a view rotation and other input", () => {
     await waitFor(() => expect(h.state.viewpointRotation).toBe(0));
   });
 
+  it("ends a drag on an unmount", async () => {
+    await setup();
+    pickRotateTool();
+    mouse.downAt(600, 300);
+    mouse.moveTo(660, 300);
+    const { rotate } = h.app;
+    GlobalTestState.renderResult.unmount();
+    expect(rotate.isActive()).toBe(false);
+  });
+
   it("does not zoom with the wheel during a drag", async () => {
     await setup();
     pickRotateTool();
@@ -365,6 +375,15 @@ describe("MyOC regression: Shift+Space turns the view", () => {
       );
     },
   );
+
+  it("shows the cursor of the held key after a pan in view mode", async () => {
+    await setup();
+    API.setAppState({ viewModeEnabled: true });
+    Keyboard.keyDown(KEYS.SPACE);
+    drag(660);
+    expect(canvas().style.cursor).toBe(CURSOR_TYPE.GRAB);
+    Keyboard.keyUp(KEYS.SPACE);
+  });
 
   it("does not stop a drag when the keys are released", async () => {
     await setup();
@@ -568,7 +587,7 @@ describe("MyOC regression: two-finger twist", () => {
     twist(0, 40);
     const degrees = getDegrees();
     release();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(h.app.rotate.getPendingRotation()).toBeNull();
     expect(getDegrees()).toBeCloseTo(degrees);
   });
 
@@ -651,6 +670,17 @@ describe("MyOC regression: two-finger twist", () => {
     await waitFor(() => expect(h.state.viewpointRotation).toBe(Math.PI / 2));
     expect(getOverscroll()).toBeGreaterThan(overscroll / 2);
     await waitFor(() => expect(getOverscroll()).toBeCloseTo(0));
+  });
+
+  it("only pans while a pen draws, as the pinch does", async () => {
+    await setup();
+    act(() => h.app.setActiveTool({ type: "freedraw" }));
+    API.setAppState({ penMode: true });
+    press();
+    twist(0, 60);
+    expect(getDegrees()).toBe(0);
+    expect(h.state.zoom.value).toBe(1);
+    release();
   });
 
   it("starts again from zero after a finger lifts", async () => {
@@ -818,10 +848,13 @@ describe("MyOC regression: indicator and hint of a view rotation", () => {
     const { matchMedia } = window;
     window.matchMedia = (query) =>
       ({ matches: query.includes("reduced-motion") } as MediaQueryList);
-    API.setAppState({ viewpointRotation: toRadians(100) });
-    act(() => h.app.rotate.turnTo(0 as Radians));
-    expect(getDegrees()).toBeCloseTo(0);
-    window.matchMedia = matchMedia;
+    try {
+      API.setAppState({ viewpointRotation: toRadians(100) });
+      act(() => h.app.rotate.turnTo(0 as Radians));
+      expect(getDegrees()).toBeCloseTo(0);
+    } finally {
+      window.matchMedia = matchMedia;
+    }
   });
 });
 
@@ -1006,10 +1039,40 @@ describe("MyOC regression: restore a view, and turn it by a command", () => {
     expect(getDegrees()).toBeLessThan(90);
     mouse.downAt(300, 300);
     expect(h.state.viewpointRotation).toBe(Math.PI / 2);
-    expect(h.app.viewport.isAnimating).toBe(false);
     mouse.moveTo(350, 340);
     mouse.up();
     expect(h.elements[0].angle).toBeCloseTo((3 * Math.PI) / 2);
+  });
+
+  it.each([
+    {
+      by: "another navigation",
+      interrupt: () =>
+        h.app.api.setViewport({
+          target: [0, 0, 100, 100],
+          fit: "none",
+          animation: false,
+        }),
+    },
+    {
+      by: "the wheel",
+      interrupt: () => fireEvent.wheel(canvas(), { deltaY: 40 }),
+    },
+    { by: "a clear", interrupt: () => h.app.api.setViewport(null) },
+  ])("gets to the saved angle when $by takes over", async ({ interrupt }) => {
+    await setup();
+    act(() =>
+      h.app.api.setViewport({
+        ...saveView(),
+        viewpoint: { rotation: toRadians(90), flip: FLIPS[0] },
+        animation: { duration: 150 },
+      }),
+    );
+    act(() => {
+      interrupt();
+    });
+    expect(getDegrees()).toBeLessThan(90);
+    await waitFor(() => expect(h.state.viewpointRotation).toBe(Math.PI / 2));
   });
 
   it("restores into the free area, and with a lock", async () => {
@@ -1169,6 +1232,19 @@ describe("MyOC regression: viewRotationEnabled={false}", () => {
       unsubscribe();
     },
   );
+
+  it("fits the initial viewport for an upright view", async () => {
+    await setup({
+      viewRotationEnabled: false,
+      initialData: { appState: { viewpointRotation: toRadians(30) } },
+      initialState: {
+        viewport: { target: [0, 0, 600, 400], fit: "contain" },
+      },
+    });
+    await waitFor(() => expect(h.state.isLoading).toBe(false));
+    expect(h.state.viewpointRotation).toBe(0);
+    expect(h.state.zoom.value).toBeCloseTo(2);
+  });
 
   it("becomes upright, and gives back the tool, on a change without a remount", async () => {
     await setup();

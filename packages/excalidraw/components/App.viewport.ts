@@ -8,7 +8,6 @@ import {
   viewportVectorToSceneVector,
 } from "@excalidraw/common";
 import { clamp } from "@excalidraw/math";
-import { flushSync } from "react-dom";
 
 import {
   getCommonBounds,
@@ -328,7 +327,11 @@ const resolveTargetViewport = (
         viewpointFlip: opts.viewpoint.flip,
       }
     : null;
-  const appState = { ...currentAppState, ...orientation };
+  const appState = {
+    ...currentAppState,
+    ...(!isRotationEnabled && { viewpointRotation: 0 as Radians }),
+    ...orientation,
+  };
   const { bounds, fitBounds, type } = resolveViewportTarget(
     opts.target,
     elementsMap,
@@ -432,13 +435,6 @@ const resolveAnimationDuration = (
   return animation.duration ?? DEFAULT_SCROLL_ANIMATION_DURATION;
 };
 
-/** MyOC: turns by the shortest way */
-const interpolateRotation = (from: Radians, target: Radians, factor: number) =>
-  normalizeViewRotation(
-    (from +
-      normalizeViewRotation((target - from) as Radians) * factor) as Radians,
-  );
-
 /** Eases the viewport from its current position to `target` over `duration`,
  * driving the transition through the shared AnimationController so it doesn't
  * slow down other processes. */
@@ -453,7 +449,6 @@ const animateToViewport = (
       AppState,
       "scrollX" | "scrollY" | "zoom" | "shouldCacheIgnoreZoom"
     >,
-    factor: number,
   ) => void,
   onComplete: () => void,
 ) => {
@@ -465,13 +460,10 @@ const animateToViewport = (
       const factor = easeOut(clamp(progress, 0, 1));
 
       if (progress < 1) {
-        onFrame(
-          {
-            ...interpolateViewport({ from, target, factor }),
-            shouldCacheIgnoreZoom: true,
-          },
-          factor,
-        );
+        onFrame({
+          ...interpolateViewport({ from, target, factor }),
+          shouldCacheIgnoreZoom: true,
+        });
         return { elapsed };
       }
 
@@ -578,11 +570,7 @@ export class AppViewport {
   public lastPosition = { x: 0, y: 0 };
 
   private activeTransition: {
-    target: Viewport &
-      Pick<AppState, "scrollConstraints"> &
-      Partial<Pick<AppState, "viewpointRotation">>;
-    /** MyOC: where the view turns from, if it turns */
-    fromRotation: Radians;
+    target: Viewport & Pick<AppState, "scrollConstraints">;
   } | null = null;
 
   private uiLastMeasured = new Map<
@@ -992,16 +980,9 @@ export class AppViewport {
     }
 
     const { scrollX, scrollY, zoom, scrollConstraints } = viewportUpdate;
-    const transition: NonNullable<AppViewport["activeTransition"]> = {
+    const transition = {
       // the flip does not change: that would not animate
-      target: {
-        scrollX,
-        scrollY,
-        zoom,
-        scrollConstraints,
-        ...(viewpointRotation !== undefined && { viewpointRotation }),
-      },
-      fromRotation: state.viewpointRotation,
+      target: { scrollX, scrollY, zoom, scrollConstraints },
     };
     this.activeTransition = transition;
 
@@ -1018,20 +999,9 @@ export class AppViewport {
       duration,
       this.scrollToContentAnimationKey,
       this.app.ownerWindow,
-      (viewport, factor) => {
+      (state) => {
         if (this.activeTransition === transition) {
-          const { viewpointRotation } = transition.target;
-          this.app.setState((state) => ({
-            ...viewport,
-            viewpointRotation:
-              viewpointRotation === undefined
-                ? state.viewpointRotation
-                : interpolateRotation(
-                    transition.fromRotation,
-                    viewpointRotation,
-                    factor,
-                  ),
-          }));
+          this.app.setState(state);
         }
       },
       () => {
@@ -1040,45 +1010,17 @@ export class AppViewport {
         }
 
         this.activeTransition = null;
-        this.land(transition.target);
+        this.app.setState((state) => ({
+          ...transition.target,
+          // MyOC: the view may have been flipped or turned meanwhile
+          ...constrainScrollState({ ...state, ...transition.target }),
+          shouldCacheIgnoreZoom: false,
+        }));
       },
     );
-  };
-
-  private land = (
-    target: NonNullable<AppViewport["activeTransition"]>["target"],
-  ) => {
-    this.app.setState((state) => ({
-      ...state,
-      ...target,
-      // MyOC: the view may have been flipped or turned meanwhile
-      ...constrainScrollState({ ...state, ...target }),
-      shouldCacheIgnoreZoom: false,
-    }));
-  };
-
-  /** MyOC: a flip of the view mirrors its angle, so a transition that turns the
-   * view goes on to the mirrored angle */
-  onViewFlip = () => {
-    const transition = this.activeTransition;
-    if (transition?.target.viewpointRotation !== undefined) {
-      transition.fromRotation = -transition.fromRotation as Radians;
-      transition.target = {
-        ...transition.target,
-        viewpointRotation: normalizeViewRotation(
-          -transition.target.viewpointRotation as Radians,
-        ),
-      };
-    }
-  };
-
-  /** MyOC: puts the view at the end of a transition that turns it, so that what
-   * a new press starts is not turned */
-  finishTurn = () => {
-    if (this.activeTransition?.target.viewpointRotation !== undefined) {
-      const { target } = this.activeTransition;
-      this.cancelTransition();
-      flushSync(() => this.land(target));
+    // MyOC: next to it, so that it goes on when the user takes over the scroll
+    if (viewpointRotation !== undefined) {
+      this.app.rotate.turnWith(viewpointRotation, duration);
     }
   };
 

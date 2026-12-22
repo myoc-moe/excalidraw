@@ -229,9 +229,8 @@ export class AppPan {
           // a drag: the platform's `contextmenu` still to come is no click
           this.suppressNextContextMenu = true;
         }
-        if (!this.spaceHeld) {
-          app.cursor.reset();
-        }
+        // (the cursor of the space key while it is held)
+        app.cursor.reset();
         app.setState(
           {
             cursorButton: "up",

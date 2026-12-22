@@ -100,8 +100,8 @@ export const MobileToolbar = ({
   const WIDTH = 32;
   const GAP = 6;
 
-  // hand, rotate view, selection, freedraw, eraser, rectangle, arrow, others
-  const MIN_TOOLS = 8;
+  // hand, rotate view, selection, freedraw, eraser, others, magnet
+  const MIN_TOOLS = 7;
   const MIN_WIDTH = MIN_TOOLS * WIDTH + (MIN_TOOLS - 1) * GAP;
   const ADDITIONAL_WIDTH = WIDTH + GAP;
 

@@ -142,8 +142,9 @@ const getFingerLine = ([a, b]: readonly PointerCoords[]) => ({
  * held, the twist of a two-finger gesture, and the animated turns. One drag at a time, which owns its window listeners and teardown, as
  * a drag-pan does (see `AppPan`).
  *
- * A turn about the screen centre changes only `viewpointRotation`. It goes
- * through `viewport.translate`, so it takes over from a running navigation.
+ * It owns every animated angle. A turn about the screen centre changes only
+ * `viewpointRotation`, so it runs next to a navigation. A drag and a twist go
+ * through `viewport.translate`, and take over from it.
  */
 export class AppRotate {
   private status: ViewRotationStatus = { isTurning: false, areKeysHeld: false };
@@ -425,6 +426,12 @@ export class AppRotate {
     this.animateTo(rotation, TURN_ANIMATION_DURATION);
   };
 
+  /** turns the view to an angle while `setViewport` goes to its target, by the
+   * same pace. The caller stops the other rotations first. */
+  turnWith = (rotation: Radians, duration: number) => {
+    this.animateTo(rotation, duration, null, false);
+  };
+
   /** turns the view to the next 15 degree step, to the left or to the right */
   turnToNextStep = (direction: -1 | 1) => {
     this.turnUnlessPressed(
@@ -465,21 +472,19 @@ export class AppRotate {
     rotation: Radians,
     duration: number,
     pivot?: ViewPivot | null,
+    showsIndicator = true,
   ) => {
     this.stopAnimation();
 
     const from = this.app.state.viewpointRotation;
     const distance = normalizeViewRotation((rotation - from) as Radians);
-    if (!distance || this.app.viewport.isLockedTransitionPending) {
+    if (!distance) {
       return;
     }
     const animation = { from, distance, target: rotation, pivot };
     this.animation = animation;
-    this.setStatus({ isTurning: true });
+    this.setStatus({ isTurning: showsIndicator });
     const isMotionReduced = this.isMotionReduced();
-    // takes over from a navigation in progress, but not from one that starts
-    // later: they go on together (see `showAnimationFrame`)
-    this.app.viewport.translate({ viewpointRotation: from });
     AnimationController.start<{ elapsed: number }>(
       this.animationKey,
       ({ deltaTime, state }) => {
@@ -549,6 +554,7 @@ export class AppRotate {
   };
 
   destroy = () => {
+    this.end();
     this.stopAnimation();
   };
 

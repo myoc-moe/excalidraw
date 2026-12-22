@@ -3854,6 +3854,7 @@ class App extends React.Component<AppProps, AppState> {
 
     (this.ownerWindow as any).launchQueue?.setConsumer(() => {});
 
+    this.rotate.destroy();
     this.host.destroy();
 
     this.renderer.destroy(this.canvas);
@@ -3867,7 +3868,6 @@ class App extends React.Component<AppProps, AppState> {
     this.unmounted = true;
     this.text.destroy();
     this.viewport.destroy();
-    this.rotate.destroy();
     this.removeEventListeners();
     this.laserTrails.stop();
     this.drawShape.stop();
@@ -4285,7 +4285,6 @@ class App extends React.Component<AppProps, AppState> {
       (prevState.viewpointFlip.vertical !== this.state.viewpointFlip.vertical)
     ) {
       this.rotate.onViewFlip();
-      this.viewport.onViewFlip();
     }
 
     // MyOC: a turned view covers another part of the box that it is locked to
@@ -6125,6 +6124,8 @@ class App extends React.Component<AppProps, AppState> {
     },
   );
 
+  private isSpaceKeyDown = false;
+
   /**
    * While the space key is held, a drag pans. MyOC: with Shift held too, it
    * turns the view, whichever key came first.
@@ -6143,8 +6144,6 @@ class App extends React.Component<AppProps, AppState> {
       this.cursor.reset();
     }
   };
-
-  private isSpaceKeyDown = false;
 
   private onKeyUp = withBatchedUpdates((event: KeyboardEvent) => {
     this.modifiers.sync(event);
@@ -8412,7 +8411,6 @@ class App extends React.Component<AppProps, AppState> {
 
     // MyOC: before the first scene point of what the press starts
     this.rotate.finishAnimation();
-    this.viewport.finishTurn();
 
     const scenePointer = viewportCoordsToSceneCoords(event, this.state);
     const { x: scenePointerX, y: scenePointerY } = scenePointer;
@@ -8988,20 +8986,22 @@ class App extends React.Component<AppProps, AppState> {
       gesture.lastCenter = center;
 
       const distance = getDistance(Array.from(gesture.pointers.values()));
-      const scaleFactor =
-        this.state.activeTool.type === "freedraw" && this.state.penMode
-          ? 1
-          : distance / gesture.initialDistance;
+      const isPanOnly =
+        this.state.activeTool.type === "freedraw" && this.state.penMode;
+      const scaleFactor = isPanOnly ? 1 : distance / gesture.initialDistance;
 
       const nextZoom = scaleFactor
         ? getNormalizedZoom(initialScale * scaleFactor)
         : this.state.zoom.value;
 
-      const turn = this.rotate.moveTwist(
-        Array.from(gesture.pointers.values()),
-        { clientX: center.x, clientY: center.y },
-        event[KEYS.CTRL_OR_CMD],
-      );
+      // MyOC: a pen that draws lets the fingers only pan
+      const turn = isPanOnly
+        ? null
+        : this.rotate.moveTwist(
+            Array.from(gesture.pointers.values()),
+            { clientX: center.x, clientY: center.y },
+            event[KEYS.CTRL_OR_CMD],
+          );
 
       this.setState((state) => {
         // Preserve any existing screen-space overscroll through the zoom,
