@@ -83,7 +83,9 @@ export const isElementInViewport = (
   element: ExcalidrawElement,
   width: number,
   height: number,
-  viewTransformations: Required<ViewportTransformState>,
+  // no flip needed: a flip does not change which part of the scene the full
+  // view shows
+  viewTransformations: ViewportTransformState,
   elementsMap: ElementsMap,
 ) => {
   const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates

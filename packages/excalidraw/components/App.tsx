@@ -88,11 +88,11 @@ import {
   isSelectionLikeTool,
   oneOf,
   getStrokeWidthByKey,
+  flipVector,
   getSceneBoxVisualTopLeft,
   getViewOrientationCSS,
   sceneVectorToViewportVector,
   viewportVectorToSceneVector,
-  viewToSceneDirection,
 } from "@excalidraw/common";
 
 import {
@@ -2513,7 +2513,6 @@ class App extends React.Component<AppProps, AppState> {
       scrollY: this.state.scrollY,
       height: this.state.height,
       width: this.state.width,
-      viewpointFlip: this.state.viewpointFlip,
       editingTextElement: this.state.editingTextElement,
       newElement: this.state.newElement,
       selectedElements,
@@ -3090,20 +3089,13 @@ class App extends React.Component<AppProps, AppState> {
     if (event.key !== KEYS.PAGE_UP && event.key !== KEYS.PAGE_DOWN) {
       return false;
     }
+    const { width, height } = this.state;
     const direction = event.key === KEYS.PAGE_DOWN ? -1 : 1;
-    const { shiftKey } = event;
-    this.viewport.translate((state) => {
-      const page = viewportVectorToSceneVector(
-        shiftKey
-          ? { x: direction * state.width, y: 0 }
-          : { x: 0, y: direction * state.height },
-        state,
-      );
-      return {
-        scrollX: state.scrollX + page.x,
-        scrollY: state.scrollY + page.y,
-      };
-    });
+    this.viewport.panBy(
+      event.shiftKey
+        ? { x: direction * width, y: 0 }
+        : { x: 0, y: direction * height },
+    );
     return true;
   };
 
@@ -5825,10 +5817,7 @@ class App extends React.Component<AppProps, AppState> {
           screenOffset.y = step;
         }
 
-        const { x: offsetX, y: offsetY } = viewToSceneDirection(
-          screenOffset,
-          this.state,
-        );
+        const { x: offsetX, y: offsetY } = flipVector(screenOffset, this.state);
 
         movedElements.forEach((element) => {
           if (frameArrowIds.has(element.id)) {

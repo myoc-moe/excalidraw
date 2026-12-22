@@ -5,8 +5,8 @@
 // same geometry, so the click area is always the drawn button.
 
 import {
+  applyViewOrientation,
   IMAGE_PLACEHOLDER_COLOR,
-  undoViewOrientation,
   viewportPointToUprightPoint,
 } from "@excalidraw/common";
 
@@ -245,7 +245,7 @@ export const drawSpoilerOverlay = (
   if (element.angle) {
     context.rotate(-element.angle);
   }
-  undoViewOrientation(context, { viewpointFlip });
+  applyViewOrientation(context, { viewpointFlip });
   context.translate(-element.width / 2, -element.height / 2);
 
   if (icon) {

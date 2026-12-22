@@ -1,7 +1,7 @@
 import {
   getGlobalCSSVariable,
   getSceneBoxVisualTopLeft,
-  sceneToViewDirection,
+  flipVector,
 } from "@excalidraw/common";
 
 import { getCommonBounds } from "@excalidraw/element";
@@ -31,8 +31,8 @@ export const getScrollBars = (
   // The bounding box of all the elements, turned with the view: the bars show
   // the scene the way the screen does
   const [x1, y1, x2, y2] = getCommonBounds(elements);
-  const a = sceneToViewDirection({ x: x1, y: y1 }, appState);
-  const b = sceneToViewDirection({ x: x2, y: y2 }, appState);
+  const a = flipVector({ x: x1, y: y1 }, appState);
+  const b = flipVector({ x: x2, y: y2 }, appState);
   const elementsMinX = Math.min(a.x, b.x);
   const elementsMinY = Math.min(a.y, b.y);
   const elementsMaxX = Math.max(a.x, b.x);
@@ -52,7 +52,7 @@ export const getScrollBars = (
   const isRTL = getLanguage().rtl;
 
   // The viewport is the rectangle currently visible for the user
-  const topLeft = sceneToViewDirection(
+  const topLeft = flipVector(
     getSceneBoxVisualTopLeft(
       {
         x: -appState.scrollX,
