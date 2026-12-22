@@ -285,6 +285,7 @@
     "autoshape": "Draw to shape",
     "bucketfill": "Bucket fill",
     "hand": "Hand (panning tool)",
+    "rotateView": "Rotate view",
     "extraTools": "More tools",
     "smartZoom": "Smart Zoom",
     "convertElementType": "Toggle shape type"

@@ -1,7 +1,23 @@
-import { normalizeViewRotation } from "@excalidraw/common";
+import {
+  easeOut,
+  EVENT,
+  KEYS,
+  normalizeViewRotation,
+  POINTER_BUTTON,
+} from "@excalidraw/common";
 import { degreesToRadians, radiansToDegrees } from "@excalidraw/math";
 
 import type { Degrees, Radians } from "@excalidraw/math";
+
+import { isRotateViewToolActive } from "../appState";
+import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
+import { AnimationController } from "../renderer/animation";
+
+import { ROTATE_VIEW_DRAG_CURSOR } from "./App.cursor";
+
+import type React from "react";
+
+import type App from "./App";
 
 // -----------------------------------------------------------------------------
 // MyOC: the maths of a view rotation. Angles are clockwise, in degrees, and
@@ -96,3 +112,201 @@ export const getNextStepRotation = (
       LOCK_STEP,
   );
 };
+
+/** in ms */
+const TURN_ANIMATION_DURATION = 260;
+
+/**
+ * MyOC: turns the view: a drag with the rotate view tool, and the animated
+ * turns. One drag at a time, which owns its window listeners and teardown, as
+ * a drag-pan does (see `AppPan`).
+ *
+ * A turn about the screen centre changes only `viewpointRotation`. It goes
+ * through `viewport.translate`, so it takes over from a running navigation.
+ */
+export class AppRotate {
+  private teardown: (() => void) | null = null;
+  /** the drag in progress, if any */
+  private turn: ViewTurn | null = null;
+  /** the animated turn in progress, if any */
+  private animation: {
+    from: number;
+    distance: number;
+    target: Radians;
+  } | null = null;
+
+  /** unique per instance (see `ViewportAnimationKeys`) */
+  private readonly animationKey = Symbol("rotateViewAnimation");
+
+  constructor(
+    private app: App,
+    private dependencies: {
+      /** pointers currently down (a two-finger gesture is not a drag) */
+      getPointerCount: () => number;
+    },
+  ) {}
+
+  /** whether a drag is turning the view */
+  isActive = () => this.teardown !== null;
+
+  /** whether a press would start a drag that turns the view */
+  isReady = () =>
+    isRotateViewToolActive(this.app.state) && !this.app.pan.isSpaceHeld();
+
+  /** ends the drag, if any */
+  end = () => {
+    this.teardown?.();
+  };
+
+  /** starts a drag for the pointerdown if it qualifies; returns whether it
+   * did */
+  start = (event: React.PointerEvent<HTMLElement>): boolean => {
+    const { app } = this;
+    if (
+      event.button !== POINTER_BUTTON.MAIN ||
+      this.dependencies.getPointerCount() > 1 ||
+      !this.isReady() ||
+      !app.isInteractionEnabled()
+    ) {
+      return false;
+    }
+
+    // see `AppPan.start` for the focus and the default action
+    app.focusContainer();
+    if (!app.state.editingTextElement) {
+      event.preventDefault();
+    }
+
+    this.stopAnimation();
+    app.cursor.set(ROTATE_VIEW_DRAG_CURSOR);
+
+    this.turn = startTurn(app.state.viewpointRotation);
+    let { clientX: lastX, clientY: lastY } = event;
+    let isCtrlOrCmd = event[KEYS.CTRL_OR_CMD];
+
+    const onPointerMove = withBatchedUpdatesThrottled((event: PointerEvent) => {
+      const degrees = getDragDegrees(
+        event.clientX - lastX,
+        event.clientY - lastY,
+      );
+      lastX = event.clientX;
+      lastY = event.clientY;
+      isCtrlOrCmd = event[KEYS.CTRL_OR_CMD];
+      this.applyTurn(degrees, isCtrlOrCmd);
+    }, app.ownerWindow);
+    // the lock follows Ctrl/Cmd also while the pointer rests
+    const onKeyChange = withBatchedUpdates((event: KeyboardEvent) => {
+      if (event[KEYS.CTRL_OR_CMD] !== isCtrlOrCmd) {
+        isCtrlOrCmd = event[KEYS.CTRL_OR_CMD];
+        this.applyTurn(0, isCtrlOrCmd);
+      }
+    });
+
+    const teardown = withBatchedUpdates(
+      (upEvent?: PointerEvent | FocusEvent) => {
+        app.ownerWindow.removeEventListener(EVENT.POINTER_MOVE, onPointerMove);
+        app.ownerWindow.removeEventListener(EVENT.KEYDOWN, onKeyChange);
+        app.ownerWindow.removeEventListener(EVENT.KEYUP, onKeyChange);
+        app.ownerWindow.removeEventListener(EVENT.POINTER_UP, teardown);
+        app.ownerWindow.removeEventListener(EVENT.BLUR, teardown);
+        onPointerMove.flush();
+        this.teardown = null;
+        this.turn = null;
+        app.cursor.reset();
+        // once the last move is in the state
+        app.setState({ cursorButton: "up" }, () => {
+          const pointer =
+            upEvent && "clientX" in upEvent
+              ? upEvent
+              : { clientX: lastX, clientY: lastY };
+          app.savePointer(pointer.clientX, pointer.clientY, "up");
+          app.viewport.releaseOverscroll();
+        });
+      },
+    );
+    this.teardown = teardown;
+    app.ownerWindow.addEventListener(EVENT.POINTER_MOVE, onPointerMove, {
+      passive: true,
+    });
+    app.ownerWindow.addEventListener(EVENT.KEYDOWN, onKeyChange);
+    app.ownerWindow.addEventListener(EVENT.KEYUP, onKeyChange);
+    app.ownerWindow.addEventListener(EVENT.POINTER_UP, teardown);
+    app.ownerWindow.addEventListener(EVENT.BLUR, teardown);
+    return true;
+  };
+
+  /** turns the view to an angle by the shortest way, about the screen centre */
+  turnTo = (rotation: Radians) => {
+    this.end();
+    this.stopAnimation();
+
+    const from = this.app.state.viewpointRotation;
+    const distance = normalizeViewRotation((rotation - from) as Radians);
+    if (!distance) {
+      return;
+    }
+    const animation = { from, distance, target: rotation };
+    this.animation = animation;
+    AnimationController.start<{ elapsed: number }>(
+      this.animationKey,
+      ({ deltaTime, state }) => {
+        const elapsed = (state?.elapsed ?? 0) + deltaTime;
+        if (elapsed >= TURN_ANIMATION_DURATION) {
+          this.setRotation(animation.target);
+          this.animation = null;
+          return null;
+        }
+        this.setRotation(
+          normalizeViewRotation(
+            (animation.from +
+              animation.distance *
+                easeOut(elapsed / TURN_ANIMATION_DURATION)) as Radians,
+          ),
+        );
+        return { elapsed };
+      },
+      this.app.ownerWindow,
+    );
+  };
+
+  /** a flip of the view mirrors its angle, so a turn in progress goes on from
+   * the mirrored angle */
+  onViewFlip = () => {
+    if (this.turn) {
+      this.turn = { ...this.turn, degrees: -this.turn.degrees };
+    }
+    if (this.animation) {
+      this.animation.from *= -1;
+      this.animation.distance *= -1;
+      this.animation.target = normalizeViewRotation(
+        -this.animation.target as Radians,
+      );
+    }
+  };
+
+  destroy = () => {
+    this.stopAnimation();
+  };
+
+  private setRotation = (viewpointRotation: Radians) => {
+    this.app.viewport.translate({ viewpointRotation });
+  };
+
+  private applyTurn = (degrees: number, isCtrlOrCmd: boolean) => {
+    if (!this.turn) {
+      return;
+    }
+    this.turn = continueTurn(this.turn, degrees);
+    this.setRotation(
+      getTurnRotation(
+        this.turn,
+        isRotationLocked(this.app.state.objectsSnapModeEnabled, isCtrlOrCmd),
+      ),
+    );
+  };
+
+  private stopAnimation = () => {
+    this.animation = null;
+    AnimationController.cancel(this.animationKey);
+  };
+}

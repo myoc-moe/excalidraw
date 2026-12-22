@@ -28,6 +28,7 @@ import {
   bucketFillIcon,
   LassoIcon,
   handIcon,
+  rotateViewIcon,
   frameToolIcon,
   EmbedIcon,
   stickyNoteToolIcon,
@@ -66,6 +67,10 @@ const defineTools = <T extends Record<string, ToolConfig>>(tools: T) =>
 export const TOOLS = defineTools({
   hand: {
     icon: handIcon,
+    toggle: true,
+  },
+  rotateView: {
+    icon: rotateViewIcon,
     toggle: true,
   },
   selection: {
@@ -133,6 +138,7 @@ export const TOOLS = defineTools({
 export type ToolbarToolType = keyof typeof TOOLS;
 
 export const MYOC_MAIN_TOOL_TYPES = [
+  "rotateView",
   "selection",
   "freedraw",
   "text",
@@ -312,6 +318,7 @@ export const createToolButton = (
 };
 
 export const HandToolButton = createToolButton("hand");
+export const RotateViewToolButton = createToolButton("rotateView");
 export const FreedrawToolButton = createToolButton("freedraw");
 export const TextToolButton = createToolButton("text");
 export const ImageToolButton = createToolButton("image");

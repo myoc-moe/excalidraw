@@ -400,6 +400,7 @@ import { AppGifPlayback } from "./App.gif";
 import { AppSpoilers } from "./App.spoiler";
 import { AppModifiers } from "./App.modifiers";
 import { AppPan } from "./App.pan";
+import { AppRotate } from "./App.rotate";
 import { AppViewport, RIGHT_SIDEBAR_WIDTH } from "./App.viewport";
 import { AppWheel } from "./App.wheel";
 import {
@@ -773,6 +774,10 @@ class App extends React.Component<AppProps, AppState> {
     getPointerCount: () => gesture.pointers.size,
     isDraggingScrollBar: () => isDraggingScrollBar,
   });
+  /** MyOC: turns the view */
+  public rotate: AppRotate = new AppRotate(this, {
+    getPointerCount: () => gesture.pointers.size,
+  });
   public textTool: AppTextTool = new AppTextTool(this);
   public clipboard: AppClipboard = new AppClipboard(this, {
     getContainer: () => this.excalidrawContainerRef.current,
@@ -784,7 +789,10 @@ class App extends React.Component<AppProps, AppState> {
   public viewport: AppViewport = new AppViewport(this, {
     getContainer: () => this.excalidrawContainerRef.current,
     getStylesPanelMode: () => this.stylesPanelMode,
-    isGestureActive: () => gesture.pointers.size >= 2 || this.pan.isActive(),
+    isGestureActive: () =>
+      gesture.pointers.size >= 2 ||
+      this.pan.isActive() ||
+      this.rotate.isActive(),
   });
   public wheel: AppWheel = new AppWheel(this);
   public selection: AppSelection = new AppSelection(this);
@@ -3794,6 +3802,7 @@ class App extends React.Component<AppProps, AppState> {
     this.unmounted = true;
     this.text.destroy();
     this.viewport.destroy();
+    this.rotate.destroy();
     this.removeEventListeners();
     this.laserTrails.stop();
     this.drawShape.stop();
@@ -4202,6 +4211,14 @@ class App extends React.Component<AppProps, AppState> {
       // the scene moved under a still pointer: what a text-tool click would
       // do there may have changed
       this.textTool.refresh();
+    }
+
+    if (
+      (prevState.viewpointFlip.horizontal !==
+        this.state.viewpointFlip.horizontal) !==
+      (prevState.viewpointFlip.vertical !== this.state.viewpointFlip.vertical)
+    ) {
+      this.rotate.onViewFlip();
     }
 
     // MyOC: a turned view covers another part of the box that it is locked to
@@ -5762,7 +5779,10 @@ class App extends React.Component<AppProps, AppState> {
         const hasCommandModifier =
           event.ctrlKey || event.metaKey || event.altKey;
 
-        if (this.state.viewModeEnabled && !oneOf(shape, ["laser", "hand"])) {
+        if (
+          this.state.viewModeEnabled &&
+          !oneOf(shape, ["laser", "hand", "rotateView"])
+        ) {
           return;
         }
 
@@ -6662,6 +6682,11 @@ class App extends React.Component<AppProps, AppState> {
     // MyOC: a click of this double-click showed the file. The double-click
     // does nothing to that image (no smart zoom, no crop).
     if (this.spoilers.isDoubleClickOfReveal(event)) {
+      return;
+    }
+
+    if (this.rotate.isReady()) {
+      this.rotate.turnTo(0 as Radians);
       return;
     }
 
@@ -8413,7 +8438,7 @@ class App extends React.Component<AppProps, AppState> {
       });
     }
 
-    if (this.pan.isActive()) {
+    if (this.pan.isActive() || this.rotate.isActive()) {
       return;
     }
 
@@ -8422,7 +8447,7 @@ class App extends React.Component<AppProps, AppState> {
     // we must exit before we set `cursorButton` state and `savePointer`
     // else it will send pointer state & laser pointer events in collab when
     // panning
-    if (this.pan.start(event)) {
+    if (this.rotate.start(event) || this.pan.start(event)) {
       return;
     }
 
@@ -8626,6 +8651,7 @@ class App extends React.Component<AppProps, AppState> {
     } else if (
       this.state.activeTool.type !== "eraser" &&
       this.state.activeTool.type !== "hand" &&
+      this.state.activeTool.type !== "rotateView" &&
       this.state.activeTool.type !== "image"
     ) {
       this.createGenericElementOnPointerDown(
@@ -8783,6 +8809,7 @@ class App extends React.Component<AppProps, AppState> {
    */
   private maybeCleanupAfterMissingPointerUp = (event: PointerEvent | null) => {
     this.pan.end();
+    this.rotate.end();
     this.host.runPendingPointerUp();
     this.missingPointerEventCleanupEmitter.trigger(event).clear();
   };
@@ -12312,9 +12339,10 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   public savePointer = (x: number, y: number, button: "up" | "down") => {
-    // Pan teardown broadcasts once the viewport has settled. Updates during
-    // the drag use a viewport that can lag behind the pointer and flicker.
-    if (this.pan.isActive()) {
+    // The teardown of a pan or a view rotation broadcasts once the viewport
+    // has settled. Updates during the drag use a viewport that can lag behind
+    // the pointer and flicker.
+    if (this.pan.isActive() || this.rotate.isActive()) {
       return;
     }
     // don't broadcast pointer updates (props.onPointerUpdate) when

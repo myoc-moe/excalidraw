@@ -59,14 +59,16 @@ export class AppPan {
 
   /**
    * Whether the pointer is navigating the viewport rather than acting on the
-   * scene — space held to pan, a pan in progress, a scrollbar drag, or the
-   * hand tool. Hover and cursor then belong to the navigation.
+   * scene — space held to pan, a pan in progress, a scrollbar drag, the hand
+   * tool, or a rotation of the view. Hover and cursor then belong to the navigation.
    */
   isNavigating = () =>
     this.spaceHeld ||
     this.active ||
     this.dependencies.isDraggingScrollBar() ||
-    isHandToolActive(this.app.state);
+    isHandToolActive(this.app.state) ||
+    this.app.rotate.isActive() ||
+    this.app.rotate.isReady();
 
   /** applies the pointer move still waiting for its frame, if any */
   flushMove = () => {

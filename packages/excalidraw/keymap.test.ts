@@ -325,6 +325,7 @@ describe("parity with the tools", () => {
     );
     expect(keys).toEqual({
       hand: ["H"],
+      rotateView: [],
       selection: ["V"],
       rectangle: ["R"],
       diamond: ["D"],

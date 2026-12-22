@@ -8,9 +8,13 @@ import {
 
 import type { ViewOrientation } from "@excalidraw/common";
 
-import { isHandToolActive, isEraserActive } from "../appState";
+import {
+  isHandToolActive,
+  isEraserActive,
+  isRotateViewToolActive,
+} from "../appState";
 
-import { bucketFillIconSvgPaths } from "./icons";
+import { bucketFillIconSvgPaths, rotateViewIconPaths } from "./icons";
 
 import type { AppState, DataURL } from "../types";
 import type App from "./App";
@@ -68,6 +72,18 @@ const createBucketFillCursorDataURL = (color: string) => {
   )}`;
 };
 
+/** MyOC: the icon of the rotate view tool, white or, during a drag, yellow */
+const createRotateViewCursor = (color: string) => {
+  const paths = rotateViewIconPaths.map((d) => `<path d="${d}"/>`).join("");
+  const url = `data:${MIME_TYPES.svg},${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#1c1e20" stroke-width="5">${paths}</g><g stroke="${color}" stroke-width="2.2">${paths}</g></svg>`,
+  )}`;
+  return `url(${url}) 16 16, grab`;
+};
+
+export const ROTATE_VIEW_CURSOR = createRotateViewCursor("#fff");
+export const ROTATE_VIEW_DRAG_CURSOR = createRotateViewCursor("#ffbc00");
+
 /**
  * Captures all cursor management for the interactive canvas.
  *
@@ -110,7 +126,9 @@ export class AppCursor {
    * drag-to-pan applies, the active tool's cursor otherwise.
    */
   reset = () => {
-    if (
+    if (this.app.rotate.isReady()) {
+      this.set(ROTATE_VIEW_CURSOR);
+    } else if (
       this.app.state.viewModeEnabled &&
       !this.app.isActiveToolPointerCapturing()
     ) {
@@ -161,6 +179,8 @@ export class AppCursor {
       this.clear();
     } else if (isHandToolActive({ activeTool })) {
       this.set(CURSOR_TYPE.GRAB);
+    } else if (isRotateViewToolActive({ activeTool })) {
+      this.set(ROTATE_VIEW_CURSOR);
     } else if (isEraserActive({ activeTool })) {
       this.applyEraser();
     } else if (activeTool.type === "autoshape") {

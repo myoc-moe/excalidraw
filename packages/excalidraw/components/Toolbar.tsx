@@ -36,6 +36,7 @@ import {
   getToolShortcut,
   HandToolButton,
   isToolButtonDisabled,
+  RotateViewToolButton,
   LassoToolButton,
   MYOC_EXTRA_TOOL_TYPES,
   SelectionToolButton,
@@ -432,6 +433,7 @@ export const Toolbar = ({
           />
         )}
         <HandToolButton {...toolProps} />
+        <RotateViewToolButton {...toolProps} />
         {selectionTool}
         <FreedrawToolButton {...toolProps} />
         <TextToolButton {...toolProps} />

@@ -367,6 +367,13 @@ export const isHandToolActive = ({
   return activeTool.type === "hand";
 };
 
+/** MyOC: the tool that turns the view */
+export const isRotateViewToolActive = ({
+  activeTool,
+}: {
+  activeTool: AppState["activeTool"];
+}) => activeTool.type === "rotateView";
+
 /**
  * The device the wheel mappings follow for the given preference.
  *

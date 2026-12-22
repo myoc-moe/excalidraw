@@ -73,6 +73,11 @@ const ALIGN_ARROW_KEYS = (arrow: string) => [`Mod+Shift+${arrow}`];
 export const DEFAULT_BINDINGS = defineBindings({
   // tools
   "tool:hand": { keys: ["H"], labelKey: "toolBar.hand", group: "tools" },
+  "tool:rotateView": {
+    keys: [],
+    labelKey: "toolBar.rotateView",
+    group: "tools",
+  },
   "tool:selection": {
     keys: ["V"],
     labelKey: "toolBar.selection",

@@ -79,6 +79,7 @@ const ShortcutKey = (props: { children: React.ReactNode }) => (
 );
 const BASIC_TOOL_IDS = [
   "tool:hand",
+  "tool:rotateView",
   "tool:selection",
   "tool:freedraw",
   "tool:text",

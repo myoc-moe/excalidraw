@@ -237,6 +237,7 @@ export const AllowedExcalidrawActiveTools: Record<
   frame: true,
   embeddable: true,
   hand: true,
+  rotateView: true,
   laser: false,
   autoshape: false,
   bucketfill: false,
