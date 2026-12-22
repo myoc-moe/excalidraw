@@ -100,9 +100,11 @@ export const MobileToolbar = ({
   const WIDTH = 32;
   const GAP = 6;
 
-  // hand, rotate view, selection, freedraw, eraser, others, magnet
-  const MIN_TOOLS = 7;
-  const MIN_WIDTH = MIN_TOOLS * WIDTH + (MIN_TOOLS - 1) * GAP;
+  // hand, selection, freedraw, eraser, others, magnet, and rotate view
+  const MIN_TOOLS = app.props.viewRotationEnabled ? 7 : 6;
+  // the divider before the magnet, with its gap
+  const DIVIDER = 1 + GAP;
+  const MIN_WIDTH = MIN_TOOLS * WIDTH + (MIN_TOOLS - 1) * GAP + DIVIDER;
   const ADDITIONAL_WIDTH = WIDTH + GAP;
 
   const showTextToolOutside = toolbarWidth >= MIN_WIDTH + 1 * ADDITIONAL_WIDTH;

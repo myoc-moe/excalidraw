@@ -1277,6 +1277,8 @@ describe("MyOC regression: viewRotationEnabled={false}", () => {
     expect(h.elements).toEqual([]);
     expectNoToolUI();
 
+    expect(canvas().style.cursor).toBe(CURSOR_TYPE.CROSSHAIR);
+
     rerender(true);
     expect(
       document.querySelector("[data-testid='toolbar-rotateView']"),
@@ -1284,5 +1286,17 @@ describe("MyOC regression: viewRotationEnabled={false}", () => {
     pickRotateTool();
     drag();
     expect(getDegrees()).toBeCloseTo(50);
+  });
+
+  it("does not go back to the tool from the hand", async () => {
+    await setup();
+    pickRotateTool();
+    act(() => h.app.setActiveTool({ type: "hand" }));
+    GlobalTestState.renderResult.rerender(
+      <Excalidraw handleKeyboardGlobally viewRotationEnabled={false} />,
+    );
+    act(() => h.app.setActiveTool({ type: "hand" }, { toggle: true }));
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(canvas().style.cursor).toBe("");
   });
 });

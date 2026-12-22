@@ -6353,13 +6353,14 @@ class App extends React.Component<AppProps, AppState> {
     const isToggleTool = TOGGLE_TOOLS.includes(tool.type);
     const toggle = opts.toggle === true && isToggleTool;
 
+    const { lastActiveTool } = this.state.activeTool;
     const nextActiveTool =
       toggle && this.state.activeTool.type === tool.type
         ? // toggle back to the tool that was active before this one
           updateActiveTool(this.state, {
-            ...(this.state.activeTool.lastActiveTool || {
-              type: this.state.preferredSelectionTool.type,
-            }),
+            ...(lastActiveTool && this.isToolSupported(lastActiveTool.type)
+              ? lastActiveTool
+              : { type: this.state.preferredSelectionTool.type }),
             lastActiveTool: null,
           })
         : isToggleTool && this.state.activeTool.type !== tool.type
