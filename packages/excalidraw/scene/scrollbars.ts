@@ -22,7 +22,9 @@ export const getScrollBars = (
   viewportHeight: number,
   appState: InteractiveCanvasAppState,
 ): ScrollBars => {
-  if (!elements.size) {
+  // MyOC: a bar is along an axis of the screen, and in a turned view that is no
+  // axis of the scene
+  if (!elements.size || appState.viewpointRotation) {
     return {
       horizontal: null,
       vertical: null,

@@ -12,7 +12,7 @@ import {
   getNormalizedCanvasDimensions,
   snapScrollToDevicePixels,
 } from "./helpers";
-import { applyZoomAndViewpointFlip } from "./viewpoint";
+import { applyViewTransform } from "./viewpoint";
 
 import { frameClip } from "./staticScene";
 
@@ -46,7 +46,7 @@ const _renderNewElementScene = ({
     context.save();
 
     // Apply zoom and the non-persisted viewpoint transform.
-    applyZoomAndViewpointFlip(context, appState);
+    applyViewTransform(context, appState);
 
     if (newElement && newElement.type !== "selection") {
       // e.g. when creating arrows and we're still below the arrow drag distance

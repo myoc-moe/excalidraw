@@ -102,7 +102,7 @@ import {
   strokeRectWithRotation_simple,
   snapScrollToDevicePixels,
 } from "./helpers";
-import { applyZoomAndViewpointFlip } from "./viewpoint";
+import { applyViewTransform } from "./viewpoint";
 
 import type {
   AppState,
@@ -2063,7 +2063,7 @@ const _renderInteractiveScene = ({
 
   // Apply zoom and the non-persisted viewpoint transform.
   context.save();
-  applyZoomAndViewpointFlip(context, appState);
+  applyViewTransform(context, appState);
 
   let editingLinearElement: NonDeleted<ExcalidrawLinearElement> | undefined =
     undefined;

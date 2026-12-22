@@ -6,6 +6,7 @@ import type { Radians } from "@excalidraw/math";
 
 import { Excalidraw } from "../index";
 import { getNormalizedZoom } from "../scene";
+import { getScrollBars } from "../scene/scrollbars";
 
 import { API } from "./helpers/api";
 import { Pointer } from "./helpers/ui";
@@ -52,6 +53,28 @@ afterEach(() => {
   vi.restoreAllMocks();
   Pointer.resetAll();
   restoreOriginalGetBoundingClientRect();
+});
+
+describe("MyOC regression: scrollbars", () => {
+  it("hide while the view is turned", async () => {
+    await setup();
+    const getBars = () =>
+      getScrollBars(
+        new Map([
+          ["a", API.createElement({ type: "rectangle", x: 5000, y: 5000 })],
+        ]) as any,
+        WIDTH,
+        HEIGHT,
+        h.state as any,
+      );
+
+    expect(getBars().horizontal).not.toBe(null);
+    expect(getBars().vertical).not.toBe(null);
+    for (const degrees of [30, 90, 180]) {
+      API.setAppState({ viewpointRotation: toRadians(degrees) });
+      expect(getBars()).toEqual({ horizontal: null, vertical: null });
+    }
+  });
 });
 
 describe("MyOC regression: onScrollChange", () => {

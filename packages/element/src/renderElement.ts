@@ -30,6 +30,7 @@ import {
   STICKY_NOTE_FOOTER,
   STICKY_NOTE_SHADOW_OPACITY,
   DEFAULT_ZOOM,
+  sceneToViewDirection,
 } from "@excalidraw/common";
 
 import type { ViewOrientation } from "@excalidraw/common";
@@ -1005,7 +1006,8 @@ const generateElementWithCanvas = (
 
 /**
  * Whether an element's cached bitmap may be laid on the device-pixel grid:
- * unrotated or at a right angle, and not during a zoom gesture. The cached
+ * at a right angle on screen (the view can be turned, too), and not during a
+ * zoom gesture. The cached
  * path disables smoothing for exactly these — a nearest-neighbor 1:1 blit is
  * a pixel-exact copy, and rounding its origin keeps it off the half-pixel
  * boundary where it tears — and every eligible blit is snapped. It is
@@ -1023,9 +1025,19 @@ const generateElementWithCanvas = (
 const canSnapElement = (
   element: ExcalidrawElement,
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
-) =>
-  !appState?.shouldCacheIgnoreZoom &&
-  (!element.angle || isRightAngleRads(element.angle));
+) => {
+  if (appState?.shouldCacheIgnoreZoom) {
+    return false;
+  }
+  if (!appState?.viewpointRotation) {
+    return !element.angle || isRightAngleRads(element.angle);
+  }
+  const { x, y } = sceneToViewDirection(
+    { x: Math.cos(element.angle), y: Math.sin(element.angle) },
+    appState,
+  );
+  return isRightAngleRads(Math.atan2(y, x) as Radians);
+};
 
 /**
  * Breaks a `Math.round` tie at exactly half a device pixel the same way
