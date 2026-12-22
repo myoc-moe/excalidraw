@@ -27,8 +27,8 @@
     transition: opacity 2s linear;
 
     @include isMobile {
-      // above the bottom toolbar
-      --default-bottom: 4.75rem;
+      // above the bottom toolbar and the undo row
+      --default-bottom: 6.5rem;
     }
 
     &--visible {
