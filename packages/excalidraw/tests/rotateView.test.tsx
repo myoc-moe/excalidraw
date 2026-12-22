@@ -1265,8 +1265,14 @@ describe("MyOC regression: viewRotationEnabled={false}", () => {
 
   it("scrolls to the content as from a saved angle of 0", async () => {
     // it fits on the screen, but not when it is turned
-    const elements = [0, 800].map((x) =>
-      API.createElement({ type: "rectangle", x, width: 100, height: 500 }),
+    const elements = [0, 1000].map((x) =>
+      API.createElement({
+        type: "rectangle",
+        x,
+        y: 0,
+        width: 100,
+        height: 700,
+      }),
     );
     const getInitialScroll = async (degrees: number) => {
       await setup({
@@ -1282,7 +1288,9 @@ describe("MyOC regression: viewRotationEnabled={false}", () => {
       GlobalTestState.renderResult.unmount();
       return { scrollX, scrollY };
     };
-    expect(await getInitialScroll(30)).toEqual(await getInitialScroll(0));
+    const upright = await getInitialScroll(0);
+    expect(upright.scrollX).toBeCloseTo(WIDTH / 2 - 550);
+    expect(await getInitialScroll(30)).toEqual(upright);
   });
 
   it("becomes upright, and gives back the tool, on a change without a remount", async () => {
