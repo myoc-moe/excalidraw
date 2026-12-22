@@ -1031,10 +1031,14 @@ describe.each(VIEWS)(
         expect(side).toBe("ns-resize");
       }
 
-      API.setElements([
-        API.createElement({ type: "text", text: "hello", x: 200, y: 300 }),
-      ]);
-      API.setSelectedElements([h.elements[0]]);
+      const label = API.createElement({
+        type: "text",
+        text: "hello",
+        x: 200,
+        y: 300,
+      });
+      API.setElements([label]);
+      API.setSelectedElements([label]);
       Keyboard.keyPress(KEYS.ENTER);
       const editor = await getTextEditor();
       // (measured again by the editor)

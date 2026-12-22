@@ -151,6 +151,7 @@ const resolveViewportTarget = (
   }
 
   if (isBoundsInView(target)) {
+    // (not for a lock: this is no box on the axes of the scene)
     const { center, width, height } = target;
     return {
       bounds: [

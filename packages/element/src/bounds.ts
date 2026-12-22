@@ -1425,8 +1425,9 @@ export const isBoundsInView = (value: unknown): value is BoundsInView =>
 
 /**
  * MyOC: what a fit or a reveal of `elements` has to show: their common bounds,
- * and in a turned view the box around them on screen. That one is smaller than
- * the box around the common bounds for an element with its own angle.
+ * and in a turned view the box on screen around the (rotated) boxes of the
+ * elements. That one is smaller than the box around the common bounds for an
+ * element with its own angle.
  */
 export const getCommonBoundsInView = (
   elements: readonly ExcalidrawElement[],
