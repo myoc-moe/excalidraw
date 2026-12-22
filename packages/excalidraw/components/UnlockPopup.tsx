@@ -1,10 +1,10 @@
 import {
-  getCommonBounds,
+  getCommonBoundsInView,
   getElementsInGroup,
+  getViewportBox,
   isNonDeletedElement,
   selectGroupsFromGivenElements,
 } from "@excalidraw/element";
-import { sceneBoundsToViewportBox } from "@excalidraw/common";
 
 import { flushSync } from "react-dom";
 
@@ -51,8 +51,12 @@ const UnlockPopup = ({
     return null;
   }
 
-  const { left, top } = sceneBoundsToViewportBox(
-    getCommonBounds(elements),
+  const { left, top } = getViewportBox(
+    getCommonBoundsInView(
+      elements,
+      app.scene.getNonDeletedElementsMap(),
+      app.state,
+    ),
     app.state,
   );
 

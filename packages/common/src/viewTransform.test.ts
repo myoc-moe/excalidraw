@@ -2,6 +2,7 @@ import type { Radians } from "@excalidraw/math";
 
 import {
   applyViewOrientation,
+  getElementOrientation,
   getLevelAngle,
   getSceneBoxVisualTopLeft,
   getViewOrientationCSS,
@@ -408,6 +409,22 @@ describe("@excalidraw/common/viewTransform", () => {
         );
         expect(edge.x).toBeCloseTo(view.viewpointFlip.horizontal ? -1 : 1);
         expect(edge.y).toBeCloseTo(0);
+
+        expect(
+          getElementOrientation(angle, view).viewpointRotation,
+        ).toBeCloseTo(0);
+        // the view turns what the element turned
+        const own = 0.4 as Radians;
+        const shown = sceneToViewDirection(
+          { x: Math.cos(own), y: Math.sin(own) },
+          view,
+        );
+        const sameShown = sceneToViewDirection(
+          { x: 1, y: 0 },
+          getElementOrientation(own, view),
+        );
+        expect(sameShown.x).toBeCloseTo(shown.x);
+        expect(sameShown.y).toBeCloseTo(shown.y);
       },
     );
 

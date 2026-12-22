@@ -33,6 +33,7 @@ import {
   assertNever,
   CLASSES,
   getFontString,
+  getElementOrientation,
   getSceneBoxVisualCorner,
   isProdEnv,
   mapFind,
@@ -256,7 +257,10 @@ const Panel = ({
       const corner = getSceneBoxVisualCorner(
         { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
         "bottomLeft",
-        app.state,
+        // an upright view ignores the angle of the element, as upstream does
+        app.state.viewpointRotation
+          ? getElementOrientation(elements[0].angle, app.state)
+          : app.state,
       );
       const [sceneX, sceneY] = pointRotateRads(
         pointFrom(corner.x, corner.y),
