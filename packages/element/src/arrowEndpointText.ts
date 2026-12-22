@@ -13,7 +13,6 @@ import {
   pointDistance,
   pointFrom,
   pointFromVector,
-  pointRotateRads,
   pointsEqual,
   vector,
   vectorDot,
@@ -178,15 +177,13 @@ export const getTextBindingForArrowEndpoint = (
   // Here a tie picks the horizontal axis, always with the correct sign.
   // Along the axes of the text, which has an angle in a turned view.
   const toTextAxes = (v: Vector) =>
-    textAngle
-      ? vectorFromPoint(
-          pointRotateRads(
-            pointFromVector<GlobalPoint>(v),
-            pointFrom<GlobalPoint>(0, 0),
-            -textAngle as Radians,
-          ),
-        )
-      : v;
+    vectorFromPoint(
+      turnPointAbout(
+        pointFromVector<GlobalPoint>(v),
+        pointFrom<GlobalPoint>(0, 0),
+        -textAngle as Radians,
+      ),
+    );
   const direction = toTextAxes(vectorFromPoint(endpoint, neighbor));
   const heading: Heading =
     Math.abs(direction[0]) >= Math.abs(direction[1])

@@ -415,14 +415,14 @@ describe("elementsOverlappingBBox()", () => {
         height: 20,
         frameId: frame.id,
       });
-      for (const [x, expected] of [
-        [106, []],
-        [99, ["ellipse"]],
+      for (const [x, y, expected] of [
+        [106, 50, []],
+        [99, 42, ["ellipse"]],
       ] as const) {
         expect(
           elementsOverlappingBBox({
             elements: [frame, ellipse],
-            bounds: makeBBox(x - 2, 42 - 2, x + 2, 42 + 2),
+            bounds: makeBBox(x - 2, y - 2, x + 2, y + 2),
             angle: degreesToRadians(45 as any),
             type: "overlap",
           })

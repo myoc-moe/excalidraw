@@ -1525,7 +1525,7 @@ export const getCenterForBounds = (bounds: Bounds): GlobalPoint =>
     bounds[1] + (bounds[3] - bounds[1]) / 2,
   );
 
-/** MyOC: more than the float noise that a turn leaves in scene coords */
+/** MyOC: more than the float noise that a turn leaves in a coordinate or ratio */
 export const TURN_NOISE = 1e-6;
 
 /** MyOC: a point after it turns. Exactly the same point for the angle 0. */
