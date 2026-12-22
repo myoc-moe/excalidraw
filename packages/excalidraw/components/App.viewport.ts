@@ -386,7 +386,14 @@ const animateToViewport = (
 export const snapBackToConstraints = (
   state: Pick<
     AppState,
-    "scrollX" | "scrollY" | "zoom" | "width" | "height" | "scrollConstraints"
+    | "scrollX"
+    | "scrollY"
+    | "zoom"
+    | "width"
+    | "height"
+    | "viewpointFlip"
+    | "viewpointRotation"
+    | "scrollConstraints"
   >,
   onFrame: (
     updater: (
@@ -397,6 +404,8 @@ export const snapBackToConstraints = (
         | "zoom"
         | "width"
         | "height"
+        | "viewpointFlip"
+        | "viewpointRotation"
         | "scrollConstraints"
       >,
     ) => Viewport | null,

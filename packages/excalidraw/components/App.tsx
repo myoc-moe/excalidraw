@@ -4170,6 +4170,14 @@ class App extends React.Component<AppProps, AppState> {
       this.textTool.refresh();
     }
 
+    // MyOC: a turned view covers another part of the box that it is locked to
+    if (
+      prevState.viewpointFlip !== this.state.viewpointFlip ||
+      prevState.viewpointRotation !== this.state.viewpointRotation
+    ) {
+      this.viewport.constrain();
+    }
+
     // MyOC: a scroll, a zoom or a scene change can move a "Show spoiler"
     // button under a still pointer. A no-op from the pointer down until the
     // next pointer move (a pan moves no pointer the move handler sees).

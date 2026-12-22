@@ -63,7 +63,7 @@ const toggleTextAutoResize = (
     ? null
     : Math.min(
         text.width + KEPT_TEXT_WIDTH_SLACK,
-        app.text.getMaxTextWidth(app.text.getTextViewportOffsets()),
+        app.text.getMaxTextWidth(app.text.getTextViewportOffsets(), text.angle),
       );
   const nextText =
     width === null
