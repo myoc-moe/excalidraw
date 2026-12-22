@@ -254,7 +254,7 @@ describe.each([
     expectMove(getOrigin(), toScreen(130, 130));
   });
 
-  it("reveals an element that a side panel hides, and no other", () => {
+  it("finds that a side panel hides an element, and asks to reveal only that one", () => {
     vi.spyOn(h.app.viewport, "getOffsets").mockReturnValue({
       left: 300,
       top: 100,

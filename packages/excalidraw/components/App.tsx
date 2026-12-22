@@ -2143,9 +2143,15 @@ class App extends React.Component<AppProps, AppState> {
               })}
               style={{
                 transform: isVisible
-                  ? `translate(${x + offset.x - this.state.offsetLeft}px, ${
-                      y + offset.y - this.state.offsetTop
-                    }px) scale(${scale}) ${getViewOrientationCSS(this.state)}`
+                  ? [
+                      `translate(${x + offset.x - this.state.offsetLeft}px, ${
+                        y + offset.y - this.state.offsetTop
+                      }px)`,
+                      getViewOrientationCSS(this.state),
+                      `scale(${scale})`,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
                   : "none",
                 display: isVisible ? "block" : "none",
                 opacity:
