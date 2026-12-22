@@ -8,6 +8,7 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   viewportCoordsToSceneCoords,
+  viewportPointToUprightPoint,
   ZOOM_STEP,
 } from "@excalidraw/common";
 import { clamp, pointDistance, pointFrom, roundToStep } from "@excalidraw/math";
@@ -211,14 +212,13 @@ const getViewportForZoom = (
   { viewportX, viewportY, nextZoom }: ZoomOptions,
   appState: AppState,
 ): Viewport => {
-  const rawAppLayerX = viewportX - appState.offsetLeft;
-  const rawAppLayerY = viewportY - appState.offsetTop;
-  const appLayerX = appState.viewpointFlip?.horizontal
-    ? appState.width - rawAppLayerX
-    : rawAppLayerX;
-  const appLayerY = appState.viewpointFlip?.vertical
-    ? appState.height - rawAppLayerY
-    : rawAppLayerY;
+  const { x: appLayerX, y: appLayerY } = viewportPointToUprightPoint(
+    {
+      x: viewportX - appState.offsetLeft,
+      y: viewportY - appState.offsetTop,
+    },
+    appState,
+  );
 
   const currentZoom = appState.zoom.value;
 

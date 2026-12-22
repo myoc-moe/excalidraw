@@ -356,7 +356,20 @@ export type ViewpointFlip = Readonly<{
 
 export const getViewpointFlipSign = (flipped: boolean) => (flipped ? -1 : 1);
 
-type ViewportTransformState = {
+// -----------------------------------------------------------------------------
+// MyOC: the view transform
+//
+// On screen, a scene point shows at `centre + zoom * V(point - c)`. `centre` is
+// the centre of the view on screen, `c` is the same point in the scene, and `V`
+// is the orientation of the view (its flips). All code that needs `V` goes
+// through the helpers below.
+// -----------------------------------------------------------------------------
+
+type Vector = { x: number; y: number };
+
+export type ViewOrientation = { viewpointFlip?: ViewpointFlip };
+
+export type ViewportTransformState = ViewOrientation & {
   zoom: Zoom;
   offsetLeft: number;
   offsetTop: number;
@@ -364,65 +377,169 @@ type ViewportTransformState = {
   scrollY: number;
   width?: number;
   height?: number;
-  viewpointFlip?: ViewpointFlip;
 };
 
-export const viewportCoordsToSceneCoords = (
-  { clientX, clientY }: { clientX: number; clientY: number },
+/** The screen direction of a scene vector. The length does not change. */
+export const sceneToViewDirection = (
+  { x, y }: Vector,
+  { viewpointFlip }: ViewOrientation,
+): Vector => ({
+  x: x * getViewpointFlipSign(!!viewpointFlip?.horizontal),
+  y: y * getViewpointFlipSign(!!viewpointFlip?.vertical),
+});
+
+/** The scene direction of a screen vector. The length does not change. */
+export const viewToSceneDirection = (
+  vector: Vector,
+  view: ViewOrientation,
+): Vector =>
+  // a flip is its own inverse
+  sceneToViewDirection(vector, view);
+
+/** The screen vector, in px, of a scene vector. */
+export const sceneVectorToViewportVector = (
+  vector: Vector,
+  view: ViewOrientation & { zoom: Zoom },
+): Vector => {
+  const { x, y } = sceneToViewDirection(vector, view);
+  return { x: x * view.zoom.value, y: y * view.zoom.value };
+};
+
+/**
+ * The scene vector of a screen vector in px, such as a pointer delta. To move
+ * the content by a screen vector, add the result to the scroll.
+ */
+export const viewportVectorToSceneVector = (
+  vector: Vector,
+  view: ViewOrientation & { zoom: Zoom },
+): Vector => {
+  const { x, y } = viewToSceneDirection(vector, view);
+  return { x: x / view.zoom.value, y: y / view.zoom.value };
+};
+
+/**
+ * Where a screen point would be if the view was upright. The point is relative
+ * to the top left of the view, and the view turns about its centre.
+ */
+export const viewportPointToUprightPoint = (
+  { x, y }: Vector,
   {
-    zoom,
-    offsetLeft,
-    offsetTop,
-    scrollX,
-    scrollY,
     width,
     height,
     viewpointFlip,
-  }: ViewportTransformState,
-) => {
-  const viewportX = clientX - offsetLeft;
-  const viewportY = clientY - offsetTop;
-  const x =
-    (viewpointFlip?.horizontal && width !== undefined
-      ? width - viewportX
-      : viewportX) /
-      zoom.value -
-    scrollX;
-  const y =
-    (viewpointFlip?.vertical && height !== undefined
-      ? height - viewportY
-      : viewportY) /
-      zoom.value -
-    scrollY;
+  }: Pick<ViewportTransformState, "width" | "height" | "viewpointFlip">,
+): Vector => ({
+  x: viewpointFlip?.horizontal && width !== undefined ? width - x : x,
+  y: viewpointFlip?.vertical && height !== undefined ? height - y : y,
+});
 
-  return { x, y } as GlobalCoord;
+export const viewportCoordsToSceneCoords = (
+  { clientX, clientY }: { clientX: number; clientY: number },
+  view: ViewportTransformState,
+) => {
+  const { x, y } = viewportPointToUprightPoint(
+    { x: clientX - view.offsetLeft, y: clientY - view.offsetTop },
+    view,
+  );
+
+  return {
+    x: x / view.zoom.value - view.scrollX,
+    y: y / view.zoom.value - view.scrollY,
+  } as GlobalCoord;
 };
 
 export const sceneCoordsToViewportCoords = (
   { sceneX, sceneY }: { sceneX: number; sceneY: number },
+  view: ViewportTransformState,
+) => {
+  // a flip is its own inverse
+  const { x, y } = viewportPointToUprightPoint(
+    {
+      x: (sceneX + view.scrollX) * view.zoom.value,
+      y: (sceneY + view.scrollY) * view.zoom.value,
+    },
+    view,
+  );
+  return { x: x + view.offsetLeft, y: y + view.offsetTop };
+};
+
+/**
+ * The scene bounding box `[minX, minY, maxX, maxY]` of a screen box, in client
+ * coords.
+ */
+export const viewportBoxToSceneBounds = (
   {
-    zoom,
-    offsetLeft,
-    offsetTop,
-    scrollX,
-    scrollY,
+    left,
+    top,
+    right,
+    bottom,
+  }: { left: number; top: number; right: number; bottom: number },
+  view: ViewportTransformState,
+): [minX: number, minY: number, maxX: number, maxY: number] => {
+  const a = viewportCoordsToSceneCoords({ clientX: left, clientY: top }, view);
+  const b = viewportCoordsToSceneCoords({ clientX: right, clientY: top }, view);
+  const c = viewportCoordsToSceneCoords(
+    { clientX: right, clientY: bottom },
+    view,
+  );
+  const d = viewportCoordsToSceneCoords(
+    { clientX: left, clientY: bottom },
+    view,
+  );
+  return [
+    Math.min(a.x, b.x, c.x, d.x),
+    Math.min(a.y, b.y, c.y, d.y),
+    Math.max(a.x, b.x, c.x, d.x),
+    Math.max(a.y, b.y, c.y, d.y),
+  ];
+};
+
+/** The corner of a scene box that shows at its top left on screen. */
+export const getSceneBoxVisualTopLeft = (
+  {
+    x,
+    y,
     width,
     height,
-    viewpointFlip,
-  }: ViewportTransformState,
+  }: { x: number; y: number; width: number; height: number },
+  { viewpointFlip }: ViewOrientation,
+): Vector => ({
+  x: viewpointFlip?.horizontal ? x + width : x,
+  y: viewpointFlip?.vertical ? y + height : y,
+});
+
+/** Turns the axes of a canvas context to the orientation of the view. */
+export const applyViewOrientation = (
+  context: CanvasRenderingContext2D,
+  { viewpointFlip }: ViewOrientation,
 ) => {
-  const sceneViewportX = (sceneX + scrollX) * zoom.value;
-  const sceneViewportY = (sceneY + scrollY) * zoom.value;
-  const x =
-    (viewpointFlip?.horizontal && width !== undefined
-      ? width - sceneViewportX
-      : sceneViewportX) + offsetLeft;
-  const y =
-    (viewpointFlip?.vertical && height !== undefined
-      ? height - sceneViewportY
-      : sceneViewportY) + offsetTop;
-  return { x, y };
+  if (viewpointFlip?.horizontal || viewpointFlip?.vertical) {
+    context.scale(
+      getViewpointFlipSign(viewpointFlip.horizontal),
+      getViewpointFlipSign(viewpointFlip.vertical),
+    );
+  }
 };
+
+/**
+ * Cancels `applyViewOrientation`, to draw something upright and unmirrored on
+ * a canvas that the view turns.
+ */
+export const undoViewOrientation = (
+  context: CanvasRenderingContext2D,
+  view: ViewOrientation,
+) => {
+  // a flip is its own inverse
+  applyViewOrientation(context, view);
+};
+
+/** `applyViewOrientation` as a CSS transform. Empty for an upright view. */
+export const getViewOrientationCSS = ({ viewpointFlip }: ViewOrientation) =>
+  viewpointFlip?.horizontal || viewpointFlip?.vertical
+    ? `scale(${getViewpointFlipSign(
+        viewpointFlip.horizontal,
+      )}, ${getViewpointFlipSign(viewpointFlip.vertical)})`
+    : "";
 
 export const getGlobalCSSVariable = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(`--${name}`);
