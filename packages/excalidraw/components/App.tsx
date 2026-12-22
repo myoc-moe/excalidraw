@@ -933,15 +933,15 @@ class App extends React.Component<AppProps, AppState> {
   ): ExcalidrawCommandCatalogEntry | null => {
     // The host command bar can only execute editor commands without form data.
     // A keyboard command entry is a bindable action with default keys or an
-    // action with a `keyTest`; neither derives the display shortcut.
+    // action with a `keyTest`; neither derives the display shortcut. MyOC:
+    // `isCommand` lists an action without a key.
     const bindingId = `action:${action.name}`;
-    const isKeyboardCommand = isBindingId(bindingId)
-      ? getDefaultKeys(bindingId).length > 0
-      : Boolean(action.keyTest);
-    if (
-      !isKeyboardCommand ||
-      !this.actionManager.isActionAvailableForUI(action)
-    ) {
+    const isCommand =
+      action.isCommand ||
+      (isBindingId(bindingId)
+        ? getDefaultKeys(bindingId).length > 0
+        : Boolean(action.keyTest));
+    if (!isCommand || !this.actionManager.isActionAvailableForUI(action)) {
       return null;
     }
 
@@ -4234,6 +4234,7 @@ class App extends React.Component<AppProps, AppState> {
       (prevState.viewpointFlip.vertical !== this.state.viewpointFlip.vertical)
     ) {
       this.rotate.onViewFlip();
+      this.viewport.onViewFlip();
     }
 
     // MyOC: a turned view covers another part of the box that it is locked to

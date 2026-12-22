@@ -2,6 +2,7 @@ import {
   debounce,
   easeOut,
   isBounds,
+  normalizeViewRotation,
   type Bounds,
   type StylesPanelMode,
   viewportVectorToSceneVector,
@@ -18,6 +19,7 @@ import {
   parseElementLinkFromURL,
 } from "@excalidraw/element";
 
+import type { Radians } from "@excalidraw/math";
 import type { Merge } from "@excalidraw/common/utility-types";
 import type { BoundsInView } from "@excalidraw/element";
 
@@ -86,6 +88,9 @@ const STYLES_PANEL_APPROX_WIDTH = { full: 216, compact: 64 };
 
 type Viewport = Pick<AppState, "scrollX" | "scrollY" | "zoom">;
 
+/** MyOC: the rotation and the flip of a viewport that changes them */
+type Orientation = Pick<AppState, "viewpointFlip" | "viewpointRotation">;
+
 const isSetViewportRect = (target: unknown): target is SetViewportRect => {
   if (!target || typeof target !== "object" || Array.isArray(target)) {
     return false;
@@ -124,9 +129,11 @@ type ResolvedViewportTarget = {
   type: "element" | "area" | "link";
 };
 
+type ResolvableTarget = SetViewportOptions["target"] | BoundsInView;
+
 /** Resolves a `setViewport` target to a scene-coordinate box. */
 const resolveViewportTarget = (
-  target: SetViewportOptions["target"] | BoundsInView,
+  target: ResolvableTarget,
   elementsMap: NonDeletedSceneElementsMap,
   appState: Pick<
     AppState,
@@ -299,6 +306,57 @@ const getConstrainedTargetViewport = (
 };
 
 /**
+ * Computes the viewport patch for `setViewport` options, or `null` for its
+ * bounds when the target couldn't be resolved.
+ *
+ * MyOC: `orientation` is that of the view to land on, if it changes. With the
+ * `viewpoint` option the target is the box of the upright view, so it needs the
+ * same room on screen at any angle.
+ */
+const resolveTargetViewport = (
+  opts: Merge<SetViewportOptions, { target: ResolvableTarget }>,
+  elementsMap: NonDeletedSceneElementsMap,
+  currentAppState: AppState,
+  offsets: Offsets | undefined,
+  orientation: Orientation | null = opts.viewpoint
+    ? {
+        viewpointRotation: normalizeViewRotation(
+          opts.viewpoint.rotation as Radians,
+        ),
+        viewpointFlip: opts.viewpoint.flip,
+      }
+    : null,
+) => {
+  const appState = { ...currentAppState, ...orientation };
+  const { bounds, fitBounds, type } = resolveViewportTarget(
+    opts.target,
+    elementsMap,
+    appState,
+  );
+  if (!bounds) {
+    return { viewport: null, type };
+  }
+  const [x1, y1, x2, y2] = bounds;
+  return {
+    viewport: {
+      ...getConstrainedTargetViewport(appState, bounds, {
+        ...opts,
+        offsets,
+        fitBounds: opts.viewpoint
+          ? {
+              center: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 },
+              width: x2 - x1,
+              height: y2 - y1,
+            }
+          : fitBounds,
+      }),
+      ...orientation,
+    },
+    type,
+  };
+};
+
+/**
  * Interpolates the viewport from `from` to `target` at the (already-eased)
  * blend amount `factor` (0 = `from`, 1 = `target`).
  *
@@ -373,6 +431,13 @@ const resolveAnimationDuration = (
   return animation.duration ?? DEFAULT_SCROLL_ANIMATION_DURATION;
 };
 
+/** MyOC: turns by the shortest way */
+const interpolateRotation = (from: Radians, target: Radians, factor: number) =>
+  normalizeViewRotation(
+    (from +
+      normalizeViewRotation((target - from) as Radians) * factor) as Radians,
+  );
+
 /** Eases the viewport from its current position to `target` over `duration`,
  * driving the transition through the shared AnimationController so it doesn't
  * slow down other processes. */
@@ -387,6 +452,7 @@ const animateToViewport = (
       AppState,
       "scrollX" | "scrollY" | "zoom" | "shouldCacheIgnoreZoom"
     >,
+    factor: number,
   ) => void,
   onComplete: () => void,
 ) => {
@@ -398,10 +464,13 @@ const animateToViewport = (
       const factor = easeOut(clamp(progress, 0, 1));
 
       if (progress < 1) {
-        onFrame({
-          ...interpolateViewport({ from, target, factor }),
-          shouldCacheIgnoreZoom: true,
-        });
+        onFrame(
+          {
+            ...interpolateViewport({ from, target, factor }),
+            shouldCacheIgnoreZoom: true,
+          },
+          factor,
+        );
         return { elapsed };
       }
 
@@ -508,7 +577,11 @@ export class AppViewport {
   public lastPosition = { x: 0, y: 0 };
 
   private activeTransition: {
-    target: Viewport & Pick<AppState, "scrollConstraints">;
+    target: Viewport &
+      Pick<AppState, "scrollConstraints"> &
+      Partial<Orientation>;
+    /** MyOC: where the view turns from, if it turns */
+    fromRotation: Radians;
   } | null = null;
 
   private uiLastMeasured = new Map<
@@ -816,23 +889,14 @@ export class AppViewport {
     elementsMap: NonDeletedSceneElementsMap,
     appState: AppState,
   ) => {
-    const { bounds, fitBounds } = resolveViewportTarget(
-      opts.target,
+    return resolveTargetViewport(
+      opts,
       elementsMap,
       appState,
-    );
-
-    if (!bounds) {
-      return null;
-    }
-
-    return getConstrainedTargetViewport(appState, bounds, {
-      ...opts,
-      fitBounds,
       // Initial state is resolved post-mount so UI-derived offsets measure
       // the actually-rendered editor UI.
-      offsets: this.resolveOffsets(opts.offsets),
-    });
+      this.resolveOffsets(opts.offsets),
+    ).viewport;
   };
 
   /**
@@ -860,15 +924,23 @@ export class AppViewport {
       return;
     }
 
-    const { target, fit, lock, animation, viewportZoomFactor } = opts;
-    const offsets = this.resolveOffsets(opts.offsets);
-    const { bounds, fitBounds, type } = resolveViewportTarget(
-      target,
+    const { state } = this.app;
+    // MyOC: a turn in progress would fight with this one. Go to where it goes.
+    const pendingRotation = this.app.rotate.getPendingRotation();
+    const { viewport: viewportUpdate, type } = resolveTargetViewport(
+      opts,
       this.app.scene.getNonDeletedElementsMap(),
-      this.app.state,
+      state,
+      this.resolveOffsets(opts.offsets),
+      opts.viewpoint || pendingRotation === null
+        ? undefined
+        : {
+            viewpointRotation: pendingRotation,
+            viewpointFlip: state.viewpointFlip,
+          },
     );
 
-    if (!bounds) {
+    if (!viewportUpdate) {
       if (type === "link") {
         this.app.reportErrorToast(
           {
@@ -885,17 +957,23 @@ export class AppViewport {
     // user sees
     this.app.requestUnfollow();
 
-    const viewportUpdate = getConstrainedTargetViewport(
-      this.app.state,
-      bounds,
-      { fit, offsets, lock, viewportZoomFactor, fitBounds },
-    );
-    const duration = resolveAnimationDuration(animation);
+    const { viewpointFlip = state.viewpointFlip, viewpointRotation } =
+      viewportUpdate;
+    const isFlipped =
+      viewpointFlip.horizontal !== state.viewpointFlip.horizontal ||
+      viewpointFlip.vertical !== state.viewpointFlip.vertical;
+    const duration =
+      isFlipped || (opts.viewpoint && this.app.rotate.isMotionReduced())
+        ? null
+        : resolveAnimationDuration(opts.animation);
     const from = {
-      scrollX: this.app.state.scrollX,
-      scrollY: this.app.state.scrollY,
-      zoom: this.app.state.zoom,
+      scrollX: state.scrollX,
+      scrollY: state.scrollY,
+      zoom: state.zoom,
     };
+    if (viewpointRotation !== undefined) {
+      this.app.rotate.stop();
+    }
 
     // A new programmatic navigation supersedes the previous one and starts
     // from whatever viewport its last rendered frame reached.
@@ -904,15 +982,17 @@ export class AppViewport {
     this.snapBackDebounced.cancel();
 
     if (duration === null) {
-      this.app.setState({
+      this.app.setState((state) => ({
+        ...state,
         ...viewportUpdate,
         shouldCacheIgnoreZoom: false,
-      });
+      }));
       return;
     }
 
     const transition = {
       target: viewportUpdate,
+      fromRotation: state.viewpointRotation,
     };
     this.activeTransition = transition;
 
@@ -929,9 +1009,20 @@ export class AppViewport {
       duration,
       this.scrollToContentAnimationKey,
       this.app.ownerWindow,
-      (state) => {
+      (viewport, factor) => {
         if (this.activeTransition === transition) {
-          this.app.setState(state);
+          const { viewpointRotation } = transition.target;
+          this.app.setState((state) => ({
+            ...viewport,
+            viewpointRotation:
+              viewpointRotation === undefined
+                ? state.viewpointRotation
+                : interpolateRotation(
+                    transition.fromRotation,
+                    viewpointRotation,
+                    factor,
+                  ),
+          }));
         }
       },
       () => {
@@ -941,6 +1032,7 @@ export class AppViewport {
 
         this.activeTransition = null;
         this.app.setState((state) => ({
+          ...state,
           ...transition.target,
           // MyOC: the view may have been flipped or turned meanwhile
           ...constrainScrollState({ ...state, ...transition.target }),
@@ -948,6 +1040,22 @@ export class AppViewport {
         }));
       },
     );
+  };
+
+  /** MyOC: a flip of the view mirrors its angle, so a transition that turns the
+   * view goes on to the mirrored angle, and keeps the flip */
+  onViewFlip = () => {
+    const transition = this.activeTransition;
+    if (transition?.target.viewpointRotation !== undefined) {
+      transition.fromRotation = -transition.fromRotation as Radians;
+      transition.target = {
+        ...transition.target,
+        viewpointRotation: normalizeViewRotation(
+          -transition.target.viewpointRotation as Radians,
+        ),
+        viewpointFlip: this.app.state.viewpointFlip,
+      };
+    }
   };
 
   /** Use when changing scrollX/scrollY/zoom based on user interaction. */

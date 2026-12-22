@@ -27,7 +27,7 @@ import {
 
 import type { BoundsInView, SceneBounds } from "@excalidraw/element";
 
-import type { Bounds } from "@excalidraw/common";
+import type { Bounds, ViewpointFlip } from "@excalidraw/common";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { Radians } from "@excalidraw/math";
 
@@ -117,6 +117,18 @@ export type SetViewportOptions = {
    * target. Ignored for `fit: "none"`.
    */
   viewportZoomFactor?: number;
+
+  /**
+   * MyOC: the rotation and the flip of the view to go to, with the target. The
+   * target is then the box that the view shows when it is upright, as
+   * `getVisibleSceneBounds` returns it, so a saved view comes back as it was.
+   * The view turns by the shortest way. A change of the flip does not animate.
+   */
+  viewpoint?: {
+    /** clockwise, in radians */
+    rotation: number;
+    flip: ViewpointFlip;
+  };
 };
 
 type Viewport = Pick<AppState, "scrollX" | "scrollY" | "zoom">;

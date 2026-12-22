@@ -407,11 +407,45 @@ export class AppRotate {
 
   /** turns the view to an angle by the shortest way, about the screen centre */
   turnTo = (rotation: Radians) => {
+    this.stop();
+    this.animateTo(rotation, TURN_ANIMATION_DURATION);
+  };
+
+  /** turns the view to the next 15 degree step, to the left or to the right */
+  turnToNextStep = (direction: -1 | 1) => {
+    this.turnUnlessPressed(
+      getNextStepRotation(
+        this.getPendingRotation() ?? this.app.state.viewpointRotation,
+        direction,
+      ),
+    );
+  };
+
+  turnToUpright = () => {
+    this.turnUnlessPressed(0 as Radians);
+  };
+
+  /** what a pointer draws, moves or resizes must not turn */
+  private turnUnlessPressed = (rotation: Radians) => {
+    if (this.dependencies.getPointerCount() === 0) {
+      this.turnTo(rotation);
+    }
+  };
+
+  /** where the animated turn in progress goes, if any */
+  getPendingRotation = (): Radians | null => this.animation?.target ?? null;
+
+  /** ends every rotation, where the view is now */
+  stop = () => {
     this.end();
     this.twist = null;
     this.turn = null;
-    this.animateTo(rotation, TURN_ANIMATION_DURATION);
+    this.setStatus({ isTurning: false });
+    this.stopAnimation();
   };
+
+  isMotionReduced = () =>
+    this.app.ownerWindow.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   private animateTo = (
     rotation: Radians,
@@ -428,9 +462,7 @@ export class AppRotate {
     const animation = { from, distance, target: rotation, pivot };
     this.animation = animation;
     this.setStatus({ isTurning: true });
-    const isMotionReduced = this.app.ownerWindow.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const isMotionReduced = this.isMotionReduced();
     AnimationController.start<{ elapsed: number }>(
       this.animationKey,
       ({ deltaTime, state }) => {

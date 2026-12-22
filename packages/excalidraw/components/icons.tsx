@@ -1682,6 +1682,14 @@ export const rotateViewIconPaths = [
   "M20 3v4.5h-4.5",
 ];
 
+export const rotateViewLeftIcon = createIcon(
+  <g strokeWidth={1.25}>
+    <path d="M4.5 12a7.5 7.5 0 1 0 2.4 -5.5" />
+    <path d="M4 3v4.5h4.5" />
+  </g>,
+  tablerIconProps,
+);
+
 export const rotateViewIcon = createIcon(
   <g strokeWidth={1.25}>
     {rotateViewIconPaths.map((path) => (

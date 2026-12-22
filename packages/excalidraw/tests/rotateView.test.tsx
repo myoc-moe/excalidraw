@@ -1,11 +1,12 @@
 import React from "react";
-import { vi } from "vitest";
 
 import {
   CURSOR_TYPE,
   KEYS,
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
+
+import { getVisibleSceneBounds } from "@excalidraw/element";
 
 import type { Radians } from "@excalidraw/math";
 
@@ -15,6 +16,7 @@ import {
   ROTATE_VIEW_DRAG_CURSOR,
 } from "../components/App.cursor";
 import { Excalidraw } from "../index";
+import { getNormalizedZoom } from "../scene";
 import { constrainScrollState } from "../viewport";
 
 import { API } from "./helpers/api";
@@ -811,15 +813,168 @@ describe("MyOC regression: indicator and hint of a view rotation", () => {
 
   it("does not animate with reduced motion", async () => {
     await setup();
-    const matchMedia = vi
-      .spyOn(window, "matchMedia")
-      .mockImplementation(
-        (query) =>
-          ({ matches: query.includes("reduced-motion") } as MediaQueryList),
-      );
+    const { matchMedia } = window;
+    window.matchMedia = (query) =>
+      ({ matches: query.includes("reduced-motion") } as MediaQueryList);
     API.setAppState({ viewpointRotation: toRadians(100) });
     act(() => h.app.rotate.turnTo(0 as Radians));
     expect(getDegrees()).toBeCloseTo(0);
-    matchMedia.mockRestore();
+    window.matchMedia = matchMedia;
+  });
+});
+
+describe("MyOC regression: restore a view, and turn it by a command", () => {
+  const FLIPS = [
+    { horizontal: false, vertical: false },
+    { horizontal: true, vertical: false },
+    { horizontal: false, vertical: true },
+    { horizontal: true, vertical: true },
+  ];
+
+  const saveView = () => {
+    const [x1, y1, x2, y2] = getVisibleSceneBounds(h.state);
+    return {
+      target: { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
+      fit: "contain",
+      viewpoint: {
+        rotation: h.state.viewpointRotation,
+        flip: h.state.viewpointFlip,
+      },
+    } as const;
+  };
+
+  const expectView = (
+    viewport: ReturnType<typeof getViewport>,
+    { viewpoint }: ReturnType<typeof saveView>,
+  ) => {
+    const { scrollX, scrollY, zoom } = getViewport();
+    expect(scrollX).toBeCloseTo(viewport.scrollX);
+    expect(scrollY).toBeCloseTo(viewport.scrollY);
+    expect(zoom).toBeCloseTo(viewport.zoom, 5);
+    expect(h.state.viewpointRotation).toBe(viewpoint.rotation);
+    expect(h.state.viewpointFlip).toEqual(viewpoint.flip);
+  };
+
+  it.each(
+    FLIPS.flatMap((viewpointFlip) =>
+      [0, 30, 90, -135].map((degrees) => ({ degrees, viewpointFlip })),
+    ),
+  )(
+    "restores position, zoom, angle and flip exactly: %j",
+    async ({ degrees, viewpointFlip }) => {
+      await setup();
+      API.setAppState({
+        viewpointFlip,
+        viewpointRotation: toRadians(degrees),
+        scrollX: 123,
+        scrollY: -45,
+        zoom: { value: getNormalizedZoom(1.7) },
+      });
+      const viewport = getViewport();
+      const view = saveView();
+      API.setAppState({
+        viewpointFlip: FLIPS[0],
+        viewpointRotation: toRadians(50),
+        scrollX: 0,
+        scrollY: 0,
+        zoom: { value: getNormalizedZoom(0.5) },
+      });
+      act(() => h.app.api.setViewport({ ...view, animation: false }));
+      expectView(viewport, view);
+    },
+  );
+
+  it("turns by the shortest way, but does not animate a flip", async () => {
+    await setup();
+    const setAngle = (degrees: number) =>
+      API.setAppState({ viewpointRotation: toRadians(degrees) });
+    setAngle(-170);
+    const view = saveView();
+    const viewport = getViewport();
+    setAngle(170);
+    API.setAppState({ scrollX: 500 });
+
+    const seen: number[] = [];
+    const unsubscribe = h.app.onStateChange("viewpointRotation", () =>
+      seen.push(getDegrees()),
+    );
+    act(() => h.app.api.setViewport({ ...view, animation: { duration: 100 } }));
+    await waitFor(() => expect(getDegrees()).toBeCloseTo(-170));
+    await waitFor(() => expect(h.app.viewport.isAnimating).toBe(false));
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.every((degrees) => Math.abs(degrees) >= 169.9)).toBe(true);
+    expectView(viewport, view);
+    unsubscribe();
+
+    API.setAppState({
+      viewpointFlip: FLIPS[1],
+      viewpointRotation: toRadians(0),
+    });
+    act(() => h.app.api.setViewport(view));
+    expect(h.app.viewport.isAnimating).toBe(false);
+    expectView(viewport, view);
+  });
+
+  it("goes on to the mirrored angle when the user flips on the way", async () => {
+    await setup();
+    const view = { ...saveView() };
+    act(() =>
+      h.app.api.setViewport({
+        ...view,
+        viewpoint: { rotation: toRadians(40), flip: FLIPS[0] },
+        animation: { duration: 100 },
+      }),
+    );
+    API.executeAction(actionFlipViewpointHorizontal);
+    await waitFor(() => expect(h.app.viewport.isAnimating).toBe(false));
+    expect(getDegrees()).toBeCloseTo(-40);
+    expect(h.state.viewpointFlip).toEqual(FLIPS[1]);
+  });
+
+  it("turns to the next 15 degrees, one step for each click", async () => {
+    await setup({ viewModeEnabled: true });
+    const { scrollX, scrollY } = h.state;
+    API.setAppState({ viewpointRotation: toRadians(22) });
+    const run = (id: string) =>
+      act(() => {
+        expect(h.app.api.executeCommand(id)).toBe(true);
+      });
+    run("action:rotateViewRight");
+    run("action:rotateViewRight");
+    await waitFor(() => expect(getDegrees()).toBeCloseTo(45));
+    run("action:rotateViewLeft");
+    await waitFor(() => expect(getDegrees()).toBeCloseTo(30));
+    run("action:resetViewRotation");
+    await waitFor(() => expect(h.state.viewpointRotation).toBe(0));
+    expect(h.state).toMatchObject({ scrollX, scrollY });
+  });
+
+  it("does not turn the view under a pointer that draws", async () => {
+    await setup();
+    act(() => h.app.setActiveTool({ type: "rectangle" }));
+    mouse.downAt(300, 300);
+    mouse.moveTo(400, 400);
+    act(() => {
+      h.app.api.executeCommand("action:rotateViewRight");
+    });
+    expect(h.app.rotate.getPendingRotation()).toBeNull();
+    mouse.up();
+  });
+
+  it("navigates and turns when both start together", async () => {
+    await setup();
+    API.setAppState({ viewpointRotation: toRadians(90) });
+    act(() => h.app.rotate.turnTo(0 as Radians));
+    act(() =>
+      h.app.api.setViewport({
+        target: { x: 1000, y: 1000, width: 100, height: 100 },
+        fit: "none",
+        lock: { scroll: true },
+        animation: { duration: 100 },
+      }),
+    );
+    await waitFor(() => expect(h.app.viewport.isAnimating).toBe(false));
+    expect(h.state.viewpointRotation).toBe(0);
+    expect(h.state.scrollX).toBeCloseTo(WIDTH / 2 - 1050);
   });
 });
