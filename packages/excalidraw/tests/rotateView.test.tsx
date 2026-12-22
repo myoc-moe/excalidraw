@@ -1,4 +1,5 @@
 import React from "react";
+import { vi } from "vitest";
 
 import {
   CURSOR_TYPE,
@@ -637,5 +638,86 @@ describe("MyOC regression: two-finger twist", () => {
       expect(h.state.scrollX).toBeCloseTo(resting.scrollX);
       expect(h.state.scrollY).toBeCloseTo(resting.scrollY);
     });
+  });
+});
+
+describe("MyOC regression: indicator and hint of a view rotation", () => {
+  const getIndicator = () =>
+    document.querySelector("[data-testid='view-rotation-indicator']")!;
+  const isIndicatorVisible = () =>
+    getIndicator().classList.contains("ViewRotationIndicator--visible");
+  const getHint = () => document.querySelector(".HintViewer")?.textContent;
+
+  const FREE = "Drag to rotate the view. Hold Ctrl to snap to every 15°";
+  const LOCKED = "Drag to rotate in 15° steps. Hold Ctrl to rotate freely";
+
+  it("shows an arrow at the angle of the view, only while it turns", async () => {
+    await setup();
+    pickRotateTool();
+    mouse.downAt(600, 300);
+    expect(isIndicatorVisible()).toBe(false);
+    mouse.moveTo(660, 300);
+    expect(isIndicatorVisible()).toBe(true);
+    expect(getIndicator().querySelector("svg")!.style.transform).toBe(
+      `rotate(${h.state.viewpointRotation}rad)`,
+    );
+    expect(getIndicator().textContent).toBe("");
+    mouse.up();
+    expect(isIndicatorVisible()).toBe(false);
+
+    act(() => h.app.rotate.turnTo(0 as Radians));
+    expect(isIndicatorVisible()).toBe(true);
+    await waitFor(() => expect(isIndicatorVisible()).toBe(false));
+    expect(h.state.viewpointRotation).toBe(0);
+  });
+
+  it.each([false, true])(
+    "shows the hint with the tool or the keys, and follows the magnet (viewModeEnabled=%s)",
+    async (viewModeEnabled) => {
+      await setup();
+      API.setAppState({ viewModeEnabled });
+      const before = getHint();
+      expect(before).not.toBe(FREE);
+
+      pickRotateTool();
+      expect(getHint()).toBe(FREE);
+      API.setAppState({ objectsSnapModeEnabled: true });
+      expect(getHint()).toBe(LOCKED);
+      API.setAppState({ objectsSnapModeEnabled: false });
+
+      act(() => h.app.setActiveTool({ type: "selection" }));
+      expect(getHint()).toBe(before);
+      Keyboard.withModifierKeys({ shift: true }, () =>
+        Keyboard.keyDown(KEYS.SPACE),
+      );
+      expect(getHint()).toBe(FREE);
+      Keyboard.keyUp(KEYS.SPACE);
+      expect(getHint()).toBe(before);
+    },
+  );
+
+  it("names no key on a touch device, and follows the hints preference", async () => {
+    await setup();
+    pickRotateTool();
+    API.setAppState({ showHints: false });
+    expect(getHint()).toBeUndefined();
+    API.setAppState({ showHints: true });
+    const touch = new Pointer("touch");
+    touch.clickAt(600, 300);
+    expect(getHint()).toBe("Drag to rotate the view");
+  });
+
+  it("does not animate with reduced motion", async () => {
+    await setup();
+    const matchMedia = vi
+      .spyOn(window, "matchMedia")
+      .mockImplementation(
+        (query) =>
+          ({ matches: query.includes("reduced-motion") } as MediaQueryList),
+      );
+    API.setAppState({ viewpointRotation: toRadians(100) });
+    act(() => h.app.rotate.turnTo(0 as Radians));
+    expect(getDegrees()).toBeCloseTo(0);
+    matchMedia.mockRestore();
   });
 });

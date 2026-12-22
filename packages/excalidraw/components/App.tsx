@@ -427,6 +427,7 @@ import {
 } from "./hyperlink/helpers";
 import { AppHost } from "./App.host";
 import { CursorHint, CursorHints } from "./CursorHint";
+import { ViewRotationIndicator } from "./ViewRotationIndicator";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 
 import {
@@ -2719,6 +2720,12 @@ class App extends React.Component<AppProps, AppState> {
                             ]}
                           />
                           {this.isDefaultUIEnabled() && <CursorHint />}
+                          {this.isDefaultUIEnabled() && (
+                            <ViewRotationIndicator
+                              app={this}
+                              viewpointRotation={this.state.viewpointRotation}
+                            />
+                          )}
                           {this.isDefaultUIEnabled() &&
                             selectedElements.length === 1 &&
                             this.state.openDialog?.name !==

@@ -1,0 +1,49 @@
+@use "../css/variables.module" as *;
+
+.excalidraw {
+  .ViewRotationIndicator {
+    // the host can move it clear of its own controls
+    --default-bottom: 1.25rem;
+    position: absolute;
+    left: 50%;
+    bottom: var(--view-rotation-indicator-bottom, var(--default-bottom));
+    z-index: var(--zIndex-canvasButtons);
+    box-sizing: border-box;
+    width: 3.5rem;
+    height: 3.5rem;
+    display: grid;
+    place-items: center;
+    transform: translateX(-50%);
+    pointer-events: none;
+
+    // the same in both themes, as the hint
+    color: #f1eee8;
+    background-color: rgb(28 30 32 / 90%);
+    border: 1px solid rgb(255 255 255 / 30%);
+    border-radius: 50%;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 30%);
+
+    opacity: 0;
+    transition: opacity 2s linear;
+
+    @include isMobile {
+      // above the bottom toolbar
+      --default-bottom: 4.75rem;
+    }
+
+    &--visible {
+      opacity: 1;
+      transition-duration: 0.1s;
+    }
+
+    svg {
+      width: 1.875rem;
+      height: 1.875rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+}

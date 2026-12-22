@@ -1,12 +1,14 @@
 import {
   DRAGGING_THRESHOLD,
   easeOut,
+  Emitter,
   EVENT,
   KEYS,
   normalizeViewRotation,
   POINTER_BUTTON,
 } from "@excalidraw/common";
 import { degreesToRadians, radiansToDegrees } from "@excalidraw/math";
+import { useEffect, useState } from "react";
 
 import type { Degrees, Radians } from "@excalidraw/math";
 
@@ -122,6 +124,13 @@ export const getNextStepRotation = (
 const TURN_ANIMATION_DURATION = 260;
 const SETTLE_ANIMATION_DURATION = 140;
 
+export type ViewRotationStatus = Readonly<{
+  /** whether a drag, a twist or an animation turns the view now */
+  isTurning: boolean;
+  /** whether Shift and Space are held, for a drag that turns the view */
+  areKeysHeld: boolean;
+}>;
+
 /** the line from one finger to the other */
 const getFingerLine = ([a, b]: readonly PointerCoords[]) => ({
   degrees: radiansToDegrees(Math.atan2(b.y - a.y, b.x - a.x) as Radians),
@@ -137,8 +146,8 @@ const getFingerLine = ([a, b]: readonly PointerCoords[]) => ({
  * through `viewport.translate`, so it takes over from a running navigation.
  */
 export class AppRotate {
-  /** Shift and Space held together turn a main-button drag into a rotation */
-  private keysHeld = false;
+  private status: ViewRotationStatus = { isTurning: false, areKeysHeld: false };
+  private readonly onStatusChange = new Emitter<[status: ViewRotationStatus]>();
   private teardown: (() => void) | null = null;
   /** the drag in progress, or the twist once it is past its threshold */
   private turn: ViewTurn | null = null;
@@ -181,13 +190,40 @@ export class AppRotate {
 
   /** whether a press would start a drag that turns the view */
   isReady = () =>
-    this.keysHeld ||
+    this.status.areKeysHeld ||
     (isRotateViewToolActive(this.app.state) && !this.app.pan.isSpaceHeld());
 
-  areKeysHeld = () => this.keysHeld;
+  areKeysHeld = () => this.status.areKeysHeld;
 
-  setKeysHeld = (held: boolean) => {
-    this.keysHeld = held;
+  /** Shift and Space held together turn a main-button drag into a rotation */
+  setKeysHeld = (areKeysHeld: boolean) => {
+    this.setStatus({ areKeysHeld });
+  };
+
+  /* eslint-disable react-hooks/rules-of-hooks -- called from function
+     components (see `AppModifiers.useHeld`) */
+  /** a hook, for the indicator and the hint. Not in appState, so that a change
+   * re-renders only them. */
+  useStatus(): ViewRotationStatus {
+    const [status, setStatus] = useState(this.status);
+    useEffect(() => {
+      // catches a change between the render and subscribing
+      setStatus(this.status);
+      return this.onStatusChange.on((status) => setStatus(status));
+    }, []);
+    return status;
+  }
+  /* eslint-enable react-hooks/rules-of-hooks */
+
+  private setStatus = (update: Partial<ViewRotationStatus>) => {
+    const status = { ...this.status, ...update };
+    if (
+      status.isTurning !== this.status.isTurning ||
+      status.areKeysHeld !== this.status.areKeysHeld
+    ) {
+      this.status = status;
+      this.onStatusChange.trigger(status);
+    }
   };
 
   /**
@@ -240,6 +276,7 @@ export class AppRotate {
     ) {
       // from here on, without a jump by the threshold
       this.turn = startTurn(this.app.state.viewpointRotation);
+      this.setStatus({ isTurning: true });
     }
     return this.turn && this.getRotation(this.turn, isCtrlOrCmd);
   };
@@ -252,6 +289,7 @@ export class AppRotate {
     }
     this.twist = null;
     this.turn = null;
+    this.setStatus({ isTurning: false });
     const rotation =
       turn && getSettledRotation(this.app.state.viewpointRotation);
     if (rotation !== null) {
@@ -323,6 +361,7 @@ export class AppRotate {
         onPointerMove.flush();
         this.teardown = null;
         this.turn = null;
+        this.setStatus({ isTurning: false });
         app.cursor.reset();
         // once the last move is in the state
         app.setState({ cursorButton: "up" }, () => {
@@ -386,19 +425,24 @@ export class AppRotate {
     }
     const animation = { from, distance, target: rotation, pivot };
     this.animation = animation;
+    this.setStatus({ isTurning: true });
+    const isMotionReduced = this.app.ownerWindow.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     AnimationController.start<{ elapsed: number }>(
       this.animationKey,
       ({ deltaTime, state }) => {
         const elapsed = (state?.elapsed ?? 0) + deltaTime;
         if (elapsed >= duration) {
           this.setRotation(animation.target, pivot);
-          this.animation = null;
+          this.stopAnimation();
           return null;
         }
         this.setRotation(
           normalizeViewRotation(
             (animation.from +
-              animation.distance * easeOut(elapsed / duration)) as Radians,
+              animation.distance *
+                (isMotionReduced ? 1 : easeOut(elapsed / duration))) as Radians,
           ),
           pivot,
         );
@@ -449,11 +493,15 @@ export class AppRotate {
     const turn = continueTurn(this.turn, degrees);
     if (this.setRotation(this.getRotation(turn, isCtrlOrCmd))) {
       this.turn = turn;
+      this.setStatus({ isTurning: true });
     }
   };
 
   private stopAnimation = () => {
-    this.animation = null;
-    AnimationController.cancel(this.animationKey);
+    if (this.animation) {
+      this.animation = null;
+      this.setStatus({ isTurning: false });
+      AnimationController.cancel(this.animationKey);
+    }
   };
 }
