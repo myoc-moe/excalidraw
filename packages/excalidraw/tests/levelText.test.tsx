@@ -1,4 +1,5 @@
 import React from "react";
+import { vi } from "vitest";
 
 import { getLevelAngle, KEYS } from "@excalidraw/common";
 import { pointFrom } from "@excalidraw/math";
@@ -11,6 +12,7 @@ import type {
 } from "@excalidraw/element/types";
 import type { LocalPoint } from "@excalidraw/math";
 
+import { createPasteEvent, serializeAsClipboardJSON } from "../clipboard";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -27,8 +29,10 @@ import {
   toScreen,
   ZOOM,
 } from "./helpers/levelView";
+import { mockMultipleHTMLImageElements } from "./helpers/mocks";
 import { Keyboard, UI } from "./helpers/ui";
 import { getTextEditor, updateTextEditor } from "./queries/dom";
+import { act, GlobalTestState, waitFor } from "./test-utils";
 
 import type { ScreenPoint } from "./helpers/levelView";
 
@@ -67,10 +71,17 @@ describe.each(LEVEL_VIEWS)(
     const down = viewpointFlip.vertical ? -1 : 1;
 
     beforeEach(async () => {
-      await setupLevelView(<Excalidraw handleKeyboardGlobally />, {
-        viewpointFlip,
-        viewpointRotation,
-      });
+      await setupLevelView(
+        <Excalidraw
+          handleKeyboardGlobally
+          autoFocus
+          compressImageFile={async (file: File) => file}
+        />,
+        {
+          viewpointFlip,
+          viewpointRotation,
+        },
+      );
     });
 
     it("starts at the click, and stays there while the user types", async () => {
@@ -213,6 +224,109 @@ describe.each(LEVEL_VIEWS)(
           angle: 0 as ExcalidrawElement["angle"],
         }),
       );
+    });
+
+    describe("when it is pasted", () => {
+      const TEXT = "a first line\nthe second one, longer\nthird";
+
+      beforeEach(() => {
+        Object.assign(document, {
+          elementFromPoint: () => GlobalTestState.canvas,
+        });
+      });
+
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      const paste = async (text: string) => {
+        mouse.moveTo(600, 400);
+        await act(async () => {
+          document.dispatchEvent(
+            createPasteEvent({ types: { "text/plain": text } }),
+          );
+        });
+        await waitFor(() => expect(h.elements.length).toBeGreaterThan(0));
+      };
+
+      const getVisible = () =>
+        h.elements.filter(
+          ({ isDeleted }) => !isDeleted,
+        ) as ExcalidrawTextElement[];
+
+      /** each line starts at the same place and is below the one before it */
+      const expectStacked = (lines: ExcalidrawTextElement[]) => {
+        const starts = lines.map((line) => {
+          getLevelScreenBox(line);
+          return getScreenCorners(line)[0];
+        });
+        for (let i = 1; i < starts.length; i++) {
+          expect(starts[i].x).toBeCloseTo(starts[0].x, 3);
+          expect(down * (starts[i].y - starts[i - 1].y)).toBeGreaterThan(0);
+        }
+        return starts[0];
+      };
+
+      it("is level and centred at the pointer, as one text or as lines", async () => {
+        await paste(TEXT);
+        const [single] = getVisible();
+        const box = getLevelScreenBox(single);
+        expect((box.left + box.right) / 2).toBeCloseTo(600, 3);
+        expect((box.top + box.bottom) / 2).toBeCloseTo(400, 3);
+        const [topLeft] = getScreenCorners(single);
+
+        // the toast splits it in its place
+        act(() => h.app.state.toast!.action!.onClick());
+        expect(getVisible().map(({ text }) => text)).toEqual(TEXT.split("\n"));
+        expectNear(expectStacked(getVisible()), topLeft);
+
+        // the next one is pasted as lines, and joined again
+        API.setElements([]);
+        await paste(TEXT);
+        expect(getVisible().length).toBe(3);
+        const first = expectStacked(getVisible());
+        const boxes = getVisible().map(getLevelScreenBox);
+        expect(
+          (Math.min(...boxes.map(({ top }) => top)) +
+            Math.max(...boxes.map(({ bottom }) => bottom))) /
+            2,
+        ).toBeCloseTo(400, 3);
+        act(() => h.app.state.toast!.action!.onClick());
+        expect(getVisible().length).toBe(1);
+        getLevelScreenBox(getVisible()[0]);
+        expectNear(getScreenCorners(getVisible()[0])[0], first);
+      });
+
+      it("wraps to the width of the view, and is all in view", async () => {
+        await paste("many words ".repeat(80));
+        const [text] = getVisible();
+        expect(text.autoResize).toBe(false);
+        const box = getLevelScreenBox(text);
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(h.state.width);
+      });
+
+      it("keeps the angle of a pasted element", async () => {
+        const element = API.createElement({ type: "rectangle", angle: 0.3 });
+        await paste(
+          serializeAsClipboardJSON({ elements: [element], files: null }),
+        );
+        expect(h.elements[0].angle).toBe(0.3);
+      });
+
+      it("lines a pasted image up with the canvas", async () => {
+        mockMultipleHTMLImageElements([[200, 100]]);
+        mouse.moveTo(600, 400);
+        const file = await API.loadFile("./fixtures/deer.png");
+        document.dispatchEvent(createPasteEvent({ files: [file] }));
+        await waitFor(() => {
+          expect(h.elements[0]?.type).toBe("image");
+          expect(h.elements[0].width).toBe(200);
+        });
+        expect(h.elements[0].angle).toBe(0);
+        const [a, , c] = getScreenCorners(h.elements[0]);
+        expectNear(middle(a, c), { x: 600, y: 400 });
+      });
     });
 
     it("finds a level shape at a double-click by the box that shows", async () => {
