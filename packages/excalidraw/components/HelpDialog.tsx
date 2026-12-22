@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { DEFAULT_BINDINGS } from "../keymap";
 import { getShortcutKey } from "../shortcut";
 
-import { useAppProps, useKeymap } from "./App";
+import { useAppProps, useKeymap, useIsViewRotationEnabled } from "./App";
 import { Dialog } from "./Dialog";
 
 import "./HelpDialog.scss";
@@ -101,6 +101,7 @@ const footerLinkStyle: React.CSSProperties = {
 
 export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
   const keymap = useKeymap();
+  const isViewRotationEnabled = useIsViewRotationEnabled();
   const onOpenKeyboardShortcuts = useAppProps()?.onOpenKeyboardShortcuts;
   const keysOf = (id: keyof typeof DEFAULT_BINDINGS) =>
     getBindingLabels(id, keymap);
@@ -153,7 +154,9 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
               className="HelpDialog__island--tools"
               caption={t("helpDialog.tools")}
             >
-              {TOOL_BINDING_IDS.map((id) => (
+              {TOOL_BINDING_IDS.filter(
+                (id) => id !== "tool:rotateView" || isViewRotationEnabled,
+              ).map((id) => (
                 <Shortcut
                   key={id}
                   label={t(DEFAULT_BINDINGS[id].labelKey)}
@@ -254,12 +257,14 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
                   (key) => `${key}+${t("helpDialog.drag")}`,
                 )}
               />
-              <Shortcut
-                label={t("helpDialog.dragToRotateView")}
-                shortcuts={[
-                  getShortcutKey(`Shift+Space+${t("helpDialog.drag")}`),
-                ]}
-              />
+              {isViewRotationEnabled && (
+                <Shortcut
+                  label={t("helpDialog.dragToRotateView")}
+                  shortcuts={[
+                    getShortcutKey(`Shift+Space+${t("helpDialog.drag")}`),
+                  ]}
+                />
+              )}
               <Shortcut
                 label={t("buttons.zoomIn")}
                 shortcuts={keysOf("action:zoomIn")}

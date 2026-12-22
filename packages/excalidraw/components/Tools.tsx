@@ -9,7 +9,7 @@ import { getBindingLabels, joinLabels } from "../actions/shortcuts";
 import { t } from "../i18n";
 import { matchesBinding } from "../keymap";
 
-import { useKeymap } from "./App";
+import { useIsViewRotationEnabled, useKeymap } from "./App";
 import { IconButton } from "./IconButton";
 import { ToolPopover } from "./ToolPopover";
 import {
@@ -270,6 +270,10 @@ export const createToolButton = (
     hideShortcut,
   }: ToolButtonComponentProps) => {
     const keymap = useKeymap();
+    const isViewRotationEnabled = useIsViewRotationEnabled();
+    if (type === "rotateView" && !isViewRotationEnabled) {
+      return null;
+    }
     const label = capitalizeString(t(`toolBar.${type}`));
     const ariaShortcut = hideShortcut
       ? undefined

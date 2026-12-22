@@ -2,6 +2,14 @@ import { rotateViewIcon, rotateViewLeftIcon } from "../components/icons";
 
 import { register } from "./register";
 
+import type { Action } from "./types";
+
+const isViewRotationEnabled: Action["predicate"] = (
+  _elements,
+  _appState,
+  appProps,
+) => appProps.viewRotationEnabled !== false;
+
 // MyOC: the turns animate, so `app.rotate` changes the state, not the actions.
 // The host runs them with `executeCommand`: they have no key.
 
@@ -12,6 +20,7 @@ export const actionRotateViewLeft = register({
   viewMode: true,
   navigation: true,
   isCommand: true,
+  predicate: isViewRotationEnabled,
   perform: (_elements, _appState, _value, app) => {
     app.rotate.turnToNextStep(-1);
     return false;
@@ -25,6 +34,7 @@ export const actionRotateViewRight = register({
   viewMode: true,
   navigation: true,
   isCommand: true,
+  predicate: isViewRotationEnabled,
   perform: (_elements, _appState, _value, app) => {
     app.rotate.turnToNextStep(1);
     return false;
@@ -37,6 +47,7 @@ export const actionResetViewRotation = register({
   viewMode: true,
   navigation: true,
   isCommand: true,
+  predicate: isViewRotationEnabled,
   perform: (_elements, _appState, _value, app) => {
     app.rotate.turnToUpright();
     return false;

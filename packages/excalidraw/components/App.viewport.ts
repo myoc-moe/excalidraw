@@ -318,11 +318,12 @@ const resolveTargetViewport = (
   elementsMap: NonDeletedSceneElementsMap,
   currentAppState: AppState,
   offsets: Offsets | undefined,
+  isRotationEnabled: boolean,
 ) => {
   const orientation: Orientation | null = opts.viewpoint
     ? {
         viewpointRotation: normalizeViewRotation(
-          opts.viewpoint.rotation as Radians,
+          (isRotationEnabled ? opts.viewpoint.rotation : 0) as Radians,
         ),
         viewpointFlip: opts.viewpoint.flip,
       }
@@ -896,6 +897,7 @@ export class AppViewport {
       // Initial state is resolved post-mount so UI-derived offsets measure
       // the actually-rendered editor UI.
       this.resolveOffsets(opts.offsets),
+      this.app.props.viewRotationEnabled,
     ).viewport;
   };
 
@@ -934,6 +936,7 @@ export class AppViewport {
         ? state
         : { ...state, viewpointRotation: pendingRotation },
       this.resolveOffsets(opts.offsets),
+      this.app.props.viewRotationEnabled,
     );
 
     if (!viewportUpdate) {

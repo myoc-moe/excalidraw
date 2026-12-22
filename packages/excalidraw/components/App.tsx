@@ -295,7 +295,11 @@ import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 import { ActionManager, matchesKeyBinding } from "../actions/manager";
 import { actions } from "../actions/register";
-import { getDefaultAppState, isEraserActive } from "../appState";
+import {
+  getDefaultAppState,
+  isEraserActive,
+  isRotateViewToolActive,
+} from "../appState";
 import {
   captureDragEventData,
   copyTextToSystemClipboard,
@@ -558,6 +562,9 @@ export const useApp = () => useContext(AppContext);
 export const useAppProps = () => useContext(AppPropsContext);
 /** the user keymap of the editor; `undefined` shows the default keys */
 export const useKeymap = () => useAppProps()?.keymap;
+/** MyOC: whether the user can turn the view (`props.viewRotationEnabled`) */
+export const useIsViewRotationEnabled = () =>
+  useAppProps()?.viewRotationEnabled !== false;
 export const useEditorInterface = () =>
   useContext<EditorInterface>(EditorInterfaceContext);
 export const useStylesPanelMode = () =>
@@ -1103,6 +1110,34 @@ class App extends React.Component<AppProps, AppState> {
     return api;
   }
 
+  /**
+   * MyOC: with `viewRotationEnabled={false}` the view is upright and the rotate
+   * view tool is not active, whatever writes the state.
+   */
+  static getDerivedStateFromProps(
+    props: AppProps,
+    state: AppState,
+  ): Partial<AppState> | null {
+    if (props.viewRotationEnabled) {
+      return null;
+    }
+    const isToolActive = isRotateViewToolActive(state);
+    if (!state.viewpointRotation && !isToolActive) {
+      return null;
+    }
+    return {
+      viewpointRotation: 0 as Radians,
+      ...(isToolActive && {
+        activeTool: updateActiveTool(state, {
+          ...(state.activeTool.lastActiveTool || {
+            type: state.preferredSelectionTool.type,
+          }),
+          lastActiveTool: null,
+        }),
+      }),
+    };
+  }
+
   constructor(props: AppProps) {
     super(props);
     // set before any scene font load kicks off
@@ -1305,8 +1340,14 @@ class App extends React.Component<AppProps, AppState> {
    */
   public isToolSupported = <T extends ToolType | "custom">(
     tool: T,
-    props: Pick<AppProps, "interaction" | "UIOptions"> = this.props,
+    props: Pick<
+      AppProps,
+      "interaction" | "UIOptions" | "viewRotationEnabled"
+    > = this.props,
   ): boolean => {
+    if (tool === "rotateView" && !props.viewRotationEnabled) {
+      return false;
+    }
     if (
       props.UIOptions.tools?.[
         tool as Extract<T, keyof AppProps["UIOptions"]["tools"]>
@@ -2720,12 +2761,13 @@ class App extends React.Component<AppProps, AppState> {
                             ]}
                           />
                           {this.isDefaultUIEnabled() && <CursorHint />}
-                          {this.isDefaultUIEnabled() && (
-                            <ViewRotationIndicator
-                              app={this}
-                              viewpointRotation={this.state.viewpointRotation}
-                            />
-                          )}
+                          {this.isDefaultUIEnabled() &&
+                            this.props.viewRotationEnabled && (
+                              <ViewRotationIndicator
+                                app={this}
+                                viewpointRotation={this.state.viewpointRotation}
+                              />
+                            )}
                           {this.isDefaultUIEnabled() &&
                             selectedElements.length === 1 &&
                             this.state.openDialog?.name !==
@@ -3319,6 +3361,15 @@ class App extends React.Component<AppProps, AppState> {
       if (!this.isEmbedsEnabled()) {
         this.setState({ activeEmbeddable: null });
       }
+    }
+
+    if (prevProps.viewRotationEnabled && !this.props.viewRotationEnabled) {
+      this.rotate.stop();
+      if (this.isSpaceKeyDown) {
+        // Shift+Space pans from here on
+        this.setSpaceKey(true, true);
+      }
+      this.cursor.reset();
     }
 
     if (
@@ -6078,7 +6129,8 @@ class App extends React.Component<AppProps, AppState> {
    * While the space key is held, a drag pans. MyOC: with Shift held too, it
    * turns the view, whichever key came first.
    */
-  private setSpaceKey = (held: boolean, shift = false) => {
+  private setSpaceKey = (held: boolean, isShiftHeld = false) => {
+    const shift = isShiftHeld && this.props.viewRotationEnabled;
     this.isSpaceKeyDown = held;
     this.pan.setSpaceHeld(
       held &&
@@ -6268,6 +6320,10 @@ class App extends React.Component<AppProps, AppState> {
     } = {},
   ) => {
     const { keepSelection = false } = opts;
+
+    if (tool.type === "rotateView" && !this.props.viewRotationEnabled) {
+      return;
+    }
 
     if (!this.isToolSupported(tool.type)) {
       console.warn(

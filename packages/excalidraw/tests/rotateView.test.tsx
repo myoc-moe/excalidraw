@@ -1034,3 +1034,179 @@ describe("MyOC regression: restore a view, and turn it by a command", () => {
     expect(h.state.scrollConstraints).not.toBeNull();
   });
 });
+
+describe("MyOC regression: viewRotationEnabled={false}", () => {
+  const FLIP = { horizontal: true, vertical: false };
+
+  const drag = () => {
+    mouse.downAt(600, 300);
+    mouse.moveTo(700, 300);
+    mouse.up();
+  };
+
+  const expectNoToolUI = () => {
+    expect(
+      document.querySelector("[data-testid='toolbar-hand']"),
+    ).not.toBeNull();
+    for (const id of ["toolbar-rotateView", "view-rotation-indicator"]) {
+      expect(document.querySelector(`[data-testid='${id}']`)).toBeNull();
+    }
+    const commands = h.app.api.getCommandCatalog().map(({ id }) => id);
+    expect(commands).toContain("tool:selection");
+    expect(commands.filter((id) => /rotat/i.test(id))).toEqual([]);
+  };
+
+  it("has no tool, command, indicator, hint or help entry", async () => {
+    await setup({
+      viewRotationEnabled: false,
+      keymap: { "tool:rotateView": ["Y"] },
+    });
+    expectNoToolUI();
+    pickRotateTool();
+    expect(h.state.activeTool.type).toBe("selection");
+    Keyboard.keyPress("y");
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(document.querySelector(".HintViewer")?.textContent).not.toMatch(
+      /rotate the view/,
+    );
+    API.setAppState({ openDialog: { name: "help" } });
+    const help = document.querySelector(".HelpDialog")!.textContent;
+    expect(help).toContain("Hand");
+    expect(help).not.toMatch(/rotate/i);
+  });
+
+  it("does not turn with an active tool from the outside", async () => {
+    await setup({ viewRotationEnabled: false });
+    API.setAppState({
+      activeTool: {
+        type: "rotateView",
+        customType: null,
+        lastActiveTool: null,
+        locked: false,
+        fromSelection: false,
+      },
+    });
+    expect(h.state.activeTool.type).toBe("selection");
+    drag();
+    expect(h.state.viewpointRotation).toBe(0);
+  });
+
+  it.each([false, true])(
+    "pans with Shift+Space (viewModeEnabled=%s)",
+    async (viewModeEnabled) => {
+      await setup({ viewRotationEnabled: false });
+      API.setAppState({ viewModeEnabled });
+      const { scrollX } = h.state;
+      Keyboard.withModifierKeys({ shift: true }, () => {
+        Keyboard.keyDown(KEYS.SHIFT);
+        Keyboard.keyDown(KEYS.SPACE);
+      });
+      expect(canvas().style.cursor).toBe(CURSOR_TYPE.GRAB);
+      drag();
+      Keyboard.keyUp(KEYS.SPACE);
+      expect(h.state.viewpointRotation).toBe(0);
+      expect(h.state.scrollX).toBeCloseTo(scrollX + 100);
+    },
+  );
+
+  it("only pans and zooms with two fingers", async () => {
+    await setup({ viewRotationEnabled: false });
+    const [a, b] = [new Pointer("touch", 1), new Pointer("touch", 2)];
+    a.downAt(500, 400);
+    b.downAt(700, 400);
+    for (let step = 1; step <= 20; step++) {
+      b.moveTo(700 - step * 5, 400 + step * 20);
+      expect(h.state.viewpointRotation).toBe(0);
+    }
+    expect(h.state.zoom.value).toBeGreaterThan(1.5);
+    a.up();
+    b.up();
+    expect(h.app.rotate.getPendingRotation()).toBeNull();
+  });
+
+  it("stays upright for the turn actions and updateScene", async () => {
+    await setup({ viewRotationEnabled: false });
+    act(() => {
+      expect(h.app.api.executeCommand("action:rotateViewRight")).toBe(false);
+      h.app.rotate.turnToNextStep(1);
+    });
+    expect(h.app.rotate.getPendingRotation()).toBeNull();
+    act(() =>
+      h.app.api.updateScene({
+        appState: { viewpointRotation: toRadians(30), viewpointFlip: FLIP },
+      }),
+    );
+    expect(h.state.viewpointRotation).toBe(0);
+    expect(h.state.viewpointFlip).toEqual(FLIP);
+  });
+
+  it.each([false, { duration: 50 }])(
+    "restores place, zoom and flip of a turned view (animation: %j)",
+    async (animation) => {
+      await setup({ viewRotationEnabled: false });
+      if (animation) {
+        API.setAppState({ viewpointFlip: FLIP });
+      }
+      const angles: number[] = [];
+      const unsubscribe = h.app.onStateChange("viewpointRotation", (angle) =>
+        angles.push(angle),
+      );
+      act(() =>
+        h.app.api.setViewport({
+          target: { x: 100, y: 50, width: 600, height: 400 },
+          fit: "contain",
+          viewpoint: { rotation: toRadians(30), flip: FLIP },
+          animation,
+        }),
+      );
+      await waitFor(() => expect(h.state.zoom.value).toBeCloseTo(2));
+      await waitFor(() => expect(h.app.viewport.isAnimating).toBe(false));
+      expect(h.state.scrollX).toBeCloseTo(-100);
+      expect(h.state.scrollY).toBeCloseTo(-50);
+      expect(h.state.viewpointFlip).toEqual(FLIP);
+      expect(h.state.viewpointRotation).toBe(0);
+      expect(angles).toEqual([]);
+      unsubscribe();
+    },
+  );
+
+  it("becomes upright, and gives back the tool, on a change without a remount", async () => {
+    await setup();
+    const { app } = h;
+    const rerender = (viewRotationEnabled: boolean) =>
+      GlobalTestState.renderResult.rerender(
+        <Excalidraw
+          handleKeyboardGlobally
+          viewRotationEnabled={viewRotationEnabled}
+        />,
+      );
+    Keyboard.keyPress(KEYS.P);
+    pickRotateTool();
+    API.setAppState({ viewpointFlip: FLIP });
+    const { scrollX, scrollY, zoom } = h.state;
+    mouse.downAt(600, 300);
+    mouse.moveTo(660, 300);
+    expect(getDegrees()).toBeCloseTo(30);
+
+    rerender(false);
+    expect(h.app).toBe(app);
+    expect(h.state).toMatchObject({ scrollX, scrollY, zoom });
+    expect(h.state.viewpointRotation).toBe(0);
+    expect(h.state.viewpointFlip).toEqual(FLIP);
+    expect(h.state.activeTool.type).toBe("freedraw");
+    expect(h.app.rotate.isActive()).toBe(false);
+    mouse.moveTo(700, 300);
+    mouse.up();
+    expect(h.state.viewpointRotation).toBe(0);
+    expect(h.elements).toEqual([]);
+    expectNoToolUI();
+
+    rerender(true);
+    expect(
+      document.querySelector("[data-testid='toolbar-rotateView']"),
+    ).not.toBeNull();
+    pickRotateTool();
+    drag();
+    expect(getDegrees()).toBeCloseTo(50);
+  });
+});

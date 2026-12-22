@@ -122,6 +122,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     googleFonts,
     showDeprecatedFonts,
     wheelZoomsOnDefault,
+    viewRotationEnabled = true,
     strokeColorTopPicks,
     backgroundColorTopPicks,
     renderScrollbars,
@@ -264,6 +265,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           googleFonts={googleFonts}
           showDeprecatedFonts={showDeprecatedFonts}
           wheelZoomsOnDefault={wheelZoomsOnDefault}
+          viewRotationEnabled={viewRotationEnabled}
           strokeColorTopPicks={strokeColorTopPicks}
           backgroundColorTopPicks={backgroundColorTopPicks}
           renderScrollbars={renderScrollbars}

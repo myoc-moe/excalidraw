@@ -234,6 +234,9 @@ export class AppRotate {
 
   /** starts to follow the fingers of a two-finger gesture */
   startTwist = (fingers: readonly PointerCoords[]) => {
+    if (!this.app.props.viewRotationEnabled) {
+      return;
+    }
     const { degrees, distance } = getFingerLine(fingers);
     this.turn = null;
     this.twist = {
@@ -415,6 +418,9 @@ export class AppRotate {
 
   /** turns the view to an angle by the shortest way, about the screen centre */
   turnTo = (rotation: Radians) => {
+    if (!this.app.props.viewRotationEnabled) {
+      return;
+    }
     this.stop();
     this.animateTo(rotation, TURN_ANIMATION_DURATION);
   };

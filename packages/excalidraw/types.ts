@@ -1429,6 +1429,12 @@ export interface ExcalidrawProps {
   googleFonts?: GoogleFontsConfig;
   showDeprecatedFonts?: boolean;
   wheelZoomsOnDefault?: boolean;
+  /**
+   * MyOC: whether the user can turn the view. Default true. When false, the
+   * view is always upright, whatever sets its rotation, and the rotate view
+   * tool, its commands and its keys are gone. The flip of the view stays.
+   */
+  viewRotationEnabled?: boolean;
   strokeColorTopPicks?: ColorTuple;
   backgroundColorTopPicks?: ColorTuple;
   renderScrollbars?: boolean;
@@ -1520,6 +1526,7 @@ export type AppProps = Merge<
     isCollaborating: boolean;
     children?: React.ReactNode;
     wheelZoomsOnDefault?: boolean;
+    viewRotationEnabled: boolean;
   }
 >;
 
