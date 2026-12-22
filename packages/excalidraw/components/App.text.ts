@@ -14,6 +14,7 @@ import {
   sceneCoordsToViewportCoords,
   viewportCoordsToSceneCoords,
   type StylesPanelMode,
+  sceneToViewDirection,
 } from "@excalidraw/common";
 import {
   pointFrom,
@@ -35,7 +36,7 @@ import {
   getContainerElement,
   getCursorForResizingElement,
   getElementAbsoluteCoords,
-  getElementBounds,
+  getCommonBoundsInView,
   getLineHeightInPx,
   getResizeOffsetXY,
   getStickyNoteLayout,
@@ -178,12 +179,24 @@ export class AppText {
    * The widest a text may grow to as it's typed or pasted, in scene units:
    * TEXT_MAX_WRAP_WIDTH — when zoomed out, that much on screen, up to
    * TEXT_MAX_WRAP_WIDTH_ZOOMED_OUT — or less, so that a text never outgrows
-   * the part of the canvas it's kept within.
+   * the part of the canvas it's kept within. In a turned view that is the
+   * room along the lines of the text, so it depends on the text's angle.
    */
-  public getMaxTextWidth = (offsets: Required<Offsets>) => {
-    const { left, right } = offsets;
+  public getMaxTextWidth = (offsets: Required<Offsets>, angle: Radians) => {
+    const { left, right, top, bottom } = offsets;
+    const { width, height, viewpointRotation } = this.app.state;
     const zoom = this.app.state.zoom.value;
-    const viewWidth = this.app.state.width - left - right;
+    let viewWidth = width - left - right;
+    if (viewpointRotation) {
+      const line = sceneToViewDirection(
+        { x: Math.cos(angle), y: Math.sin(angle) },
+        this.app.state,
+      );
+      viewWidth = Math.min(
+        viewWidth / Math.abs(line.x),
+        (height - top - bottom) / Math.abs(line.y),
+      );
+    }
     return Math.min(
       viewWidth > 0 ? viewWidth / zoom : Infinity,
       zoom < 1
@@ -237,7 +250,10 @@ export class AppText {
       // a free text stops growing at the view's width (between the side
       // panels), or TEXT_MAX_WRAP_WIDTH, and wraps from there
       const textViewportOffsets = this.getTextViewportOffsets();
-      const maxWidth = this.getMaxTextWidth(textViewportOffsets);
+      const maxWidth = this.getMaxTextWidth(
+        textViewportOffsets,
+        latestTextElement.angle,
+      );
 
       this.app.scene.replaceAllElements([
         // Not sure why we include deleted elements as well hence using deleted elements map
@@ -282,9 +298,10 @@ export class AppText {
         // side panels (with the same room at the edges as the width left)
         // — vertically only if it fits; the caret follows the rest
         const scroll = scrollBoundsIntoView({
-          bounds: getElementBounds(
-            updatedTextElement,
+          bounds: getCommonBoundsInView(
+            [updatedTextElement],
             this.app.scene.getNonDeletedElementsMap(),
+            this.app.state,
           ),
           appState: this.app.state,
           offsets: textViewportOffsets,
@@ -631,7 +648,7 @@ export class AppText {
             element,
             transformHandleType: toLeft < toRight ? "w" : "e",
           }),
-          this.app.state.viewpointFlip,
+          this.app.state,
         ),
       );
     } else {

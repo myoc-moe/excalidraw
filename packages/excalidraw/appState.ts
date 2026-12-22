@@ -13,6 +13,8 @@ import {
   DEFAULT_STICKY_NOTE_BG,
 } from "@excalidraw/common";
 
+import type { Radians } from "@excalidraw/math";
+
 import type { AppState, InputDevice, NormalizedZoomValue } from "./types";
 
 /**
@@ -34,6 +36,7 @@ export const getDefaultAppState = (): Omit<
     dontResizeLimitMBs: 5,
     hideMainMenus: false,
     viewpointFlip: { horizontal: false, vertical: false },
+    viewpointRotation: 0 as Radians,
     alignConfiguration: {
       stacking: false,
     },
@@ -183,6 +186,7 @@ const APP_STATE_STORAGE_CONF = (<
   hideMainMenus: { browser: true, export: false, server: false },
   wheelZoomsOnDefault: { browser: true, export: false, server: false },
   viewpointFlip: { browser: false, export: false, server: false },
+  viewpointRotation: { browser: false, export: false, server: false },
   alignConfiguration: { browser: true, export: false, server: false },
   arrangeConfiguration: { browser: true, export: false, server: false },
   normaliseConfiguration: { browser: true, export: false, server: false },

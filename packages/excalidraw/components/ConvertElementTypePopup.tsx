@@ -18,10 +18,7 @@ import {
   isUsingAdaptiveRadius,
 } from "@excalidraw/element";
 
-import {
-  getCommonBoundingBox,
-  getElementAbsoluteCoords,
-} from "@excalidraw/element";
+import { getCommonBounds, getElementAbsoluteCoords } from "@excalidraw/element";
 
 import {
   getBoundTextElement,
@@ -36,10 +33,12 @@ import {
   assertNever,
   CLASSES,
   getFontString,
+  getSceneBoxVisualCorner,
   isProdEnv,
   mapFind,
   reduceToCommonValue,
   ROUNDNESS,
+  sceneBoundsToViewportBox,
   sceneCoordsToViewportCoords,
   updateActiveTool,
 } from "@excalidraw/common";
@@ -236,7 +235,11 @@ const Panel = ({
     const newPositionRef = `
       ${app.state.scrollX}${app.state.scrollY}${app.state.offsetTop}${
       app.state.offsetLeft
-    }${app.state.zoom.value}${elements.map((el) => el.id).join(",")}`;
+    }${app.state.zoom.value}${app.state.viewpointRotation}${
+      app.state.viewpointFlip.horizontal
+    }${app.state.viewpointFlip.vertical}${elements
+      .map((el) => el.id)
+      .join(",")}`;
 
     if (newPositionRef === positionRef.current) {
       return;
@@ -244,29 +247,32 @@ const Panel = ({
 
     positionRef.current = newPositionRef;
 
-    let bottomLeft;
-
     if (elements.length === 1) {
-      const [x1, , , y2, cx, cy] = getElementAbsoluteCoords(
+      const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
         elements[0],
         app.scene.getNonDeletedElementsMap(),
       );
-      bottomLeft = pointRotateRads(
-        pointFrom(x1, y2),
+      // the corner that shows at the bottom left
+      const corner = getSceneBoxVisualCorner(
+        { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
+        "bottomLeft",
+        app.state,
+      );
+      const [sceneX, sceneY] = pointRotateRads(
+        pointFrom(corner.x, corner.y),
         pointFrom(cx, cy),
         elements[0].angle,
       );
+      setPanelPosition(
+        sceneCoordsToViewportCoords({ sceneX, sceneY }, app.state),
+      );
     } else {
-      const { minX, maxY } = getCommonBoundingBox(elements);
-      bottomLeft = pointFrom(minX, maxY);
+      const { left, bottom } = sceneBoundsToViewportBox(
+        getCommonBounds(elements),
+        app.state,
+      );
+      setPanelPosition({ x: left, y: bottom });
     }
-
-    const { x, y } = sceneCoordsToViewportCoords(
-      { sceneX: bottomLeft[0], sceneY: bottomLeft[1] },
-      app.state,
-    );
-
-    setPanelPosition({ x, y });
   }, [genericElements, linearElements, app.scene, app.state]);
 
   useEffect(() => {

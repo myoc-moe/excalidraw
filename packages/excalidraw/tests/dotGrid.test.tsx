@@ -1,9 +1,10 @@
 import { vi } from "vitest";
 
-import { THEME } from "@excalidraw/common";
+import { THEME, viewportCoordsToSceneCoords } from "@excalidraw/common";
 import { newElement } from "@excalidraw/element";
 
 import type { NonDeletedSceneElementsMap } from "@excalidraw/element/types";
+import type { Radians } from "@excalidraw/math";
 
 import * as staticSceneModule from "../renderer/staticScene";
 import { exportScene } from "../scene/export";
@@ -46,6 +47,7 @@ const render2d = (
     scrollX?: number;
     scrollY?: number;
     viewpointFlip?: ViewpointFlip;
+    viewpointRotation?: Radians;
   } & Partial<StaticCanvasRenderConfig> = {},
 ) => {
   const scale = opts.scale ?? 1;
@@ -56,6 +58,8 @@ const render2d = (
   const createPattern = vi.spyOn(context, "createPattern");
   const fillRect = vi.spyOn(context, "fillRect");
   const arc = vi.spyOn(context, "arc");
+  const moveTo = vi.spyOn(context, "moveTo");
+  const lineTo = vi.spyOn(context, "lineTo");
   const transforms: DOMMatrix2DInit[] = [];
   const alphas: number[] = [];
   const fillStyles: unknown[] = [];
@@ -85,6 +89,7 @@ const render2d = (
     scrollX,
     scrollY,
     viewpointFlip,
+    viewpointRotation,
     ...renderConfigOverrides
   } = opts;
   renderStaticScene({
@@ -104,6 +109,7 @@ const render2d = (
       viewBackgroundColor: "#ffffff",
       shouldCacheIgnoreZoom: false,
       viewpointFlip: viewpointFlip ?? { horizontal: false, vertical: false },
+      viewpointRotation: viewpointRotation ?? 0,
       frameRendering: { enabled: true, outline: true, name: true, clip: true },
       selectedElementIds: {},
       hoveredElementIds: {},
@@ -133,9 +139,12 @@ const render2d = (
   );
   const dotAlphas = alphas.filter((_, i) => typeof fillStyles[i] === "object");
   return {
+    context,
     createPattern,
     fillRect,
     arc,
+    moveTo,
+    lineTo,
     transforms,
     alphas: dotAlphas,
     rectTransforms,
@@ -313,6 +322,124 @@ describe("canvas dot grid", () => {
     expect(matrix.a).toBe(-1);
     expect(matrix.d).toBe(1);
     expect(matrix.e).toBe(WIDTH);
+  });
+
+  it.each([0, 30, 90])(
+    "moves the line grid with the scroll in a view at %s degrees, on the pixel grid only at a right angle",
+    (degrees) => {
+      const { moveTo, lineTo } = render2d({
+        renderGrid: true,
+        scrollX: 7.3,
+        scrollY: -13.4,
+        viewpointRotation: ((degrees * Math.PI) / 180) as Radians,
+      });
+      const modulo = (value: number) => ((value % 20) + 20) % 20;
+      // the scroll is on whole pixels at a right angle, and a line covers one
+      const [expectedX, expectedY] = degrees === 30 ? [7.3, 6.6] : [7.5, 7.5];
+      moveTo.mock.calls.forEach(([x1, y1], i) => {
+        const [x2] = lineTo.mock.calls[i];
+        if (x1 === x2) {
+          expect(modulo(x1)).toBeCloseTo(expectedX);
+        } else {
+          expect(modulo(y1)).toBeCloseTo(expectedY);
+        }
+      });
+      expect(moveTo).toHaveBeenCalled();
+    },
+  );
+
+  it("keeps an export upright", () => {
+    const { context } = render2d({
+      isExporting: true,
+      viewpointRotation: 0.5 as Radians,
+      viewpointFlip: { horizontal: true, vertical: false },
+    });
+    // the transform that the scene was drawn with
+    const { a, b, c, d } = context.getTransform();
+    expect([a, b, c, d]).toEqual([1, 0, 0, 1]);
+  });
+
+  describe.each([30, 90, -135])("in a view turned by %s degrees", (degrees) => {
+    const view = {
+      viewpointFlip: { horizontal: true, vertical: false },
+      viewpointRotation: ((degrees * Math.PI) / 180) as Radians,
+      scrollX: 7,
+      scrollY: -13,
+    };
+    /** the corners of the canvas in the units that the grids draw in */
+    const getCorners = (zoom: number) =>
+      [
+        [0, 0],
+        [WIDTH, 0],
+        [WIDTH, HEIGHT],
+        [0, HEIGHT],
+      ].map(([clientX, clientY]) =>
+        viewportCoordsToSceneCoords(
+          { clientX, clientY },
+          {
+            ...view,
+            zoom: { value: zoom as any },
+            scrollX: 0,
+            scrollY: 0,
+            offsetLeft: 0,
+            offsetTop: 0,
+            width: WIDTH,
+            height: HEIGHT,
+          },
+        ),
+      );
+
+    it("fills all of the canvas with dots", () => {
+      const { dotFills } = render2d({ renderDotGrid: true, ...view });
+      const [x, y, width, height] = dotFills[0] as number[];
+      for (const corner of getCorners(1)) {
+        expect(corner.x).toBeGreaterThanOrEqual(x - 1e-6);
+        expect(corner.x).toBeLessThanOrEqual(x + width + 1e-6);
+        expect(corner.y).toBeGreaterThanOrEqual(y - 1e-6);
+        expect(corner.y).toBeLessThanOrEqual(y + height + 1e-6);
+      }
+    });
+
+    it("draws the single dots of a high zoom up to each corner", () => {
+      const { arc } = render2d({ renderDotGrid: true, zoom: 30, ...view });
+      expect(arc).toHaveBeenCalled();
+      const xs = arc.mock.calls.map(([x]) => x);
+      const ys = arc.mock.calls.map(([, y]) => y);
+      for (const corner of getCorners(30)) {
+        // less than a step (12) from the corner to the outer dots
+        expect(corner.x).toBeGreaterThan(Math.min(...xs) - 1e-6);
+        expect(corner.x).toBeLessThan(Math.max(...xs) + 12);
+        expect(corner.y).toBeGreaterThan(Math.min(...ys) - 1e-6);
+        expect(corner.y).toBeLessThan(Math.max(...ys) + 12);
+      }
+      // still on the lattice of the scroll
+      expect((((xs[0] - 7) % 12) + 12) % 12).toBeCloseTo(0);
+    });
+
+    it("draws the line grid up to each corner", () => {
+      const { moveTo, lineTo } = render2d({ renderGrid: true, ...view });
+      const lines = moveTo.mock.calls.map(([x1, y1], i) => {
+        const [x2, y2] = lineTo.mock.calls[i];
+        return { x1, y1, x2, y2 };
+      });
+      const vertical = lines.filter((line) => line.x1 === line.x2);
+      const horizontal = lines.filter((line) => line.y1 === line.y2);
+      for (const { x, y } of getCorners(1)) {
+        // less than a cell (20) from the corner to the outer lines
+        expect(x).toBeGreaterThan(Math.min(...vertical.map((l) => l.x1)) - 20);
+        expect(x).toBeLessThan(Math.max(...vertical.map((l) => l.x1)) + 20);
+        expect(y).toBeGreaterThan(
+          Math.min(...horizontal.map((l) => l.y1)) - 20,
+        );
+        expect(y).toBeLessThan(Math.max(...horizontal.map((l) => l.y1)) + 20);
+        expect(vertical.every((line) => line.y1 <= y && line.y2 >= y)).toBe(
+          true,
+        );
+        expect(horizontal.every((line) => line.x1 <= x && line.x2 >= x)).toBe(
+          true,
+        );
+      }
+    });
   });
 
   it("multiplies the alpha of the dot colors by the strength", () => {

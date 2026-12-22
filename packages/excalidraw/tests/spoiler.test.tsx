@@ -21,7 +21,7 @@ import {
 } from "@excalidraw/utils";
 import { rgbaToThumbHash } from "thumbhash";
 
-import type { GlobalPoint } from "@excalidraw/math";
+import type { GlobalPoint, Radians } from "@excalidraw/math";
 
 import type {
   ExcalidrawElement,
@@ -1959,7 +1959,7 @@ describe("Show spoiler button", () => {
         expect(h.app.spoilers.getHoveredElementId()).toBe(null);
       });
 
-      it("draws the overlay again when the viewport flip changes", async () => {
+      it("draws the overlay again when the viewport flip or rotation changes", async () => {
         await spoilerSetup();
         await nextFrame();
         const before = elementWithCanvasCache.get(getLatest("img-a"));
@@ -1968,6 +1968,12 @@ describe("Show spoiler button", () => {
         const after = elementWithCanvasCache.get(getLatest("img-a"));
         expect(after).not.toBe(before);
         expect(after?.spoilerOverlayKey).not.toBe(before?.spoilerOverlayKey);
+
+        act(() => API.setAppState({ viewpointRotation: 0.5 as Radians }));
+        await nextFrame();
+        const turned = elementWithCanvasCache.get(getLatest("img-a"));
+        expect(turned).not.toBe(after);
+        expect(turned?.spoilerOverlayKey).not.toBe(after?.spoilerOverlayKey);
       });
     });
 

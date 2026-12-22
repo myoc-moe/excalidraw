@@ -1,7 +1,10 @@
 import { vi } from "vitest";
 
-import { arrayToMap } from "@excalidraw/common";
+import { arrayToMap, viewportCoordsToSceneCoords } from "@excalidraw/common";
+
 import { API } from "@excalidraw/excalidraw/tests/helpers/api";
+
+import type { Radians } from "@excalidraw/math";
 
 import {
   getPerfectElementSize,
@@ -80,6 +83,7 @@ describe.each([
     width: 800,
     height: 600,
     viewpointFlip,
+    viewpointRotation: 0 as Radians,
   };
   const elementAt = (x: number, y: number) =>
     API.createElement({ type: "rectangle", x, y, width: 20, height: 20 });
@@ -142,3 +146,87 @@ describe.each([
     ).toBe(false);
   });
 });
+
+describe.each([
+  { degrees: 30, horizontal: false },
+  { degrees: 30, horizontal: true },
+  { degrees: 90, horizontal: false },
+  { degrees: 90, horizontal: true },
+])(
+  "MyOC regression: culling in a view turned by $degrees degrees, flipped: $horizontal",
+  ({ degrees, horizontal }) => {
+    const view = {
+      zoom: { value: 2 as any },
+      offsetLeft: 30,
+      offsetTop: 40,
+      scrollX: 15,
+      scrollY: -20,
+      width: 800,
+      height: 600,
+      viewpointFlip: { horizontal, vertical: false },
+      viewpointRotation: ((degrees * Math.PI) / 180) as Radians,
+    };
+    /** a 10 x 10 element with its centre at a point of the screen */
+    const elementAt = (clientX: number, clientY: number) => {
+      const { x, y } = viewportCoordsToSceneCoords({ clientX, clientY }, view);
+      return API.createElement({
+        type: "rectangle",
+        x: x - 5,
+        y: y - 5,
+        width: 10,
+        height: 10,
+      });
+    };
+    const isInView = (clientX: number, clientY: number) => {
+      const element = elementAt(clientX, clientY);
+      return isElementInViewport(
+        element,
+        view.width,
+        view.height,
+        view,
+        arrayToMap([element]),
+      );
+    };
+    const isCompletelyInView = (clientX: number, clientY: number) => {
+      const element = elementAt(clientX, clientY);
+      return isElementCompletelyInViewport(
+        [element],
+        view.width,
+        view.height,
+        view,
+        arrayToMap([element]),
+        { left: 200, top: 100, right: 0, bottom: 0 },
+      );
+    };
+
+    it("culls nothing that shows, also in the corners", () => {
+      for (const x of [32, 430, 828]) {
+        for (const y of [42, 340, 638]) {
+          expect(isInView(x, y)).toBe(true);
+        }
+      }
+      expect(isInView(430, 2000)).toBe(false);
+      expect(isInView(-1500, 340)).toBe(false);
+    });
+
+    it("finds what the edges of the screen and the padding cut", () => {
+      expect(isCompletelyInView(430, 340)).toBe(true);
+      expect(isCompletelyInView(250, 160)).toBe(true);
+      expect(isCompletelyInView(810, 620)).toBe(true);
+      // under the padding
+      expect(isCompletelyInView(225, 340)).toBe(false);
+      expect(isCompletelyInView(430, 135)).toBe(false);
+      // half past an edge, or past it
+      expect(isCompletelyInView(830, 340)).toBe(false);
+      expect(isCompletelyInView(430, 640)).toBe(false);
+      expect(isCompletelyInView(860, 660)).toBe(false);
+      // half a pixel past the right edge
+      const half =
+        10 *
+        (Math.abs(Math.cos(view.viewpointRotation)) +
+          Math.abs(Math.sin(view.viewpointRotation)));
+      expect(isCompletelyInView(830 - half, 340)).toBe(true);
+      expect(isCompletelyInView(830.5 - half, 340)).toBe(false);
+    });
+  },
+);

@@ -63,6 +63,8 @@ import type {
   ExcalidrawTextContainer,
 } from "@excalidraw/element/types";
 
+import type { ViewOrientation } from "@excalidraw/common";
+
 import { matchesBinding } from "../keymap";
 
 import {
@@ -85,7 +87,6 @@ import type { ParsedDataTranferList } from "../clipboard";
 import type { BindingId } from "../keymap";
 
 import type App from "../components/App";
-import type { AppState } from "../types";
 
 /**
  * How much further than the browser's caret reveal the canvas pans, in
@@ -123,7 +124,7 @@ const getEditorPlacement = ({
   textAlign,
   angle,
   zoom,
-  viewpointFlip,
+  view,
   getViewportCoords,
 }: {
   /** the text's (unrotated) top left, in scene coords */
@@ -138,7 +139,7 @@ const getEditorPlacement = ({
   textAlign: ExcalidrawTextElement["textAlign"];
   angle: number;
   zoom: number;
-  viewpointFlip: AppState["viewpointFlip"];
+  view: ViewOrientation;
   getViewportCoords: (x: number, y: number) => [number, number];
 }) => {
   const editorWidth = wraps ? boxWidth : Math.ceil(boxWidth);
@@ -152,9 +153,9 @@ const getEditorPlacement = ({
   );
   const [viewportX, viewportY] = getViewportCoords(anchorX, anchorY);
   const degree = (180 * angle) / Math.PI;
-  // MyOC: a flipped viewpoint mirrors the canvas after it rotates the text,
-  // so the editor mirrors about its anchor the same way
-  const orientation = getViewOrientationCSS({ viewpointFlip });
+  // MyOC: the view flips and turns the canvas after the canvas rotates the
+  // text, so the editor does the same about its anchor
+  const orientation = getViewOrientationCSS(view);
   return {
     editorWidth,
     transform: [
@@ -543,7 +544,7 @@ export const textWysiwyg = ({
         textAlign,
         angle,
         zoom: appState.zoom.value,
-        viewpointFlip: appState.viewpointFlip,
+        view: appState,
         getViewportCoords: (x, y) => {
           const [viewportX, viewportY] = getViewportCoords(x, y);
           return [viewportX - editorBoxLeft, viewportY];
@@ -1274,7 +1275,6 @@ export const textWysiwyg = ({
     unbindUpdate();
     unsubOnChange();
     unbindOnScroll();
-    unbindViewpointFlip();
     editorBox?.removeEventListener("scroll", onEditorBoxScroll);
     editorBox?.style.removeProperty("left");
     editorBox?.style.removeProperty("right");
@@ -1485,13 +1485,11 @@ export const textWysiwyg = ({
     }
   });
 
+  // (fires for a flip and a rotation of the view, too)
   const unbindOnScroll = app.onScrollChangeEmitter.on(() => {
     updateWysiwygStyle();
   });
 
-  const unbindViewpointFlip = app.onStateChange("viewpointFlip", () => {
-    updateWysiwygStyle();
-  });
   // The browser reveals an out-of-view caret by scrolling the nearest scroll
   // container: the editor's box, which clips it to the canvas area (off a
   // sidebar too, see updateEditorBoxInsets). Scrolled, the editor

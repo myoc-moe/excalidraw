@@ -1,4 +1,7 @@
 import { COLOR_WHITE, THEME, applyDarkModeFilter } from "@excalidraw/common";
+import { isRightAngleRads } from "@excalidraw/math";
+
+import type { Radians } from "@excalidraw/math";
 
 import type { StaticCanvasRenderConfig } from "../scene/types";
 import type { AppState, StaticCanvasAppState } from "../types";
@@ -120,17 +123,26 @@ export const fillCircle = (
  * browser scrolls a page: each element keeps its own, constant sub-pixel
  * phase and a pan never changes how anything is filtered. The difference
  * stays under half a device pixel, so hit-testing and DOM overlays keep
- * using the real scroll. Identity when nothing needs to change.
+ * using the real scroll. Identity when nothing needs to change, and in a view
+ * that is turned by an angle with no pixel grid to keep to.
  */
 export const snapScrollToDevicePixels = <
-  T extends { scrollX: number; scrollY: number; zoom: { value: number } },
+  T extends {
+    scrollX: number;
+    scrollY: number;
+    zoom: { value: number };
+    viewpointRotation?: Radians;
+  },
 >(
   appState: T,
   scale: number,
 ): T => {
   // device pixels per scene unit
   const devicePixels = appState.zoom.value * scale;
-  if (!(devicePixels > 0)) {
+  if (
+    !(devicePixels > 0) ||
+    !isRightAngleRads(appState.viewpointRotation ?? (0 as Radians))
+  ) {
     return appState;
   }
   const scrollX = Math.round(appState.scrollX * devicePixels) / devicePixels;

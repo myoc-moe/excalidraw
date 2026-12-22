@@ -4,7 +4,10 @@ import {
   FRAME_STYLE,
   THEME,
   throttleRAF,
+  viewportBoxToSceneBounds,
 } from "@excalidraw/common";
+import { isRightAngleRads } from "@excalidraw/math";
+
 import { isElementLink } from "@excalidraw/element";
 import { createPlaceholderEmbeddableLabel } from "@excalidraw/element";
 import { getBoundTextElement } from "@excalidraw/element";
@@ -31,6 +34,8 @@ import { getRenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
 import { getElementAbsoluteCoords } from "@excalidraw/element";
 
+import type { Bounds } from "@excalidraw/common";
+
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
 import type { ElementRenderState } from "@excalidraw/element";
@@ -54,7 +59,7 @@ import {
   getNormalizedCanvasDimensions,
   snapScrollToDevicePixels,
 } from "./helpers";
-import { applyZoomAndViewpointFlip } from "./viewpoint";
+import { applyViewTransform } from "./viewpoint";
 
 import type {
   StaticCanvasRenderConfig,
@@ -97,6 +102,24 @@ const GridLineColor = {
   },
 } as const;
 
+/**
+ * MyOC: the part of the context, `[minX, minY, maxX, maxY]` in zoomed units,
+ * that the canvas shows: more than the canvas size when the view is turned.
+ */
+const getVisibleContextBounds = (
+  appState: StaticCanvasAppState,
+  width: number,
+  height: number,
+  isExporting: boolean,
+): Bounds =>
+  isExporting
+    ? [0, 0, width / appState.zoom.value, height / appState.zoom.value]
+    : viewportBoxToSceneBounds(
+        { left: 0, top: 0, right: width, bottom: height },
+        // the context has its origin at the scroll
+        { ...appState, scrollX: 0, scrollY: 0, offsetLeft: 0, offsetTop: 0 },
+      );
+
 const strokeGrid = (
   context: CanvasRenderingContext2D,
   /** grid cell pixel size */
@@ -108,12 +131,18 @@ const strokeGrid = (
   zoom: Zoom,
   gridColorBold: string,
   gridColorRegular: string,
-  width: number,
-  height: number,
+  [minX, minY, maxX, maxY]: Bounds,
   scale: number,
+  /** off when the lines are not along the pixel grid */
+  snapToPixels: boolean,
 ) => {
-  const offsetX = (scrollX % gridSize) - gridSize;
-  const offsetY = (scrollY % gridSize) - gridSize;
+  // the cell of the grid at the top left of the visible part
+  const startX = Math.floor(minX / gridSize) * gridSize;
+  const startY = Math.floor(minY / gridSize) * gridSize;
+  const width = maxX - startX;
+  const height = maxY - startY;
+  const offsetX = startX + (scrollX % gridSize) - gridSize;
+  const offsetY = startY + (scrollY % gridSize) - gridSize;
 
   const actualGridSize = gridSize * zoom.value;
 
@@ -135,7 +164,7 @@ const strokeGrid = (
       scale,
       maxWidthInCssPixels * devicePixels,
     );
-    if (widthInDevicePixels < 1) {
+    if (widthInDevicePixels < 1 || !snapToPixels) {
       return { position, lineWidth: widthInDevicePixels / devicePixels };
     }
     const wholeWidth = Math.round(widthInDevicePixels);
@@ -288,8 +317,8 @@ const getDotTile = (
  * they move and scale with pan and zoom. One `CanvasPattern` of a tile with
  * one dot fills the viewport once. At a high zoom (a tile larger than
  * `DOT_TILE_MAX_SIZE`) one path of arcs draws the few visible dots. The
- * context is already scaled by zoom and `scale` (and flipped); `width` and
- * `height` are the viewport in zoomed units. `radius` is in screen px.
+ * context is already scaled by zoom and `scale` (and flipped and turned); the
+ * bounds are its visible part in zoomed units. `radius` is in screen px.
  */
 const fillDots = (
   context: CanvasRenderingContext2D,
@@ -301,8 +330,7 @@ const fillDots = (
   scrollY: number,
   zoom: Zoom,
   scale: number,
-  width: number,
-  height: number,
+  [minX, minY, maxX, maxY]: Bounds,
 ) => {
   if (step * zoom.value < DOT_GRID_MIN_SCREEN_SPACING) {
     return;
@@ -318,13 +346,13 @@ const fillDots = (
 
   if (tileSize > DOT_TILE_MAX_SIZE) {
     const arcRadius = radius / zoom.value;
-    // the first dot at or left of 0 (and at or above 0)
-    const startX = offsetX - step * Math.ceil(offsetX / step);
-    const startY = offsetY - step * Math.ceil(offsetY / step);
+    // the first dot at or left of the visible part (and at or above it)
+    const startX = offsetX - step * Math.ceil((offsetX - minX) / step);
+    const startY = offsetY - step * Math.ceil((offsetY - minY) / step);
     context.fillStyle = color;
     context.beginPath();
-    for (let y = startY; y <= height + arcRadius; y += step) {
-      for (let x = startX; x <= width + arcRadius; x += step) {
+    for (let y = startY; y <= maxY + arcRadius; y += step) {
+      for (let x = startX; x <= maxX + arcRadius; x += step) {
         context.moveTo(x + arcRadius, y);
         context.arc(x, y, arcRadius, 0, Math.PI * 2);
       }
@@ -351,7 +379,7 @@ const fillDots = (
       f: offsetY - step / 2,
     });
     context.fillStyle = pattern;
-    context.fillRect(0, 0, width, height);
+    context.fillRect(minX, minY, maxX - minX, maxY - minY);
   }
 };
 
@@ -365,8 +393,7 @@ const strokeDotGrid = (
   appState: StaticCanvasAppState,
   scale: number,
   renderConfig: StaticCanvasRenderConfig,
-  width: number,
-  height: number,
+  visibleBounds: Bounds,
 ) => {
   const strength = clampDotGridStrength(renderConfig.dotGridStrength);
   if (strength === 0) {
@@ -399,8 +426,7 @@ const strokeDotGrid = (
     scrollY,
     zoom,
     scale,
-    width,
-    height,
+    visibleBounds,
   );
   if (boldEvery > 0) {
     fillDots(
@@ -416,8 +442,7 @@ const strokeDotGrid = (
       scrollY,
       zoom,
       scale,
-      width,
-      height,
+      visibleBounds,
     );
   }
   context.restore();
@@ -602,13 +627,20 @@ const _renderStaticScene = ({
     viewBackgroundColor: appState.viewBackgroundColor,
   });
 
-  // Keep exports in canonical document orientation. The viewpoint flip is a
-  // local viewing aid and must not leak into exported output.
+  // Keep exports in canonical document orientation. The viewpoint flip and
+  // rotation are local viewing aids and must not leak into exported output.
   if (isExporting) {
     context.scale(appState.zoom.value, appState.zoom.value);
   } else {
-    applyZoomAndViewpointFlip(context, appState);
+    applyViewTransform(context, appState);
   }
+
+  const visibleBounds = getVisibleContextBounds(
+    appState,
+    normalizedWidth,
+    normalizedHeight,
+    isExporting,
+  );
 
   // Grid
   if (renderGrid) {
@@ -622,22 +654,15 @@ const _renderStaticScene = ({
       renderConfig.gridColorBold ?? GridLineColor[renderConfig.theme].bold,
       renderConfig.gridColorRegular ??
         GridLineColor[renderConfig.theme].regular,
-      normalizedWidth / appState.zoom.value,
-      normalizedHeight / appState.zoom.value,
+      visibleBounds,
       scale,
+      isExporting || isRightAngleRads(appState.viewpointRotation),
     );
   }
 
   // MyOC: canvas dots (never together with the line grid)
   if (renderConfig.renderDotGrid && !renderGrid && !isExporting) {
-    strokeDotGrid(
-      context,
-      appState,
-      scale,
-      renderConfig,
-      normalizedWidth / appState.zoom.value,
-      normalizedHeight / appState.zoom.value,
-    );
+    strokeDotGrid(context, appState, scale, renderConfig, visibleBounds);
   }
 
   if (renderConfig.clipToFrame) {

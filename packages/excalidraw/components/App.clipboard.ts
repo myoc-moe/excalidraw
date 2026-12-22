@@ -27,6 +27,8 @@ import {
   wrapText,
 } from "@excalidraw/element";
 
+import type { Radians } from "@excalidraw/math";
+
 import type { ExcalidrawElementSkeleton } from "@excalidraw/element";
 import type {
   ExcalidrawElement,
@@ -635,7 +637,7 @@ export class AppClipboard {
     // would have to scroll), not the view
     const pasteWithin = (offsets: Required<Offsets>) => {
       const textElements = createTextElements(
-        this.app.text.getMaxTextWidth(offsets),
+        this.app.text.getMaxTextWidth(offsets, 0 as Radians),
       );
       const scroll =
         textElements.length && textElements.some((el) => !el.autoResize)

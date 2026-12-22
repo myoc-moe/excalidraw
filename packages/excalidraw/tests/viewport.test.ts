@@ -1,3 +1,5 @@
+import type { Radians } from "@excalidraw/math";
+
 import { scrollBoundsIntoView } from "../viewport";
 
 import type { NormalizedZoomValue } from "../types";
@@ -8,6 +10,8 @@ const appState = (zoom = 1) => ({
   zoom: { value: zoom as NormalizedZoomValue },
   width: 1000,
   height: 800,
+  viewpointFlip: { horizontal: false, vertical: false },
+  viewpointRotation: 0 as Radians,
 });
 
 describe("scrollBoundsIntoView", () => {

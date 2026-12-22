@@ -15,6 +15,7 @@ import type {
 
 import type { MakeBrand } from "@excalidraw/common/utility-types";
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
+import type { Radians } from "@excalidraw/math";
 
 import type { SelectionStyle } from "../renderer/helpers";
 import type {
@@ -56,9 +57,10 @@ export type StaticCanvasSpoilerConfig = SpoilerRenderConfig & {
      interactive canvas owns the centre of the images of this file. Those
      images draw no icon and no button, only the cover. */
     hasCenterStatus: (fileId: FileId) => boolean;
-    /** the viewport flip of the screen canvas, which the overlay cancels so
-     that it stays unmirrored on screen */
+    /** the orientation of the view, which the overlay cancels so that it
+     stays level and unmirrored on screen */
     viewpointFlip: ViewpointFlip;
+    viewpointRotation: Radians;
   } | null;
 };
 

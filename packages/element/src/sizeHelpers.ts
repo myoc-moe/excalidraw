@@ -11,11 +11,15 @@ import {
 
 import { pointsEqual } from "@excalidraw/math";
 
-import type { ViewportTransformState } from "@excalidraw/common";
+import type { Bounds, ViewportTransformState } from "@excalidraw/common";
 
 import type { AppState, Offsets } from "@excalidraw/excalidraw/types";
 
-import { getCommonBounds, getElementBounds } from "./bounds";
+import {
+  getCommonBoundsInView,
+  getElementBounds,
+  getViewportBox,
+} from "./bounds";
 import {
   isArrowElement,
   isFreeDrawElement,
@@ -79,17 +83,24 @@ export const isInvisiblySmallElement = (
   return element.width === 0 && element.height === 0;
 };
 
+/** Whether the element is at least partly in the scene bounds of a view. */
+export const isElementInViewBounds = (
+  element: ExcalidrawElement,
+  [minX, minY, maxX, maxY]: Bounds,
+  elementsMap: ElementsMap,
+) => {
+  const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates
+  return minX <= x2 && minY <= y2 && maxX >= x1 && maxY >= y1;
+};
+
 export const isElementInViewport = (
   element: ExcalidrawElement,
   width: number,
   height: number,
-  // no flip needed: a flip does not change which part of the scene the full
-  // view shows
-  viewTransformations: ViewportTransformState,
+  viewTransformations: Required<ViewportTransformState>,
   elementsMap: ElementsMap,
 ) => {
-  const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates
-  const [minX, minY, maxX, maxY] = viewportBoxToSceneBounds(
+  const viewBounds = viewportBoxToSceneBounds(
     {
       left: viewTransformations.offsetLeft,
       top: viewTransformations.offsetTop,
@@ -99,8 +110,14 @@ export const isElementInViewport = (
     viewTransformations,
   );
 
-  return minX <= x2 && minY <= y2 && maxX >= x1 && maxY >= y1;
+  return isElementInViewBounds(element, viewBounds, elementsMap);
 };
+
+/**
+ * In screen px. A fit can end exactly at the edges of the view, and its zoom
+ * is rounded: without this, the fitted elements do not count as visible.
+ */
+const VIEWPORT_TOLERANCE = 0.1;
 
 export const isElementCompletelyInViewport = (
   elements: ExcalidrawElement[],
@@ -110,7 +127,6 @@ export const isElementCompletelyInViewport = (
   elementsMap: ElementsMap,
   padding?: Offsets,
 ) => {
-  const [x1, y1, x2, y2] = getCommonBounds(elements, elementsMap); // scene coordinates
   const box = {
     left: viewTransformations.offsetLeft + (padding?.left || 0),
     top: viewTransformations.offsetTop + (padding?.top || 0),
@@ -121,12 +137,19 @@ export const isElementCompletelyInViewport = (
     // the padding leaves no room
     return false;
   }
-  const [minX, minY, maxX, maxY] = viewportBoxToSceneBounds(
-    box,
+  // Compared on screen: the scene bounds of a turned view are larger than what
+  // it shows.
+  const elementsBox = getViewportBox(
+    getCommonBoundsInView(elements, elementsMap, viewTransformations),
     viewTransformations,
   );
 
-  return x1 >= minX && y1 >= minY && x2 <= maxX && y2 <= maxY;
+  return (
+    elementsBox.left >= box.left - VIEWPORT_TOLERANCE &&
+    elementsBox.top >= box.top - VIEWPORT_TOLERANCE &&
+    elementsBox.right <= box.right + VIEWPORT_TOLERANCE &&
+    elementsBox.bottom <= box.bottom + VIEWPORT_TOLERANCE
+  );
 };
 
 /**

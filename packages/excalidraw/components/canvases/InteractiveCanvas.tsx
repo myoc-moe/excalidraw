@@ -280,6 +280,7 @@ const getRelevantAppStateProps = (
   width: appState.width,
   height: appState.height,
   viewpointFlip: appState.viewpointFlip,
+  viewpointRotation: appState.viewpointRotation,
   viewModeEnabled: appState.viewModeEnabled,
   activeTool: appState.activeTool,
   openDialog: appState.openDialog,

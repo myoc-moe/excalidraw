@@ -12,7 +12,7 @@ import {
 } from "@excalidraw/common";
 
 import {
-  getCommonBounds,
+  getCommonBoundsInView,
   isElementCompletelyInViewport,
 } from "@excalidraw/element";
 
@@ -225,8 +225,8 @@ export const SearchMenu = () => {
         if (
           !isElementCompletelyInViewport(
             [matchAsElement],
-            app.canvas.width / app.ownerWindow.devicePixelRatio,
-            app.canvas.height / app.ownerWindow.devicePixelRatio,
+            app.state.width,
+            app.state.height,
             app.state,
             app.scene.getNonDeletedElementsMap(),
             app.viewport.getOffsets(),
@@ -241,7 +241,11 @@ export const SearchMenu = () => {
               : "scale-down";
 
           app.viewport.setViewport({
-            target: getCommonBounds([matchAsElement]),
+            target: getCommonBoundsInView(
+              [matchAsElement],
+              app.scene.getNonDeletedElementsMap(),
+              app.state,
+            ),
             fit: behavior,
             animation: { duration: 300 },
             offsets: { ui: true },

@@ -2,11 +2,17 @@ import {
   getCommonFrameId,
   getFrameChildrenInsertionIndex,
   getContainerElement,
+  isElementInViewBounds,
   isElementInViewport,
   isTextElement,
 } from "@excalidraw/element";
 
-import { arrayToMap, memoize, toBrandedType } from "@excalidraw/common";
+import {
+  arrayToMap,
+  memoize,
+  toBrandedType,
+  viewportBoxToSceneBounds,
+} from "@excalidraw/common";
 
 import type {
   ExcalidrawElement,
@@ -32,6 +38,8 @@ type GetRenderableElementsOpts = {
   scrollY: AppState["scrollY"];
   height: AppState["height"];
   width: AppState["width"];
+  viewpointFlip: AppState["viewpointFlip"];
+  viewpointRotation: AppState["viewpointRotation"];
   editingTextElement: AppState["editingTextElement"];
   newElement: AppState["newElement"];
   selectedElements: readonly NonDeletedExcalidrawElement[];
@@ -71,6 +79,8 @@ export class Renderer {
       offsetTop: appState.offsetTop,
       width: appState.width,
       height: appState.height,
+      viewpointFlip: appState.viewpointFlip,
+      viewpointRotation: appState.viewpointRotation,
       selectedElements: this.scene.getSelectedElements(appState),
       frameToHighlight: appState.selectedElementsAreBeingDragged
         ? appState.frameToHighlight
@@ -95,6 +105,8 @@ export class Renderer {
       | "offsetTop"
       | "width"
       | "height"
+      | "viewpointFlip"
+      | "viewpointRotation"
       | "selectedElements"
       | "frameToHighlight"
     > & {
@@ -206,6 +218,8 @@ export class Renderer {
     scrollY,
     height,
     width,
+    viewpointFlip,
+    viewpointRotation,
   }: {
     elementsMap: NonDeletedElementsMap;
     zoom: AppState["zoom"];
@@ -215,24 +229,32 @@ export class Renderer {
     scrollY: AppState["scrollY"];
     height: AppState["height"];
     width: AppState["width"];
+    viewpointFlip: AppState["viewpointFlip"];
+    viewpointRotation: AppState["viewpointRotation"];
   }): readonly NonDeletedExcalidrawElement[] {
+    // once for all elements: this runs on each frame of a pan
+    const viewBounds = viewportBoxToSceneBounds(
+      {
+        left: offsetLeft,
+        top: offsetTop,
+        right: offsetLeft + width,
+        bottom: offsetTop + height,
+      },
+      {
+        zoom,
+        offsetLeft,
+        offsetTop,
+        scrollX,
+        scrollY,
+        width,
+        height,
+        viewpointFlip,
+        viewpointRotation,
+      },
+    );
     const visibleElements: NonDeletedExcalidrawElement[] = [];
     for (const element of elementsMap.values()) {
-      if (
-        isElementInViewport(
-          element,
-          width,
-          height,
-          {
-            zoom,
-            offsetLeft,
-            offsetTop,
-            scrollX,
-            scrollY,
-          },
-          elementsMap,
-        )
-      ) {
+      if (isElementInViewBounds(element, viewBounds, elementsMap)) {
         visibleElements.push(element);
       }
     }
@@ -319,6 +341,8 @@ export class Renderer {
       scrollY,
       height,
       width,
+      viewpointFlip,
+      viewpointRotation,
       editingTextElement,
       newElement,
     }: Omit<
@@ -347,6 +371,8 @@ export class Renderer {
         scrollY,
         height,
         width,
+        viewpointFlip,
+        viewpointRotation,
       });
 
       return {
@@ -384,6 +410,8 @@ export class Renderer {
       scrollY: opts.scrollY,
       height: opts.height,
       width: opts.width,
+      viewpointFlip: opts.viewpointFlip,
+      viewpointRotation: opts.viewpointRotation,
       editingTextElement: opts.editingTextElement,
       newElement: opts.newElement,
     });

@@ -58,7 +58,7 @@ import type {
   RenderEnvironment,
   OnDuplicateData,
 } from "@excalidraw/element";
-import type { GlobalPoint } from "@excalidraw/math";
+import type { GlobalPoint, Radians } from "@excalidraw/math";
 
 import type { Action } from "./actions/types";
 import type { Spreadsheet } from "./charts";
@@ -268,6 +268,7 @@ type _CommonCanvasAppState = {
   width: AppState["width"];
   height: AppState["height"];
   viewpointFlip: AppState["viewpointFlip"];
+  viewpointRotation: AppState["viewpointRotation"];
   viewModeEnabled: AppState["viewModeEnabled"];
   openDialog: AppState["openDialog"];
   editingGroupId: AppState["editingGroupId"]; // TODO: move to interactive canvas if possible
@@ -442,6 +443,8 @@ export interface AppState {
   hideMainMenus: boolean;
   wheelZoomsOnDefault?: boolean;
   viewpointFlip: ViewpointFlip;
+  /** clockwise, in radians, in the range (-pi, pi]. Applies after the flip. */
+  viewpointRotation: Radians;
   alignConfiguration: {
     stacking: boolean;
   };
@@ -1900,6 +1903,7 @@ export type FrameNameBoundsCache = {
     FrameNameBounds & {
       zoom: AppState["zoom"]["value"];
       viewpointFlip: AppState["viewpointFlip"];
+      viewpointRotation: AppState["viewpointRotation"];
       versionNonce: ExcalidrawFrameLikeElement["versionNonce"];
     }
   >;

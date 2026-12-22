@@ -1,6 +1,7 @@
 import React from "react";
 
 import type { ExcalidrawTextElement } from "@excalidraw/element/types";
+import type { Radians } from "@excalidraw/math";
 
 import {
   cleanAppStateForExport,
@@ -31,6 +32,22 @@ describe("appState", () => {
     expect(clearAppStateForDatabase(appState)).not.toHaveProperty(
       "viewpointFlip",
     );
+  });
+
+  it("MyOC regression: never persists the view rotation", () => {
+    expect(getDefaultAppState().viewpointRotation).toBe(0);
+    const appState = {
+      ...getDefaultAppState(),
+      viewpointRotation: 0.5 as Radians,
+    };
+
+    for (const stored of [
+      clearAppStateForLocalStorage(appState),
+      cleanAppStateForExport(appState),
+      clearAppStateForDatabase(appState),
+    ]) {
+      expect(stored).not.toHaveProperty("viewpointRotation");
+    }
   });
 
   it("changing fontSize with text tool selected (no element created yet)", async () => {

@@ -1,5 +1,7 @@
-import { CODES, KEYS } from "@excalidraw/common";
+import { CODES, KEYS, normalizeViewRotation } from "@excalidraw/common";
 import { CaptureUpdateAction } from "@excalidraw/element";
+
+import type { Radians } from "@excalidraw/math";
 
 import { register } from "./register";
 
@@ -14,6 +16,10 @@ const toggleViewpointFlip = (
       ...appState.viewpointFlip,
       [axis]: !appState.viewpointFlip[axis],
     },
+    // the flip mirrors the screen, so a turned view turns the other way
+    viewpointRotation: normalizeViewRotation(
+      -appState.viewpointRotation as Radians,
+    ),
   },
   captureUpdate: CaptureUpdateAction.NEVER,
 });

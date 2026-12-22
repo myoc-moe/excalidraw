@@ -30,9 +30,10 @@ import {
   STICKY_NOTE_FOOTER,
   STICKY_NOTE_SHADOW_OPACITY,
   DEFAULT_ZOOM,
+  sceneToViewDirection,
 } from "@excalidraw/common";
 
-import type { ViewpointFlip } from "@excalidraw/common";
+import type { ViewOrientation } from "@excalidraw/common";
 import type {
   AppState,
   StaticCanvasAppState,
@@ -237,7 +238,7 @@ type SpoilerOverlay = {
   label: string;
   hovered: boolean;
   flipped: boolean;
-  viewpointFlip: ViewpointFlip;
+  view: Required<ViewOrientation>;
 };
 
 /** MyOC: the "Show spoiler" overlay of `element`, or null when the element
@@ -263,15 +264,15 @@ const getSpoilerOverlay = (
     // the element canvas of a pending image is drawn with no flip (see
     // `drawElementFromCanvas`)
     flipped: !isPendingImageElement(element, renderConfig),
-    viewpointFlip: overlay.viewpointFlip,
+    view: overlay,
   };
 };
 
-/** MyOC: the hover, label, angle, flip and viewport flip state of the
+/** MyOC: the hover, label, angle, flip and view orientation state of the
  * spoiler overlay, or null when the element draws no overlay. Part of the
  * element canvas cache key, so a hover change regenerates only that element.
- * The overlay cancels the blit rotation and flip and the viewport flip, so
- * the key has the angle, the applied flip and the viewport flip: a rotation
+ * The overlay cancels the blit rotation and flip and the view orientation, so
+ * the key has the angle, the applied flip and the view orientation: a rotation
  * or a flip mutates the element in place and keeps the cache entry. */
 const getSpoilerOverlayKey = (overlay: SpoilerOverlay | null): string | null =>
   overlay
@@ -279,8 +280,12 @@ const getSpoilerOverlayKey = (overlay: SpoilerOverlay | null): string | null =>
         overlay.hovered ? 1 : 0,
         overlay.flipped ? overlay.element.scale.join(",") : 0,
         overlay.element.angle,
-        `${overlay.viewpointFlip.horizontal ? 1 : 0},${
-          overlay.viewpointFlip.vertical ? 1 : 0
+        `${overlay.view.viewpointFlip.horizontal ? 1 : 0},${
+          overlay.view.viewpointFlip.vertical ? 1 : 0
+        }${
+          overlay.view.viewpointRotation
+            ? `,${overlay.view.viewpointRotation}`
+            : ""
         }`,
         overlay.label,
       ].join("|")
@@ -402,7 +407,7 @@ const generateElementCanvas = (
       label: spoilerOverlay.label,
       hovered: spoilerOverlay.hovered,
       flipped: spoilerOverlay.flipped,
-      viewpointFlip: spoilerOverlay.viewpointFlip,
+      view: spoilerOverlay.view,
     });
   }
 
@@ -1001,7 +1006,8 @@ const generateElementWithCanvas = (
 
 /**
  * Whether an element's cached bitmap may be laid on the device-pixel grid:
- * unrotated or at a right angle, and not during a zoom gesture. The cached
+ * at a right angle on screen (the view can be turned, too), and not during a
+ * zoom gesture. The cached
  * path disables smoothing for exactly these — a nearest-neighbor 1:1 blit is
  * a pixel-exact copy, and rounding its origin keeps it off the half-pixel
  * boundary where it tears — and every eligible blit is snapped. It is
@@ -1019,9 +1025,19 @@ const generateElementWithCanvas = (
 const canSnapElement = (
   element: ExcalidrawElement,
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
-) =>
-  !appState?.shouldCacheIgnoreZoom &&
-  (!element.angle || isRightAngleRads(element.angle));
+) => {
+  if (appState?.shouldCacheIgnoreZoom) {
+    return false;
+  }
+  if (!appState?.viewpointRotation) {
+    return !element.angle || isRightAngleRads(element.angle);
+  }
+  const { x, y } = sceneToViewDirection(
+    { x: Math.cos(element.angle), y: Math.sin(element.angle) },
+    appState,
+  );
+  return isRightAngleRads(Math.atan2(y, x) as Radians);
+};
 
 /**
  * Breaks a `Math.round` tie at exactly half a device pixel the same way

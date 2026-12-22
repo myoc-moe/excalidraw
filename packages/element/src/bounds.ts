@@ -5,6 +5,10 @@ import {
   invariant,
   rescalePoints,
   sizeOf,
+  sceneBoundsToViewportBox,
+  sceneCoordsToViewportCoords,
+  sceneToViewDirection,
+  viewToSceneDirection,
 } from "@excalidraw/common";
 import {
   clamp,
@@ -28,6 +32,10 @@ import type {
   LocalPoint,
   Radians,
 } from "@excalidraw/math";
+import type {
+  ViewOrientation,
+  ViewportTransformState,
+} from "@excalidraw/common";
 import type { AppState } from "@excalidraw/excalidraw/types";
 import type { Mutable } from "@excalidraw/common/utility-types";
 
@@ -1402,7 +1410,98 @@ export const getCommonBoundingBox = (
 };
 
 /**
+ * MyOC: a box that is level on screen in a turned view, so that scene bounds
+ * cannot hold it. The size is the size on screen at 100%.
+ */
+export type BoundsInView = Readonly<{
+  /** in scene coords */
+  center: Readonly<{ x: number; y: number }>;
+  width: number;
+  height: number;
+}>;
+
+export const isBoundsInView = (value: unknown): value is BoundsInView =>
+  !!value && typeof value === "object" && "center" in value;
+
+/**
+ * MyOC: what a fit or a reveal of `elements` has to show: their common bounds,
+ * and in a turned view the box on screen around the (rotated) boxes of the
+ * elements. That one is smaller than the box around the common bounds for an
+ * element with its own angle.
+ */
+export const getCommonBoundsInView = (
+  elements: readonly ExcalidrawElement[],
+  elementsMap: ElementsMap,
+  view: ViewOrientation,
+): Bounds | BoundsInView => {
+  if (!view.viewpointRotation || !elements.length) {
+    return getCommonBounds(elements, elementsMap);
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const element of elements) {
+    const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+      element,
+      elementsMap,
+    );
+    for (const [cornerX, cornerY] of [
+      [x1, y1],
+      [x2, y1],
+      [x2, y2],
+      [x1, y2],
+    ]) {
+      const [sceneX, sceneY] = pointRotateRads(
+        pointFrom<GlobalPoint>(cornerX, cornerY),
+        pointFrom<GlobalPoint>(cx, cy),
+        element.angle,
+      );
+      const { x, y } = sceneToViewDirection({ x: sceneX, y: sceneY }, view);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
+  }
+  return {
+    center: viewToSceneDirection(
+      { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
+      view,
+    ),
+    width: maxX - minX,
+    height: maxY - minY,
+  };
+};
+
+/** MyOC: the box of the bounds on screen, in client coords. */
+export const getViewportBox = (
+  bounds: Bounds | BoundsInView,
+  view: ViewportTransformState,
+) => {
+  if (!isBoundsInView(bounds)) {
+    return sceneBoundsToViewportBox(bounds, view);
+  }
+  const { x, y } = sceneCoordsToViewportCoords(
+    { sceneX: bounds.center.x, sceneY: bounds.center.y },
+    view,
+  );
+  const halfWidth = (bounds.width * view.zoom.value) / 2;
+  const halfHeight = (bounds.height * view.zoom.value) / 2;
+  return {
+    left: x - halfWidth,
+    top: y - halfHeight,
+    right: x + halfWidth,
+    bottom: y + halfHeight,
+  };
+};
+
+/**
  * returns scene coords of user's editor viewport (visible canvas area) bounds
+ *
+ * MyOC: of the upright view. The scroll and the zoom are those of the upright
+ * view too, so these bounds do not change when the view turns about its centre.
+ * Use `viewportBoxToSceneBounds` for the scene that a turned view shows.
  */
 export const getVisibleSceneBounds = ({
   scrollX,

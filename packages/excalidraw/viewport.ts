@@ -7,8 +7,11 @@ import {
   arrayToMap,
   MAX_ZOOM,
   MIN_ZOOM,
+  sceneToViewDirection,
+  viewportBoxToSceneBounds,
   viewportCoordsToSceneCoords,
   viewportPointToUprightPoint,
+  viewportVectorToSceneVector,
   ZOOM_STEP,
 } from "@excalidraw/common";
 import { clamp, pointDistance, pointFrom, roundToStep } from "@excalidraw/math";
@@ -17,10 +20,12 @@ import {
   CaptureUpdateAction,
   getCommonBounds,
   getElementBounds,
+  getViewportBox,
   getVisibleElements,
+  isBoundsInView,
 } from "@excalidraw/element";
 
-import type { SceneBounds } from "@excalidraw/element";
+import type { BoundsInView, SceneBounds } from "@excalidraw/element";
 
 import type { Bounds } from "@excalidraw/common";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
@@ -115,6 +120,67 @@ export type SetViewportOptions = {
 
 type Viewport = Pick<AppState, "scrollX" | "scrollY" | "zoom">;
 
+type View = Pick<
+  AppState,
+  "width" | "height" | "viewpointFlip" | "viewpointRotation"
+>;
+
+/**
+ * MyOC: `offsets` are insets from the sides of the screen. These are the insets
+ * of an upright view, which the scroll is about, that leave the same area free:
+ * its bounding box when the view is turned, so an inset can then be negative.
+ */
+const getUprightOffsets = (
+  offsets: Offsets | undefined,
+  view: View,
+): Required<Offsets> => {
+  const { left = 0, top = 0, right = 0, bottom = 0 } = offsets ?? {};
+  const { width, height, viewpointFlip, viewpointRotation } = view;
+  if (
+    !viewpointRotation &&
+    !viewpointFlip.horizontal &&
+    !viewpointFlip.vertical
+  ) {
+    return { left, top, right, bottom };
+  }
+  const [minX, minY, maxX, maxY] = viewportBoxToSceneBounds(
+    { left, top, right: width - right, bottom: height - bottom },
+    {
+      ...view,
+      // the "scene" is the upright view, in px
+      zoom: { value: 1 as NormalizedZoomValue },
+      scrollX: 0,
+      scrollY: 0,
+      offsetLeft: 0,
+      offsetTop: 0,
+    },
+  );
+  return {
+    left: minX,
+    top: minY,
+    right: width - maxX,
+    bottom: height - maxY,
+  };
+};
+
+/** MyOC: the centre in the scene, and the size on screen at 100%. */
+const toBoundsInView = (
+  bounds: Bounds | BoundsInView,
+  view: View,
+): BoundsInView => {
+  if (isBoundsInView(bounds)) {
+    return bounds;
+  }
+  const [x1, y1, x2, y2] = bounds;
+  const horizontal = sceneToViewDirection({ x: x2 - x1, y: 0 }, view);
+  const vertical = sceneToViewDirection({ x: 0, y: y2 - y1 }, view);
+  return {
+    center: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 },
+    width: Math.abs(horizontal.x) + Math.abs(vertical.x),
+    height: Math.abs(horizontal.y) + Math.abs(vertical.y),
+  };
+};
+
 /**
  * Clamps a single scroll axis so the visible scene span stays inside the box.
  * The visible span is `[-scroll, -scroll + visibleSize]`; we keep it within
@@ -148,12 +214,11 @@ const constrainScrollAxis = (
  * Returns the input scroll/zoom unchanged when there is no lock.
  * `overscroll` (screen px, zoom-independent) is rubberband give past the
  * resting clamp — pass 0 for a hard clamp.
+ * MyOC: a turned view stays in the box with all 4 corners, so off a right
+ * angle the corners of the box cannot come into view when it is zoomed in.
  */
 export const constrainScrollState = (
-  state: Pick<
-    AppState,
-    "scrollX" | "scrollY" | "zoom" | "width" | "height" | "scrollConstraints"
-  >,
+  state: Viewport & View & Pick<AppState, "scrollConstraints">,
   overscroll = 0,
 ): Viewport => {
   const { scrollConstraints, width, height } = state;
@@ -178,11 +243,11 @@ export const constrainScrollState = (
   }
 
   const give = Math.max(overscroll, 0) / zoomValue;
-  const offsets = scrollConstraints.offsets;
-  const offsetTop = (offsets?.top ?? 0) / zoomValue;
-  const offsetRight = (offsets?.right ?? 0) / zoomValue;
-  const offsetBottom = (offsets?.bottom ?? 0) / zoomValue;
-  const offsetLeft = (offsets?.left ?? 0) / zoomValue;
+  const offsets = getUprightOffsets(scrollConstraints.offsets, state);
+  const offsetTop = offsets.top / zoomValue;
+  const offsetRight = offsets.right / zoomValue;
+  const offsetBottom = offsets.bottom / zoomValue;
+  const offsetLeft = offsets.left / zoomValue;
 
   return {
     scrollX: constrainScrollAxis(
@@ -277,14 +342,11 @@ export const getViewportForZoomWithScrollConstraints = (
 };
 
 const zoomValueToFitBoundsOnViewport = (
-  bounds: SceneBounds,
+  boundsSize: { width: number; height: number },
   viewportDimensions: { width: number; height: number },
 ) => {
-  const [x1, y1, x2, y2] = bounds;
-  const commonBoundsWidth = x2 - x1;
-  const zoomValueForWidth = viewportDimensions.width / commonBoundsWidth;
-  const commonBoundsHeight = y2 - y1;
-  const zoomValueForHeight = viewportDimensions.height / commonBoundsHeight;
+  const zoomValueForWidth = viewportDimensions.width / boundsSize.width;
+  const zoomValueForHeight = viewportDimensions.height / boundsSize.height;
   const smallestZoomValue = Math.min(zoomValueForWidth, zoomValueForHeight);
 
   return Math.min(smallestZoomValue, 1);
@@ -300,7 +362,7 @@ export const zoomToFitBounds = ({
   steppedZoom = false,
   viewportZoomFactor = 1,
 }: {
-  bounds: SceneBounds;
+  bounds: SceneBounds | BoundsInView;
   canvasOffsets?: Offsets;
   appState: Readonly<AppState>;
   fit?: SetViewportOptions["fit"];
@@ -309,10 +371,6 @@ export const zoomToFitBounds = ({
   steppedZoom?: boolean;
   viewportZoomFactor?: number;
 }) => {
-  const [x1, y1, x2, y2] = bounds;
-  const centerX = (x1 + x2) / 2;
-  const centerY = (y1 + y2) / 2;
-
   const canvasOffsetLeft = canvasOffsets?.left ?? 0;
   const canvasOffsetTop = canvasOffsets?.top ?? 0;
   const canvasOffsetRight = canvasOffsets?.right ?? 0;
@@ -323,21 +381,21 @@ export const zoomToFitBounds = ({
   const effectiveCanvasHeight =
     appState.height - canvasOffsetTop - canvasOffsetBottom;
 
+  // a turned view needs room for the box around the turned target
+  const boundsInView = toBoundsInView(bounds, appState);
+
   let adjustedZoomValue;
 
   if (fit === "none") {
     // pan-only: keep the current zoom, just center the target
     adjustedZoomValue = appState.zoom.value;
   } else if (fit === "contain") {
-    const commonBoundsWidth = x2 - x1;
-    const commonBoundsHeight = y2 - y1;
-
     adjustedZoomValue = Math.min(
-      effectiveCanvasWidth / commonBoundsWidth,
-      effectiveCanvasHeight / commonBoundsHeight,
+      effectiveCanvasWidth / boundsInView.width,
+      effectiveCanvasHeight / boundsInView.height,
     );
   } else {
-    adjustedZoomValue = zoomValueToFitBoundsOnViewport(bounds, {
+    adjustedZoomValue = zoomValueToFitBoundsOnViewport(boundsInView, {
       width: effectiveCanvasWidth,
       height: effectiveCanvasHeight,
     });
@@ -356,11 +414,8 @@ export const zoomToFitBounds = ({
   );
 
   const centerScroll = centerScrollOn({
-    scenePoint: { x: centerX, y: centerY },
-    viewportDimensions: {
-      width: appState.width,
-      height: appState.height,
-    },
+    scenePoint: boundsInView.center,
+    view: appState,
     offsets: canvasOffsets,
     zoom: { value: newZoomValue },
   });
@@ -377,10 +432,10 @@ export const zoomToFitBounds = ({
 };
 
 const doBoundsExceedViewport = (appState: AppState, bounds: Bounds) => {
-  const [x1, y1, x2, y2] = bounds;
+  const { width, height } = toBoundsInView(bounds, appState);
   return (
-    (x2 - x1) * appState.zoom.value > appState.width ||
-    (y2 - y1) * appState.zoom.value > appState.height
+    width * appState.zoom.value > appState.width ||
+    height * appState.zoom.value > appState.height
   );
 };
 
@@ -413,26 +468,24 @@ export const getClosestElementBounds = (
 
 export const centerScrollOn = ({
   scenePoint,
-  viewportDimensions,
+  view,
   zoom,
-  offsets,
+  offsets: screenOffsets,
 }: {
   scenePoint: PointerCoords;
-  viewportDimensions: { height: number; width: number };
+  view: View;
   zoom: Zoom;
   offsets?: Offsets;
 }) => {
-  let scrollX =
-    (viewportDimensions.width - (offsets?.right ?? 0)) / 2 / zoom.value -
-    scenePoint.x;
+  const offsets = getUprightOffsets(screenOffsets, view);
 
-  scrollX += (offsets?.left ?? 0) / 2 / zoom.value;
+  let scrollX = (view.width - offsets.right) / 2 / zoom.value - scenePoint.x;
 
-  let scrollY =
-    (viewportDimensions.height - (offsets?.bottom ?? 0)) / 2 / zoom.value -
-    scenePoint.y;
+  scrollX += offsets.left / 2 / zoom.value;
 
-  scrollY += (offsets?.top ?? 0) / 2 / zoom.value;
+  let scrollY = (view.height - offsets.bottom) / 2 / zoom.value - scenePoint.y;
+
+  scrollY += offsets.top / 2 / zoom.value;
 
   return {
     scrollX,
@@ -448,16 +501,17 @@ export const centerScrollOn = ({
  * `tooLarge: "leave"`, that axis keeps its scroll.
  */
 export const scrollBoundsIntoView = ({
-  bounds: [x1, y1, x2, y2],
-  appState: { scrollX, scrollY, zoom, width, height },
+  bounds,
+  appState,
   offsets,
   tooLarge = "alignStart",
 }: {
-  bounds: Bounds;
-  appState: Pick<AppState, "scrollX" | "scrollY" | "zoom" | "width" | "height">;
+  bounds: Bounds | BoundsInView;
+  appState: Viewport & View;
   offsets?: Offsets;
   tooLarge?: "alignStart" | "leave";
 }): Pick<AppState, "scrollX" | "scrollY"> | null => {
+  const { scrollX, scrollY, width, height } = appState;
   const viewLeft = offsets?.left ?? 0;
   const viewRight = width - (offsets?.right ?? 0);
   const viewTop = offsets?.top ?? 0;
@@ -467,14 +521,11 @@ export const scrollBoundsIntoView = ({
   }
   // how far (screen px) to move a span to bring it within [start, end]
   const shift = (
-    spanStart: number,
-    spanEnd: number,
-    scroll: number,
+    screenStart: number,
+    screenEnd: number,
     start: number,
     end: number,
   ) => {
-    const screenStart = (spanStart + scroll) * zoom.value;
-    const screenEnd = (spanEnd + scroll) * zoom.value;
     if (screenEnd - screenStart > end - start) {
       return tooLarge === "alignStart" ? start - screenStart : 0;
     }
@@ -486,14 +537,20 @@ export const scrollBoundsIntoView = ({
     }
     return 0;
   };
-  const dx = shift(x1, x2, scrollX, viewLeft, viewRight);
-  const dy = shift(y1, y2, scrollY, viewTop, viewBottom);
+  const box = getViewportBox(bounds, {
+    ...appState,
+    offsetLeft: 0,
+    offsetTop: 0,
+  });
+  const dx = shift(box.left, box.right, viewLeft, viewRight);
+  const dy = shift(box.top, box.bottom, viewTop, viewBottom);
   if (!dx && !dy) {
     return null;
   }
+  const scroll = viewportVectorToSceneVector({ x: dx, y: dy }, appState);
   return {
-    scrollX: scrollX + dx / zoom.value,
-    scrollY: scrollY + dy / zoom.value,
+    scrollX: scrollX + scroll.x,
+    scrollY: scrollY + scroll.y,
   };
 };
 
@@ -529,7 +586,7 @@ export const getScrollToContentState = (
 
   return centerScrollOn({
     scenePoint: { x: centerX, y: centerY },
-    viewportDimensions: { width: appState.width, height: appState.height },
+    view: appState,
     zoom: appState.zoom,
   });
 };

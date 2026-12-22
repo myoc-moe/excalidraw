@@ -1,4 +1,4 @@
-import { sceneCoordsToViewportCoords } from "@excalidraw/common";
+import { sceneBoundsToViewportBox } from "@excalidraw/common";
 import { getElementAbsoluteCoords } from "@excalidraw/element";
 
 import type {
@@ -20,12 +20,12 @@ const getContainerCoords = (
   elementsMap: ElementsMap,
 ) => {
   const [x1, y1] = getElementAbsoluteCoords(element, elementsMap);
-  const { x: viewportX, y: viewportY } = sceneCoordsToViewportCoords(
-    { sceneX: x1 + element.width, sceneY: y1 },
+  const { right, top } = sceneBoundsToViewportBox(
+    [x1, y1, x1 + element.width, y1 + element.height],
     appState,
   );
-  const x = viewportX - appState.offsetLeft + 10;
-  const y = viewportY - appState.offsetTop;
+  const x = right - appState.offsetLeft + 10;
+  const y = top - appState.offsetTop;
   return { x, y };
 };
 

@@ -88,16 +88,19 @@ import {
   isSelectionLikeTool,
   oneOf,
   getStrokeWidthByKey,
-  flipVector,
   getSceneBoxVisualTopLeft,
   getViewOrientationCSS,
+  roundViewToQuarterTurn,
+  sceneToViewDirection,
   sceneVectorToViewportVector,
   viewportVectorToSceneVector,
+  viewToSceneDirection,
 } from "@excalidraw/common";
 
 import {
   getObservedAppState,
   getCommonBounds,
+  getCommonBoundsInView,
   bindOrUnbindBindingElements,
   getHoveredElementForBinding,
   isBindingEnabled,
@@ -2259,6 +2262,7 @@ class App extends React.Component<AppProps, AppState> {
         !bounds ||
         bounds.zoom !== this.state.zoom.value ||
         bounds.viewpointFlip !== this.state.viewpointFlip ||
+        bounds.viewpointRotation !== this.state.viewpointRotation ||
         bounds.versionNonce !== frameElement.versionNonce
       ) {
         const frameNameDiv = this.ownerDocument.getElementById(
@@ -2266,8 +2270,17 @@ class App extends React.Component<AppProps, AppState> {
         );
 
         if (frameNameDiv) {
-          const box = frameNameDiv.getBoundingClientRect();
           const zoom = this.state.zoom.value;
+          // the name is along a side of the frame, so its hit bounds are a box
+          // in the scene at any angle
+          const { quarterView, tilt } = this.getFrameNameOrientation();
+          // the client rect of a tilted name is the box around it
+          const box = tilt
+            ? {
+                width: frameNameDiv.offsetWidth,
+                height: frameNameDiv.offsetHeight,
+              }
+            : frameNameDiv.getBoundingClientRect();
 
           // Only the title's size comes from layout: its visual position may
           // have an override. Hit bounds stay anchored to the document frame,
@@ -2275,19 +2288,20 @@ class App extends React.Component<AppProps, AppState> {
           const anchor = getSceneBoxVisualTopLeft(frameElement, this.state);
           const topLeft = viewportVectorToSceneVector(
             { x: 0, y: -(box.height + FRAME_STYLE.nameOffsetY) },
-            this.state,
+            { ...quarterView, zoom: this.state.zoom },
           );
           const bottomRight = viewportVectorToSceneVector(
             { x: box.width, y: -FRAME_STYLE.nameOffsetY },
-            this.state,
+            { ...quarterView, zoom: this.state.zoom },
           );
           bounds = {
             x: anchor.x + Math.min(topLeft.x, bottomRight.x),
             y: anchor.y + Math.min(topLeft.y, bottomRight.y),
-            width: box.width / zoom,
-            height: box.height / zoom,
+            width: Math.abs(topLeft.x - bottomRight.x),
+            height: Math.abs(topLeft.y - bottomRight.y),
             zoom,
             viewpointFlip: this.state.viewpointFlip,
+            viewpointRotation: this.state.viewpointRotation,
             versionNonce: frameElement.versionNonce,
           };
 
@@ -2306,6 +2320,19 @@ class App extends React.Component<AppProps, AppState> {
     _cache: new Map(),
   };
 
+  /**
+   * MyOC: a frame name reads along the side of its frame that is nearest to the
+   * top of the screen, tilted with it by at most 45 degrees.
+   */
+  private getFrameNameOrientation = () => {
+    const quarterView = roundViewToQuarterTurn(this.state);
+    return {
+      /** the view with that side level at the top */
+      quarterView,
+      tilt: this.state.viewpointRotation - quarterView.viewpointRotation,
+    };
+  };
+
   private resetEditingFrame = (frame: ExcalidrawFrameLikeElement | null) => {
     if (frame) {
       this.scene.mutateElement(frame, { name: frame.name?.trim() || null });
@@ -2321,6 +2348,7 @@ class App extends React.Component<AppProps, AppState> {
       return null;
     }
 
+    const { quarterView, tilt } = this.getFrameNameOrientation();
     const isDarkTheme = this.state.theme === THEME.DARK;
     const nonDeletedFramesLikes = this.scene.getNonDeletedFramesLikes();
 
@@ -2452,6 +2480,11 @@ class App extends React.Component<AppProps, AppState> {
               this.state.offsetTop
             }px`,
             left: `${x1 - this.state.offsetLeft}px`,
+            ...(tilt && {
+              // about the corner of the frame
+              transform: `rotate(${tilt}rad)`,
+              transformOrigin: `0 calc(100% + ${FRAME_STYLE.nameOffsetY}px)`,
+            }),
             zIndex: 2,
             fontSize: FRAME_STYLE.nameFontSize,
             color: isDarkTheme
@@ -2462,7 +2495,15 @@ class App extends React.Component<AppProps, AppState> {
             maxWidth:
               focusedSearchMatch?.id === f.id && focusedSearchMatch?.focus
                 ? "none"
-                : `${f.width * this.state.zoom.value}px`,
+                : `${
+                    // the length of the side
+                    Math.abs(
+                      sceneToViewDirection(
+                        { x: f.width, y: f.height },
+                        quarterView,
+                      ).x,
+                    ) * this.state.zoom.value
+                  }px`,
             overflow: f.id === this.state.editingFrame ? "visible" : "hidden",
             whiteSpace: "nowrap",
             textOverflow: "ellipsis",
@@ -2513,6 +2554,8 @@ class App extends React.Component<AppProps, AppState> {
       scrollY: this.state.scrollY,
       height: this.state.height,
       width: this.state.width,
+      viewpointFlip: this.state.viewpointFlip,
+      viewpointRotation: this.state.viewpointRotation,
       editingTextElement: this.state.editingTextElement,
       newElement: this.state.newElement,
       selectedElements,
@@ -4139,7 +4182,10 @@ class App extends React.Component<AppProps, AppState> {
     if (
       prevState.zoom.value !== this.state.zoom.value ||
       prevState.scrollX !== this.state.scrollX ||
-      prevState.scrollY !== this.state.scrollY
+      prevState.scrollY !== this.state.scrollY ||
+      // MyOC: the pointer is on another scene point after these, too
+      prevState.viewpointFlip !== this.state.viewpointFlip ||
+      prevState.viewpointRotation !== this.state.viewpointRotation
     ) {
       this.props?.onScrollChange?.(
         this.state.scrollX,
@@ -4154,6 +4200,14 @@ class App extends React.Component<AppProps, AppState> {
       // the scene moved under a still pointer: what a text-tool click would
       // do there may have changed
       this.textTool.refresh();
+    }
+
+    // MyOC: a turned view covers another part of the box that it is locked to
+    if (
+      prevState.viewpointFlip !== this.state.viewpointFlip ||
+      prevState.viewpointRotation !== this.state.viewpointRotation
+    ) {
+      this.viewport.constrain();
     }
 
     // MyOC: a scroll, a zoom or a scene change can move a "Show spoiler"
@@ -4789,8 +4843,9 @@ class App extends React.Component<AppProps, AppState> {
       !elements.length ||
       isElementCompletelyInViewport(
         elements,
-        this.canvas.width / this.ownerWindow.devicePixelRatio,
-        this.canvas.height / this.ownerWindow.devicePixelRatio,
+        // as the fit does: the size of the canvas is rounded
+        this.state.width,
+        this.state.height,
         this.state,
         this.scene.getNonDeletedElementsMap(),
         this.viewport.getOffsets(),
@@ -4800,7 +4855,11 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.viewport.setViewport({
-      target: getCommonBounds(elements),
+      target: getCommonBoundsInView(
+        elements,
+        this.scene.getNonDeletedElementsMap(),
+        this.state,
+      ),
       fit: "scale-down",
       animation: { duration: 300 },
       offsets: { ui: true },
@@ -5817,7 +5876,10 @@ class App extends React.Component<AppProps, AppState> {
           screenOffset.y = step;
         }
 
-        const { x: offsetX, y: offsetY } = flipVector(screenOffset, this.state);
+        const { x: offsetX, y: offsetY } = viewToSceneDirection(
+          screenOffset,
+          this.state,
+        );
 
         movedElements.forEach((element) => {
           if (frameArrowIds.has(element.id)) {
@@ -7828,7 +7890,12 @@ class App extends React.Component<AppProps, AppState> {
     const editedTextResizeHandle =
       this.text.getEditedTextResizeHandleAt(scenePointer);
     if (editedTextResizeHandle) {
-      this.cursor.set(getCursorForResizingElement(editedTextResizeHandle));
+      this.cursor.set(
+        getViewpointAwareResizeCursor(
+          getCursorForResizingElement(editedTextResizeHandle),
+          this.state,
+        ),
+      );
       return;
     }
 
@@ -7857,7 +7924,7 @@ class App extends React.Component<AppProps, AppState> {
         this.cursor.set(
           getViewpointAwareResizeCursor(
             getCursorForResizingElement(transformHandle),
-            this.state.viewpointFlip,
+            this.state,
           ),
         );
         return;

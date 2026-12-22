@@ -10,11 +10,16 @@ import { clamp } from "@excalidraw/math";
 
 import {
   getCommonBounds,
+  getCommonBoundsInView,
+  isBoundsInView,
   getElementsInGroup,
   isElementLink,
   isExcalidrawElement,
   parseElementLinkFromURL,
 } from "@excalidraw/element";
+
+import type { Merge } from "@excalidraw/common/utility-types";
+import type { BoundsInView } from "@excalidraw/element";
 
 import type {
   ExcalidrawElement,
@@ -111,6 +116,9 @@ type ResolvedViewportTarget = {
   /** null when the target couldn't be resolved (unknown id/link, or all
    * supplied elements deleted) */
   bounds: Bounds | null;
+  /** MyOC: what a fit has to show, if not the bounds: in a turned view, the box
+   * around the target elements on screen */
+  fitBounds?: Bounds | BoundsInView;
   /** how the target was specified, so callers can react to unresolved
    * targets themselves (e.g. toast on a broken element link) */
   type: "element" | "area" | "link";
@@ -118,9 +126,12 @@ type ResolvedViewportTarget = {
 
 /** Resolves a `setViewport` target to a scene-coordinate box. */
 const resolveViewportTarget = (
-  target: SetViewportOptions["target"],
+  target: SetViewportOptions["target"] | BoundsInView,
   elementsMap: NonDeletedSceneElementsMap,
-  appState: Pick<AppState, "width" | "height">,
+  appState: Pick<
+    AppState,
+    "width" | "height" | "viewpointFlip" | "viewpointRotation"
+  >,
 ): ResolvedViewportTarget => {
   if (typeof target === "string") {
     const isLink = isElementLink(target);
@@ -132,7 +143,25 @@ const resolveViewportTarget = (
       return { bounds: null, type };
     }
 
-    return { bounds: getCommonBounds(resolved, elementsMap), type };
+    return {
+      bounds: getCommonBounds(resolved, elementsMap),
+      fitBounds: getCommonBoundsInView(resolved, elementsMap, appState),
+      type,
+    };
+  }
+
+  if (isBoundsInView(target)) {
+    const { center, width, height } = target;
+    return {
+      bounds: [
+        center.x - width / 2,
+        center.y - height / 2,
+        center.x + width / 2,
+        center.y + height / 2,
+      ],
+      fitBounds: target,
+      type: "area",
+    };
   }
 
   if (isBounds(target)) {
@@ -176,7 +205,11 @@ const resolveViewportTarget = (
     return { bounds: null, type: "element" };
   }
 
-  return { bounds: getCommonBounds(elements, elementsMap), type: "element" };
+  return {
+    bounds: getCommonBounds(elements, elementsMap),
+    fitBounds: getCommonBoundsInView(elements, elementsMap, appState),
+    type: "element",
+  };
 };
 
 const resolveOverscroll = (
@@ -195,7 +228,7 @@ const resolveOverscroll = (
  * based on the requested fit behavior. */
 const getTargetViewport = (
   state: AppState,
-  bounds: Bounds,
+  bounds: Bounds | BoundsInView,
   fit: SetViewportOptions["fit"] = "scale-down",
   offsets?: Offsets,
   viewportZoomFactor?: SetViewportOptions["viewportZoomFactor"],
@@ -228,13 +261,15 @@ const getConstrainedTargetViewport = (
     offsets,
     lock,
     viewportZoomFactor,
+    fitBounds = bounds,
   }: Pick<SetViewportOptions, "fit" | "lock" | "viewportZoomFactor"> & {
     offsets?: Offsets;
+    fitBounds?: Bounds | BoundsInView;
   },
 ): Viewport & { scrollConstraints: ScrollConstraints | null } => {
   const viewport = getTargetViewport(
     appState,
-    bounds,
+    fitBounds,
     fit,
     offsets,
     viewportZoomFactor,
@@ -387,7 +422,14 @@ const animateToViewport = (
 export const snapBackToConstraints = (
   state: Pick<
     AppState,
-    "scrollX" | "scrollY" | "zoom" | "width" | "height" | "scrollConstraints"
+    | "scrollX"
+    | "scrollY"
+    | "zoom"
+    | "width"
+    | "height"
+    | "viewpointFlip"
+    | "viewpointRotation"
+    | "scrollConstraints"
   >,
   onFrame: (
     updater: (
@@ -398,6 +440,8 @@ export const snapBackToConstraints = (
         | "zoom"
         | "width"
         | "height"
+        | "viewpointFlip"
+        | "viewpointRotation"
         | "scrollConstraints"
       >,
     ) => Viewport | null,
@@ -772,7 +816,7 @@ export class AppViewport {
     elementsMap: NonDeletedSceneElementsMap,
     appState: AppState,
   ) => {
-    const { bounds } = resolveViewportTarget(
+    const { bounds, fitBounds } = resolveViewportTarget(
       opts.target,
       elementsMap,
       appState,
@@ -784,6 +828,7 @@ export class AppViewport {
 
     return getConstrainedTargetViewport(appState, bounds, {
       ...opts,
+      fitBounds,
       // Initial state is resolved post-mount so UI-derived offsets measure
       // the actually-rendered editor UI.
       offsets: this.resolveOffsets(opts.offsets),
@@ -794,7 +839,16 @@ export class AppViewport {
    * Navigates to a target and optionally installs scroll/zoom constraints.
    * Navigating stops following a collaborator, as a user's pan does.
    */
-  setViewport = (opts: SetViewportOptions | null) => {
+  setViewport = (
+    opts:
+      | SetViewportOptions
+      // no lock: these bounds are no box on the axes of the scene
+      | Merge<
+          SetViewportOptions,
+          { target: Bounds | BoundsInView; lock?: undefined }
+        >
+      | null,
+  ) => {
     if (opts === null) {
       this.cancelTransition();
       AnimationController.cancel(this.snapBackAnimationKey);
@@ -808,7 +862,7 @@ export class AppViewport {
 
     const { target, fit, lock, animation, viewportZoomFactor } = opts;
     const offsets = this.resolveOffsets(opts.offsets);
-    const { bounds, type } = resolveViewportTarget(
+    const { bounds, fitBounds, type } = resolveViewportTarget(
       target,
       this.app.scene.getNonDeletedElementsMap(),
       this.app.state,
@@ -834,7 +888,7 @@ export class AppViewport {
     const viewportUpdate = getConstrainedTargetViewport(
       this.app.state,
       bounds,
-      { fit, offsets, lock, viewportZoomFactor },
+      { fit, offsets, lock, viewportZoomFactor, fitBounds },
     );
     const duration = resolveAnimationDuration(animation);
     const from = {
@@ -886,10 +940,12 @@ export class AppViewport {
         }
 
         this.activeTransition = null;
-        this.app.setState({
+        this.app.setState((state) => ({
           ...transition.target,
+          // MyOC: the view may have been flipped or turned meanwhile
+          ...constrainScrollState({ ...state, ...transition.target }),
           shouldCacheIgnoreZoom: false,
-        });
+        }));
       },
     );
   };

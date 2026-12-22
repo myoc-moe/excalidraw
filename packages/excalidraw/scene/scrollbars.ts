@@ -1,7 +1,7 @@
 import {
   getGlobalCSSVariable,
   getSceneBoxVisualTopLeft,
-  flipVector,
+  sceneToViewDirection,
 } from "@excalidraw/common";
 
 import { getCommonBounds } from "@excalidraw/element";
@@ -22,7 +22,9 @@ export const getScrollBars = (
   viewportHeight: number,
   appState: InteractiveCanvasAppState,
 ): ScrollBars => {
-  if (!elements.size) {
+  // MyOC: a bar is along an axis of the screen, which is in general no axis of
+  // the scene in a turned view. Hidden at right angles, too: one rule.
+  if (!elements.size || appState.viewpointRotation) {
     return {
       horizontal: null,
       vertical: null,
@@ -31,8 +33,8 @@ export const getScrollBars = (
   // The bounding box of all the elements, turned with the view: the bars show
   // the scene the way the screen does
   const [x1, y1, x2, y2] = getCommonBounds(elements);
-  const a = flipVector({ x: x1, y: y1 }, appState);
-  const b = flipVector({ x: x2, y: y2 }, appState);
+  const a = sceneToViewDirection({ x: x1, y: y1 }, appState);
+  const b = sceneToViewDirection({ x: x2, y: y2 }, appState);
   const elementsMinX = Math.min(a.x, b.x);
   const elementsMinY = Math.min(a.y, b.y);
   const elementsMaxX = Math.max(a.x, b.x);
@@ -52,7 +54,7 @@ export const getScrollBars = (
   const isRTL = getLanguage().rtl;
 
   // The viewport is the rectangle currently visible for the user
-  const topLeft = flipVector(
+  const topLeft = sceneToViewDirection(
     getSceneBoxVisualTopLeft(
       {
         x: -appState.scrollX,
