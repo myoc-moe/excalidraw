@@ -371,6 +371,7 @@
     "view": "View",
     "smartZoom": "Smart Zoom (Fit selection or all elements if none selected)",
     "dragToZoom": "Drag to zoom",
+    "dragToRotateView": "Drag to rotate the view",
     "zoomToFit": "Zoom to fit all elements",
     "zoomToSelection": "Zoom to selection",
     "toggleElementLock": "Lock/unlock selection",

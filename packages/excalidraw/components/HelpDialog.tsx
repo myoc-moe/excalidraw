@@ -255,6 +255,12 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
                 )}
               />
               <Shortcut
+                label={t("helpDialog.dragToRotateView")}
+                shortcuts={[
+                  getShortcutKey(`Shift+Space+${t("helpDialog.drag")}`),
+                ]}
+              />
+              <Shortcut
                 label={t("buttons.zoomIn")}
                 shortcuts={keysOf("action:zoomIn")}
               />

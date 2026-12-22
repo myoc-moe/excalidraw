@@ -139,6 +139,10 @@ export default function BasicHelpDialog() {
           )}
         />
         <Shortcut
+          label={t("helpDialog.dragToRotateView")}
+          shortcuts={[getShortcutKey(`Shift+Space+${t("helpDialog.drag")}`)]}
+        />
+        <Shortcut
           label={t("buttons.objectsSnapMode")}
           shortcuts={keysOf("action:objectsSnapMode")}
         />

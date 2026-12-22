@@ -117,14 +117,16 @@ export const getNextStepRotation = (
 const TURN_ANIMATION_DURATION = 260;
 
 /**
- * MyOC: turns the view: a drag with the rotate view tool, and the animated
- * turns. One drag at a time, which owns its window listeners and teardown, as
+ * MyOC: turns the view: a drag with the rotate view tool or with Shift+Space
+ * held, and the animated turns. One drag at a time, which owns its window listeners and teardown, as
  * a drag-pan does (see `AppPan`).
  *
  * A turn about the screen centre changes only `viewpointRotation`. It goes
  * through `viewport.translate`, so it takes over from a running navigation.
  */
 export class AppRotate {
+  /** Shift and Space held together turn a main-button drag into a rotation */
+  private keysHeld = false;
   private teardown: (() => void) | null = null;
   /** the drag in progress, if any */
   private turn: ViewTurn | null = null;
@@ -151,7 +153,14 @@ export class AppRotate {
 
   /** whether a press would start a drag that turns the view */
   isReady = () =>
-    isRotateViewToolActive(this.app.state) && !this.app.pan.isSpaceHeld();
+    this.keysHeld ||
+    (isRotateViewToolActive(this.app.state) && !this.app.pan.isSpaceHeld());
+
+  areKeysHeld = () => this.keysHeld;
+
+  setKeysHeld = (held: boolean) => {
+    this.keysHeld = held;
+  };
 
   /** ends the drag, if any */
   end = () => {

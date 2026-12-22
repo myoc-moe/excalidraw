@@ -1,6 +1,6 @@
 import React from "react";
 
-import { KEYS } from "@excalidraw/common";
+import { CURSOR_TYPE, KEYS } from "@excalidraw/common";
 
 import type { Radians } from "@excalidraw/math";
 
@@ -221,5 +221,102 @@ describe("MyOC regression: rotate view tool", () => {
     expect(getDegrees()).toBeCloseTo(30);
     expect(h.state.scrollX).not.toBe(scrollX);
     expect(canvas().style.cursor).toBe(ROTATE_VIEW_CURSOR);
+  });
+});
+
+describe("MyOC regression: Shift+Space turns the view", () => {
+  const holdKeys = (first: "shift" | "space") => {
+    if (first === "shift") {
+      Keyboard.withModifierKeys({ shift: true }, () => {
+        Keyboard.keyDown(KEYS.SHIFT);
+        Keyboard.keyDown(KEYS.SPACE);
+      });
+    } else {
+      Keyboard.keyDown(KEYS.SPACE);
+      Keyboard.withModifierKeys({ shift: true }, () =>
+        Keyboard.keyDown(KEYS.SHIFT),
+      );
+    }
+  };
+
+  const drag = (toX: number) => {
+    mouse.downAt(600, 300);
+    mouse.moveTo(toX, 300);
+    mouse.up();
+  };
+
+  it.each([
+    { first: "shift", viewModeEnabled: false },
+    { first: "space", viewModeEnabled: false },
+    { first: "shift", viewModeEnabled: true },
+    { first: "space", viewModeEnabled: true },
+  ] as const)(
+    "turns while held, $first first (viewModeEnabled=$viewModeEnabled)",
+    async ({ first, viewModeEnabled }) => {
+      await setup();
+      Keyboard.keyPress(KEYS.R);
+      API.setAppState({ viewModeEnabled });
+      const viewport = getViewport();
+
+      holdKeys(first);
+      expect(canvas().style.cursor).toBe(ROTATE_VIEW_CURSOR);
+      drag(660);
+      expect(getDegrees()).toBeCloseTo(30);
+      expect(getViewport()).toEqual(viewport);
+      expect(h.elements).toEqual([]);
+
+      // without Shift, Space pans
+      Keyboard.keyUp(KEYS.SHIFT);
+      expect(canvas().style.cursor).toBe(CURSOR_TYPE.GRAB);
+      drag(660);
+      expect(getDegrees()).toBeCloseTo(30);
+      expect(getViewport()).not.toEqual(viewport);
+
+      Keyboard.keyUp(KEYS.SPACE);
+      expect(h.state.activeTool.type).toBe("rectangle");
+      expect(canvas().style.cursor).toBe(
+        viewModeEnabled ? CURSOR_TYPE.GRAB : CURSOR_TYPE.CROSSHAIR,
+      );
+    },
+  );
+
+  it("does not stop a drag when the keys are released", async () => {
+    await setup();
+    holdKeys("shift");
+    mouse.downAt(600, 300);
+    mouse.moveTo(640, 300);
+    Keyboard.keyUp(KEYS.SHIFT);
+    Keyboard.keyUp(KEYS.SPACE);
+    expect(canvas().style.cursor).toBe(ROTATE_VIEW_DRAG_CURSOR);
+    mouse.moveTo(680, 300);
+    expect(getDegrees()).toBeCloseTo(40);
+    mouse.up();
+    expect(canvas().style.cursor).toBe("");
+    drag(700);
+    expect(getDegrees()).toBeCloseTo(40);
+  });
+
+  it("forgets the keys when the window loses the focus", async () => {
+    await setup();
+    holdKeys("shift");
+    fireEvent.blur(window);
+    drag(700);
+    expect(getDegrees()).toBe(0);
+  });
+
+  it("starts a pan and no rotation with Space alone, also with the tool on", async () => {
+    await setup();
+    pickRotateTool();
+    const { scrollX } = h.state;
+    Keyboard.keyDown(KEYS.SPACE);
+    drag(660);
+    expect(getDegrees()).toBe(0);
+    expect(h.state.scrollX).not.toBe(scrollX);
+    Keyboard.withModifierKeys({ shift: true }, () =>
+      Keyboard.keyDown(KEYS.SHIFT),
+    );
+    drag(660);
+    expect(getDegrees()).toBeCloseTo(30);
+    Keyboard.keyUp(KEYS.SPACE);
   });
 });

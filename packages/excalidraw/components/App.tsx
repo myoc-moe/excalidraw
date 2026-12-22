@@ -1842,6 +1842,8 @@ class App extends React.Component<AppProps, AppState> {
       this.lastPointerDownEvent.button !== POINTER_BUTTON.MAIN ||
       // panning
       this.pan.isSpaceHeld() ||
+      // MyOC: turning the view
+      this.rotate.areKeysHeld() ||
       // wrong tool
       !oneOf(this.state.activeTool.type, ["laser", "selection", "lasso"])
     ) {
@@ -3091,7 +3093,7 @@ class App extends React.Component<AppProps, AppState> {
   // Lifecycle
 
   private onBlur = withBatchedUpdates(() => {
-    this.pan.setSpaceHeld(false);
+    this.setSpaceKey(false);
     this.resetSmartZoomKey();
     this.modifiers.reset();
     this.setState({
@@ -3173,7 +3175,7 @@ class App extends React.Component<AppProps, AppState> {
     // relies on. Among other things this tears down window-level listeners.
     this.maybeCleanupAfterMissingPointerUp(null);
 
-    this.pan.setSpaceHeld(false);
+    this.setSpaceKey(false);
     isHoldingZ = false;
     holdZoomKey = null;
     this.resetSmartZoomKey();
@@ -5734,6 +5736,9 @@ class App extends React.Component<AppProps, AppState> {
       // re-run it now instead of on the next pointer move
       if (event.key === KEYS.SHIFT && !event.repeat) {
         maybeHandleArrowPointlikeDrag({ app: this, event });
+        if (this.isSpaceKeyHeld()) {
+          this.setSpaceKey(true, true);
+        }
       }
 
       if (this.actionManager.handleKeyDown(event)) {
@@ -5750,6 +5755,21 @@ class App extends React.Component<AppProps, AppState> {
         holdZoomKey = getHeldKey(event);
         this.cursor.set("zoom-in");
         event.preventDefault();
+        return;
+      }
+
+      // MyOC: a drag pans in view mode with no key, but with Shift+Space it
+      // turns the view. Space alone is not for a tool that takes the pointer.
+      if (
+        this.state.viewModeEnabled &&
+        event.key === KEYS.SPACE &&
+        gesture.pointers.size === 0 &&
+        (event.shiftKey || !this.isActiveToolPointerCapturing())
+      ) {
+        this.setSpaceKey(true, event.shiftKey);
+        if (event.shiftKey) {
+          event.preventDefault();
+        }
         return;
       }
 
@@ -5981,8 +6001,7 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (event.key === KEYS.SPACE && gesture.pointers.size === 0) {
-        this.pan.setSpaceHeld(true);
-        this.cursor.set(CURSOR_TYPE.GRAB);
+        this.setSpaceKey(true, event.shiftKey);
         event.preventDefault();
       }
 
@@ -6035,6 +6054,21 @@ class App extends React.Component<AppProps, AppState> {
     },
   );
 
+  /**
+   * While the space key is held, a drag pans. MyOC: with Shift held too, it
+   * turns the view, whichever key came first.
+   */
+  private setSpaceKey = (held: boolean, shift = false) => {
+    this.pan.setSpaceHeld(held && !shift);
+    this.rotate.setKeysHeld(held && shift);
+    if (held && !this.pan.isActive() && !this.rotate.isActive()) {
+      this.cursor.reset();
+    }
+  };
+
+  private isSpaceKeyHeld = () =>
+    this.pan.isSpaceHeld() || this.rotate.areKeysHeld();
+
   private onKeyUp = withBatchedUpdates((event: KeyboardEvent) => {
     this.modifiers.sync(event);
     if (!this.isInteractionEnabled()) {
@@ -6045,8 +6079,16 @@ class App extends React.Component<AppProps, AppState> {
     if (this.handleSmartZoomKeyUp(event)) {
       return;
     }
+    if (event.key === KEYS.SHIFT && this.isSpaceKeyHeld()) {
+      this.setSpaceKey(true, false);
+    }
     if (event.key === KEYS.SPACE) {
-      if (
+      this.setSpaceKey(false);
+      if (this.rotate.isActive()) {
+        // the drag goes on, and resets the cursor when it ends
+      } else if (this.rotate.isReady()) {
+        this.cursor.reset();
+      } else if (
         (this.state.viewModeEnabled &&
           this.state.activeTool.type !== "laser") ||
         this.state.openDialog?.name === "elementLinkSelector"
@@ -6058,7 +6100,6 @@ class App extends React.Component<AppProps, AppState> {
         this.cursor.applyForTool();
         this.selection.clear();
       }
-      this.pan.setSpaceHeld(false);
     }
 
     // the modifiers are not compared: the user can release them first
@@ -6251,7 +6292,7 @@ class App extends React.Component<AppProps, AppState> {
         : updateActiveTool(this.state, tool);
     if (nextActiveTool.type === "hand") {
       this.cursor.set(CURSOR_TYPE.GRAB);
-    } else if (!this.pan.isSpaceHeld()) {
+    } else if (!this.isSpaceKeyHeld()) {
       this.cursor.applyForTool(nextActiveTool);
     }
     if (isToolIcon(this.ownerDocument.activeElement)) {

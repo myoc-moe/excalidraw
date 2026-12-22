@@ -128,6 +128,8 @@ export class AppCursor {
   reset = () => {
     if (this.app.rotate.isReady()) {
       this.set(ROTATE_VIEW_CURSOR);
+    } else if (this.app.pan.isSpaceHeld()) {
+      this.set(CURSOR_TYPE.GRAB);
     } else if (
       this.app.state.viewModeEnabled &&
       !this.app.isActiveToolPointerCapturing()
