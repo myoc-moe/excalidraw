@@ -1,10 +1,4 @@
-import {
-  CLASSES,
-  KEYS,
-  MIN_ZOOM,
-  viewportVectorToSceneVector,
-  ZOOM_STEP,
-} from "@excalidraw/common";
+import { CLASSES, KEYS, MIN_ZOOM, ZOOM_STEP } from "@excalidraw/common";
 
 import { resolveInputDevice } from "../appState";
 import { withBatchedUpdates } from "../reactUtils";
@@ -106,23 +100,14 @@ export class AppWheel {
     if (event.shiftKey) {
       // on Mac, shift+wheel tends to result in deltaX
       const delta = deltaY || deltaX;
-      this.panBy(hasZoomModifier ? { x: 0, y: delta } : { x: delta, y: 0 });
+      this.app.viewport.panBy(
+        hasZoomModifier ? { x: 0, y: -delta } : { x: -delta, y: 0 },
+      );
       return;
     }
 
-    this.panBy({ x: deltaX, y: deltaY });
+    this.app.viewport.panBy({ x: -deltaX, y: -deltaY });
   });
-
-  /** Moves the view over the content by a screen vector. */
-  private panBy = (vector: { x: number; y: number }) => {
-    this.app.viewport.translate((state) => {
-      const delta = viewportVectorToSceneVector(vector, state);
-      return {
-        scrollX: state.scrollX - delta.x,
-        scrollY: state.scrollY - delta.y,
-      };
-    });
-  };
 
   /**
    * Prevents the browser's own zoom over the non-interactive editor while

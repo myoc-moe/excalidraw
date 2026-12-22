@@ -12,7 +12,6 @@ import {
   applyDarkModeFilter,
   isRTL,
   getViewOrientationCSS,
-  viewportVectorToSceneVector,
   hasRTLChars,
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
@@ -835,13 +834,7 @@ export const textWysiwyg = ({
           panel.left + panel.right < app.state.width
             ? panel.right + CARET_FOLLOW_PADDING - caret.left
             : panel.left - CARET_FOLLOW_PADDING - caret.right;
-        app.viewport.translate((state) => {
-          const pan = viewportVectorToSceneVector({ x: panX, y: 0 }, state);
-          return {
-            scrollX: state.scrollX + pan.x,
-            scrollY: state.scrollY + pan.y,
-          };
-        });
+        app.viewport.panBy({ x: panX, y: 0 });
         return;
       }
     }
@@ -1521,13 +1514,7 @@ export const textWysiwyg = ({
     // the box only scrolls right and down (it can't go below 0)
     const panX = scrollLeft && scrollLeft + CARET_FOLLOW_PADDING;
     const panY = scrollTop && scrollTop + CARET_FOLLOW_PADDING;
-    app.viewport.translate((state) => {
-      const pan = viewportVectorToSceneVector({ x: panX, y: panY }, state);
-      return {
-        scrollX: state.scrollX - pan.x,
-        scrollY: state.scrollY - pan.y,
-      };
-    });
+    app.viewport.panBy({ x: -panX, y: -panY });
   };
   editorBox?.addEventListener("scroll", onEditorBoxScroll);
 

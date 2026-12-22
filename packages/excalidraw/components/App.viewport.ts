@@ -4,6 +4,7 @@ import {
   isBounds,
   type Bounds,
   type StylesPanelMode,
+  viewportVectorToSceneVector,
 } from "@excalidraw/common";
 import { clamp } from "@excalidraw/math";
 
@@ -959,6 +960,16 @@ export class AppViewport {
 
     return true;
   };
+
+  /** Moves the content by a screen vector, in px, on user interaction. */
+  panBy = (screenVector: { x: number; y: number }) =>
+    this.translate((state) => {
+      const delta = viewportVectorToSceneVector(screenVector, state);
+      return {
+        scrollX: state.scrollX + delta.x,
+        scrollY: state.scrollY + delta.y,
+      };
+    });
 
   /** Clamps the viewport into the active scroll constraints. */
   constrain = (overscroll = 0) => {

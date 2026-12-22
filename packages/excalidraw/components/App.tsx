@@ -3131,20 +3131,13 @@ class App extends React.Component<AppProps, AppState> {
     if (event.key !== KEYS.PAGE_UP && event.key !== KEYS.PAGE_DOWN) {
       return false;
     }
+    const { width, height } = this.state;
     const direction = event.key === KEYS.PAGE_DOWN ? -1 : 1;
-    const { shiftKey } = event;
-    this.viewport.translate((state) => {
-      const page = viewportVectorToSceneVector(
-        shiftKey
-          ? { x: direction * state.width, y: 0 }
-          : { x: 0, y: direction * state.height },
-        state,
-      );
-      return {
-        scrollX: state.scrollX + page.x,
-        scrollY: state.scrollY + page.y,
-      };
-    });
+    this.viewport.panBy(
+      event.shiftKey
+        ? { x: direction * width, y: 0 }
+        : { x: 0, y: direction * height },
+    );
     return true;
   };
 
