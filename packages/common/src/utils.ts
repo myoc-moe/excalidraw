@@ -588,19 +588,49 @@ export const sceneBoundsToViewportBox = (
   };
 };
 
-/** The corner of a scene box that shows at its top left on screen. */
-export const getSceneBoxVisualTopLeft = (
+/**
+ * The view with its rotation rounded to a quarter turn. The axes of the scene
+ * are then axes of the screen, so each side of a scene box is one side of the
+ * screen: the side that it is nearest to in the turned view.
+ */
+export const roundViewToQuarterTurn = ({
+  viewpointFlip,
+  viewpointRotation,
+}: ViewOrientation): ViewOrientation => ({
+  viewpointFlip,
+  viewpointRotation: (Math.round(viewpointRotation / (Math.PI / 2)) *
+    (Math.PI / 2)) as Radians,
+});
+
+/**
+ * The corner of a scene box that shows at a corner of the box on screen. In a
+ * turned view, up to 45 degrees off a quarter turn.
+ */
+export const getSceneBoxVisualCorner = (
   {
     x,
     y,
     width,
     height,
   }: { x: number; y: number; width: number; height: number },
-  { viewpointFlip }: ViewOrientation,
-): Vector => ({
-  x: viewpointFlip?.horizontal ? x + width : x,
-  y: viewpointFlip?.vertical ? y + height : y,
-});
+  corner: "topLeft" | "bottomLeft",
+  view: ViewOrientation,
+): Vector => {
+  const direction = viewToSceneDirection(
+    { x: -1, y: corner === "topLeft" ? -1 : 1 },
+    roundViewToQuarterTurn(view),
+  );
+  return {
+    x: direction.x > 0 ? x + width : x,
+    y: direction.y > 0 ? y + height : y,
+  };
+};
+
+/** The corner of a scene box that shows at its top left on screen. */
+export const getSceneBoxVisualTopLeft = (
+  box: { x: number; y: number; width: number; height: number },
+  view: ViewOrientation,
+): Vector => getSceneBoxVisualCorner(box, "topLeft", view);
 
 const flipContext = (
   context: CanvasRenderingContext2D,

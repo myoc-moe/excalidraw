@@ -24,7 +24,7 @@ import { isElementLink } from "@excalidraw/element";
 import { getEmbedLink, embeddableURLValidator } from "@excalidraw/element";
 
 import {
-  sceneCoordsToViewportCoords,
+  sceneBoundsToViewportBox,
   viewportCoordsToSceneCoords,
   wrapEvent,
   isLocalLink,
@@ -416,12 +416,12 @@ const getCoordsForPopover = (
   elementsMap: ElementsMap,
 ) => {
   const [x1, y1] = getElementAbsoluteCoords(element, elementsMap);
-  const { x: viewportX, y: viewportY } = sceneCoordsToViewportCoords(
-    { sceneX: x1 + element.width / 2, sceneY: y1 },
+  const { left, right, top } = sceneBoundsToViewportBox(
+    [x1, y1, x1 + element.width, y1 + element.height],
     appState,
   );
-  const x = viewportX - appState.offsetLeft - POPUP_WIDTH / 2;
-  const y = viewportY - appState.offsetTop - SPACE_BOTTOM;
+  const x = (left + right) / 2 - appState.offsetLeft - POPUP_WIDTH / 2;
+  const y = top - appState.offsetTop - SPACE_BOTTOM;
   return { x, y };
 };
 
@@ -506,16 +506,16 @@ const renderTooltip = (
     appState,
   );
 
-  const linkViewportCoords = sceneCoordsToViewportCoords(
-    { sceneX: linkX, sceneY: linkY },
+  const linkBox = sceneBoundsToViewportBox(
+    [linkX, linkY, linkX + linkWidth, linkY + linkHeight],
     appState,
   );
 
   updateTooltipPosition(
     tooltipDiv,
     {
-      left: linkViewportCoords.x,
-      top: linkViewportCoords.y,
+      left: linkBox.left,
+      top: linkBox.top,
       width: linkWidth,
       height: linkHeight,
     },
@@ -563,13 +563,14 @@ const shouldHideLinkPopup = (
   if (hitElementBoundingBox(pointFrom(sceneX, sceneY), element, elementsMap)) {
     return false;
   }
-  const [x1, y1, x2] = getElementAbsoluteCoords(element, elementsMap);
+  const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
+  const box = sceneBoundsToViewportBox([x1, y1, x2, y2], appState);
   // hit box to prevent hiding when hovered in the vertical area between element and popover
   if (
-    sceneX >= x1 &&
-    sceneX <= x2 &&
-    sceneY >= y1 - SPACE_BOTTOM &&
-    sceneY <= y1
+    clientX >= box.left &&
+    clientX <= box.right &&
+    clientY >= box.top - SPACE_BOTTOM * appState.zoom.value &&
+    clientY <= box.top
   ) {
     return false;
   }

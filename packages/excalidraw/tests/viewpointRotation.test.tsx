@@ -3,6 +3,8 @@ import { vi } from "vitest";
 
 import {
   CLASSES,
+  FRAME_STYLE,
+  getViewOrientationCSS,
   KEYS,
   sceneBoundsToViewportBox,
   sceneCoordsToViewportCoords,
@@ -20,14 +22,16 @@ import {
   actionZoomToFitSelection,
 } from "../actions/actionCanvas";
 import { actionSmartZoom } from "../actions/actionSmartZoom";
+import { convertElementTypePopupAtom } from "../components/ConvertElementTypePopup";
+import { editorJotaiStore } from "../editor-jotai";
 import { Excalidraw } from "../index";
 import { getNormalizedZoom } from "../scene";
 import { getScrollBars } from "../scene/scrollbars";
 import { scrollBoundsIntoView } from "../viewport";
 
 import { API } from "./helpers/api";
-import { Keyboard, Pointer } from "./helpers/ui";
-import { updateTextEditor } from "./queries/dom";
+import { Keyboard, Pointer, UI } from "./helpers/ui";
+import { getTextEditor, updateTextEditor } from "./queries/dom";
 import {
   act,
   fireEvent,
@@ -459,6 +463,250 @@ describe.each(VIEWS)(
       // a turn at an edge moves the view back into the box
       API.setAppState({ viewpointRotation: toRadians(degrees + 45) });
       expectInBox();
+    });
+
+    it("puts a frame name along the top side of the frame, and its hit bounds on it", async () => {
+      const frame = API.createElement({
+        type: "frame",
+        x: 200,
+        y: 150,
+        width: 200,
+        height: 80,
+      });
+      API.setElements([frame]);
+      const title = await waitFor(() => {
+        const element =
+          GlobalTestState.renderResult.container.querySelector<HTMLElement>(
+            ".frame-name",
+          );
+        expect(element).not.toBe(null);
+        return element!;
+      });
+      const tilt = degrees === 30 ? 30 : 0;
+      const [, angle] = title.style.transform.match(/rotate\((.+)rad\)/) ?? [
+        "",
+        "0",
+      ];
+      expect((Number(angle) * 180) / Math.PI).toBeCloseTo(tilt);
+
+      // the corner of the frame that the name starts at, and the direction to
+      // the next corner along the name
+      const corner = {
+        x: parseFloat(title.style.left),
+        y: HEIGHT - parseFloat(title.style.bottom) + FRAME_STYLE.nameOffsetY,
+      };
+      const length = parseFloat(title.style.maxWidth);
+      expect(length).toBeCloseTo((degrees === 90 ? 80 : 200) * ZOOM);
+      const corners = [
+        [200, 150],
+        [400, 150],
+        [400, 230],
+        [200, 230],
+      ].map(([x, y]) => toScreen(x, y));
+      const isCorner = (x: number, y: number) =>
+        corners.some((c) => Math.hypot(c.x - x, c.y - y) < 0.01);
+      const along = (distance: number, up: number) => {
+        const radians = toRadians(tilt);
+        return {
+          x: corner.x + distance * Math.cos(radians) + up * Math.sin(radians),
+          y: corner.y + distance * Math.sin(radians) - up * Math.cos(radians),
+        };
+      };
+      expect(isCorner(corner.x, corner.y)).toBe(true);
+      const end = along(length, 0);
+      expect(isCorner(end.x, end.y)).toBe(true);
+      // the frame is below the name
+      const below = along(length / 2, -5);
+      const inFrame = toScene(below.x, below.y);
+      expect(inFrame.x > 200 && inFrame.x < 400).toBe(true);
+      expect(inFrame.y > 150 && inFrame.y < 230).toBe(true);
+
+      title.getBoundingClientRect = () =>
+        ({ width: 60, height: 20 } as DOMRect);
+      Object.defineProperties(title, {
+        offsetWidth: { value: 60 },
+        offsetHeight: { value: 20 },
+      });
+      h.app.frameNameBoundsCache._cache.clear();
+      const bounds = h.app.frameNameBoundsCache.get(frame)!;
+      const hit = (distance: number, up: number) => {
+        const screen = along(distance, up);
+        const { x, y } = toScene(screen.x, screen.y);
+        return (
+          x >= bounds.x &&
+          x <= bounds.x + bounds.width &&
+          y >= bounds.y &&
+          y <= bounds.y + bounds.height
+        );
+      };
+      const { nameOffsetY } = FRAME_STYLE;
+      expect(hit(1, nameOffsetY + 1)).toBe(true);
+      expect(hit(59, nameOffsetY + 19)).toBe(true);
+      expect(hit(61, nameOffsetY + 10)).toBe(false);
+      expect(hit(-1, nameOffsetY + 10)).toBe(false);
+      expect(hit(30, nameOffsetY - 1)).toBe(false);
+      expect(hit(30, nameOffsetY + 21)).toBe(false);
+    });
+
+    it("turns an embed with the canvas", async () => {
+      const embed = {
+        ...API.createElement({
+          type: "embeddable",
+          x: 100,
+          y: 120,
+          width: 200,
+          height: 100,
+        }),
+        link: "https://www.youtube.com/watch?v=gkGMXY0wekg",
+      };
+      API.setElements([embed]);
+      const container = await waitFor(() => {
+        const element = document.querySelector<HTMLElement>(
+          ".excalidraw__embeddable-container",
+        );
+        expect(element).not.toBe(null);
+        return element!;
+      });
+      const [, x, y] = container.style.transform.match(
+        /translate\((.+?)px, (.+?)px\)/,
+      )!;
+      expectPoint({ x: Number(x), y: Number(y) }, toScreen(100, 120));
+      expect(container.style.transform).toContain(
+        `${getViewOrientationCSS(h.state)} scale(2)`.trim(),
+      );
+    });
+
+    it("turns the text editor with the canvas, about the anchor of the text", async () => {
+      UI.clickTool("text");
+      const mouse = new Pointer("mouse");
+      mouse.clickAt(500, 300);
+      const editor = await getTextEditor();
+      const getAnchor = () => {
+        const [, x, y] = editor.style.transform.match(
+          /translate\((.+?)px, (.+?)px\)/,
+        )!;
+        return { x: Number(x), y: Number(y) };
+      };
+      const text = h.elements[0];
+      expectPoint(getAnchor(), toScreen(text.x, text.y));
+      expect(editor.style.transform).toContain(getViewOrientationCSS(h.state));
+
+      // and follows a turn while it is open
+      API.setAppState({ viewpointRotation: toRadians(degrees + 15) });
+      expectPoint(getAnchor(), toScreen(text.x, text.y));
+      expect(editor.style.transform).toContain(getViewOrientationCSS(h.state));
+    });
+
+    it("keeps popups level, at the visible corner of their element", async () => {
+      const element = API.createElement({
+        type: "rectangle",
+        x: 200,
+        y: 150,
+        width: 120,
+        height: 60,
+        angle: 0,
+        locked: true,
+      });
+      API.setElements([element]);
+      const box = getScreenBox(element);
+      const container = GlobalTestState.renderResult.container;
+
+      API.setAppState({ activeLockedId: element.id });
+      const unlock = container.querySelector<HTMLElement>(".UnlockPopup")!;
+      expect(parseFloat(unlock.style.left)).toBeCloseTo(box.left);
+      expect(HEIGHT - parseFloat(unlock.style.bottom)).toBeCloseTo(
+        box.top - 12,
+      );
+      API.setAppState({ activeLockedId: null });
+
+      API.setElements([
+        { ...element, locked: false, link: "https://example.com" },
+      ]);
+      API.setSelectedElements([element]);
+      API.setAppState({ showHyperlinkPopup: "info" });
+      const link = container.querySelector<HTMLElement>(
+        ".excalidraw-hyperlinkContainer",
+      )!;
+      // 380 wide, 85 above
+      expect(parseFloat(link.style.left)).toBeCloseTo(
+        (box.left + box.right) / 2 - 190,
+      );
+      expect(parseFloat(link.style.top)).toBeCloseTo(box.top - 85);
+
+      // stays while the pointer goes from the element to the popup, and hides
+      // away from both
+      vi.useFakeTimers();
+      try {
+        const move = (clientX: number, clientY: number) => {
+          fireEvent.pointerMove(window, { clientX, clientY });
+          act(() => vi.advanceTimersByTime(600));
+        };
+        move((box.left + box.right) / 2, box.top - 10);
+        expect(h.state.showHyperlinkPopup).toBe("info");
+        move((box.left + box.right) / 2, box.bottom + 100);
+        expect(h.state.showHyperlinkPopup).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("puts the type switcher at the bottom left corner of the element", () => {
+      const createAt = (x: number, angle: number) =>
+        API.createElement({
+          type: "rectangle",
+          x,
+          y: 150,
+          width: 120,
+          height: 60,
+          angle,
+        });
+      const getPopupCorner = () => {
+        const popup = GlobalTestState.renderResult.container.querySelector(
+          `.${CLASSES.CONVERT_ELEMENT_TYPE_POPUP}`,
+        ) as HTMLElement;
+        // the gaps to the element
+        return {
+          x: parseFloat(popup.style.left) + 8,
+          y: parseFloat(popup.style.top) - 18 * ZOOM,
+        };
+      };
+
+      // one element: its own corner, the leftmost of the two lower ones here
+      const single = createAt(200, 0);
+      API.setElements([single]);
+      act(() =>
+        editorJotaiStore.set(convertElementTypePopupAtom, { type: "panel" }),
+      );
+      API.setSelectedElements([single]);
+      const corners = [
+        [200, 150],
+        [320, 150],
+        [320, 210],
+        [200, 210],
+      ].map(([x, y]) => toScreen(x, y));
+      const centre = toScreen(260, 180);
+      const corner = getPopupCorner();
+      expect(
+        corners.some((c) => Math.hypot(c.x - corner.x, c.y - corner.y) < 0.01),
+      ).toBe(true);
+      expect(corner.x).toBeLessThan(centre.x);
+      const tilt = toRadians(degrees === 30 ? 30 : 0);
+      const [dx, dy] = [corner.x - centre.x, corner.y - centre.y];
+      // turned back by the tilt, it is the bottom left
+      expect(dx * Math.cos(tilt) + dy * Math.sin(tilt)).toBeLessThan(0);
+      expect(dy * Math.cos(tilt) - dx * Math.sin(tilt)).toBeGreaterThan(0);
+
+      // more elements: the box around them
+      const other = createAt(600, 0.3);
+      API.setElements([single, other]);
+      API.setSelectedElements([single, other]);
+      const box = sceneBoundsToViewportBox(
+        getCommonBounds([single, other]),
+        h.state,
+      );
+      expectPoint(getPopupCorner(), { x: box.left, y: box.bottom });
+
+      act(() => editorJotaiStore.set(convertElementTypePopupAtom, null));
     });
 
     it("limits a text to the room along its lines", () => {

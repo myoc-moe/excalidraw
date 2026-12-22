@@ -90,6 +90,8 @@ import {
   getStrokeWidthByKey,
   getSceneBoxVisualTopLeft,
   getViewOrientationCSS,
+  roundViewToQuarterTurn,
+  sceneToViewDirection,
   sceneVectorToViewportVector,
   viewportVectorToSceneVector,
   viewToSceneDirection,
@@ -2267,8 +2269,17 @@ class App extends React.Component<AppProps, AppState> {
         );
 
         if (frameNameDiv) {
-          const box = frameNameDiv.getBoundingClientRect();
           const zoom = this.state.zoom.value;
+          // the name is along a side of the frame, so its hit bounds are a box
+          // in the scene at any angle
+          const { quarterView, tilt } = this.getFrameNameOrientation();
+          // the client rect of a tilted name is the box around it
+          const box = tilt
+            ? {
+                width: frameNameDiv.offsetWidth,
+                height: frameNameDiv.offsetHeight,
+              }
+            : frameNameDiv.getBoundingClientRect();
 
           // Only the title's size comes from layout: its visual position may
           // have an override. Hit bounds stay anchored to the document frame,
@@ -2276,17 +2287,17 @@ class App extends React.Component<AppProps, AppState> {
           const anchor = getSceneBoxVisualTopLeft(frameElement, this.state);
           const topLeft = viewportVectorToSceneVector(
             { x: 0, y: -(box.height + FRAME_STYLE.nameOffsetY) },
-            this.state,
+            { ...quarterView, zoom: this.state.zoom },
           );
           const bottomRight = viewportVectorToSceneVector(
             { x: box.width, y: -FRAME_STYLE.nameOffsetY },
-            this.state,
+            { ...quarterView, zoom: this.state.zoom },
           );
           bounds = {
             x: anchor.x + Math.min(topLeft.x, bottomRight.x),
             y: anchor.y + Math.min(topLeft.y, bottomRight.y),
-            width: box.width / zoom,
-            height: box.height / zoom,
+            width: Math.abs(topLeft.x - bottomRight.x),
+            height: Math.abs(topLeft.y - bottomRight.y),
             zoom,
             viewpointFlip: this.state.viewpointFlip,
             viewpointRotation: this.state.viewpointRotation,
@@ -2308,6 +2319,19 @@ class App extends React.Component<AppProps, AppState> {
     _cache: new Map(),
   };
 
+  /**
+   * MyOC: a frame name reads along the side of its frame that is nearest to the
+   * top of the screen, tilted with it by at most 45 degrees.
+   */
+  private getFrameNameOrientation = () => {
+    const quarterView = roundViewToQuarterTurn(this.state);
+    return {
+      /** the view with that side level at the top */
+      quarterView,
+      tilt: this.state.viewpointRotation - quarterView.viewpointRotation,
+    };
+  };
+
   private resetEditingFrame = (frame: ExcalidrawFrameLikeElement | null) => {
     if (frame) {
       this.scene.mutateElement(frame, { name: frame.name?.trim() || null });
@@ -2323,6 +2347,7 @@ class App extends React.Component<AppProps, AppState> {
       return null;
     }
 
+    const { quarterView, tilt } = this.getFrameNameOrientation();
     const isDarkTheme = this.state.theme === THEME.DARK;
     const nonDeletedFramesLikes = this.scene.getNonDeletedFramesLikes();
 
@@ -2454,6 +2479,11 @@ class App extends React.Component<AppProps, AppState> {
               this.state.offsetTop
             }px`,
             left: `${x1 - this.state.offsetLeft}px`,
+            ...(tilt && {
+              // about the corner of the frame
+              transform: `rotate(${tilt}rad)`,
+              transformOrigin: `0 calc(100% + ${FRAME_STYLE.nameOffsetY}px)`,
+            }),
             zIndex: 2,
             fontSize: FRAME_STYLE.nameFontSize,
             color: isDarkTheme
@@ -2464,7 +2494,15 @@ class App extends React.Component<AppProps, AppState> {
             maxWidth:
               focusedSearchMatch?.id === f.id && focusedSearchMatch?.focus
                 ? "none"
-                : `${f.width * this.state.zoom.value}px`,
+                : `${
+                    // the length of the side
+                    Math.abs(
+                      sceneToViewDirection(
+                        { x: f.width, y: f.height },
+                        quarterView,
+                      ).x,
+                    ) * this.state.zoom.value
+                  }px`,
             overflow: f.id === this.state.editingFrame ? "visible" : "hidden",
             whiteSpace: "nowrap",
             textOverflow: "ellipsis",

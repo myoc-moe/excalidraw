@@ -1,6 +1,8 @@
-import { MIME_TYPES } from "@excalidraw/common";
+import { MIME_TYPES, sceneCoordsToViewportCoords } from "@excalidraw/common";
+import { cleanup } from "@testing-library/react";
 
 import type { ExcalidrawImageElement, FileId } from "@excalidraw/element/types";
+import type { Radians } from "@excalidraw/math";
 
 import { Excalidraw } from "../index";
 
@@ -63,6 +65,7 @@ const gifSetup = async (
     angle?: number;
     gifDecodeStatus?: "deferred";
     viewpointFlip?: { horizontal: boolean; vertical: boolean };
+    viewpointRotation?: Radians;
   } = {},
 ) => {
   await render(<Excalidraw handleKeyboardGlobally={true} />);
@@ -89,6 +92,7 @@ const gifSetup = async (
         horizontal: false,
         vertical: false,
       },
+      viewpointRotation: opts.viewpointRotation ?? (0 as Radians),
     }),
   );
 };
@@ -141,6 +145,35 @@ describe("GIF playback controls position", () => {
       const { left, top } = barStyle();
       expect(left).toBeCloseTo(centreX);
       expect(top).toBeCloseTo(bottom + 16);
+    },
+  );
+
+  it.each([30, 90])(
+    "puts the bar and the Load Large GIF button at the box on screen in a view turned by %s degrees",
+    async (degrees) => {
+      const viewpointRotation = ((degrees * Math.PI) / 180) as Radians;
+      await gifSetup({ viewpointRotation });
+      const corners = [
+        [200, 300],
+        [400, 300],
+        [400, 450],
+        [200, 450],
+      ].map(([sceneX, sceneY]) =>
+        sceneCoordsToViewportCoords({ sceneX, sceneY }, h.state),
+      );
+      const right = Math.max(...corners.map(({ x }) => x));
+      const bottom = Math.max(...corners.map(({ y }) => y));
+      const bar = barStyle();
+      expect(bar.left).toBeCloseTo(
+        sceneCoordsToViewportCoords({ sceneX: 300, sceneY: 375 }, h.state).x,
+      );
+      expect(bar.top).toBeCloseTo(bottom + 16);
+
+      await act(async () => cleanup());
+      await gifSetup({ viewpointRotation, gifDecodeStatus: "deferred" });
+      const loadLarge = loadLargeStyle();
+      expect(loadLarge.left).toBeCloseTo(right);
+      expect(loadLarge.top).toBeCloseTo(bottom);
     },
   );
 

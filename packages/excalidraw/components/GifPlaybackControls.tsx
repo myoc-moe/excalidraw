@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import React from "react";
 
-import { MIME_TYPES, sceneCoordsToViewportCoords } from "@excalidraw/common";
+import { MIME_TYPES, sceneBoundsToViewportBox } from "@excalidraw/common";
 import {
   getCommonBounds,
   isInitializedImageElement,
@@ -62,23 +62,12 @@ const getClampedCenteredPopupLeft = (
   );
 };
 
-/** MyOC: the scene bounds of `element` on screen, in viewport coords. A
- * viewport flip maps the scene bounds corners to other on-screen corners
- * (with a vertical flip the scene bottom edge is the on-screen top edge), so
- * take the on-screen min and max. */
+/** MyOC: the box around the scene bounds of `element` on screen, in viewport
+ * coords. */
 const getViewportBounds = (
   element: NonDeletedExcalidrawElement,
   appState: AppState,
-) => {
-  const [x1, y1, x2, y2] = getCommonBounds([element]);
-  const a = sceneCoordsToViewportCoords({ sceneX: x1, sceneY: y1 }, appState);
-  const b = sceneCoordsToViewportCoords({ sceneX: x2, sceneY: y2 }, appState);
-  return {
-    left: Math.min(a.x, b.x),
-    right: Math.max(a.x, b.x),
-    bottom: Math.max(a.y, b.y),
-  };
-};
+) => sceneBoundsToViewportBox(getCommonBounds([element]), appState);
 
 const getGifControlPosition = (
   element: NonDeletedExcalidrawElement,
@@ -181,6 +170,7 @@ export const GifPlaybackControls = ({
     liveAppState.scrollY,
     liveAppState.zoom.value,
     liveAppState.viewpointFlip,
+    liveAppState.viewpointRotation,
   ]);
 
   // a spoiler change shows or hides the controls without an App render

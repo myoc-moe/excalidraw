@@ -4,7 +4,7 @@ import {
   isNonDeletedElement,
   selectGroupsFromGivenElements,
 } from "@excalidraw/element";
-import { sceneCoordsToViewportCoords } from "@excalidraw/common";
+import { sceneBoundsToViewportBox } from "@excalidraw/common";
 
 import { flushSync } from "react-dom";
 
@@ -51,9 +51,8 @@ const UnlockPopup = ({
     return null;
   }
 
-  const [x, y] = getCommonBounds(elements);
-  const { x: viewX, y: viewY } = sceneCoordsToViewportCoords(
-    { sceneX: x, sceneY: y },
+  const { left, top } = sceneBoundsToViewportBox(
+    getCommonBounds(elements),
     app.state,
   );
 
@@ -61,8 +60,8 @@ const UnlockPopup = ({
     <div
       className="UnlockPopup"
       style={{
-        bottom: `${app.state.height + 12 - viewY + app.state.offsetTop}px`,
-        left: `${viewX - app.state.offsetLeft}px`,
+        bottom: `${app.state.height + 12 - top + app.state.offsetTop}px`,
+        left: `${left - app.state.offsetLeft}px`,
       }}
       onClick={() => {
         flushSync(() => {
