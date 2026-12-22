@@ -9,6 +9,7 @@ import {
 } from "@excalidraw/common";
 import { degreesToRadians, radiansToDegrees } from "@excalidraw/math";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { Degrees, Radians } from "@excalidraw/math";
 
@@ -235,7 +236,6 @@ export class AppRotate {
   /** starts to follow the fingers of a two-finger gesture */
   startTwist = (fingers: readonly PointerCoords[], pivot: ScreenPoint) => {
     const { degrees, distance } = getFingerLine(fingers);
-    this.stopAnimation();
     this.turn = null;
     this.twist = {
       lastDegrees: degrees,
@@ -264,6 +264,9 @@ export class AppRotate {
       toViewRotation(degrees - twist.lastDegrees),
     );
     twist.lastDegrees = degrees;
+    if (this.app.viewport.isLockedTransitionPending) {
+      return null;
+    }
     twist.travelledDegrees += travelled;
     twist.smallestDistance = Math.min(twist.smallestDistance, distance);
     twist.pivot = pivot;
@@ -321,7 +324,6 @@ export class AppRotate {
       event.preventDefault();
     }
 
-    this.stopAnimation();
     app.cursor.set(ROTATE_VIEW_DRAG_CURSOR);
 
     this.turn = startTurn(app.state.viewpointRotation);
@@ -435,7 +437,12 @@ export class AppRotate {
         const elapsed = (state?.elapsed ?? 0) + deltaTime;
         if (elapsed >= duration) {
           this.setRotation(animation.target, pivot);
-          this.stopAnimation();
+          // once the angle is in the state, for `isTwisting`
+          this.app.setState(null, () => {
+            if (this.animation === animation) {
+              this.stopAnimation();
+            }
+          });
           return null;
         }
         this.setRotation(
@@ -450,6 +457,16 @@ export class AppRotate {
       },
       this.app.ownerWindow,
     );
+  };
+
+  /** puts the view at the end of an animated turn, so that what a new press
+   * starts is not turned */
+  finishAnimation = () => {
+    const { animation } = this;
+    if (animation) {
+      flushSync(() => this.setRotation(animation.target, animation.pivot));
+      this.stopAnimation();
+    }
   };
 
   /** a flip of the view mirrors its angle, so a turn in progress goes on from

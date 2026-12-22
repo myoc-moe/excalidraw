@@ -382,10 +382,31 @@ describe("MyOC regression: Shift+Space turns the view", () => {
   it("forgets the keys when the window loses the focus", async () => {
     await setup();
     holdKeys("shift");
+    API.setAppState({ viewModeEnabled: true });
+    holdKeys("shift");
     fireEvent.blur(window);
+    expect(canvas().style.cursor).toBe(CURSOR_TYPE.GRAB);
     drag(700);
     expect(getDegrees()).toBe(0);
   });
+
+  it.each(["shift", "space"] as const)(
+    "turns the view with the laser in view mode, %s first",
+    async (first) => {
+      await setup();
+      API.setAppState({ viewModeEnabled: true });
+      act(() => h.app.setActiveTool({ type: "laser" }));
+      const viewport = getViewport();
+      holdKeys(first);
+      drag(660);
+      expect(getDegrees()).toBeCloseTo(30);
+      // Space alone is not for the laser
+      Keyboard.keyUp(KEYS.SHIFT);
+      drag(660);
+      expect(getViewport()).toEqual(viewport);
+      Keyboard.keyUp(KEYS.SPACE);
+    },
+  );
 
   it("starts a pan and no rotation with Space alone, also with the tool on", async () => {
     await setup();
@@ -545,6 +566,87 @@ describe("MyOC regression: two-finger twist", () => {
     release();
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(getDegrees()).toBeCloseTo(degrees);
+  });
+
+  const twistToSettle = () => {
+    API.setAppState({ viewpointRotation: (Math.PI / 2) as Radians });
+    press();
+    twist(0, 18);
+    expect(getDegrees()).toBeGreaterThan(91);
+  };
+
+  it("is at the settled angle for a press during the settle", async () => {
+    await setup();
+    act(() => h.app.setActiveTool({ type: "rectangle" }));
+    twistToSettle();
+    release();
+    expect(getDegrees()).toBeGreaterThan(91);
+    mouse.downAt(300, 300);
+    expect(h.state.viewpointRotation).toBe(Math.PI / 2);
+    mouse.moveTo(350, 340);
+    mouse.up();
+    expect(h.elements[0].angle).toBeCloseTo((3 * Math.PI) / 2);
+  });
+
+  it("does not jump after the view went to a locked box", async () => {
+    await setup();
+    act(() =>
+      h.app.viewport.setViewport({
+        target: { x: 0, y: 0, width: 3000, height: 3000 },
+        lock: { scroll: true },
+        animation: { duration: 600 },
+      }),
+    );
+    press();
+    for (const degrees of [10, 20, 30, 40, 50, 60]) {
+      moveTo(degrees);
+    }
+    expect(getDegrees()).toBe(0);
+    await waitFor(() => expect(h.state.scrollConstraints).not.toBeNull());
+    moveTo(61);
+    expect(getDegrees()).toBe(0);
+    release();
+  });
+
+  it("does not change the fingers of the twist on a third finger", async () => {
+    await setup();
+    press();
+    twist(0, 40);
+    const degrees = getDegrees();
+    const third = new Pointer("touch", 3);
+    third.downAt(300, 700);
+    left.up();
+    third.moveTo(310, 690);
+    expect(getDegrees()).toBeCloseTo(degrees);
+    right.up();
+    third.up();
+  });
+
+  it("releases the overscroll of a locked view after the settle", async () => {
+    await setup();
+    act(() =>
+      h.app.viewport.setViewport({
+        target: { x: 0, y: 0, width: 600, height: 600 },
+        fit: "none",
+        lock: { scroll: true, overscroll: 150 },
+        animation: false,
+      }),
+    );
+    const getOverscroll = () => {
+      const resting = constrainScrollState(h.state);
+      return Math.hypot(
+        h.state.scrollX - resting.scrollX,
+        h.state.scrollY - resting.scrollY,
+      );
+    };
+    twistToSettle();
+    moveTo(18, 200, { x: CENTRE.x + 50, y: CENTRE.y });
+    const overscroll = getOverscroll();
+    expect(overscroll).toBeGreaterThan(40);
+    release();
+    await waitFor(() => expect(h.state.viewpointRotation).toBe(Math.PI / 2));
+    expect(getOverscroll()).toBeGreaterThan(overscroll / 2);
+    await waitFor(() => expect(getOverscroll()).toBeCloseTo(0));
   });
 
   it("starts again from zero after a finger lifts", async () => {

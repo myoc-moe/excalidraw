@@ -3101,7 +3101,10 @@ class App extends React.Component<AppProps, AppState> {
   // Lifecycle
 
   private onBlur = withBatchedUpdates(() => {
-    this.setSpaceKey(false);
+    if (this.isSpaceKeyDown) {
+      this.setSpaceKey(false);
+      this.cursor.reset();
+    }
     this.resetSmartZoomKey();
     this.modifiers.reset();
     this.setState({
@@ -4040,6 +4043,8 @@ class App extends React.Component<AppProps, AppState> {
         this.wheel.handle,
         { passive: false },
       ),
+      // MyOC: in view mode too, where Shift+Space can be held
+      addEventListener(this.ownerWindow, EVENT.BLUR, this.onBlur, false),
       addEventListener(this.ownerDocument, EVENT.COPY, this.clipboard.onCopy, {
         passive: false,
       }),
@@ -4115,7 +4120,6 @@ class App extends React.Component<AppProps, AppState> {
       }),
       addEventListener(this.ownerWindow, EVENT.RESIZE, this.onResize, false),
       addEventListener(this.ownerWindow, EVENT.UNLOAD, this.onUnload, false),
-      addEventListener(this.ownerWindow, EVENT.BLUR, this.onBlur, false),
       addEventListener(
         this.excalidrawContainerRef.current,
         EVENT.WHEEL,
@@ -5752,7 +5756,7 @@ class App extends React.Component<AppProps, AppState> {
       // re-run it now instead of on the next pointer move
       if (event.key === KEYS.SHIFT && !event.repeat) {
         maybeHandleArrowPointlikeDrag({ app: this, event });
-        if (this.isSpaceKeyHeld()) {
+        if (this.isSpaceKeyDown) {
           this.setSpaceKey(true, true);
         }
       }
@@ -5775,12 +5779,11 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       // MyOC: a drag pans in view mode with no key, but with Shift+Space it
-      // turns the view. Space alone is not for a tool that takes the pointer.
+      // turns the view
       if (
         this.state.viewModeEnabled &&
         event.key === KEYS.SPACE &&
-        gesture.pointers.size === 0 &&
-        (event.shiftKey || !this.isActiveToolPointerCapturing())
+        gesture.pointers.size === 0
       ) {
         this.setSpaceKey(true, event.shiftKey);
         if (event.shiftKey) {
@@ -6075,15 +6078,20 @@ class App extends React.Component<AppProps, AppState> {
    * turns the view, whichever key came first.
    */
   private setSpaceKey = (held: boolean, shift = false) => {
-    this.pan.setSpaceHeld(held && !shift);
+    this.isSpaceKeyDown = held;
+    this.pan.setSpaceHeld(
+      held &&
+        !shift &&
+        // in view mode, the laser and custom tools keep the pointer
+        !(this.state.viewModeEnabled && this.isActiveToolPointerCapturing()),
+    );
     this.rotate.setKeysHeld(held && shift);
     if (held && !this.pan.isActive() && !this.rotate.isActive()) {
       this.cursor.reset();
     }
   };
 
-  private isSpaceKeyHeld = () =>
-    this.pan.isSpaceHeld() || this.rotate.areKeysHeld();
+  private isSpaceKeyDown = false;
 
   private onKeyUp = withBatchedUpdates((event: KeyboardEvent) => {
     this.modifiers.sync(event);
@@ -6095,7 +6103,7 @@ class App extends React.Component<AppProps, AppState> {
     if (this.handleSmartZoomKeyUp(event)) {
       return;
     }
-    if (event.key === KEYS.SHIFT && this.isSpaceKeyHeld()) {
+    if (event.key === KEYS.SHIFT && this.isSpaceKeyDown) {
       this.setSpaceKey(true, false);
     }
     if (event.key === KEYS.SPACE) {
@@ -6308,7 +6316,7 @@ class App extends React.Component<AppProps, AppState> {
         : updateActiveTool(this.state, tool);
     if (nextActiveTool.type === "hand") {
       this.cursor.set(CURSOR_TYPE.GRAB);
-    } else if (!this.isSpaceKeyHeld()) {
+    } else if (!this.pan.isSpaceHeld() && !this.rotate.areKeysHeld()) {
       this.cursor.applyForTool(nextActiveTool);
     }
     if (isToolIcon(this.ownerDocument.activeElement)) {
@@ -8345,6 +8353,9 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
+    // MyOC: before the first scene point of what the press starts
+    this.rotate.finishAnimation();
+
     const scenePointer = viewportCoordsToSceneCoords(event, this.state);
     const { x: scenePointerX, y: scenePointerY } = scenePointer;
     this.lastPointerMoveCoords = {
@@ -8888,6 +8899,10 @@ class App extends React.Component<AppProps, AppState> {
       gesture.initialDistance = getDistance(
         Array.from(gesture.pointers.values()),
       );
+    } else if (gesture.pointers.size > 2) {
+      // MyOC: a gesture of other fingers, when one of the first two lifts
+      gesture.lastCenter = null;
+      this.rotate.endTwist();
     }
   }
 
