@@ -9,7 +9,9 @@ import {
   VERTICAL_ALIGN,
   getFontString,
   getGridPoint,
+  getLevelAngle,
   getLineHeight,
+  getSceneBoxVisualTopLeft,
   KEYS,
   sceneCoordsToViewportCoords,
   viewportCoordsToSceneCoords,
@@ -54,6 +56,7 @@ import {
   newTextElement,
   refreshTextDimensions,
   transformElements,
+  turnBoxAbout,
   updateBoundElements,
 } from "@excalidraw/element";
 
@@ -138,10 +141,16 @@ export class AppText {
       return topLeftGridPoint;
     };
 
-    return {
-      x: getTextCreationGridCoordinate(x),
-      y: getTextCreationGridCoordinate(y),
-    };
+    // MyOC: the corner of the grid cell where a level text starts
+    return getSceneBoxVisualTopLeft(
+      {
+        x: getTextCreationGridCoordinate(x),
+        y: getTextCreationGridCoordinate(y),
+        width: effectiveGridSize,
+        height: effectiveGridSize,
+      },
+      { viewpointRotation: -getLevelAngle(this.app.state) as Radians },
+    );
   };
 
   /**
@@ -831,8 +840,20 @@ export class AppText {
       ) {
         continue;
       }
-      const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
+      const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+        element,
+        elementsMap,
+      );
       const isArrow = isArrowElement(element);
+      // MyOC: in a turned view, along the axes of the container: a level one
+      // has an angle. An upright view ignores the angle, as upstream does.
+      const [localX, localY] = this.app.state.viewpointRotation
+        ? pointRotateRads(
+            pointFrom<GlobalPoint>(x, y),
+            pointFrom<GlobalPoint>(cx, cy),
+            -element.angle as Radians,
+          )
+        : [x, y];
       if (
         isArrow
           ? // an arrow has no inside to hit
@@ -842,7 +863,7 @@ export class AppText {
               elementsMap,
               threshold: this.app.getElementHitThreshold(element),
             })
-          : !(x1 < x && x < x2 && y1 < y && y < y2)
+          : !(x1 < localX && localX < x2 && y1 < localY && localY < y2)
       ) {
         continue;
       }
@@ -1048,10 +1069,25 @@ export class AppText {
           y: sceneY,
         };
 
-    const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords({
-      x: newTextElementPosition.x,
-      y: newTextElementPosition.y,
-    });
+    const angle =
+      !shouldBindToContainer || !container
+        ? getLevelAngle(this.app.state)
+        : isArrowElement(container)
+        ? (0 as Radians)
+        : container.angle;
+    // MyOC: the point that the text turns about, in a turned view
+    const pivot =
+      arrowEndpointBinding || parentCenterPosition
+        ? newTextElementPosition
+        : textCreationGridPoint ?? { x: sceneX, y: sceneY };
+
+    const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords(
+      turnBoxAbout(
+        { ...newTextElementPosition, width: 0, height: 0 },
+        pivot,
+        angle,
+      ),
+    );
 
     // container has higher priority. Only add to frame if container is in the same frame.
     const frameId =
@@ -1062,9 +1098,8 @@ export class AppText {
         ? topLayerFrame.id
         : null;
 
-    const element =
-      existingTextElement ||
-      newTextElement({
+    const createTextElement = () => {
+      const text = newTextElement({
         x: newTextElementPosition.x,
         y: newTextElementPosition.y,
         // a note's stroke color is its text color: the label inherits it
@@ -1102,13 +1137,14 @@ export class AppText {
             : null,
         groupIds: shouldBindToContainer ? container?.groupIds ?? [] : [],
         lineHeight,
-        angle:
-          shouldBindToContainer && container && !isArrowElement(container)
-            ? container.angle
-            : (0 as Radians),
+        angle,
         frameId,
         renderEnvironment: this.app.renderEnvironment,
       });
+      return newElementWith(text, turnBoxAbout(text, pivot, angle));
+    };
+
+    const element = existingTextElement || createTextElement();
 
     if (!existingTextElement && shouldBindToContainer && container) {
       this.app.scene.mutateElement(container, {

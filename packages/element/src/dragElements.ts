@@ -260,37 +260,51 @@ export const getDragOffsetXY = (
  */
 export const dragNewTextElement = ({
   newElement,
-  anchorX,
+  anchor,
   anchorRatio,
-  pointerX,
-  nextY,
+  pointer,
   zoom,
   scene,
   renderEnvironment,
   informMutation = true,
 }: {
   newElement: ExcalidrawTextElement;
-  anchorX: number;
-  /** 0 = anchored by its left edge, 1 = by its right, 0.5 = by its centre */
-  anchorRatio: number;
-  pointerX: number;
-  /** free text re-tops itself to the drag origin; a bound one must not move */
-  nextY?: number;
+  /** the scene point that stays in place */
+  anchor: { x: number; y: number };
+  /**
+   * where the anchor is on the text, along its own axes: x is 0 for its left
+   * edge, 1 for its right and 0.5 for its centre, y the same from the top
+   */
+  anchorRatio: { x: number; y: number };
+  /** in scene coords */
+  pointer: { x: number; y: number };
   zoom: NormalizedZoomValue;
   scene: Scene;
   renderEnvironment?: RenderEnvironment;
   informMutation?: boolean;
 }) => {
-  const offset = pointerX - anchorX;
+  const { angle, height } = newElement;
+  // along the lines of the text, which has an angle in a turned view
+  const offset = angle
+    ? pointRotateRads(
+        pointFrom<GlobalPoint>(pointer.x, pointer.y),
+        pointFrom<GlobalPoint>(anchor.x, anchor.y),
+        -angle as Radians,
+      )[0] - anchor.x
+    : pointer.x - anchor.x;
 
   // how far the pointer has travelled away from the anchor along the direction
   // the box may grow — negative once it heads back the other way
   const reach =
-    anchorRatio === 0 ? offset : anchorRatio === 1 ? -offset : Math.abs(offset);
+    anchorRatio.x === 0
+      ? offset
+      : anchorRatio.x === 1
+      ? -offset
+      : Math.abs(offset);
 
   const width = Math.max(
     // a centred box grows on both sides, so it widens at twice the reach
-    anchorRatio === 0.5 ? reach * 2 : reach,
+    anchorRatio.x === 0.5 ? reach * 2 : reach,
     getMinTextElementWidth(
       getFontString({
         fontSize: newElement.fontSize,
@@ -304,8 +318,16 @@ export const dragNewTextElement = ({
   scene.mutateElement(
     newElement,
     {
-      x: anchorX - width * anchorRatio,
-      ...(nextY === undefined ? {} : { y: nextY }),
+      ...turnBoxAbout(
+        {
+          x: anchor.x - width * anchorRatio.x,
+          y: anchor.y - height * anchorRatio.y,
+          width,
+          height,
+        },
+        anchor,
+        angle,
+      ),
       width,
       ...(reach > TEXT_AUTOWRAP_THRESHOLD / zoom ? { autoResize: false } : {}),
     },
@@ -350,6 +372,7 @@ export const dragNewElement = ({
   informMutation?: boolean;
 }) => {
   const { angle } = newElement;
+  const pointer = { x, y };
   if (angle) {
     // MyOC: size the element along its own axes, as if it had no angle, then
     // turn it about the origin of the drag
@@ -394,10 +417,15 @@ export const dragNewElement = ({
     // content — so it grows away from the point the drag started at
     dragNewTextElement({
       newElement,
-      anchorX: originX + (originOffset?.x ?? 0),
-      anchorRatio: shouldResizeFromCenter ? 0.5 : x < originX ? 1 : 0,
-      pointerX: x,
-      nextY: originY + (originOffset?.y ?? 0),
+      anchor: {
+        x: originX + (originOffset?.x ?? 0),
+        y: originY + (originOffset?.y ?? 0),
+      },
+      anchorRatio: {
+        x: shouldResizeFromCenter ? 0.5 : x < originX ? 1 : 0,
+        y: 0,
+      },
+      pointer,
       zoom,
       scene,
       renderEnvironment,

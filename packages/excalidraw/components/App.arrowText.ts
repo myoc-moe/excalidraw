@@ -1,4 +1,8 @@
-import { CURSOR_TYPE, DRAGGING_THRESHOLD } from "@excalidraw/common";
+import {
+  CURSOR_TYPE,
+  DRAGGING_THRESHOLD,
+  getLevelAngle,
+} from "@excalidraw/common";
 
 import {
   bindBindingElementToFixedPoint,
@@ -108,6 +112,7 @@ export class AppArrowText {
       startOrEnd,
       this.app.scene.getNonDeletedElementsMap(),
       targetStrokeWidth,
+      getLevelAngle(this.app.state),
     );
   }
 
@@ -151,7 +156,7 @@ export class AppArrowText {
     dragNewTextElement({
       newElement,
       ...getEndpointBoundTextDragAnchor(newElement),
-      pointerX: pointerCoords.x,
+      pointer: pointerCoords,
       zoom: this.app.state.zoom.value,
       scene: this.app.scene,
       renderEnvironment: this.app.renderEnvironment,
