@@ -115,6 +115,24 @@ export const viewToSceneDirection = (
 ): Vector =>
   flipVector(rotateVector(vector, -viewpointRotation), viewpointFlip);
 
+/**
+ * The scene vector without its smaller part on screen, so that it points along
+ * one axis of the screen.
+ */
+export const lockToViewAxis = (
+  vector: Vector,
+  view: ViewOrientation,
+): Vector => {
+  const { x, y } = sceneToViewDirection(vector, view);
+  return viewToSceneDirection(
+    {
+      x: Math.abs(x) < Math.abs(y) ? 0 : x,
+      y: Math.abs(x) > Math.abs(y) ? 0 : y,
+    },
+    view,
+  );
+};
+
 /** The screen vector, in px, of a scene vector. */
 export const sceneVectorToViewportVector = (
   vector: Vector,

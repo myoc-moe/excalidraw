@@ -107,6 +107,9 @@ export const transformElements = (
   centerX: number,
   centerY: number,
   renderEnvironment?: RenderEnvironment,
+  /** MyOC: the angle of an element that is level on screen (`getLevelAngle`),
+   * where the discrete angles start */
+  levelAngle: Radians = 0 as Radians,
 ): boolean => {
   const elementsMap = scene.getNonDeletedElementsMap();
   if (selectedElements.length === 1) {
@@ -119,6 +122,7 @@ export const transformElements = (
           pointerX,
           pointerY,
           shouldRotateWithDiscreteAngle,
+          levelAngle,
         );
         updateBoundElements(element, scene, { renderEnvironment });
       }
@@ -173,6 +177,7 @@ export const transformElements = (
         centerX,
         centerY,
         renderEnvironment,
+        levelAngle,
       );
       return true;
     } else if (transformHandleType) {
@@ -214,12 +219,20 @@ export const transformElements = (
   return false;
 };
 
+/** the nearest step of `SHIFT_LOCKING_ANGLE` from an angle in [0, 2pi) */
+const lockToDiscreteAngle = (angle: number, from: Radians) => {
+  const offset = from % SHIFT_LOCKING_ANGLE;
+  const locked = angle - offset + SHIFT_LOCKING_ANGLE / 2;
+  return locked - (locked % SHIFT_LOCKING_ANGLE) + offset;
+};
+
 const rotateSingleElement = (
   element: NonDeletedExcalidrawElement,
   scene: Scene,
   pointerX: number,
   pointerY: number,
   shouldRotateWithDiscreteAngle: boolean,
+  levelAngle: Radians,
 ) => {
   const [x1, y1, x2, y2] = getElementAbsoluteCoords(
     element,
@@ -234,8 +247,7 @@ const rotateSingleElement = (
     angle = ((5 * Math.PI) / 2 +
       Math.atan2(pointerY - cy, pointerX - cx)) as Radians;
     if (shouldRotateWithDiscreteAngle) {
-      angle = (angle + SHIFT_LOCKING_ANGLE / 2) as Radians;
-      angle = (angle - (angle % SHIFT_LOCKING_ANGLE)) as Radians;
+      angle = lockToDiscreteAngle(angle, levelAngle) as Radians;
     }
     angle = normalizeRadians(angle as Radians);
   }
@@ -437,14 +449,29 @@ const rotateMultipleElements = (
   shouldRotateWithDiscreteAngle: boolean,
   centerX: number,
   centerY: number,
-  renderEnvironment?: RenderEnvironment,
+  renderEnvironment: RenderEnvironment | undefined,
+  levelAngle: Radians,
 ) => {
   const elementsMap = scene.getNonDeletedElementsMap();
   let centerAngle =
     (5 * Math.PI) / 2 + Math.atan2(pointerY - centerY, pointerX - centerX);
   if (shouldRotateWithDiscreteAngle) {
-    centerAngle += SHIFT_LOCKING_ANGLE / 2;
-    centerAngle -= centerAngle % SHIFT_LOCKING_ANGLE;
+    // in a turned view, so that the first element becomes level. The angle of a
+    // linear element does not say how it looks.
+    const reference =
+      levelAngle &&
+      elements.find(
+        (element) => !isFrameLikeElement(element) && !isLinearElement(element),
+      );
+    centerAngle = lockToDiscreteAngle(
+      centerAngle,
+      normalizeRadians(
+        (levelAngle -
+          (reference
+            ? originalElements.get(reference.id)?.angle ?? reference.angle
+            : 0)) as Radians,
+      ),
+    );
   }
 
   const rotatedElementsMap = new Map<

@@ -6,6 +6,7 @@ import {
   getLevelAngle,
   getSceneBoxVisualTopLeft,
   getViewOrientationCSS,
+  lockToViewAxis,
   normalizeViewRotation,
   sceneBoundsToViewportBox,
   sceneCoordsToViewportCoords,
@@ -442,5 +443,24 @@ describe("@excalidraw/common/viewTransform", () => {
       expect(normalized).toBeCloseTo(expected);
       expect(Object.is(normalized, -0)).toBe(false);
     });
+  });
+});
+
+describe("lockToViewAxis", () => {
+  const flip = { horizontal: true, vertical: false };
+
+  it("keeps the larger part along an axis of the screen", () => {
+    const view = { viewpointFlip: flip, viewpointRotation: 0.5 as Radians };
+    const vector = viewToSceneDirection({ x: 30, y: -10 }, view);
+    const locked = sceneToViewDirection(lockToViewAxis(vector, view), view);
+    expect(locked.x).toBeCloseTo(30);
+    expect(locked.y).toBeCloseTo(0);
+  });
+
+  it("is a lock to the scene axes in an upright view", () => {
+    const view = { viewpointRotation: 0 as Radians };
+    expect(lockToViewAxis({ x: 3, y: -7 }, view)).toEqual({ x: 0, y: -7 });
+    expect(lockToViewAxis({ x: -7, y: 3 }, view)).toEqual({ x: -7, y: 0 });
+    expect(lockToViewAxis({ x: 5, y: -5 }, view)).toEqual({ x: 5, y: -5 });
   });
 });
