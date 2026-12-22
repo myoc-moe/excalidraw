@@ -38,7 +38,7 @@ import { getScrollBars } from "../scene/scrollbars";
 import { constrainScrollState, scrollBoundsIntoView } from "../viewport";
 
 import { API } from "./helpers/api";
-import { Keyboard, Pointer, UI } from "./helpers/ui";
+import { Keyboard, Pointer } from "./helpers/ui";
 import { getTextEditor, updateTextEditor } from "./queries/dom";
 import {
   act,
@@ -758,9 +758,16 @@ describe.each(VIEWS)(
     });
 
     it("turns the text editor with the canvas, about the anchor of the text", async () => {
-      UI.clickTool("text");
-      const mouse = new Pointer("mouse");
-      mouse.clickAt(500, 300);
+      // a new text is level (see levelText.test.tsx)
+      const element = API.createElement({
+        type: "text",
+        x: 260,
+        y: 200,
+        text: "text",
+      });
+      API.setElements([element]);
+      API.setSelectedElements([element]);
+      Keyboard.keyPress(KEYS.ENTER);
       const editor = await getTextEditor();
       const getAnchor = () => {
         const [, x, y] = editor.style.transform.match(
