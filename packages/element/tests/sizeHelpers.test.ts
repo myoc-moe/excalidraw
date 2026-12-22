@@ -1,7 +1,10 @@
 import { vi } from "vitest";
 
 import { arrayToMap } from "@excalidraw/common";
+
 import { API } from "@excalidraw/excalidraw/tests/helpers/api";
+
+import type { Radians } from "@excalidraw/math";
 
 import {
   getPerfectElementSize,
@@ -80,6 +83,7 @@ describe.each([
     width: 800,
     height: 600,
     viewpointFlip,
+    viewpointRotation: 0 as Radians,
   };
   const elementAt = (x: number, y: number) =>
     API.createElement({ type: "rectangle", x, y, width: 20, height: 20 });

@@ -186,6 +186,7 @@ const getRelevantAppStateProps = (appState: AppState): StaticCanvasAppState => {
     width: appState.width,
     height: appState.height,
     viewpointFlip: appState.viewpointFlip,
+    viewpointRotation: appState.viewpointRotation,
     viewModeEnabled: appState.viewModeEnabled,
     openDialog: appState.openDialog,
     hoveredElementIds: appState.hoveredElementIds,

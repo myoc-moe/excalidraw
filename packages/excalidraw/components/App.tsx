@@ -2259,6 +2259,7 @@ class App extends React.Component<AppProps, AppState> {
         !bounds ||
         bounds.zoom !== this.state.zoom.value ||
         bounds.viewpointFlip !== this.state.viewpointFlip ||
+        bounds.viewpointRotation !== this.state.viewpointRotation ||
         bounds.versionNonce !== frameElement.versionNonce
       ) {
         const frameNameDiv = this.ownerDocument.getElementById(
@@ -2288,6 +2289,7 @@ class App extends React.Component<AppProps, AppState> {
             height: box.height / zoom,
             zoom,
             viewpointFlip: this.state.viewpointFlip,
+            viewpointRotation: this.state.viewpointRotation,
             versionNonce: frameElement.versionNonce,
           };
 
@@ -2514,6 +2516,7 @@ class App extends React.Component<AppProps, AppState> {
       height: this.state.height,
       width: this.state.width,
       viewpointFlip: this.state.viewpointFlip,
+      viewpointRotation: this.state.viewpointRotation,
       editingTextElement: this.state.editingTextElement,
       newElement: this.state.newElement,
       selectedElements,
@@ -4147,7 +4150,10 @@ class App extends React.Component<AppProps, AppState> {
     if (
       prevState.zoom.value !== this.state.zoom.value ||
       prevState.scrollX !== this.state.scrollX ||
-      prevState.scrollY !== this.state.scrollY
+      prevState.scrollY !== this.state.scrollY ||
+      // MyOC: the pointer is on another scene point after these, too
+      prevState.viewpointFlip !== this.state.viewpointFlip ||
+      prevState.viewpointRotation !== this.state.viewpointRotation
     ) {
       this.props?.onScrollChange?.(
         this.state.scrollX,

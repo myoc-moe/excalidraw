@@ -1,16 +1,17 @@
 // MyOC: the cover of a hidden spoilered image, and the eye-closed icon and
 // the "Show spoiler" button that the screen render draws over it. The icon
 // and the button stay upright and unmirrored on screen at every element
-// angle and flip and every viewport flip. The draw and the hit test use the
-// same geometry, so the click area is always the drawn button.
+// angle and flip and every view flip and rotation. The draw and the hit test
+// use the same geometry, so the click area is always the drawn button.
 
 import {
   IMAGE_PLACEHOLDER_COLOR,
+  sceneToViewDirection,
   undoViewOrientation,
-  viewportPointToUprightPoint,
 } from "@excalidraw/common";
 
-import type { ViewpointFlip } from "@excalidraw/common";
+import type { ViewOrientation } from "@excalidraw/common";
+import type { Radians } from "@excalidraw/math";
 
 import type { SpoilerRenderConfig } from "@excalidraw/excalidraw/scene/types";
 import type { AppState } from "@excalidraw/excalidraw/types";
@@ -81,6 +82,8 @@ const EDGE_MARGIN = 8;
 export const getSpoilerLabelFont = (fontSize: number) =>
   `600 ${fontSize}px system-ui, sans-serif` as FontString;
 
+const UPRIGHT_VIEW: ViewOrientation = { viewpointRotation: 0 as Radians };
+
 type Rect = { x: number; y: number; width: number; height: number };
 
 export type SpoilerOverlayLayout = {
@@ -103,14 +106,16 @@ const getLabelWidth = (label: string) => {
 
 /** The icon and the button in an upright frame: axis-aligned on screen,
  * origin at the top-left of the unrotated element box, y down on screen.
- * Centred on the element centre. With no viewport flip this frame is the
- * scene space offset by `element.x`, `element.y`; a viewport flip mirrors it
- * about the element centre in scene space (see `isPointInSpoilerButton`).
- * The rect of each part is upright on screen at every angle and flip. */
+ * Centred on the element centre. In an upright view this frame is the scene
+ * space offset by `element.x`, `element.y`; a flip or a rotation of the view
+ * turns it about the element centre in scene space (see
+ * `isPointInSpoilerButton`). The rect of each part is upright on screen at
+ * every angle and flip. */
 export const getSpoilerOverlayLayout = (
   element: Pick<ExcalidrawImageElement, "width" | "height" | "angle">,
   zoom: number,
   label: string,
+  view: ViewOrientation = UPRIGHT_VIEW,
 ): SpoilerOverlayLayout => {
   const screenWidth = Math.abs(element.width) * zoom;
   const screenHeight = Math.abs(element.height) * zoom;
@@ -124,8 +129,13 @@ export const getSpoilerOverlayLayout = (
   // element: test its corners in the element frame
   const halfWidth = buttonWidth / 2 + EDGE_MARGIN;
   const halfHeight = contentHeight / 2 + EDGE_MARGIN;
-  const cos = Math.abs(Math.cos(element.angle));
-  const sin = Math.abs(Math.sin(element.angle));
+  // the element's x axis on screen
+  const axis = sceneToViewDirection(
+    { x: Math.cos(element.angle), y: Math.sin(element.angle) },
+    view,
+  );
+  const cos = Math.abs(axis.x);
+  const sin = Math.abs(axis.y);
   // the tolerance absorbs the float noise of cos and sin at a quarter turn
   const fits = (extent: number, limit: number) => extent <= limit / 2 + 1e-9;
 
@@ -159,25 +169,28 @@ export const getSpoilerOverlayLayout = (
 
 /** `point` is in scene space. The draw cancels the element rotation and
  * flip, so no element transform is undone here. It also cancels the
- * viewport flip, which mirrors the layout frame about the element centre in
- * scene space: with a vertical viewport flip the button is above the icon in
+ * orientation of the view, which turns the layout frame about the element
+ * centre in scene space: with a vertical flip the button is above the icon in
  * scene space and below it on screen. */
 export const isPointInSpoilerButton = (
   element: ExcalidrawImageElement,
   point: { x: number; y: number },
   zoom: number,
   label: string,
-  viewpointFlip?: ViewpointFlip,
+  view: ViewOrientation = UPRIGHT_VIEW,
 ) => {
-  const { button } = getSpoilerOverlayLayout(element, zoom, label);
+  const { button } = getSpoilerOverlayLayout(element, zoom, label, view);
   if (!button) {
     return false;
   }
-  // the element box is the "view" here: the layout turns about its centre
-  const { x: localX, y: localY } = viewportPointToUprightPoint(
-    { x: point.x - element.x, y: point.y - element.y },
-    { width: element.width, height: element.height, viewpointFlip },
+  const cx = element.width / 2;
+  const cy = element.height / 2;
+  const fromCentre = sceneToViewDirection(
+    { x: point.x - element.x - cx, y: point.y - element.y - cy },
+    view,
   );
+  const localX = fromCentre.x + cx;
+  const localY = fromCentre.y + cy;
   return (
     localX >= button.x &&
     localX <= button.x + button.width &&
@@ -212,9 +225,9 @@ const EYE_CLOSED_PATH =
 
 /** Draws on a context in element space: origin at the element top-left, and
  * the caller applies the element rotation (and the flip when `flipped`) to
- * it at blit time, and the screen canvas applies the viewport flip. The draw
- * cancels those transforms around the element centre, so the icon and the
- * button are upright and unmirrored on screen (see
+ * it at blit time, and the screen canvas applies the view orientation. The
+ * draw cancels those transforms around the element centre, so the icon and
+ * the button are upright and unmirrored on screen (see
  * `getSpoilerOverlayLayout`). */
 export const drawSpoilerOverlay = (
   element: ExcalidrawImageElement,
@@ -224,19 +237,19 @@ export const drawSpoilerOverlay = (
     label: string;
     hovered: boolean;
     flipped: boolean;
-    viewpointFlip: ViewpointFlip;
+    view: ViewOrientation;
   },
 ) => {
-  const { zoom, label, hovered, flipped, viewpointFlip } = opts;
-  const { icon, button } = getSpoilerOverlayLayout(element, zoom, label);
+  const { zoom, label, hovered, flipped, view } = opts;
+  const { icon, button } = getSpoilerOverlayLayout(element, zoom, label, view);
   if (!icon && !button) {
     return;
   }
   const colors = getSpoilerOverlayColors(hovered);
 
   context.save();
-  // the inverse of the screen transform: the screen canvas does the
-  // viewport flip, then the blit does rotate, then flip; a flip is its own
+  // the inverse of the screen transform: the screen canvas does the view
+  // orientation, then the blit does rotate, then flip; a flip is its own
   // inverse
   context.translate(element.width / 2, element.height / 2);
   if (flipped) {
@@ -245,7 +258,7 @@ export const drawSpoilerOverlay = (
   if (element.angle) {
     context.rotate(-element.angle);
   }
-  undoViewOrientation(context, { viewpointFlip });
+  undoViewOrientation(context, view);
   context.translate(-element.width / 2, -element.height / 2);
 
   if (icon) {

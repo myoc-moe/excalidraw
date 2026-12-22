@@ -1,5 +1,7 @@
 import { vi } from "vitest";
 
+import type { Radians } from "@excalidraw/math";
+
 import { applyZoomAndViewpointFlip } from "./viewpoint";
 
 describe("MyOC regression: viewpoint canvas transform", () => {
@@ -14,6 +16,7 @@ describe("MyOC regression: viewpoint canvas transform", () => {
       height: 600,
       zoom: { value: 2 as any },
       viewpointFlip: { horizontal: true, vertical: true },
+      viewpointRotation: 0 as Radians,
     });
 
     expect(context.scale).toHaveBeenNthCalledWith(1, 2, 2);

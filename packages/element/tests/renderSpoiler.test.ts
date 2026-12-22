@@ -2,11 +2,17 @@ import rough from "roughjs/bin/rough";
 import { rgbaToThumbHash } from "thumbhash";
 import { vi } from "vitest";
 
-import { arrayToMap, MIME_TYPES, THEME } from "@excalidraw/common";
+import {
+  arrayToMap,
+  MIME_TYPES,
+  sceneCoordsToViewportCoords,
+  THEME,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/common";
 import { pointFrom, pointRotateRads } from "@excalidraw/math";
 
 import type { ViewpointFlip } from "@excalidraw/common";
-import type { GlobalPoint } from "@excalidraw/math";
+import type { GlobalPoint, Radians } from "@excalidraw/math";
 
 import type {
   AppClassProperties,
@@ -124,10 +130,12 @@ const renderImages = (
     spoilerButtonLabel?: string;
     hasCenterStatus?: (fileId: FileId) => boolean;
     viewpointFlip?: ViewpointFlip;
+    viewpointRotation?: Radians;
   } = {},
 ) => {
   const theme = opts.theme ?? THEME.LIGHT;
   const viewpointFlip = opts.viewpointFlip ?? NO_VIEWPOINT_FLIP;
+  const viewpointRotation = opts.viewpointRotation ?? (0 as Radians);
   const { spoileredFiles } = opts;
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d")!;
@@ -144,6 +152,7 @@ const renderImages = (
         getHoveredElementId: opts.getHoveredSpoilerElementId ?? (() => null),
         hasCenterStatus: opts.hasCenterStatus ?? (() => false),
         viewpointFlip,
+        viewpointRotation,
       },
     },
     renderGrid: false,
@@ -173,7 +182,14 @@ const renderImages = (
     width: VIEWPORT_WIDTH,
     height: VIEWPORT_HEIGHT,
     viewpointFlip,
+    viewpointRotation,
   } as unknown as StaticCanvasAppState;
+  // the view transform turns about the view centre, after the flip
+  if (viewpointRotation) {
+    context.translate(VIEWPORT_WIDTH / 2, VIEWPORT_HEIGHT / 2);
+    context.rotate(viewpointRotation);
+    context.translate(-VIEWPORT_WIDTH / 2, -VIEWPORT_HEIGHT / 2);
+  }
   // the viewport flip part of `applyZoomAndViewpointFlip` (this helper
   // applies no zoom to the screen context)
   if (viewpointFlip.horizontal || viewpointFlip.vertical) {
@@ -1418,7 +1434,10 @@ describe("spoiler overlay geometry", () => {
               flip,
             );
           const hit = (point: { x: number; y: number }) =>
-            isPointInSpoilerButton(element, point, 1, LABEL, flip);
+            isPointInSpoilerButton(element, point, 1, LABEL, {
+              viewpointFlip: flip,
+              viewpointRotation: 0 as Radians,
+            });
           const c = center(button!);
           const right = button!.x + button!.width;
           const bottom = button!.y + button!.height;
@@ -2195,6 +2214,74 @@ describe("spoiler overlay draw", () => {
           },
         );
       });
+
+      it.each([30, 90, -135])(
+        "stays upright, and takes the click, in a view turned by %s degrees",
+        (degrees) => {
+          const viewpointRotation = ((degrees * Math.PI) / 180) as Radians;
+          const element = createSizedElement(400, 300, {
+            x: 100,
+            y: 50,
+            angle: 0.2,
+            scale: [-1, 1],
+          });
+          renderImage(element, new Map(), {
+            spoileredFiles: hidden(),
+            viewpointFlip: flip,
+            viewpointRotation,
+          });
+          const elementCanvas = elementWithCanvasCache.get(element)!.canvas;
+          const labelIndex = fillText.mock.calls.findIndex(
+            (args: unknown[]) => args[0] === LABEL,
+          );
+          const label = toScreenTransform(
+            elementCanvas,
+            textTransforms[labelIndex],
+          );
+          expectUpright(label, 1);
+
+          const view = {
+            viewpointFlip: flip,
+            viewpointRotation,
+            zoom: { value: 1 as any },
+            offsetLeft: 0,
+            offsetTop: 0,
+            scrollX: 0,
+            scrollY: 0,
+            width: VIEWPORT_WIDTH,
+            height: VIEWPORT_HEIGHT,
+          };
+          const [, textX, textY] = fillText.mock.calls[labelIndex] as number[];
+          const labelAt = apply(label, textX, textY);
+          const centre = sceneCoordsToViewportCoords(
+            { sceneX: 300, sceneY: 200 },
+            view,
+          );
+          // below the icon, on the vertical line through the element centre
+          expect(labelAt.x).toBeCloseTo(centre.x);
+          expect(labelAt.y).toBeGreaterThan(centre.y);
+
+          const { button } = getSpoilerOverlayLayout(element, 1, LABEL, view);
+          const hit = (dx: number, dy: number) =>
+            isPointInSpoilerButton(
+              element,
+              viewportCoordsToSceneCoords(
+                { clientX: labelAt.x + dx, clientY: labelAt.y + dy },
+                view,
+              ),
+              1,
+              LABEL,
+              view,
+            );
+          const right = button!.width / 2;
+          const bottom = button!.height / 2;
+          expect(hit(0, 0)).toBe(true);
+          expect(hit(right - 1, bottom - 1)).toBe(true);
+          expect(hit(1 - right, 1 - bottom)).toBe(true);
+          expect(hit(right + 1, 0)).toBe(false);
+          expect(hit(0, -bottom - 1)).toBe(false);
+        },
+      );
 
       it("stays upright for a file that is not loaded", () => {
         const element = createSizedElement(400, 300, {

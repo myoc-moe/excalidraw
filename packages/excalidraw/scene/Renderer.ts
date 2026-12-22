@@ -33,6 +33,7 @@ type GetRenderableElementsOpts = {
   height: AppState["height"];
   width: AppState["width"];
   viewpointFlip: AppState["viewpointFlip"];
+  viewpointRotation: AppState["viewpointRotation"];
   editingTextElement: AppState["editingTextElement"];
   newElement: AppState["newElement"];
   selectedElements: readonly NonDeletedExcalidrawElement[];
@@ -73,6 +74,7 @@ export class Renderer {
       width: appState.width,
       height: appState.height,
       viewpointFlip: appState.viewpointFlip,
+      viewpointRotation: appState.viewpointRotation,
       selectedElements: this.scene.getSelectedElements(appState),
       frameToHighlight: appState.selectedElementsAreBeingDragged
         ? appState.frameToHighlight
@@ -98,6 +100,7 @@ export class Renderer {
       | "width"
       | "height"
       | "viewpointFlip"
+      | "viewpointRotation"
       | "selectedElements"
       | "frameToHighlight"
     > & {
@@ -210,6 +213,7 @@ export class Renderer {
     height,
     width,
     viewpointFlip,
+    viewpointRotation,
   }: {
     elementsMap: NonDeletedElementsMap;
     zoom: AppState["zoom"];
@@ -220,6 +224,7 @@ export class Renderer {
     height: AppState["height"];
     width: AppState["width"];
     viewpointFlip: AppState["viewpointFlip"];
+    viewpointRotation: AppState["viewpointRotation"];
   }): readonly NonDeletedExcalidrawElement[] {
     const visibleElements: NonDeletedExcalidrawElement[] = [];
     for (const element of elementsMap.values()) {
@@ -237,6 +242,7 @@ export class Renderer {
             width,
             height,
             viewpointFlip,
+            viewpointRotation,
           },
           elementsMap,
         )
@@ -328,6 +334,7 @@ export class Renderer {
       height,
       width,
       viewpointFlip,
+      viewpointRotation,
       editingTextElement,
       newElement,
     }: Omit<
@@ -357,6 +364,7 @@ export class Renderer {
         height,
         width,
         viewpointFlip,
+        viewpointRotation,
       });
 
       return {
@@ -395,6 +403,7 @@ export class Renderer {
       height: opts.height,
       width: opts.width,
       viewpointFlip: opts.viewpointFlip,
+      viewpointRotation: opts.viewpointRotation,
       editingTextElement: opts.editingTextElement,
       newElement: opts.newElement,
     });

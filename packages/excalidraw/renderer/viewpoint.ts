@@ -1,6 +1,7 @@
 import { applyViewOrientation } from "@excalidraw/common";
 
 import type { ViewpointFlip } from "@excalidraw/common";
+import type { Radians } from "@excalidraw/math";
 
 import type { Zoom } from "../types";
 
@@ -11,6 +12,7 @@ export const applyZoomAndViewpointFlip = (
     height: number;
     zoom: Zoom;
     viewpointFlip: ViewpointFlip;
+    viewpointRotation: Radians;
   },
 ) => {
   context.scale(appState.zoom.value, appState.zoom.value);
