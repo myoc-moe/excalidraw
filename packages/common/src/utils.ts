@@ -361,8 +361,9 @@ const getViewpointFlipSign = (flipped: boolean) => (flipped ? -1 : 1);
 //
 // On screen, a scene point shows at `centre + zoom * V(point - c)`. `centre` is
 // the centre of the view on screen, `c` is the same point in the scene, and `V`
-// is the orientation of the view (its flips). All code that needs `V` goes
-// through the helpers below.
+// is the orientation of the view (its flips). Use the helpers below for `V`, and
+// `getViewpointAwareResizeCursor` for a cursor. Not done yet: the side insets of
+// fit and scroll constraints (`viewport.ts`) are still those of an upright view.
 // -----------------------------------------------------------------------------
 
 type Vector = { x: number; y: number };
