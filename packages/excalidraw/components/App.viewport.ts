@@ -329,7 +329,6 @@ const resolveTargetViewport = (
     : null;
   const appState = {
     ...currentAppState,
-    ...(!isRotationEnabled && { viewpointRotation: 0 as Radians }),
     ...orientation,
   };
   const { bounds, fitBounds, type } = resolveViewportTarget(
@@ -959,7 +958,7 @@ export class AppViewport {
       zoom: state.zoom,
     };
     if (viewpointRotation === undefined) {
-      this.app.rotate.releasePivot();
+      this.app.rotate.detachAnimation();
     } else {
       this.app.rotate.stop();
     }
@@ -1010,18 +1009,31 @@ export class AppViewport {
         }
 
         this.activeTransition = null;
-        this.app.setState((state) => ({
-          ...transition.target,
-          // MyOC: the view may have been flipped or turned meanwhile
-          ...constrainScrollState({ ...state, ...transition.target }),
-          shouldCacheIgnoreZoom: false,
-        }));
+        this.land(transition.target);
       },
     );
     // MyOC: next to it, so that it goes on when the user takes over the scroll
     if (viewpointRotation !== undefined) {
       this.app.rotate.turnWith(viewpointRotation, duration);
     }
+  };
+
+  /** MyOC: goes to the end of the transition in progress, if any */
+  finishTransition = () => {
+    const transition = this.activeTransition;
+    if (transition) {
+      this.cancelTransition();
+      this.land(transition.target);
+    }
+  };
+
+  private land = (target: Viewport & Pick<AppState, "scrollConstraints">) => {
+    this.app.setState((state) => ({
+      ...target,
+      // MyOC: the view may have been flipped or turned meanwhile
+      ...constrainScrollState({ ...state, ...target }),
+      shouldCacheIgnoreZoom: false,
+    }));
   };
 
   /** Use when changing scrollX/scrollY/zoom based on user interaction. */

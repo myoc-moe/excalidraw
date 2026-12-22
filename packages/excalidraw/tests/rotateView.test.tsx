@@ -1039,9 +1039,26 @@ describe("MyOC regression: restore a view, and turn it by a command", () => {
     expect(getDegrees()).toBeLessThan(90);
     mouse.downAt(300, 300);
     expect(h.state.viewpointRotation).toBe(Math.PI / 2);
+    expect(h.app.viewport.isAnimating).toBe(false);
     mouse.moveTo(350, 340);
     mouse.up();
     expect(h.elements[0].angle).toBeCloseTo((3 * Math.PI) / 2);
+  });
+
+  it("does not turn on under the fingers of a view that only navigates", async () => {
+    await setup({ interaction: { enabled: { navigation: true } } });
+    act(() =>
+      h.app.api.setViewport({
+        ...saveView(),
+        viewpoint: { rotation: toRadians(90), flip: FLIPS[0] },
+        animation: { duration: 400 },
+      }),
+    );
+    const touch = new Pointer("touch");
+    touch.downAt(500, 400);
+    expect(h.app.rotate.getPendingRotation()).toBeNull();
+    expect(h.state.viewpointRotation).toBe(Math.PI / 2);
+    touch.up();
   });
 
   it.each([
@@ -1244,6 +1261,28 @@ describe("MyOC regression: viewRotationEnabled={false}", () => {
     await waitFor(() => expect(h.state.isLoading).toBe(false));
     expect(h.state.viewpointRotation).toBe(0);
     expect(h.state.zoom.value).toBeCloseTo(2);
+  });
+
+  it("scrolls to the content as from a saved angle of 0", async () => {
+    // it fits on the screen, but not when it is turned
+    const elements = [0, 800].map((x) =>
+      API.createElement({ type: "rectangle", x, width: 100, height: 500 }),
+    );
+    const getInitialScroll = async (degrees: number) => {
+      await setup({
+        viewRotationEnabled: false,
+        initialData: {
+          elements,
+          appState: { viewpointRotation: toRadians(degrees) },
+          scrollToContent: true,
+        },
+      });
+      await waitFor(() => expect(h.state.isLoading).toBe(false));
+      const { scrollX, scrollY } = h.state;
+      GlobalTestState.renderResult.unmount();
+      return { scrollX, scrollY };
+    };
+    expect(await getInitialScroll(30)).toEqual(await getInitialScroll(0));
   });
 
   it("becomes upright, and gives back the tool, on a change without a remount", async () => {

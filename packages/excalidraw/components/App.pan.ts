@@ -60,7 +60,8 @@ export class AppPan {
   /**
    * Whether the pointer is navigating the viewport rather than acting on the
    * scene — space held to pan, a pan in progress, a scrollbar drag, the hand
-   * tool, or a rotation of the view. Hover and cursor then belong to the navigation.
+   * tool, or a rotation of the view. Hover and cursor then belong to the
+   * navigation.
    */
   isNavigating = () =>
     this.spaceHeld ||

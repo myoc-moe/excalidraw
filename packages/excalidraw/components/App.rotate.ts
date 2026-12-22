@@ -139,12 +139,14 @@ const getFingerLine = ([a, b]: readonly PointerCoords[]) => ({
 
 /**
  * MyOC: turns the view: a drag with the rotate view tool or with Shift+Space
- * held, the twist of a two-finger gesture, and the animated turns. One drag at a time, which owns its window listeners and teardown, as
- * a drag-pan does (see `AppPan`).
+ * held, the twist of a two-finger gesture, and the animated turns. One drag at
+ * a time, which owns its window listeners and teardown, as a drag-pan does (see
+ * `AppPan`).
  *
  * It owns every animated angle. A turn about the screen centre changes only
- * `viewpointRotation`, so it runs next to a navigation. A drag and a twist go
- * through `viewport.translate`, and take over from it.
+ * `viewpointRotation`, so it runs next to a navigation, which still goes where
+ * it fitted the view before the turn, and it does not end the follow mode. A
+ * drag and a twist go through `viewport.translate`, and take over from both.
  */
 export class AppRotate {
   private status: ViewRotationStatus = { isTurning: false, areKeysHeld: false };
@@ -173,6 +175,8 @@ export class AppRotate {
     target: Radians;
     /** what stays in place, if not the screen centre */
     pivot?: ViewPivot | null;
+    /** whether `setViewport` restores a view, and this is its angle */
+    isRestore?: boolean;
   } | null = null;
 
   /** unique per instance (see `ViewportAnimationKeys`) */
@@ -308,7 +312,9 @@ export class AppRotate {
     const rotation =
       turn && getSettledRotation(this.app.state.viewpointRotation);
     if (rotation !== null) {
-      this.animateTo(rotation, SETTLE_ANIMATION_DURATION, twist.pivot);
+      this.animateTo(rotation, SETTLE_ANIMATION_DURATION, {
+        pivot: twist.pivot,
+      });
     }
   };
 
@@ -429,7 +435,7 @@ export class AppRotate {
   /** turns the view to an angle while `setViewport` goes to its target, by the
    * same pace. The caller stops the other rotations first. */
   turnWith = (rotation: Radians, duration: number) => {
-    this.animateTo(rotation, duration, null, false);
+    this.animateTo(rotation, duration, { isRestore: true });
   };
 
   /** turns the view to the next 15 degree step, to the left or to the right */
@@ -471,19 +477,25 @@ export class AppRotate {
   private animateTo = (
     rotation: Radians,
     duration: number,
-    pivot?: ViewPivot | null,
-    showsIndicator = true,
+    {
+      pivot = null,
+      isRestore = false,
+    }: { pivot?: ViewPivot | null; isRestore?: boolean } = {},
   ) => {
     this.stopAnimation();
 
     const from = this.app.state.viewpointRotation;
     const distance = normalizeViewRotation((rotation - from) as Radians);
-    if (!distance) {
+    if (
+      !distance ||
+      // no scroll to keep the pivot in place then
+      (pivot && this.app.viewport.isLockedTransitionPending)
+    ) {
       return;
     }
-    const animation = { from, distance, target: rotation, pivot };
+    const animation = { from, distance, target: rotation, pivot, isRestore };
     this.animation = animation;
-    this.setStatus({ isTurning: showsIndicator });
+    this.setStatus({ isTurning: !isRestore });
     const isMotionReduced = this.isMotionReduced();
     AnimationController.start<{ elapsed: number }>(
       this.animationKey,
@@ -521,19 +533,26 @@ export class AppRotate {
     }
   };
 
-  /** from here on, an animated turn is about the screen centre */
-  releasePivot = () => {
+  /** a navigation that starts now has the scroll and the zoom: an animated turn
+   * goes on about the screen centre */
+  detachAnimation = () => {
     if (this.animation) {
       this.animation.pivot = null;
+      this.animation.isRestore = false;
     }
   };
 
-  /** puts the view at the end of an animated turn, so that what a new press
-   * starts is not turned */
+  /** puts the view at the end of an animated turn, and of the restore that it
+   * belongs to, so that what a new press starts is not turned */
   finishAnimation = () => {
     const { animation } = this;
     if (animation) {
-      flushSync(() => this.showAnimationFrame(animation.target));
+      flushSync(() => {
+        this.showAnimationFrame(animation.target);
+        if (animation.isRestore) {
+          this.app.viewport.finishTransition();
+        }
+      });
       this.stopAnimation();
     }
   };

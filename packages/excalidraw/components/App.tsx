@@ -3541,6 +3541,10 @@ class App extends React.Component<AppProps, AppState> {
 
     restoredAppState = {
       ...restoredAppState,
+      // MyOC: before the initial viewport is fitted
+      viewpointRotation: this.props.viewRotationEnabled
+        ? restoredAppState.viewpointRotation
+        : (0 as Radians),
       theme: this.props.theme || restoredAppState.theme,
       viewModeOnly: this.props.viewModeOnly || restoredAppState.viewModeOnly,
       viewModeEnabled:
@@ -8376,6 +8380,9 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerDown = (
     event: React.PointerEvent<HTMLElement>,
   ) => {
+    // MyOC: before the first scene point of what the press starts
+    this.rotate.finishAnimation();
+
     if (
       !this.isInteractionEnabled() &&
       !this.isToolSupported(this.state.activeTool.type)
@@ -8409,9 +8416,6 @@ class App extends React.Component<AppProps, AppState> {
         this.setState({ isBindingEnabled: preferenceEnabled });
       }
     }
-
-    // MyOC: before the first scene point of what the press starts
-    this.rotate.finishAnimation();
 
     const scenePointer = viewportCoordsToSceneCoords(event, this.state);
     const { x: scenePointerX, y: scenePointerY } = scenePointer;
