@@ -3,6 +3,7 @@ import { vi } from "vitest";
 
 import {
   CLASSES,
+  ELEMENT_TRANSLATE_AMOUNT,
   FRAME_STYLE,
   getViewOrientationCSS,
   KEYS,
@@ -707,6 +708,70 @@ describe.each(VIEWS)(
       expectPoint(getPopupCorner(), { x: box.left, y: box.bottom });
 
       act(() => editorJotaiStore.set(convertElementTypePopupAtom, null));
+    });
+
+    it("moves an element in the screen direction of an arrow key", () => {
+      const element = API.createElement({ type: "rectangle", x: 100, y: 100 });
+      API.setElements([element]);
+      API.setSelectedElements([element]);
+      const start = toScreen(100, 100);
+      const step = ELEMENT_TRANSLATE_AMOUNT * ZOOM;
+      for (const [key, x, y] of [
+        [KEYS.ARROW_RIGHT, step, 0],
+        [KEYS.ARROW_UP, step, -step],
+        [KEYS.ARROW_LEFT, 0, -step],
+        [KEYS.ARROW_DOWN, 0, 0],
+      ] as const) {
+        Keyboard.keyPress(key);
+        const now = toScreen(h.elements[0].x, h.elements[0].y);
+        expectPoint(now, { x: start.x + x, y: start.y + y });
+      }
+    });
+
+    it("adds a flowchart node on the side that the key points to", () => {
+      // 45 is as far as a turned view gets from the axes of the scene
+      for (const extra of [0, 14.9, 15, 15.1]) {
+        API.setAppState({ viewpointRotation: toRadians(degrees + extra) });
+        const sides = [
+          [KEYS.ARROW_RIGHT, 1, 0],
+          [KEYS.ARROW_DOWN, 0, 1],
+          [KEYS.ARROW_LEFT, -1, 0],
+          [KEYS.ARROW_UP, 0, -1],
+        ].map(([key, x, y]) => {
+          const node = API.createElement({
+            type: "rectangle",
+            x: 100,
+            y: 100,
+            width: 50,
+            height: 50,
+          });
+          API.setElements([node]);
+          API.setSelectedElements([node]);
+          Keyboard.withModifierKeys({ ctrl: true }, () => {
+            Keyboard.keyPress(key as string);
+          });
+          Keyboard.keyUp(KEYS.CTRL_OR_CMD);
+          const added = h.elements.find(
+            (element) => element.type === "rectangle" && element.id !== node.id,
+          )!;
+          const from = toScreen(125, 125);
+          const to = toScreen(
+            added.x + added.width / 2,
+            added.y + added.height / 2,
+          );
+          const length = Math.hypot(to.x - from.x, to.y - from.y);
+          // at most 45 degrees off the direction of the key
+          expect(
+            ((to.x - from.x) * (x as number) +
+              (to.y - from.y) * (y as number)) /
+              length,
+          ).toBeGreaterThan(Math.SQRT1_2 - 1e-6);
+          return `${Math.sign(Math.round(added.x - 100))},${Math.sign(
+            Math.round(added.y - 100),
+          )}`;
+        });
+        expect(new Set(sides).size).toBe(4);
+      }
     });
 
     it("limits a text to the room along its lines", () => {

@@ -1,4 +1,12 @@
-import { CURSOR_TYPE, KEYS, MIME_TYPES, THEME } from "@excalidraw/common";
+import {
+  CURSOR_TYPE,
+  KEYS,
+  MIME_TYPES,
+  sceneToViewDirection,
+  THEME,
+} from "@excalidraw/common";
+
+import type { ViewOrientation } from "@excalidraw/common";
 
 import { isHandToolActive, isEraserActive } from "../appState";
 
@@ -7,25 +15,30 @@ import { bucketFillIconSvgPaths } from "./icons";
 import type { AppState, DataURL } from "../types";
 import type App from "./App";
 
+/** from the vertical one, each turned by 45 degrees clockwise */
+const RESIZE_CURSORS = ["ns-resize", "nesw-resize", "ew-resize", "nwse-resize"];
+
 /**
- * MyOC: a resize cursor on a viewpoint flipped on one axis. Mirroring the
- * canvas turns a diagonal resize the other way; flipping both axes (a
- * rotation by 180°) keeps it.
+ * MyOC: a resize cursor in a view that is flipped or turned: the one of the 4
+ * that is nearest to the direction of the resize on screen. Other cursors stay
+ * as they are.
  */
 export const getViewpointAwareResizeCursor = (
   cursor: string,
-  viewpointFlip: AppState["viewpointFlip"],
+  view: ViewOrientation,
 ) => {
-  if (viewpointFlip.horizontal === viewpointFlip.vertical) {
+  const index = RESIZE_CURSORS.indexOf(cursor);
+  if (index === -1) {
     return cursor;
   }
-  if (cursor === "nwse-resize") {
-    return "nesw-resize";
-  }
-  if (cursor === "nesw-resize") {
-    return "nwse-resize";
-  }
-  return cursor;
+  const angle = (index * Math.PI) / 4;
+  const { x, y } = sceneToViewDirection(
+    { x: -Math.sin(angle), y: Math.cos(angle) },
+    view,
+  );
+  // both ends of the cursor are the same, so only half a turn counts
+  const steps = Math.round(Math.atan2(-x, y) / (Math.PI / 4));
+  return RESIZE_CURSORS[(steps + 4) % 4];
 };
 
 const laserPointerCursorSVG_tag = `<svg viewBox="0 0 24 24" stroke-width="1" width="28" height="28" xmlns="http://www.w3.org/2000/svg">`;

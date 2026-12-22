@@ -647,7 +647,7 @@ export class AppText {
             element,
             transformHandleType: toLeft < toRight ? "w" : "e",
           }),
-          this.app.state.viewpointFlip,
+          this.app.state,
         ),
       );
     } else {

@@ -1,3 +1,5 @@
+import type { Radians } from "@excalidraw/math";
+
 import { getViewpointAwareResizeCursor } from "./App.cursor";
 
 describe("MyOC regression: resize cursors on a flipped viewpoint", () => {
@@ -14,8 +16,42 @@ describe("MyOC regression: resize cursors on a flipped viewpoint", () => {
     "horizontal=%s vertical=%s turns %s into %s",
     (horizontal, vertical, cursor, expected) => {
       expect(
-        getViewpointAwareResizeCursor(cursor, { horizontal, vertical }),
+        getViewpointAwareResizeCursor(cursor, {
+          viewpointFlip: { horizontal, vertical },
+          viewpointRotation: 0 as Radians,
+        }),
       ).toBe(expected);
+    },
+  );
+});
+
+describe("MyOC regression: resize cursors in a turned view", () => {
+  it.each([
+    // turned clockwise by 45 degree steps
+    [0, false, "ns", "nesw", "ew", "nwse"],
+    [22, false, "ns", "nesw", "ew", "nwse"],
+    [30, false, "nesw", "ew", "nwse", "ns"],
+    [45, false, "nesw", "ew", "nwse", "ns"],
+    [90, false, "ew", "nwse", "ns", "nesw"],
+    [180, false, "ns", "nesw", "ew", "nwse"],
+    [-45, false, "nwse", "ns", "nesw", "ew"],
+    [-135, false, "nesw", "ew", "nwse", "ns"],
+    // mirrored first, then turned
+    [45, true, "nesw", "ns", "nwse", "ew"],
+    [90, true, "ew", "nesw", "ns", "nwse"],
+  ])(
+    "at %s degrees, flipped: %s",
+    (degrees, horizontal, ...[ns, nesw, ew, nwse]) => {
+      const view = {
+        viewpointFlip: { horizontal, vertical: false },
+        viewpointRotation: ((degrees * Math.PI) / 180) as Radians,
+      };
+      const turn = (cursor: string) =>
+        getViewpointAwareResizeCursor(`${cursor}-resize`, view);
+      expect([turn("ns"), turn("nesw"), turn("ew"), turn("nwse")]).toEqual(
+        [ns, nesw, ew, nwse].map((cursor) => `${cursor}-resize`),
+      );
+      expect(getViewpointAwareResizeCursor("grab", view)).toBe("grab");
     },
   );
 });

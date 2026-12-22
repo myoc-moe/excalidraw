@@ -7891,7 +7891,12 @@ class App extends React.Component<AppProps, AppState> {
     const editedTextResizeHandle =
       this.text.getEditedTextResizeHandleAt(scenePointer);
     if (editedTextResizeHandle) {
-      this.cursor.set(getCursorForResizingElement(editedTextResizeHandle));
+      this.cursor.set(
+        getViewpointAwareResizeCursor(
+          getCursorForResizingElement(editedTextResizeHandle),
+          this.state,
+        ),
+      );
       return;
     }
 
@@ -7920,7 +7925,7 @@ class App extends React.Component<AppProps, AppState> {
         this.cursor.set(
           getViewpointAwareResizeCursor(
             getCursorForResizingElement(transformHandle),
-            this.state.viewpointFlip,
+            this.state,
           ),
         );
         return;
