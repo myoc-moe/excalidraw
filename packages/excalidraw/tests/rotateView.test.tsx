@@ -3,6 +3,7 @@ import React from "react";
 import {
   CURSOR_TYPE,
   KEYS,
+  sceneCoordsToViewportCoords,
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 
@@ -506,14 +507,15 @@ describe("MyOC regression: two-finger twist", () => {
     });
     const undoSize = API.getUndoStack().length;
     press();
+    twist(0, 20);
+    // from the threshold on, the same point stays between the fingers
     const scenePoint = getScenePoint();
-    twist(0, 60);
+    twist(20, 60);
     // the first step past the threshold turns nothing, so there is no jump
     expect(getDegrees()).toBeGreaterThan(20 + 60 - 17);
     expect(getDegrees()).toBeLessThan(20 + 60 - 14);
-    // the fingers move one after the other, so their centre moves a little
-    expect(getScenePoint().x).toBeCloseTo(scenePoint.x, 1);
-    expect(getScenePoint().y).toBeCloseTo(scenePoint.y, 1);
+    expect(getScenePoint().x).toBeCloseTo(scenePoint.x);
+    expect(getScenePoint().y).toBeCloseTo(scenePoint.y);
 
     // then also a zoom
     const degrees = getDegrees();
@@ -522,8 +524,8 @@ describe("MyOC regression: two-finger twist", () => {
     }
     expect(getDegrees()).toBeCloseTo(degrees + 4);
     expect(h.state.zoom.value).toBeCloseTo(1.5);
-    expect(Math.abs(getScenePoint().x - scenePoint.x)).toBeLessThan(0.5);
-    expect(Math.abs(getScenePoint().y - scenePoint.y)).toBeLessThan(0.5);
+    expect(getScenePoint().x).toBeCloseTo(scenePoint.x);
+    expect(getScenePoint().y).toBeCloseTo(scenePoint.y);
     release();
     expect(API.getUndoStack().length).toBe(undoSize);
   });
@@ -974,7 +976,61 @@ describe("MyOC regression: restore a view, and turn it by a command", () => {
       }),
     );
     await waitFor(() => expect(h.app.viewport.isAnimating).toBe(false));
-    expect(h.state.viewpointRotation).toBe(0);
+    await waitFor(() => expect(h.state.viewpointRotation).toBe(0));
     expect(h.state.scrollX).toBeCloseTo(WIDTH / 2 - 1050);
+  });
+
+  it("goes on to its step after a navigation and a pan", async () => {
+    await setup();
+    act(() => {
+      h.app.api.executeCommand("action:rotateViewRight");
+      h.app.api.setViewport({
+        target: { x: 1000, y: 1000, width: 100, height: 100 },
+        fit: "none",
+        animation: { duration: 300 },
+      });
+    });
+    fireEvent.wheel(canvas(), { deltaX: 0, deltaY: 40, shiftKey: true });
+    await waitFor(() => expect(getDegrees()).toBeCloseTo(15));
+  });
+
+  it("is at the restored view for a press on the way", async () => {
+    await setup();
+    const view = {
+      ...saveView(),
+      viewpoint: { rotation: toRadians(90), flip: FLIPS[0] },
+      animation: { duration: 400 },
+    };
+    act(() => h.app.setActiveTool({ type: "rectangle" }));
+    act(() => h.app.api.setViewport(view));
+    expect(getDegrees()).toBeLessThan(90);
+    mouse.downAt(300, 300);
+    expect(h.state.viewpointRotation).toBe(Math.PI / 2);
+    expect(h.app.viewport.isAnimating).toBe(false);
+    mouse.moveTo(350, 340);
+    mouse.up();
+    expect(h.elements[0].angle).toBeCloseTo((3 * Math.PI) / 2);
+  });
+
+  it("restores into the free area, and with a lock", async () => {
+    await setup();
+    act(() =>
+      h.app.api.setViewport({
+        target: { x: 0, y: 0, width: 500, height: 400 },
+        fit: "contain",
+        offsets: { left: 200 },
+        lock: { scroll: true },
+        viewpoint: { rotation: toRadians(90), flip: FLIPS[1] },
+        animation: false,
+      }),
+    );
+    expect(h.state.zoom.value).toBeCloseTo(2);
+    const centre = sceneCoordsToViewportCoords(
+      { sceneX: 250, sceneY: 200 },
+      h.state,
+    );
+    expect(centre.x).toBeCloseTo(700);
+    expect(centre.y).toBeCloseTo(400);
+    expect(h.state.scrollConstraints).not.toBeNull();
   });
 });

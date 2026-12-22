@@ -16,16 +16,15 @@ import type { Degrees, Radians } from "@excalidraw/math";
 import { isRotateViewToolActive } from "../appState";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { AnimationController } from "../renderer/animation";
-import { getScrollForTurnAbout } from "../viewport";
+import { getPivotAt, getScrollForPivot } from "../viewport";
 
 import { ROTATE_VIEW_DRAG_CURSOR } from "./App.cursor";
 
 import type React from "react";
 
 import type { PointerCoords } from "../types";
+import type { ViewPivot } from "../viewport";
 import type App from "./App";
-
-type ScreenPoint = { clientX: number; clientY: number };
 
 // -----------------------------------------------------------------------------
 // MyOC: the maths of a view rotation. Angles are clockwise, in degrees, and
@@ -163,8 +162,8 @@ export class AppRotate {
     /** how far they went around each other, before the view turns */
     travelledDegrees: number;
     smallestDistance: number;
-    /** the point between the fingers, which stays in place */
-    pivot: ScreenPoint;
+    /** the point between the fingers, once they turn the view */
+    pivot: ViewPivot | null;
   } | null = null;
   /** the animated turn in progress, if any */
   private animation: {
@@ -172,7 +171,7 @@ export class AppRotate {
     distance: number;
     target: Radians;
     /** what stays in place, if not the screen centre */
-    pivot?: ScreenPoint;
+    pivot?: ViewPivot | null;
   } | null = null;
 
   /** unique per instance (see `ViewportAnimationKeys`) */
@@ -234,27 +233,27 @@ export class AppRotate {
   isTwisting = () => (!!this.twist && !!this.turn) || !!this.animation?.pivot;
 
   /** starts to follow the fingers of a two-finger gesture */
-  startTwist = (fingers: readonly PointerCoords[], pivot: ScreenPoint) => {
+  startTwist = (fingers: readonly PointerCoords[]) => {
     const { degrees, distance } = getFingerLine(fingers);
     this.turn = null;
     this.twist = {
       lastDegrees: degrees,
       travelledDegrees: 0,
       smallestDistance: distance,
-      pivot,
+      pivot: null,
     };
   };
 
   /**
-   * The rotation of the view for a move of the fingers, about the point between
-   * them. `null` until they twisted far enough, so that a pan or a pinch does
-   * not turn the view.
+   * The rotation of the view for a move of the fingers, and the scene point
+   * that stays between them. `null` until they twisted far enough, so that a
+   * pan or a pinch does not turn the view.
    */
   moveTwist = (
     fingers: readonly PointerCoords[],
-    pivot: ScreenPoint,
+    centre: { clientX: number; clientY: number },
     isCtrlOrCmd: boolean,
-  ): Radians | null => {
+  ): { viewpointRotation: Radians; pivot: ViewPivot } | null => {
     const { twist } = this;
     if (!twist) {
       return null;
@@ -269,7 +268,6 @@ export class AppRotate {
     }
     twist.travelledDegrees += travelled;
     twist.smallestDistance = Math.min(twist.smallestDistance, distance);
-    twist.pivot = pivot;
 
     if (this.turn) {
       this.turn = continueTurn(this.turn, travelled);
@@ -281,7 +279,17 @@ export class AppRotate {
       this.turn = startTurn(this.app.state.viewpointRotation);
       this.setStatus({ isTurning: true });
     }
-    return this.turn && this.getRotation(this.turn, isCtrlOrCmd);
+    if (!this.turn) {
+      return null;
+    }
+    twist.pivot = {
+      ...(twist.pivot ?? getPivotAt(centre, this.app.state)),
+      ...centre,
+    };
+    return {
+      viewpointRotation: this.getRotation(this.turn, isCtrlOrCmd),
+      pivot: twist.pivot,
+    };
   };
 
   /** ends the twist, if any: near a right angle, the view settles there */
@@ -450,7 +458,7 @@ export class AppRotate {
   private animateTo = (
     rotation: Radians,
     duration: number,
-    pivot?: ScreenPoint,
+    pivot?: ViewPivot | null,
   ) => {
     this.stopAnimation();
 
@@ -463,12 +471,15 @@ export class AppRotate {
     this.animation = animation;
     this.setStatus({ isTurning: true });
     const isMotionReduced = this.isMotionReduced();
+    // takes over from a navigation in progress, but not from one that starts
+    // later: they go on together (see `showAnimationFrame`)
+    this.app.viewport.translate({ viewpointRotation: from });
     AnimationController.start<{ elapsed: number }>(
       this.animationKey,
       ({ deltaTime, state }) => {
         const elapsed = (state?.elapsed ?? 0) + deltaTime;
         if (elapsed >= duration) {
-          this.setRotation(animation.target, pivot);
+          this.showAnimationFrame(animation.target);
           // once the angle is in the state, for `isTwisting`
           this.app.setState(null, () => {
             if (this.animation === animation) {
@@ -477,13 +488,12 @@ export class AppRotate {
           });
           return null;
         }
-        this.setRotation(
+        this.showAnimationFrame(
           normalizeViewRotation(
             (animation.from +
               animation.distance *
                 (isMotionReduced ? 1 : easeOut(elapsed / duration))) as Radians,
           ),
-          pivot,
         );
         return { elapsed };
       },
@@ -491,12 +501,28 @@ export class AppRotate {
     );
   };
 
+  private showAnimationFrame = (viewpointRotation: Radians) => {
+    const pivot = this.animation?.pivot;
+    if (pivot) {
+      this.setRotation(viewpointRotation, pivot);
+    } else {
+      this.app.setState({ viewpointRotation });
+    }
+  };
+
+  /** from here on, an animated turn is about the screen centre */
+  releasePivot = () => {
+    if (this.animation) {
+      this.animation.pivot = null;
+    }
+  };
+
   /** puts the view at the end of an animated turn, so that what a new press
    * starts is not turned */
   finishAnimation = () => {
     const { animation } = this;
     if (animation) {
-      flushSync(() => this.setRotation(animation.target, animation.pivot));
+      flushSync(() => this.showAnimationFrame(animation.target));
       this.stopAnimation();
     }
   };
@@ -521,11 +547,14 @@ export class AppRotate {
   };
 
   /** returns whether the view turns: not while it goes to a locked viewport */
-  private setRotation = (viewpointRotation: Radians, pivot?: ScreenPoint) =>
+  private setRotation = (
+    viewpointRotation: Radians,
+    pivot?: ViewPivot | null,
+  ) =>
     this.app.viewport.translate((state) => ({
       viewpointRotation,
       ...(pivot
-        ? getScrollForTurnAbout(pivot, viewpointRotation, state)
+        ? getScrollForPivot(pivot, { ...state, viewpointRotation })
         : { scrollX: state.scrollX, scrollY: state.scrollY }),
     }));
 

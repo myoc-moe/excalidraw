@@ -29,7 +29,6 @@ import type { BoundsInView, SceneBounds } from "@excalidraw/element";
 
 import type { Bounds, ViewpointFlip } from "@excalidraw/common";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
-import type { Radians } from "@excalidraw/math";
 
 import { getNormalizedZoom } from "./scene";
 
@@ -285,23 +284,34 @@ export const constrainScrollState = (
   };
 };
 
-/**
- * MyOC: the scroll that leaves the scene point at `clientX`, `clientY` where it
- * is on screen when the view turns to `viewpointRotation`.
- */
-export const getScrollForTurnAbout = (
+/** MyOC: a scene point, and where it has to be on screen */
+export type ViewPivot = {
+  sceneX: number;
+  sceneY: number;
+  clientX: number;
+  clientY: number;
+};
+
+export const getPivotAt = (
   { clientX, clientY }: { clientX: number; clientY: number },
-  viewpointRotation: Radians,
+  state: AppState,
+): ViewPivot => {
+  const { x, y } = viewportCoordsToSceneCoords({ clientX, clientY }, state);
+  return { sceneX: x, sceneY: y, clientX, clientY };
+};
+
+/** MyOC: the scroll that puts a scene point where it has to be on screen */
+export const getScrollForPivot = (
+  { sceneX, sceneY, clientX, clientY }: ViewPivot,
   state: AppState,
 ): Pick<AppState, "scrollX" | "scrollY"> => {
-  const scenePoint = viewportCoordsToSceneCoords({ clientX, clientY }, state);
   const { x, y } = viewportPointToUprightPoint(
     { x: clientX - state.offsetLeft, y: clientY - state.offsetTop },
-    { ...state, viewpointRotation },
+    state,
   );
   return {
-    scrollX: x / state.zoom.value - scenePoint.x,
-    scrollY: y / state.zoom.value - scenePoint.y,
+    scrollX: x / state.zoom.value - sceneX,
+    scrollY: y / state.zoom.value - sceneY,
   };
 };
 

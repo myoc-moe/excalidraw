@@ -219,6 +219,20 @@ export const transformElements = (
   return false;
 };
 
+/** MyOC: the angle of an element that shows it level, or along a side of the
+ * screen. The points of a linear element hold a slope of their own. */
+const getLevelElementAngle = (
+  element: ExcalidrawElement,
+  levelAngle: Radians,
+): Radians => {
+  // an upright view keeps the steps of the angle itself
+  if (!levelAngle || !isLinearElement(element)) {
+    return levelAngle;
+  }
+  const [x, y] = element.points[element.points.length - 1];
+  return normalizeRadians((levelAngle - Math.atan2(y, x)) as Radians);
+};
+
 /** the nearest step of `SHIFT_LOCKING_ANGLE` from an angle in [0, 2pi) */
 const lockToDiscreteAngle = (angle: number, from: Radians) => {
   const offset = from % SHIFT_LOCKING_ANGLE;
@@ -247,7 +261,10 @@ const rotateSingleElement = (
     angle = ((5 * Math.PI) / 2 +
       Math.atan2(pointerY - cy, pointerX - cx)) as Radians;
     if (shouldRotateWithDiscreteAngle) {
-      angle = lockToDiscreteAngle(angle, levelAngle) as Radians;
+      angle = lockToDiscreteAngle(
+        angle,
+        getLevelElementAngle(element, levelAngle),
+      ) as Radians;
     }
     angle = normalizeRadians(angle as Radians);
   }
@@ -456,21 +473,22 @@ const rotateMultipleElements = (
   let centerAngle =
     (5 * Math.PI) / 2 + Math.atan2(pointerY - centerY, pointerX - centerX);
   if (shouldRotateWithDiscreteAngle) {
-    // in a turned view, so that the first element becomes level. The angle of a
-    // linear element does not say how it looks.
+    // in a turned view, so that the first element becomes level, if possible
+    // one that is not a line
+    const rotatable = elements.filter(
+      (element) => !isFrameLikeElement(element),
+    );
     const reference =
-      levelAngle &&
-      elements.find(
-        (element) => !isFrameLikeElement(element) && !isLinearElement(element),
-      );
+      rotatable.find((element) => !isLinearElement(element)) ?? rotatable[0];
     centerAngle = lockToDiscreteAngle(
       centerAngle,
-      normalizeRadians(
-        (levelAngle -
-          (reference
-            ? originalElements.get(reference.id)?.angle ?? reference.angle
-            : 0)) as Radians,
-      ),
+      levelAngle && reference
+        ? normalizeRadians(
+            (getLevelElementAngle(reference, levelAngle) -
+              (originalElements.get(reference.id)?.angle ??
+                reference.angle)) as Radians,
+          )
+        : levelAngle,
     );
   }
 

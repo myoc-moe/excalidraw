@@ -8,6 +8,7 @@ import {
   viewportVectorToSceneVector,
 } from "@excalidraw/common";
 import { clamp } from "@excalidraw/math";
+import { flushSync } from "react-dom";
 
 import {
   getCommonBounds,
@@ -309,24 +310,23 @@ const getConstrainedTargetViewport = (
  * Computes the viewport patch for `setViewport` options, or `null` for its
  * bounds when the target couldn't be resolved.
  *
- * MyOC: `orientation` is that of the view to land on, if it changes. With the
- * `viewpoint` option the target is the box of the upright view, so it needs the
- * same room on screen at any angle.
+ * MyOC: with the `viewpoint` option the target is the box of the upright view,
+ * so it needs the same room on screen at any angle.
  */
 const resolveTargetViewport = (
   opts: Merge<SetViewportOptions, { target: ResolvableTarget }>,
   elementsMap: NonDeletedSceneElementsMap,
   currentAppState: AppState,
   offsets: Offsets | undefined,
-  orientation: Orientation | null = opts.viewpoint
+) => {
+  const orientation: Orientation | null = opts.viewpoint
     ? {
         viewpointRotation: normalizeViewRotation(
           opts.viewpoint.rotation as Radians,
         ),
         viewpointFlip: opts.viewpoint.flip,
       }
-    : null,
-) => {
+    : null;
   const appState = { ...currentAppState, ...orientation };
   const { bounds, fitBounds, type } = resolveViewportTarget(
     opts.target,
@@ -579,7 +579,7 @@ export class AppViewport {
   private activeTransition: {
     target: Viewport &
       Pick<AppState, "scrollConstraints"> &
-      Partial<Orientation>;
+      Partial<Pick<AppState, "viewpointRotation">>;
     /** MyOC: where the view turns from, if it turns */
     fromRotation: Radians;
   } | null = null;
@@ -925,19 +925,15 @@ export class AppViewport {
     }
 
     const { state } = this.app;
-    // MyOC: a turn in progress would fight with this one. Go to where it goes.
+    // MyOC: a turn in progress goes on, so fit the view at its end
     const pendingRotation = this.app.rotate.getPendingRotation();
     const { viewport: viewportUpdate, type } = resolveTargetViewport(
       opts,
       this.app.scene.getNonDeletedElementsMap(),
-      state,
+      pendingRotation === null
+        ? state
+        : { ...state, viewpointRotation: pendingRotation },
       this.resolveOffsets(opts.offsets),
-      opts.viewpoint || pendingRotation === null
-        ? undefined
-        : {
-            viewpointRotation: pendingRotation,
-            viewpointFlip: state.viewpointFlip,
-          },
     );
 
     if (!viewportUpdate) {
@@ -971,7 +967,9 @@ export class AppViewport {
       scrollY: state.scrollY,
       zoom: state.zoom,
     };
-    if (viewpointRotation !== undefined) {
+    if (viewpointRotation === undefined) {
+      this.app.rotate.releasePivot();
+    } else {
       this.app.rotate.stop();
     }
 
@@ -990,8 +988,16 @@ export class AppViewport {
       return;
     }
 
-    const transition = {
-      target: viewportUpdate,
+    const { scrollX, scrollY, zoom, scrollConstraints } = viewportUpdate;
+    const transition: NonNullable<AppViewport["activeTransition"]> = {
+      // the flip does not change: that would not animate
+      target: {
+        scrollX,
+        scrollY,
+        zoom,
+        scrollConstraints,
+        ...(viewpointRotation !== undefined && { viewpointRotation }),
+      },
       fromRotation: state.viewpointRotation,
     };
     this.activeTransition = transition;
@@ -1031,19 +1037,25 @@ export class AppViewport {
         }
 
         this.activeTransition = null;
-        this.app.setState((state) => ({
-          ...state,
-          ...transition.target,
-          // MyOC: the view may have been flipped or turned meanwhile
-          ...constrainScrollState({ ...state, ...transition.target }),
-          shouldCacheIgnoreZoom: false,
-        }));
+        this.land(transition.target);
       },
     );
   };
 
+  private land = (
+    target: NonNullable<AppViewport["activeTransition"]>["target"],
+  ) => {
+    this.app.setState((state) => ({
+      ...state,
+      ...target,
+      // MyOC: the view may have been flipped or turned meanwhile
+      ...constrainScrollState({ ...state, ...target }),
+      shouldCacheIgnoreZoom: false,
+    }));
+  };
+
   /** MyOC: a flip of the view mirrors its angle, so a transition that turns the
-   * view goes on to the mirrored angle, and keeps the flip */
+   * view goes on to the mirrored angle */
   onViewFlip = () => {
     const transition = this.activeTransition;
     if (transition?.target.viewpointRotation !== undefined) {
@@ -1053,8 +1065,17 @@ export class AppViewport {
         viewpointRotation: normalizeViewRotation(
           -transition.target.viewpointRotation as Radians,
         ),
-        viewpointFlip: this.app.state.viewpointFlip,
       };
+    }
+  };
+
+  /** MyOC: puts the view at the end of a transition that turns it, so that what
+   * a new press starts is not turned */
+  finishTurn = () => {
+    if (this.activeTransition?.target.viewpointRotation !== undefined) {
+      const { target } = this.activeTransition;
+      this.cancelTransition();
+      flushSync(() => this.land(target));
     }
   };
 

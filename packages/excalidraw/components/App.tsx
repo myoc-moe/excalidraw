@@ -355,7 +355,7 @@ import {
 import { Renderer } from "../scene/Renderer";
 import {
   type SetViewportOptions,
-  getScrollForTurnAbout,
+  getScrollForPivot,
   getViewportForZoomWithScrollConstraints,
 } from "../viewport";
 import { LaserTrails } from "../laserTrails";
@@ -8356,6 +8356,7 @@ class App extends React.Component<AppProps, AppState> {
 
     // MyOC: before the first scene point of what the press starts
     this.rotate.finishAnimation();
+    this.viewport.finishTurn();
 
     const scenePointer = viewportCoordsToSceneCoords(event, this.state);
     const { x: scenePointerX, y: scenePointerY } = scenePointer;
@@ -8892,10 +8893,7 @@ class App extends React.Component<AppProps, AppState> {
 
     if (gesture.pointers.size === 2) {
       gesture.lastCenter = getCenter(gesture.pointers);
-      this.rotate.startTwist(Array.from(gesture.pointers.values()), {
-        clientX: gesture.lastCenter.x,
-        clientY: gesture.lastCenter.y,
-      });
+      this.rotate.startTwist(Array.from(gesture.pointers.values()));
       gesture.initialScale = this.state.zoom.value;
       gesture.initialDistance = getDistance(
         Array.from(gesture.pointers.values()),
@@ -8943,10 +8941,9 @@ class App extends React.Component<AppProps, AppState> {
         ? getNormalizedZoom(initialScale * scaleFactor)
         : this.state.zoom.value;
 
-      const pivot = { clientX: center.x, clientY: center.y };
-      const viewpointRotation = this.rotate.moveTwist(
+      const turn = this.rotate.moveTwist(
         Array.from(gesture.pointers.values()),
-        pivot,
+        { clientX: center.x, clientY: center.y },
         event[KEYS.CTRL_OR_CMD],
       );
 
@@ -8965,33 +8962,26 @@ class App extends React.Component<AppProps, AppState> {
         // 2x multiplier is just a magic number that makes this work correctly
         // on touchscreen devices (note: if we get report that panning is slower/faster
         // than actual movement, consider swapping with devicePixelRatio)
-        // MyOC: not while the view turns: the point that it turns about has to
-        // stay between the fingers
-        const panSpeed = viewpointRotation === null ? 2 : 1;
         const pan = viewportVectorToSceneVector(
-          { x: panSpeed * deltaX, y: panSpeed * deltaY },
+          { x: 2 * deltaX, y: 2 * deltaY },
           { ...state, zoom: zoomedViewport.zoom },
         );
 
-        const pannedViewport = {
-          zoom: zoomedViewport.zoom,
-          scrollX: zoomedViewport.scrollX + pan.x,
-          scrollY: zoomedViewport.scrollY + pan.y,
-        };
-
         this.viewport.translate(
           {
-            ...pannedViewport,
-            // MyOC: the twist
-            ...(viewpointRotation === null
-              ? { viewpointRotation: state.viewpointRotation }
-              : {
-                  viewpointRotation,
-                  ...getScrollForTurnAbout(pivot, viewpointRotation, {
-                    ...state,
-                    ...pannedViewport,
-                  }),
-                }),
+            zoom: zoomedViewport.zoom,
+            viewpointRotation: state.viewpointRotation,
+            scrollX: zoomedViewport.scrollX + pan.x,
+            scrollY: zoomedViewport.scrollY + pan.y,
+            // MyOC: a twist keeps its scene point between the fingers
+            ...(turn && {
+              viewpointRotation: turn.viewpointRotation,
+              ...getScrollForPivot(turn.pivot, {
+                ...state,
+                zoom: zoomedViewport.zoom,
+                viewpointRotation: turn.viewpointRotation,
+              }),
+            }),
             shouldCacheIgnoreZoom: true,
           },
           { zoomPreConstrained: true },

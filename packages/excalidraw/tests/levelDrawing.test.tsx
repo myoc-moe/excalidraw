@@ -580,6 +580,27 @@ describe.each(
     }
   });
 
+  it("steps the slope of a line from level", () => {
+    for (const elements of [1, 2]) {
+      const lines = Array.from({ length: elements }, (_, index) =>
+        API.createElement({
+          type: "arrow",
+          x: index * 300,
+          width: 200,
+          height: 70,
+          points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 70)],
+        }),
+      );
+      API.setElements(lines);
+      rotateTo(lines, 0.4);
+      for (const line of lines) {
+        expect(getDistanceToStep(line.angle + Math.atan2(70, 200))).toBeCloseTo(
+          0,
+        );
+      }
+    }
+  });
+
   it.each(["along the canvas", "level"])(
     "steps several elements that are %s from level",
     (start) => {
