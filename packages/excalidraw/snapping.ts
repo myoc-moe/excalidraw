@@ -1287,8 +1287,9 @@ export const snapNewElement = (
     y: nearestSnapsY[0]?.offset ?? 0,
   };
 
-  minOffset.x = 0;
-  minOffset.y = 0;
+  // MyOC: the corners of an element with an angle have float noise
+  minOffset.x = newElement.angle ? 1e-6 : 0;
+  minOffset.y = newElement.angle ? 1e-6 : 0;
   nearestSnapsX.length = 0;
   nearestSnapsY.length = 0;
 

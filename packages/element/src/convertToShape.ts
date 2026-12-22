@@ -1,6 +1,7 @@
 import {
   getBoundsFromPoints,
   getElementAbsoluteCoords,
+  turnBoxAbout,
 } from "@excalidraw/element/bounds";
 import {
   newArrowElement,
@@ -9,6 +10,7 @@ import {
 } from "@excalidraw/element/newElement";
 import {
   ELEMENT_PENDING_DRAW_SHAPE_OPACITY,
+  getLevelAngle,
   getStrokeWidthByKey,
   ROUNDNESS,
 } from "@excalidraw/common";
@@ -20,6 +22,7 @@ import {
   lineSegment,
   orientPrincipalAxes,
   pointFrom,
+  pointRotateRads,
   polygonArea,
   principalAxes,
   principalCoords,
@@ -539,14 +542,18 @@ export const convertToShape = (
   previousElement: ExcalidrawElement | null,
   frames?: readonly ExcalidrawFrameLikeElement[],
 ): NonDeletedRecognizedShapeElement | undefined => {
+  // MyOC: recognize the stroke as it shows on screen in a turned view. The
+  // points of `recognizedShape` are turned back about the first one.
+  const levelAngle = getLevelAngle(appState);
+  const turnPoint = (point: GlobalPoint, angle: Radians) =>
+    angle ? pointRotateRads(point, points[0], angle) : point;
   const recognizedShape = recognizeShape(
-    points,
+    points.map((point) => turnPoint(point, -levelAngle as Radians)),
     previousElement,
     appState.zoom.value,
   );
 
-  const boundingBox = recognizedShape.boundingBox;
-  const [minX, minY, maxX, maxY] = boundingBox;
+  const [minX, minY, maxX, maxY] = getBoundsFromPoints(points);
 
   const frameLikeElements =
     frames ?? getFrameLikeElements([...elementsMap.values()]);
@@ -569,14 +576,14 @@ export const convertToShape = (
     case "rectangle":
     case "diamond":
     case "ellipse": {
+      const [x1, y1, x2, y2] = recognizedShape.boundingBox;
+      const box = { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
       return newElement({
         type: recognizedShape.type,
-        x: recognizedShape.boundingBox[0],
-        y: recognizedShape.boundingBox[1],
-        width: recognizedShape.boundingBox[2] - recognizedShape.boundingBox[0],
-        height: recognizedShape.boundingBox[3] - recognizedShape.boundingBox[1],
+        ...box,
+        ...turnBoxAbout(box, { x: points[0][0], y: points[0][1] }, levelAngle),
         groupIds: [],
-        angle: 0 as Radians,
+        angle: levelAngle,
         frameId,
         roundness,
         roughness: appState.currentItemRoughness,
@@ -592,20 +599,23 @@ export const convertToShape = (
       }) as NonDeletedRecognizedShapeElement;
     }
     case "arrow": {
-      const [arrowX, arrowY] = recognizedShape.points[0];
+      const [arrowX, arrowY] = points[0];
 
-      const [globalEndX, globalEndY] = getArrowEndpoint(
-        recognizedShape.points,
-        recognizedShape.boundingBox,
-        recognizedShape.points[0],
+      const [globalEndX, globalEndY] = turnPoint(
+        getArrowEndpoint(
+          recognizedShape.points,
+          recognizedShape.boundingBox,
+          recognizedShape.points[0],
+        ),
+        levelAngle,
       );
       const endPoint: LocalPoint = pointFrom<LocalPoint>(
         globalEndX - arrowX,
         globalEndY - arrowY,
       );
       const arrowLen = Math.hypot(
-        globalEndX - recognizedShape.points[0][0],
-        globalEndY - recognizedShape.points[0][1],
+        globalEndX - points[0][0],
+        globalEndY - points[0][1],
       );
       if (arrowLen < 60) {
         const tempElement = newLinearElement({
@@ -613,10 +623,7 @@ export const convertToShape = (
           x: arrowX,
           y: arrowY,
           points: [
-            pointFrom<LocalPoint>(
-              recognizedShape.points[0][0] - arrowX,
-              recognizedShape.points[0][1] - arrowY,
-            ),
+            pointFrom<LocalPoint>(points[0][0] - arrowX, points[0][1] - arrowY),
             endPoint,
           ],
           groupIds: [],
@@ -651,10 +658,7 @@ export const convertToShape = (
         startArrowhead: appState.currentItemStartArrowhead,
         endArrowhead: appState.currentItemEndArrowhead,
         points: [
-          pointFrom<LocalPoint>(
-            recognizedShape.points[0][0] - arrowX,
-            recognizedShape.points[0][1] - arrowY,
-          ),
+          pointFrom<LocalPoint>(points[0][0] - arrowX, points[0][1] - arrowY),
           endPoint,
         ],
         groupIds: [],
@@ -683,18 +687,14 @@ export const convertToShape = (
       });
     }
     case "line": {
-      const [lineX, lineY] = recognizedShape.points[0];
-      const endPoint =
-        recognizedShape.points[recognizedShape.points.length - 1];
+      const [lineX, lineY] = points[0];
+      const endPoint = points[points.length - 1];
       const tempElement = newLinearElement({
         type: recognizedShape.type,
         x: lineX,
         y: lineY,
         points: [
-          pointFrom<LocalPoint>(
-            recognizedShape.points[0][0] - lineX,
-            recognizedShape.points[0][1] - lineY,
-          ),
+          pointFrom<LocalPoint>(points[0][0] - lineX, points[0][1] - lineY),
           pointFrom<LocalPoint>(endPoint[0] - lineX, endPoint[1] - lineY),
         ],
         groupIds: [],
