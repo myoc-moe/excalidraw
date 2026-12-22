@@ -1,5 +1,6 @@
 import {
   SHIFT_LOCKING_ANGLE,
+  sceneBoundsToViewportBox,
   viewportBoxToSceneBounds,
 } from "@excalidraw/common";
 import {
@@ -100,6 +101,12 @@ export const isElementInViewport = (
   return minX <= x2 && minY <= y2 && maxX >= x1 && maxY >= y1;
 };
 
+/**
+ * In screen px. A fit can end exactly at the edges of the view, and its zoom
+ * is rounded: without this, the fitted elements do not count as visible.
+ */
+const VIEWPORT_TOLERANCE = 0.1;
+
 export const isElementCompletelyInViewport = (
   elements: ExcalidrawElement[],
   width: number,
@@ -119,12 +126,19 @@ export const isElementCompletelyInViewport = (
     // the padding leaves no room
     return false;
   }
-  const [minX, minY, maxX, maxY] = viewportBoxToSceneBounds(
-    box,
+  // Compared on screen: the scene bounds of a turned view are larger than what
+  // it shows.
+  const elementsBox = sceneBoundsToViewportBox(
+    [x1, y1, x2, y2],
     viewTransformations,
   );
 
-  return x1 >= minX && y1 >= minY && x2 <= maxX && y2 <= maxY;
+  return (
+    elementsBox.left >= box.left - VIEWPORT_TOLERANCE &&
+    elementsBox.top >= box.top - VIEWPORT_TOLERANCE &&
+    elementsBox.right <= box.right + VIEWPORT_TOLERANCE &&
+    elementsBox.bottom <= box.bottom + VIEWPORT_TOLERANCE
+  );
 };
 
 /**
