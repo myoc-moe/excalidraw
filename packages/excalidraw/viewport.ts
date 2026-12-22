@@ -7,7 +7,6 @@ import {
   arrayToMap,
   MAX_ZOOM,
   MIN_ZOOM,
-  sceneBoundsToViewportBox,
   sceneToViewDirection,
   viewportBoxToSceneBounds,
   viewportCoordsToSceneCoords,
@@ -21,10 +20,12 @@ import {
   CaptureUpdateAction,
   getCommonBounds,
   getElementBounds,
+  getViewportBox,
   getVisibleElements,
+  isBoundsInView,
 } from "@excalidraw/element";
 
-import type { SceneBounds } from "@excalidraw/element";
+import type { BoundsInView, SceneBounds } from "@excalidraw/element";
 
 import type { Bounds } from "@excalidraw/common";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
@@ -162,11 +163,19 @@ const getUprightOffsets = (
   };
 };
 
-/** MyOC: the size on screen, at 100%, of the box around a scene box. */
-const getSizeInView = ([x1, y1, x2, y2]: Bounds, view: View) => {
+/** MyOC: the centre in the scene, and the size on screen at 100%. */
+const toBoundsInView = (
+  bounds: Bounds | BoundsInView,
+  view: View,
+): BoundsInView => {
+  if (isBoundsInView(bounds)) {
+    return bounds;
+  }
+  const [x1, y1, x2, y2] = bounds;
   const horizontal = sceneToViewDirection({ x: x2 - x1, y: 0 }, view);
   const vertical = sceneToViewDirection({ x: 0, y: y2 - y1 }, view);
   return {
+    center: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 },
     width: Math.abs(horizontal.x) + Math.abs(vertical.x),
     height: Math.abs(horizontal.y) + Math.abs(vertical.y),
   };
@@ -352,7 +361,7 @@ export const zoomToFitBounds = ({
   steppedZoom = false,
   viewportZoomFactor = 1,
 }: {
-  bounds: SceneBounds;
+  bounds: SceneBounds | BoundsInView;
   canvasOffsets?: Offsets;
   appState: Readonly<AppState>;
   fit?: SetViewportOptions["fit"];
@@ -361,10 +370,6 @@ export const zoomToFitBounds = ({
   steppedZoom?: boolean;
   viewportZoomFactor?: number;
 }) => {
-  const [x1, y1, x2, y2] = bounds;
-  const centerX = (x1 + x2) / 2;
-  const centerY = (y1 + y2) / 2;
-
   const canvasOffsetLeft = canvasOffsets?.left ?? 0;
   const canvasOffsetTop = canvasOffsets?.top ?? 0;
   const canvasOffsetRight = canvasOffsets?.right ?? 0;
@@ -376,7 +381,7 @@ export const zoomToFitBounds = ({
     appState.height - canvasOffsetTop - canvasOffsetBottom;
 
   // a turned view needs room for the box around the turned target
-  const boundsSize = getSizeInView(bounds, appState);
+  const boundsInView = toBoundsInView(bounds, appState);
 
   let adjustedZoomValue;
 
@@ -385,11 +390,11 @@ export const zoomToFitBounds = ({
     adjustedZoomValue = appState.zoom.value;
   } else if (fit === "contain") {
     adjustedZoomValue = Math.min(
-      effectiveCanvasWidth / boundsSize.width,
-      effectiveCanvasHeight / boundsSize.height,
+      effectiveCanvasWidth / boundsInView.width,
+      effectiveCanvasHeight / boundsInView.height,
     );
   } else {
-    adjustedZoomValue = zoomValueToFitBoundsOnViewport(boundsSize, {
+    adjustedZoomValue = zoomValueToFitBoundsOnViewport(boundsInView, {
       width: effectiveCanvasWidth,
       height: effectiveCanvasHeight,
     });
@@ -408,7 +413,7 @@ export const zoomToFitBounds = ({
   );
 
   const centerScroll = centerScrollOn({
-    scenePoint: { x: centerX, y: centerY },
+    scenePoint: boundsInView.center,
     view: appState,
     offsets: canvasOffsets,
     zoom: { value: newZoomValue },
@@ -426,7 +431,7 @@ export const zoomToFitBounds = ({
 };
 
 const doBoundsExceedViewport = (appState: AppState, bounds: Bounds) => {
-  const { width, height } = getSizeInView(bounds, appState);
+  const { width, height } = toBoundsInView(bounds, appState);
   return (
     width * appState.zoom.value > appState.width ||
     height * appState.zoom.value > appState.height
@@ -500,7 +505,7 @@ export const scrollBoundsIntoView = ({
   offsets,
   tooLarge = "alignStart",
 }: {
-  bounds: Bounds;
+  bounds: Bounds | BoundsInView;
   appState: Viewport & View;
   offsets?: Offsets;
   tooLarge?: "alignStart" | "leave";
@@ -531,7 +536,7 @@ export const scrollBoundsIntoView = ({
     }
     return 0;
   };
-  const box = sceneBoundsToViewportBox(bounds, {
+  const box = getViewportBox(bounds, {
     ...appState,
     offsetLeft: 0,
     offsetTop: 0,

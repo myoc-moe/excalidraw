@@ -100,6 +100,7 @@ import {
 import {
   getObservedAppState,
   getCommonBounds,
+  getCommonBoundsInView,
   bindOrUnbindBindingElements,
   getHoveredElementForBinding,
   isBindingEnabled,
@@ -4842,8 +4843,9 @@ class App extends React.Component<AppProps, AppState> {
       !elements.length ||
       isElementCompletelyInViewport(
         elements,
-        this.canvas.width / this.ownerWindow.devicePixelRatio,
-        this.canvas.height / this.ownerWindow.devicePixelRatio,
+        // as the fit does: the size of the canvas is rounded
+        this.state.width,
+        this.state.height,
         this.state,
         this.scene.getNonDeletedElementsMap(),
         this.viewport.getOffsets(),
@@ -4853,7 +4855,11 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.viewport.setViewport({
-      target: getCommonBounds(elements),
+      target: getCommonBoundsInView(
+        elements,
+        this.scene.getNonDeletedElementsMap(),
+        this.state,
+      ),
       fit: "scale-down",
       animation: { duration: 300 },
       offsets: { ui: true },

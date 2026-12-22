@@ -1,6 +1,5 @@
 import {
   SHIFT_LOCKING_ANGLE,
-  sceneBoundsToViewportBox,
   viewportBoxToSceneBounds,
 } from "@excalidraw/common";
 import {
@@ -16,7 +15,11 @@ import type { ViewportTransformState } from "@excalidraw/common";
 
 import type { AppState, Offsets } from "@excalidraw/excalidraw/types";
 
-import { getCommonBounds, getElementBounds } from "./bounds";
+import {
+  getCommonBoundsInView,
+  getElementBounds,
+  getViewportBox,
+} from "./bounds";
 import {
   isArrowElement,
   isFreeDrawElement,
@@ -115,7 +118,6 @@ export const isElementCompletelyInViewport = (
   elementsMap: ElementsMap,
   padding?: Offsets,
 ) => {
-  const [x1, y1, x2, y2] = getCommonBounds(elements, elementsMap); // scene coordinates
   const box = {
     left: viewTransformations.offsetLeft + (padding?.left || 0),
     top: viewTransformations.offsetTop + (padding?.top || 0),
@@ -128,8 +130,8 @@ export const isElementCompletelyInViewport = (
   }
   // Compared on screen: the scene bounds of a turned view are larger than what
   // it shows.
-  const elementsBox = sceneBoundsToViewportBox(
-    [x1, y1, x2, y2],
+  const elementsBox = getViewportBox(
+    getCommonBoundsInView(elements, elementsMap, viewTransformations),
     viewTransformations,
   );
 

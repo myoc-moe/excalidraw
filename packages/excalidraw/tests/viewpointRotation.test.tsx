@@ -28,7 +28,7 @@ import { editorJotaiStore } from "../editor-jotai";
 import { Excalidraw } from "../index";
 import { getNormalizedZoom } from "../scene";
 import { getScrollBars } from "../scene/scrollbars";
-import { scrollBoundsIntoView } from "../viewport";
+import { constrainScrollState, scrollBoundsIntoView } from "../viewport";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
@@ -100,6 +100,33 @@ describe("MyOC regression: scrollbars", () => {
       API.setAppState({ viewpointRotation: toRadians(degrees) });
       expect(getBars()).toEqual({ horizontal: null, vertical: null });
     }
+  });
+});
+
+describe("MyOC regression: reveal at a fractional pixel ratio", () => {
+  it("does not start again when the element is in view", async () => {
+    await setup();
+    vi.spyOn(h.app.viewport, "getOffsets").mockReturnValue({
+      left: 300,
+      top: 60,
+      right: 20,
+      bottom: 40,
+    });
+    // the browser rounds the size of the canvas down: 1201 * 1.25 = 1501.25
+    API.setAppState({ width: 1201 });
+    vi.spyOn(h.app.canvas, "width", "get").mockReturnValue(1501);
+    vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(1.25);
+    const setViewport = skipViewportAnimation();
+    const element = API.createElement({
+      type: "rectangle",
+      x: 5000,
+      y: 1411,
+      width: 3123,
+      height: 77,
+    });
+    act(() => h.app.revealIfHidden([element]));
+    act(() => h.app.revealIfHidden([element]));
+    expect(setViewport).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -454,16 +481,123 @@ describe.each(VIEWS)(
         [9000, -9000],
       ]) {
         fireEvent.wheel(canvas(), { deltaX, deltaY });
-        const { x1, x2 } = expectInBox();
-        // it goes up to an edge
+        const { x1, y1, x2, y2 } = expectInBox();
+        // it goes up to an edge, in both directions
         expect(
           Math.min(Math.abs(x1 - lock.x), Math.abs(x2 - lock.x - lock.width)),
+        ).toBeLessThan(0.01);
+        expect(
+          Math.min(Math.abs(y1 - lock.y), Math.abs(y2 - lock.y - lock.height)),
         ).toBeLessThan(0.01);
       }
 
       // a turn at an edge moves the view back into the box
       API.setAppState({ viewpointRotation: toRadians(degrees + 45) });
       expectInBox();
+    });
+
+    it("gives the overscroll of a locked view, and goes back", async () => {
+      API.setAppState({
+        scrollConstraints: {
+          x: -2000,
+          y: -1500,
+          width: 4000,
+          height: 3000,
+          lockScroll: true,
+          lockZoom: false,
+          zoom: 1,
+          overscroll: 150,
+          offsets: OFFSETS,
+        },
+        inputDevice: "trackpad",
+        zoom: { value: getNormalizedZoom(ZOOM) },
+      });
+      fireEvent.wheel(canvas(), { deltaX: 90000, deltaY: 90000 });
+      const resting = constrainScrollState(h.state);
+      // 150 px on screen along each axis of the box
+      expect(Math.abs(h.state.scrollX - resting.scrollX) * ZOOM).toBeCloseTo(
+        150,
+      );
+      expect(Math.abs(h.state.scrollY - resting.scrollY) * ZOOM).toBeCloseTo(
+        150,
+      );
+
+      act(() => h.app.viewport.releaseOverscroll());
+      await waitFor(() => {
+        expect(h.state.scrollX).toBeCloseTo(resting.scrollX);
+        expect(h.state.scrollY).toBeCloseTo(resting.scrollY);
+      });
+    });
+
+    it.each(["flip", "turn"])(
+      "lands in the box of a lock after a %s during the animation",
+      async (change) => {
+        vi.spyOn(h.app.viewport, "resolveOffsets").mockReturnValue(OFFSETS);
+        act(() =>
+          h.app.viewport.setViewport({
+            target: [0, 0, 1000, 700],
+            fit: "contain",
+            lock: { scroll: true, overscroll: false },
+            animation: { duration: 60 },
+          }),
+        );
+        if (change === "flip") {
+          API.setAppState({
+            viewpointFlip: {
+              ...viewpointFlip,
+              horizontal: !viewpointFlip.horizontal,
+            },
+          });
+        } else {
+          API.setAppState({ viewpointRotation: toRadians(degrees + 90) });
+        }
+        await waitFor(() => expect(h.state.scrollConstraints).not.toBe(null));
+        const resting = constrainScrollState(h.state);
+        expect(h.state.scrollX).toBeCloseTo(resting.scrollX);
+        expect(h.state.scrollY).toBeCloseTo(resting.scrollY);
+      },
+    );
+
+    it("measures an element with its own angle as it shows on screen", () => {
+      vi.spyOn(h.app.viewport, "getOffsets").mockReturnValue(OFFSETS);
+      vi.spyOn(h.app.viewport, "resolveOffsets").mockReturnValue(OFFSETS);
+      const setViewport = skipViewportAnimation();
+      const mirrored = viewpointFlip.horizontal !== viewpointFlip.vertical;
+      const createLevel = (width: number, height: number) => {
+        const { x, y } = toScene(730, 400);
+        return API.createElement({
+          type: "rectangle",
+          x: x - width / 2,
+          y: y - height / 2,
+          width,
+          height,
+          // level on screen
+          angle: mirrored ? viewpointRotation : 2 * Math.PI - viewpointRotation,
+        });
+      };
+
+      API.setAppState({ zoom: { value: getNormalizedZoom(1) } });
+      // 840 x 50 in a free area of 880 x 700
+      act(() => h.app.revealIfHidden([createLevel(840, 50)]));
+      expect(setViewport).not.toHaveBeenCalled();
+
+      const wide = createLevel(4000, 100);
+      API.setElements([wide]);
+      API.setSelectedElements([wide]);
+      for (const show of [
+        () => h.app.viewport.setViewport({ target: wide, fit: "contain" }),
+        () => API.executeAction(actionZoomToFitSelection),
+      ]) {
+        API.setAppState({ zoom: { value: getNormalizedZoom(1) } });
+        act(show);
+        // its width fills the free area
+        expect(h.state.zoom.value).toBeCloseTo(880 / 4000, 4);
+        expectPoint(
+          toScreen(wide.x + 2000, wide.y + 50),
+          { x: 740, y: 410 },
+          1,
+        );
+      }
     });
 
     it("puts a frame name along the top side of the frame, and its hit bounds on it", async () => {

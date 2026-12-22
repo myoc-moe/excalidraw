@@ -220,6 +220,13 @@ describe.each([
       expect(isCompletelyInView(830, 340)).toBe(false);
       expect(isCompletelyInView(430, 640)).toBe(false);
       expect(isCompletelyInView(860, 660)).toBe(false);
+      // half a pixel past the right edge
+      const half =
+        10 *
+        (Math.abs(Math.cos(view.viewpointRotation)) +
+          Math.abs(Math.sin(view.viewpointRotation)));
+      expect(isCompletelyInView(830 - half, 340)).toBe(true);
+      expect(isCompletelyInView(830.5 - half, 340)).toBe(false);
     });
   },
 );

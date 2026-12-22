@@ -36,7 +36,7 @@ import {
   getContainerElement,
   getCursorForResizingElement,
   getElementAbsoluteCoords,
-  getElementBounds,
+  getCommonBoundsInView,
   getLineHeightInPx,
   getResizeOffsetXY,
   getStickyNoteLayout,
@@ -298,9 +298,10 @@ export class AppText {
         // side panels (with the same room at the edges as the width left)
         // — vertically only if it fits; the caret follows the rest
         const scroll = scrollBoundsIntoView({
-          bounds: getElementBounds(
-            updatedTextElement,
+          bounds: getCommonBoundsInView(
+            [updatedTextElement],
             this.app.scene.getNonDeletedElementsMap(),
+            this.app.state,
           ),
           appState: this.app.state,
           offsets: textViewportOffsets,
