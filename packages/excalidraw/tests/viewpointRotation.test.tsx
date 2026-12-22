@@ -12,7 +12,11 @@ import {
   viewportBoxToSceneBounds,
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
-import { getCommonBounds } from "@excalidraw/element";
+import {
+  getCommonBounds,
+  getCommonBoundsInView,
+  getViewportBox,
+} from "@excalidraw/element";
 
 import type { ViewpointFlip } from "@excalidraw/common";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
@@ -38,7 +42,7 @@ import { getScrollBars } from "../scene/scrollbars";
 import { constrainScrollState, scrollBoundsIntoView } from "../viewport";
 
 import { API } from "./helpers/api";
-import { Keyboard, Pointer, UI } from "./helpers/ui";
+import { Keyboard, Pointer } from "./helpers/ui";
 import { getTextEditor, updateTextEditor } from "./queries/dom";
 import {
   act,
@@ -758,9 +762,16 @@ describe.each(VIEWS)(
     });
 
     it("turns the text editor with the canvas, about the anchor of the text", async () => {
-      UI.clickTool("text");
-      const mouse = new Pointer("mouse");
-      mouse.clickAt(500, 300);
+      // a new text is level (see levelText.test.tsx)
+      const element = API.createElement({
+        type: "text",
+        x: 260,
+        y: 200,
+        text: "text",
+      });
+      API.setElements([element]);
+      API.setSelectedElements([element]);
+      Keyboard.keyPress(KEYS.ENTER);
       const editor = await getTextEditor();
       const getAnchor = () => {
         const [, x, y] = editor.style.transform.match(
@@ -883,18 +894,21 @@ describe.each(VIEWS)(
       const other = createAt(600, 0.3);
       API.setElements([single, other]);
       API.setSelectedElements([single, other]);
-      const box = sceneBoundsToViewportBox(
-        getCommonBounds([single, other]),
-        h.state,
-      );
+      const getBox = () =>
+        getViewportBox(
+          getCommonBoundsInView(
+            [single, other],
+            h.scene.getNonDeletedElementsMap(),
+            h.state,
+          ),
+          h.state,
+        );
+      const box = getBox();
       expectPoint(getPopupCorner(), { x: box.left, y: box.bottom });
 
       // it follows a turn while it is open
       API.setAppState({ viewpointRotation: toRadians(degrees + 40) });
-      const turned = sceneBoundsToViewportBox(
-        getCommonBounds([single, other]),
-        h.state,
-      );
+      const turned = getBox();
       expectPoint(getPopupCorner(), { x: turned.left, y: turned.bottom });
 
       act(() => editorJotaiStore.set(convertElementTypePopupAtom, null));

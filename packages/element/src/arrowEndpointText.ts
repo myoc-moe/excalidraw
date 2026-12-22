@@ -11,6 +11,7 @@ import { TEXT_ALIGN, VERTICAL_ALIGN } from "@excalidraw/common";
 
 import {
   pointDistance,
+  pointFrom,
   pointFromVector,
   pointsEqual,
   vector,
@@ -20,10 +21,11 @@ import {
   vectorScale,
 } from "@excalidraw/math";
 
-import type { GlobalPoint } from "@excalidraw/math";
+import type { GlobalPoint, Radians, Vector } from "@excalidraw/math";
 
 import type { AppState } from "@excalidraw/excalidraw/types";
 
+import { turnPointAbout } from "./bounds";
 import { getBindingGap, normalizeFixedPoint } from "./binding";
 import {
   HEADING_DOWN,
@@ -140,6 +142,8 @@ export const getTextBindingForArrowEndpoint = (
    * half the difference between the two
    */
   targetStrokeWidth: number,
+  /** MyOC: the angle the text will be created with, in a turned view */
+  textAngle: Radians = 0 as Radians,
 ): {
   /** the text-local ratio the arrow binds to (a side midpoint) */
   fixedPoint: FixedPoint;
@@ -171,7 +175,16 @@ export const getTextBindingForArrowEndpoint = (
   // vector to a direction the arrow isn't travelling in at all (a perfectly
   // down-right vector yields UP), which would put the text on the wrong side.
   // Here a tie picks the horizontal axis, always with the correct sign.
-  const direction = vectorFromPoint(endpoint, neighbor);
+  // Along the axes of the text, which has an angle in a turned view.
+  const toTextAxes = (v: Vector) =>
+    vectorFromPoint(
+      turnPointAbout(
+        pointFromVector<GlobalPoint>(v),
+        pointFrom<GlobalPoint>(0, 0),
+        -textAngle as Radians,
+      ),
+    );
+  const direction = toTextAxes(vectorFromPoint(endpoint, neighbor));
   const heading: Heading =
     Math.abs(direction[0]) >= Math.abs(direction[1])
       ? direction[0] >= 0
@@ -205,7 +218,7 @@ export const getTextBindingForArrowEndpoint = (
   // than 45° away from it and the divisor stays >= cos(45°).
   const awayFromTip = vectorNormalize(vectorFromPoint(neighbor, endpoint));
   const alongHeading = Math.abs(
-    vectorDot(awayFromTip, vector(heading[0], heading[1])),
+    vectorDot(toTextAxes(awayFromTip), vector(heading[0], heading[1])),
   );
   const anchor = pointFromVector(
     vectorScale(awayFromTip, -gap / alongHeading),
@@ -279,10 +292,17 @@ export const isEndpointBoundText = (
 export const getEndpointBoundTextDragAnchor = (
   newElement: ExcalidrawTextElement,
 ) => {
-  const anchorRatio = getTextAnchorRatios(newElement).x;
+  const { x, y, width, height, angle } = newElement;
+  const anchorRatio = getTextAnchorRatios(newElement);
+  const anchorPoint = pointFrom<GlobalPoint>(
+    x + width * anchorRatio.x,
+    y + height * anchorRatio.y,
+  );
+  const [anchorX, anchorY] = turnPointAbout(
+    anchorPoint,
+    pointFrom<GlobalPoint>(x + width / 2, y + height / 2),
+    angle,
+  );
 
-  return {
-    anchorRatio,
-    anchorX: newElement.x + newElement.width * anchorRatio,
-  };
+  return { anchorRatio, anchor: { x: anchorX, y: anchorY } };
 };

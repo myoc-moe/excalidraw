@@ -15,7 +15,11 @@ import {
   getTargetWindow,
 } from "@excalidraw/common";
 
-import { getElementAbsoluteCoords } from "@excalidraw/element";
+import {
+  getCommonBoundsInView,
+  getElementAbsoluteCoords,
+  getViewportBox,
+} from "@excalidraw/element";
 
 import { hitElementBoundingBox } from "@excalidraw/element";
 
@@ -33,6 +37,7 @@ import {
 
 import { isEmbeddableElement } from "@excalidraw/element";
 
+import type { Bounds } from "@excalidraw/common";
 import type { Scene } from "@excalidraw/element";
 
 import type {
@@ -410,15 +415,34 @@ export const Hyperlink = ({
   );
 };
 
+/**
+ * MyOC: the box on screen of an element. An upright view ignores the angle of the
+ * element, as upstream does.
+ */
+const getElementScreenBox = (
+  element: NonDeletedExcalidrawElement,
+  boundsWithoutAngle: Bounds,
+  appState: AppState,
+  elementsMap: ElementsMap,
+) =>
+  getViewportBox(
+    appState.viewpointRotation
+      ? getCommonBoundsInView([element], elementsMap, appState)
+      : boundsWithoutAngle,
+    appState,
+  );
+
 const getCoordsForPopover = (
   element: NonDeletedExcalidrawElement,
   appState: AppState,
   elementsMap: ElementsMap,
 ) => {
   const [x1, y1] = getElementAbsoluteCoords(element, elementsMap);
-  const { left, right, top } = sceneBoundsToViewportBox(
+  const { left, right, top } = getElementScreenBox(
+    element,
     [x1, y1, x1 + element.width, y1 + element.height],
     appState,
+    elementsMap,
   );
   const x = (left + right) / 2 - appState.offsetLeft - POPUP_WIDTH / 2;
   const y = top - appState.offsetTop - SPACE_BOTTOM;
@@ -564,7 +588,12 @@ const shouldHideLinkPopup = (
     return false;
   }
   const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
-  const box = sceneBoundsToViewportBox([x1, y1, x2, y2], appState);
+  const box = getElementScreenBox(
+    element,
+    [x1, y1, x2, y2],
+    appState,
+    elementsMap,
+  );
   // hit box to prevent hiding when hovered in the vertical area between element and popover
   // (down to the bottom: in a turned view the box is higher than the element)
   if (

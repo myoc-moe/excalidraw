@@ -45,7 +45,6 @@ import {
   toValidURL,
   getGridPoint,
   debounce,
-  distance,
   getFontString,
   getNearestScrollableContainer,
   isInputLike,
@@ -88,6 +87,7 @@ import {
   isSelectionLikeTool,
   oneOf,
   getStrokeWidthByKey,
+  getLevelAngle,
   getSceneBoxVisualTopLeft,
   getViewOrientationCSS,
   roundViewToQuarterTurn,
@@ -139,6 +139,8 @@ import {
   isBindableElement,
   isTextElement,
   isStickyNoteElement,
+  turnBoxAbout,
+  TURN_NOISE,
   getNormalizedDimensions,
   isElementCompletelyInViewport,
   isElementInViewport,
@@ -214,7 +216,7 @@ import {
   isNonDeletedElement,
 } from "@excalidraw/element";
 
-import type { GlobalPoint, LocalPoint } from "@excalidraw/math";
+import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 
 import type {
   ExcalidrawElement,
@@ -9605,11 +9607,13 @@ class App extends React.Component<AppProps, AppState> {
       element = newStickyNoteElement({
         type: "stickynote",
         ...baseElementAttributes,
+        angle: getLevelAngle(this.state),
       });
     } else {
       element = newElement({
         type: elementType,
         ...baseElementAttributes,
+        angle: getLevelAngle(this.state),
       });
     }
 
@@ -10647,17 +10651,28 @@ class App extends React.Component<AppProps, AppState> {
             width = height = Math.max(width, height);
           }
           const { originInGrid } = pointerDownState;
+          const { angle } = newElement;
+          // MyOC: where the note is along its own axes, in a turned view
+          const { x, y } = turnBoxAbout(
+            newElement,
+            originInGrid,
+            -angle as Radians,
+          );
+          // less than the float noise of the turn is not before the origin
+          const noise = angle ? TURN_NOISE : 0;
           nextGeometry = {
-            // a drag toward the top/left put the note's origin before the
-            // pointer origin; that far edge stays put when the size grows
-            x:
-              newElement.x < originInGrid.x
-                ? originInGrid.x - width
-                : newElement.x,
-            y:
-              newElement.y < originInGrid.y
-                ? originInGrid.y - height
-                : newElement.y,
+            ...turnBoxAbout(
+              {
+                // a drag toward the top/left put the note's origin before the
+                // pointer origin; that far edge stays put when the size grows
+                x: x < originInGrid.x - noise ? originInGrid.x - width : x,
+                y: y < originInGrid.y - noise ? originInGrid.y - height : y,
+                width,
+                height,
+              },
+              originInGrid,
+              angle,
+            ),
             width,
             height,
           };
@@ -12004,8 +12019,6 @@ class App extends React.Component<AppProps, AppState> {
         originY: pointerDownState.origin.y,
         x: pointerCoords.x,
         y: pointerCoords.y,
-        width: distance(pointerDownState.origin.x, pointerCoords.x),
-        height: distance(pointerDownState.origin.y, pointerCoords.y),
         shouldMaintainAspectRatio: shouldMaintainAspectRatio(event),
         shouldResizeFromCenter: false,
         scene: this.scene,
@@ -12073,8 +12086,6 @@ class App extends React.Component<AppProps, AppState> {
         originY: pointerDownState.originInGrid.y,
         x: gridX,
         y: gridY,
-        width: distance(pointerDownState.originInGrid.x, gridX),
-        height: distance(pointerDownState.originInGrid.y, gridY),
         // images and sticky notes are proportional by default — Shift frees
         // them; every other shape is free by default and Shift constrains it
         shouldMaintainAspectRatio:

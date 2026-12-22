@@ -2,6 +2,8 @@ import type { Radians } from "@excalidraw/math";
 
 import {
   applyViewOrientation,
+  getElementOrientation,
+  getLevelAngle,
   getSceneBoxVisualTopLeft,
   getViewOrientationCSS,
   normalizeViewRotation,
@@ -392,6 +394,39 @@ describe("@excalidraw/common/viewTransform", () => {
         y: -5,
       });
     });
+
+    it.each(views)(
+      "gives the angle of a level element at $degrees degrees with $viewpointFlip",
+      (view) => {
+        const angle = getLevelAngle(view);
+        expect(angle).toBeGreaterThanOrEqual(0);
+        expect(angle).toBeLessThan(2 * Math.PI);
+        expect(Object.is(angle, -0)).toBe(false);
+        // the top edge of the element, as the flips alone show it
+        const edge = sceneToViewDirection(
+          { x: Math.cos(angle), y: Math.sin(angle) },
+          view,
+        );
+        expect(edge.x).toBeCloseTo(view.viewpointFlip.horizontal ? -1 : 1);
+        expect(edge.y).toBeCloseTo(0);
+
+        expect(
+          getElementOrientation(angle, view).viewpointRotation,
+        ).toBeCloseTo(0);
+        // the view turns what the element turned
+        const own = 0.4 as Radians;
+        const shown = sceneToViewDirection(
+          { x: Math.cos(own), y: Math.sin(own) },
+          view,
+        );
+        const sameShown = sceneToViewDirection(
+          { x: 1, y: 0 },
+          getElementOrientation(own, view),
+        );
+        expect(sameShown.x).toBeCloseTo(shown.x);
+        expect(sameShown.y).toBeCloseTo(shown.y);
+      },
+    );
 
     it.each([
       [0, 0],

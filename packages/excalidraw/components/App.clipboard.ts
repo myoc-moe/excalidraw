@@ -2,6 +2,7 @@ import {
   DEFAULT_VERTICAL_ALIGN,
   MIME_TYPES,
   getFontString,
+  getLevelAngle,
   getLineHeight,
   isWritableElement,
   normalizeEOL,
@@ -13,10 +14,11 @@ import {
   convertToExcalidrawElements,
   embeddableURLValidator,
   fixBindingsAfterDeletion,
-  getCommonBounds,
+  getCommonBoundsInView,
   getEmbedLink,
   getLineHeightInPx,
   getTextAnchorRatios,
+  isBoundsInView,
   isTextElement,
   makeNextSelectedElementIds,
   maybeParseEmbedSrc,
@@ -24,6 +26,7 @@ import {
   newElementWith,
   newTextElement,
   normalizeText,
+  turnBoxAbout,
   wrapText,
 } from "@excalidraw/element";
 
@@ -539,9 +542,11 @@ export class AppClipboard {
       this.app.state,
     );
 
+    const angle = getLevelAngle(this.app.state);
     const textElementProps = {
       x,
       y,
+      angle,
       strokeColor: this.app.state.currentItemStrokeColor,
       backgroundColor: this.app.state.currentItemBackgroundColor,
       fillStyle: this.app.state.currentItemFillStyle,
@@ -571,6 +576,13 @@ export class AppClipboard {
     const asLines = !isPlainPaste && !isPhone && this.app.state.splitOnPaste;
     /** the text as one element, as laid out last: what its lines are of */
     let singleTextElement: ExcalidrawTextElement | null = null;
+    // MyOC: the box on screen, in a turned view
+    const getBounds = (elements: readonly ExcalidrawTextElement[]) =>
+      getCommonBoundsInView(
+        elements,
+        this.app.scene.getNonDeletedElementsMap(),
+        this.app.state,
+      );
     // one element, centered at the pointer — or, as chosen from the toast
     // before, its lines, as splitting it lays them out (either can be had
     // the other way after, from the toast)
@@ -615,19 +627,23 @@ export class AppClipboard {
         renderEnvironment: this.app.renderEnvironment,
       });
       singleTextElement = textElement;
-      const lines = asLines && this.layoutTextLines(textElement);
+      const lines = asLines && this.layoutTextLines(textElement, angle);
       if (!lines) {
         return [textElement];
       }
       // the lines are centered at the pointer as what they take themselves:
       // less than the text does, with blank lines between them
-      const [x1, y1, x2, y2] = getCommonBounds(lines);
+      const bounds = getBounds(lines);
+      const center = isBoundsInView(bounds)
+        ? bounds.center
+        : { x: (bounds[0] + bounds[2]) / 2, y: (bounds[1] + bounds[3]) / 2 };
       return (
         this.layoutTextLines(
           newElementWith(textElement, {
-            x: textElement.x + x - (x1 + x2) / 2,
-            y: textElement.y + y - (y1 + y2) / 2,
+            x: textElement.x + x - center.x,
+            y: textElement.y + y - center.y,
           }),
+          angle,
         ) ?? lines
       );
     };
@@ -637,12 +653,12 @@ export class AppClipboard {
     // would have to scroll), not the view
     const pasteWithin = (offsets: Required<Offsets>) => {
       const textElements = createTextElements(
-        this.app.text.getMaxTextWidth(offsets, 0 as Radians),
+        this.app.text.getMaxTextWidth(offsets, angle),
       );
       const scroll =
         textElements.length && textElements.some((el) => !el.autoResize)
           ? scrollBoundsIntoView({
-              bounds: getCommonBounds(textElements),
+              bounds: getBounds(textElements),
               appState: this.app.state,
               offsets,
             })
@@ -703,7 +719,7 @@ export class AppClipboard {
         t("toast.splitIntoTextElements"),
         () => {
           this.app.setState({ splitOnPaste: true });
-          this.splitTextIntoLines(id);
+          this.splitTextIntoLines(id, angle);
         },
       );
     }
@@ -727,7 +743,11 @@ export class AppClipboard {
   }
 
   /** splits a text into an element per line, in its place (one step to undo) */
-  private splitTextIntoLines(elementId: ExcalidrawTextElement["id"]) {
+  private splitTextIntoLines(
+    elementId: ExcalidrawTextElement["id"],
+    /** the angle it was pasted with */
+    angle: Radians,
+  ) {
     const element = this.app.scene.getElement(elementId);
     if (
       !element ||
@@ -737,7 +757,7 @@ export class AppClipboard {
     ) {
       return;
     }
-    const lines = this.layoutTextLines(element);
+    const lines = this.layoutTextLines(element, angle);
     if (lines) {
       this.replaceTextElements([element], lines);
     }
@@ -748,8 +768,11 @@ export class AppClipboard {
    * as in it: each line where it was across, indented and wrapped as it
    * was, and stacked top to bottom from its top, half a line height apart.
    * None for a text of one line.
+   *
+   * MyOC: with an angle (level text in a turned view), the lines are laid out
+   * as if they had none, then turned about the center of the text.
    */
-  private layoutTextLines(element: ExcalidrawTextElement) {
+  private layoutTextLines(element: ExcalidrawTextElement, angle: Radians) {
     const lines = getTextLines(element);
     if (lines.length < 2) {
       return null;
@@ -763,6 +786,10 @@ export class AppClipboard {
     const anchorRatios = getTextAnchorRatios(element);
     const anchorX = element.x + element.width * anchorRatios.x;
     let currentY = element.y;
+    const center = {
+      x: element.x + element.width / 2,
+      y: element.y + element.height / 2,
+    };
     return lines.map(({ originalText, text }) => {
       const { width, height } = measureText(
         text,
@@ -772,13 +799,22 @@ export class AppClipboard {
       );
       // moved down by the gaps, a line may've left the frame: each is in
       // the one at its center, as a pasted text is
-      const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords({
-        x: anchorX + width * (0.5 - anchorRatios.x),
-        y: currentY + height / 2,
-      });
+      const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords(
+        turnBoxAbout(
+          {
+            x: anchorX + width * (0.5 - anchorRatios.x),
+            y: currentY + height / 2,
+            width: 0,
+            height: 0,
+          },
+          center,
+          angle,
+        ),
+      );
       const textElement = newTextElement({
         x: anchorX,
         y: currentY + height * anchorRatios.y,
+        angle,
         text,
         originalText,
         autoResize: !text.includes("\n"),
@@ -801,7 +837,10 @@ export class AppClipboard {
         renderEnvironment: this.app.renderEnvironment,
       });
       currentY += height + lineGap;
-      return textElement;
+      return newElementWith(
+        textElement,
+        turnBoxAbout(textElement, center, angle),
+      );
     });
   }
 
@@ -826,15 +865,26 @@ export class AppClipboard {
 
     const [first] = lines;
     const { x: anchorRatio } = getTextAnchorRatios(first);
-    const x = first.x + (first.width - single.width) * anchorRatio;
+    // MyOC: laid out from the first line as if they had no angle, then turned
+    // about the center of that line
+    const { x, y } = turnBoxAbout(
+      {
+        x: first.x + (first.width - single.width) * anchorRatio,
+        y: first.y,
+        width: single.width,
+        height: single.height,
+      },
+      { x: first.x + first.width / 2, y: first.y + first.height / 2 },
+      single.angle,
+    );
     const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords({
       x: x + single.width / 2,
-      y: first.y + single.height / 2,
+      y: y + single.height / 2,
     });
     this.replaceTextElements(lines, [
       newElementWith(single, {
         x,
-        y: first.y,
+        y,
         frameId: topLayerFrame ? topLayerFrame.id : null,
       }),
     ]);

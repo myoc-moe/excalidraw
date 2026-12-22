@@ -23,6 +23,7 @@ import {
 } from "@excalidraw/math";
 
 import {
+  getPositionAfterHeightChange,
   getTextFromElements,
   originalContainerCache,
   updateBoundElements,
@@ -486,6 +487,10 @@ export const textWysiwyg = ({
 
             app.scene.mutateElement(container, {
               height: targetContainerHeight,
+              // MyOC: a level shape has an angle in a turned view. Its top
+              // edge stays in place. An upright view does as upstream does.
+              ...(app.state.viewpointRotation &&
+                getPositionAfterHeightChange(container, targetContainerHeight)),
             });
             updateBoundElements(container, app.scene, {
               renderEnvironment: app.renderEnvironment,
@@ -504,6 +509,10 @@ export const textWysiwyg = ({
             );
             app.scene.mutateElement(container, {
               height: targetContainerHeight,
+              // MyOC: a level shape has an angle in a turned view. Its top
+              // edge stays in place. An upright view does as upstream does.
+              ...(app.state.viewpointRotation &&
+                getPositionAfterHeightChange(container, targetContainerHeight)),
             });
             updateBoundElements(container, app.scene, {
               renderEnvironment: app.renderEnvironment,

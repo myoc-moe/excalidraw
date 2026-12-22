@@ -49,6 +49,40 @@ export const normalizeViewRotation = (angle: Radians): Radians => {
   ) as Radians;
 };
 
+/**
+ * The angle in the scene of an element that is level on screen, in the range
+ * [0, 2pi) of an element's angle. The view flips the element before it turns
+ * it, so with one flip the angle has the sign of the rotation. With both flips
+ * the element shows upside down, as it does in a view that is not turned.
+ */
+export const getLevelAngle = ({
+  viewpointFlip,
+  viewpointRotation,
+}: ViewOrientation): Radians =>
+  // no -0
+  (normalizeRadians(
+    (viewpointRotation *
+      -getViewpointFlipSign(!!viewpointFlip?.horizontal) *
+      getViewpointFlipSign(!!viewpointFlip?.vertical)) as Radians,
+  ) || 0) as Radians;
+
+/**
+ * The orientation on screen of an element with an angle of its own: that of a
+ * view in which the element shows the same without its angle.
+ */
+export const getElementOrientation = (
+  angle: Radians,
+  view: ViewOrientation,
+): ViewOrientation => ({
+  viewpointFlip: view.viewpointFlip,
+  viewpointRotation: normalizeViewRotation(
+    (view.viewpointRotation +
+      angle *
+        getViewpointFlipSign(!!view.viewpointFlip?.horizontal) *
+        getViewpointFlipSign(!!view.viewpointFlip?.vertical)) as Radians,
+  ),
+});
+
 const rotateVector = ({ x, y }: Vector, angle: number): Vector => {
   if (!angle) {
     return { x, y };

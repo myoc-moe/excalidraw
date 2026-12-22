@@ -18,7 +18,11 @@ import {
   isUsingAdaptiveRadius,
 } from "@excalidraw/element";
 
-import { getCommonBounds, getElementAbsoluteCoords } from "@excalidraw/element";
+import {
+  getCommonBoundsInView,
+  getViewportBox,
+  getElementAbsoluteCoords,
+} from "@excalidraw/element";
 
 import {
   getBoundTextElement,
@@ -33,12 +37,12 @@ import {
   assertNever,
   CLASSES,
   getFontString,
+  getElementOrientation,
   getSceneBoxVisualCorner,
   isProdEnv,
   mapFind,
   reduceToCommonValue,
   ROUNDNESS,
-  sceneBoundsToViewportBox,
   sceneCoordsToViewportCoords,
   updateActiveTool,
 } from "@excalidraw/common";
@@ -256,7 +260,10 @@ const Panel = ({
       const corner = getSceneBoxVisualCorner(
         { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
         "bottomLeft",
-        app.state,
+        // an upright view ignores the angle of the element, as upstream does
+        app.state.viewpointRotation
+          ? getElementOrientation(elements[0].angle, app.state)
+          : app.state,
       );
       const [sceneX, sceneY] = pointRotateRads(
         pointFrom(corner.x, corner.y),
@@ -267,8 +274,12 @@ const Panel = ({
         sceneCoordsToViewportCoords({ sceneX, sceneY }, app.state),
       );
     } else {
-      const { left, bottom } = sceneBoundsToViewportBox(
-        getCommonBounds(elements),
+      const { left, bottom } = getViewportBox(
+        getCommonBoundsInView(
+          elements,
+          app.scene.getNonDeletedElementsMap(),
+          app.state,
+        ),
         app.state,
       );
       setPanelPosition({ x: left, y: bottom });

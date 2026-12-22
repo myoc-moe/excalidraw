@@ -1244,6 +1244,12 @@ export const renderSelectionElement = (
 ) => {
   context.save();
   context.translate(element.x + appState.scrollX, element.y + appState.scrollY);
+  if (element.angle) {
+    // MyOC: level on screen in a turned view
+    context.translate(element.width / 2, element.height / 2);
+    context.rotate(element.angle);
+    context.translate(-element.width / 2, -element.height / 2);
+  }
   context.fillStyle = applyDarkModeFilter(
     "rgba(0, 0, 200, 0.04)",
     appState.theme === THEME.DARK,
