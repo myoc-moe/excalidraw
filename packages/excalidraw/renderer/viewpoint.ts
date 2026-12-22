@@ -1,3 +1,5 @@
+import { applyViewOrientation } from "@excalidraw/common";
+
 import type { ViewpointFlip } from "@excalidraw/common";
 
 import type { Zoom } from "../types";
@@ -13,15 +15,10 @@ export const applyZoomAndViewpointFlip = (
 ) => {
   context.scale(appState.zoom.value, appState.zoom.value);
 
-  if (appState.viewpointFlip.horizontal) {
-    context.translate(appState.width / appState.zoom.value, 0);
-  }
-  if (appState.viewpointFlip.vertical) {
-    context.translate(0, appState.height / appState.zoom.value);
-  }
-
-  context.scale(
-    appState.viewpointFlip.horizontal ? -1 : 1,
-    appState.viewpointFlip.vertical ? -1 : 1,
-  );
+  // turn about the centre of the view
+  const centerX = appState.width / 2 / appState.zoom.value;
+  const centerY = appState.height / 2 / appState.zoom.value;
+  context.translate(centerX, centerY);
+  applyViewOrientation(context, appState);
+  context.translate(-centerX, -centerY);
 };

@@ -227,13 +227,7 @@ export const SearchMenu = () => {
             [matchAsElement],
             app.canvas.width / app.ownerWindow.devicePixelRatio,
             app.canvas.height / app.ownerWindow.devicePixelRatio,
-            {
-              offsetLeft: app.state.offsetLeft,
-              offsetTop: app.state.offsetTop,
-              scrollX: app.state.scrollX,
-              scrollY: app.state.scrollY,
-              zoom: app.state.zoom,
-            },
+            app.state,
             app.scene.getNonDeletedElementsMap(),
             app.viewport.getOffsets(),
           ) ||

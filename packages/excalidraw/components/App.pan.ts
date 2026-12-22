@@ -1,9 +1,4 @@
-import {
-  CURSOR_TYPE,
-  EVENT,
-  getViewpointFlipSign,
-  POINTER_BUTTON,
-} from "@excalidraw/common";
+import { CURSOR_TYPE, EVENT, POINTER_BUTTON } from "@excalidraw/common";
 
 import { isHandToolActive } from "../appState";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
@@ -215,20 +210,10 @@ export class AppPan {
         app.ownerWindow.addEventListener(EVENT.POINTER_UP, enableNextPaste);
       }
 
-      // an updater, not a snapshot of `app.state`: a wheel zoom queued in
-      // the same React flush would otherwise be overwritten by a pan
-      // computed from the pre-zoom state
-      app.viewport.translate((state) => ({
-        // MyOC: a flipped viewpoint moves the scene the other way
-        scrollX:
-          state.scrollX -
-          (deltaX * getViewpointFlipSign(state.viewpointFlip.horizontal)) /
-            state.zoom.value,
-        scrollY:
-          state.scrollY -
-          (deltaY * getViewpointFlipSign(state.viewpointFlip.vertical)) /
-            state.zoom.value,
-      }));
+      // `panBy` reads the state in an updater, not a snapshot of `app.state`:
+      // a wheel zoom queued in the same React flush would otherwise be
+      // overwritten by a pan computed from the pre-zoom state
+      app.viewport.panBy({ x: -deltaX, y: -deltaY });
     }, app.ownerWindow);
     this.pendingMoveFlush = onPointerMove.flush;
     const teardown = withBatchedUpdates(

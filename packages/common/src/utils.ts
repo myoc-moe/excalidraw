@@ -1,7 +1,5 @@
 import { average } from "@excalidraw/math";
 
-import type { GlobalCoord } from "@excalidraw/math";
-
 import type { FontFamilyValues, FontString } from "@excalidraw/element/types";
 
 import type {
@@ -9,7 +7,6 @@ import type {
   AppState,
   ToolType,
   UnsubscribeCallback,
-  Zoom,
 } from "@excalidraw/excalidraw/types";
 
 import {
@@ -348,81 +345,6 @@ export const allowFullScreen = () =>
   document.documentElement.requestFullscreen();
 
 export const exitFullScreen = () => document.exitFullscreen();
-
-export type ViewpointFlip = Readonly<{
-  horizontal: boolean;
-  vertical: boolean;
-}>;
-
-export const getViewpointFlipSign = (flipped: boolean) => (flipped ? -1 : 1);
-
-type ViewportTransformState = {
-  zoom: Zoom;
-  offsetLeft: number;
-  offsetTop: number;
-  scrollX: number;
-  scrollY: number;
-  width?: number;
-  height?: number;
-  viewpointFlip?: ViewpointFlip;
-};
-
-export const viewportCoordsToSceneCoords = (
-  { clientX, clientY }: { clientX: number; clientY: number },
-  {
-    zoom,
-    offsetLeft,
-    offsetTop,
-    scrollX,
-    scrollY,
-    width,
-    height,
-    viewpointFlip,
-  }: ViewportTransformState,
-) => {
-  const viewportX = clientX - offsetLeft;
-  const viewportY = clientY - offsetTop;
-  const x =
-    (viewpointFlip?.horizontal && width !== undefined
-      ? width - viewportX
-      : viewportX) /
-      zoom.value -
-    scrollX;
-  const y =
-    (viewpointFlip?.vertical && height !== undefined
-      ? height - viewportY
-      : viewportY) /
-      zoom.value -
-    scrollY;
-
-  return { x, y } as GlobalCoord;
-};
-
-export const sceneCoordsToViewportCoords = (
-  { sceneX, sceneY }: { sceneX: number; sceneY: number },
-  {
-    zoom,
-    offsetLeft,
-    offsetTop,
-    scrollX,
-    scrollY,
-    width,
-    height,
-    viewpointFlip,
-  }: ViewportTransformState,
-) => {
-  const sceneViewportX = (sceneX + scrollX) * zoom.value;
-  const sceneViewportY = (sceneY + scrollY) * zoom.value;
-  const x =
-    (viewpointFlip?.horizontal && width !== undefined
-      ? width - sceneViewportX
-      : sceneViewportX) + offsetLeft;
-  const y =
-    (viewpointFlip?.vertical && height !== undefined
-      ? height - sceneViewportY
-      : sceneViewportY) + offsetTop;
-  return { x, y };
-};
 
 export const getGlobalCSSVariable = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(`--${name}`);

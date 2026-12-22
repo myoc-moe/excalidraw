@@ -1,10 +1,4 @@
-import {
-  CLASSES,
-  getViewpointFlipSign,
-  KEYS,
-  MIN_ZOOM,
-  ZOOM_STEP,
-} from "@excalidraw/common";
+import { CLASSES, KEYS, MIN_ZOOM, ZOOM_STEP } from "@excalidraw/common";
 
 import { resolveInputDevice } from "../appState";
 import { withBatchedUpdates } from "../reactUtils";
@@ -106,35 +100,13 @@ export class AppWheel {
     if (event.shiftKey) {
       // on Mac, shift+wheel tends to result in deltaX
       const delta = deltaY || deltaX;
-      this.app.viewport.translate(
-        ({ zoom, scrollX, scrollY, viewpointFlip }) => ({
-          // MyOC: a flipped viewpoint moves the scene the other way
-          scrollX: hasZoomModifier
-            ? scrollX
-            : scrollX -
-              (delta * getViewpointFlipSign(viewpointFlip.horizontal)) /
-                zoom.value,
-          scrollY: hasZoomModifier
-            ? scrollY -
-              (delta * getViewpointFlipSign(viewpointFlip.vertical)) /
-                zoom.value
-            : scrollY,
-        }),
+      this.app.viewport.panBy(
+        hasZoomModifier ? { x: 0, y: -delta } : { x: -delta, y: 0 },
       );
       return;
     }
 
-    this.app.viewport.translate(
-      ({ zoom, scrollX, scrollY, viewpointFlip }) => ({
-        scrollX:
-          scrollX -
-          (deltaX * getViewpointFlipSign(viewpointFlip.horizontal)) /
-            zoom.value,
-        scrollY:
-          scrollY -
-          (deltaY * getViewpointFlipSign(viewpointFlip.vertical)) / zoom.value,
-      }),
-    );
+    this.app.viewport.panBy({ x: -deltaX, y: -deltaY });
   });
 
   /**

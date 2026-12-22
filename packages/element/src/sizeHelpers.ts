@@ -1,6 +1,6 @@
 import {
   SHIFT_LOCKING_ANGLE,
-  viewportCoordsToSceneCoords,
+  viewportBoxToSceneBounds,
 } from "@excalidraw/common";
 import {
   normalizeRadians,
@@ -11,7 +11,9 @@ import {
 
 import { pointsEqual } from "@excalidraw/math";
 
-import type { AppState, Offsets, Zoom } from "@excalidraw/excalidraw/types";
+import type { ViewportTransformState } from "@excalidraw/common";
+
+import type { AppState, Offsets } from "@excalidraw/excalidraw/types";
 
 import { getCommonBounds, getElementBounds } from "./bounds";
 import {
@@ -81,75 +83,50 @@ export const isElementInViewport = (
   element: ExcalidrawElement,
   width: number,
   height: number,
-  viewTransformations: {
-    zoom: Zoom;
-    offsetLeft: number;
-    offsetTop: number;
-    scrollX: number;
-    scrollY: number;
-  },
+  // no flip needed: a flip does not change which part of the scene the full
+  // view shows
+  viewTransformations: ViewportTransformState,
   elementsMap: ElementsMap,
 ) => {
   const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates
-  const topLeftSceneCoords = viewportCoordsToSceneCoords(
+  const [minX, minY, maxX, maxY] = viewportBoxToSceneBounds(
     {
-      clientX: viewTransformations.offsetLeft,
-      clientY: viewTransformations.offsetTop,
-    },
-    viewTransformations,
-  );
-  const bottomRightSceneCoords = viewportCoordsToSceneCoords(
-    {
-      clientX: viewTransformations.offsetLeft + width,
-      clientY: viewTransformations.offsetTop + height,
+      left: viewTransformations.offsetLeft,
+      top: viewTransformations.offsetTop,
+      right: viewTransformations.offsetLeft + width,
+      bottom: viewTransformations.offsetTop + height,
     },
     viewTransformations,
   );
 
-  return (
-    topLeftSceneCoords.x <= x2 &&
-    topLeftSceneCoords.y <= y2 &&
-    bottomRightSceneCoords.x >= x1 &&
-    bottomRightSceneCoords.y >= y1
-  );
+  return minX <= x2 && minY <= y2 && maxX >= x1 && maxY >= y1;
 };
 
 export const isElementCompletelyInViewport = (
   elements: ExcalidrawElement[],
   width: number,
   height: number,
-  viewTransformations: {
-    zoom: Zoom;
-    offsetLeft: number;
-    offsetTop: number;
-    scrollX: number;
-    scrollY: number;
-  },
+  viewTransformations: Required<ViewportTransformState>,
   elementsMap: ElementsMap,
   padding?: Offsets,
 ) => {
   const [x1, y1, x2, y2] = getCommonBounds(elements, elementsMap); // scene coordinates
-  const topLeftSceneCoords = viewportCoordsToSceneCoords(
-    {
-      clientX: viewTransformations.offsetLeft + (padding?.left || 0),
-      clientY: viewTransformations.offsetTop + (padding?.top || 0),
-    },
-    viewTransformations,
-  );
-  const bottomRightSceneCoords = viewportCoordsToSceneCoords(
-    {
-      clientX: viewTransformations.offsetLeft + width - (padding?.right || 0),
-      clientY: viewTransformations.offsetTop + height - (padding?.bottom || 0),
-    },
+  const box = {
+    left: viewTransformations.offsetLeft + (padding?.left || 0),
+    top: viewTransformations.offsetTop + (padding?.top || 0),
+    right: viewTransformations.offsetLeft + width - (padding?.right || 0),
+    bottom: viewTransformations.offsetTop + height - (padding?.bottom || 0),
+  };
+  if (box.left > box.right || box.top > box.bottom) {
+    // the padding leaves no room
+    return false;
+  }
+  const [minX, minY, maxX, maxY] = viewportBoxToSceneBounds(
+    box,
     viewTransformations,
   );
 
-  return (
-    x1 >= topLeftSceneCoords.x &&
-    y1 >= topLeftSceneCoords.y &&
-    x2 <= bottomRightSceneCoords.x &&
-    y2 <= bottomRightSceneCoords.y
-  );
+  return x1 >= minX && y1 >= minY && x2 <= maxX && y2 <= maxY;
 };
 
 /**

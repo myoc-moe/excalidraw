@@ -1,24 +1,38 @@
-import { vi } from "vitest";
-
 import { applyZoomAndViewpointFlip } from "./viewpoint";
 
 describe("MyOC regression: viewpoint canvas transform", () => {
-  it("applies both reflections around the viewport center after zoom", () => {
+  it.each([
+    { horizontal: false, vertical: false },
+    { horizontal: true, vertical: false },
+    { horizontal: false, vertical: true },
+    { horizontal: true, vertical: true },
+  ])("zooms, and reflects about the view centre, with the flip %o", (flip) => {
+    // the canvas transform on each axis: screen = scale * scene + offset
+    const x = { scale: 1, offset: 0 };
+    const y = { scale: 1, offset: 0 };
     const context = {
-      scale: vi.fn(),
-      translate: vi.fn(),
-    } as unknown as CanvasRenderingContext2D;
+      scale: (scaleX: number, scaleY: number) => {
+        x.scale *= scaleX;
+        y.scale *= scaleY;
+      },
+      translate: (dx: number, dy: number) => {
+        x.offset += x.scale * dx;
+        y.offset += y.scale * dy;
+      },
+    } as CanvasRenderingContext2D;
 
     applyZoomAndViewpointFlip(context, {
       width: 800,
       height: 600,
       zoom: { value: 2 as any },
-      viewpointFlip: { horizontal: true, vertical: true },
+      viewpointFlip: flip,
     });
 
-    expect(context.scale).toHaveBeenNthCalledWith(1, 2, 2);
-    expect(context.translate).toHaveBeenNthCalledWith(1, 400, 0);
-    expect(context.translate).toHaveBeenNthCalledWith(2, 0, 300);
-    expect(context.scale).toHaveBeenNthCalledWith(2, -1, -1);
+    expect(x).toEqual(
+      flip.horizontal ? { scale: -2, offset: 800 } : { scale: 2, offset: 0 },
+    );
+    expect(y).toEqual(
+      flip.vertical ? { scale: -2, offset: 600 } : { scale: 2, offset: 0 },
+    );
   });
 });
