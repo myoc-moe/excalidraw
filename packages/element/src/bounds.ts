@@ -1663,6 +1663,59 @@ const intersectBounds = (a: Bounds, b: Bounds): Bounds => [
   Math.min(a[3], b[3]),
 ];
 
+/** the corners of the box of an element, with its angle */
+const getTurnedElementCorners = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+  padding: number,
+): GlobalPoint[] => {
+  const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+    element,
+    elementsMap,
+  );
+  return getBoundsCorners([
+    x1 - padding,
+    y1 - padding,
+    x2 + padding,
+    y2 + padding,
+  ]).map((corner) =>
+    pointRotateRads(corner, pointFrom<GlobalPoint>(cx, cy), element.angle),
+  );
+};
+
+/** the part of a convex polygon that is inside the bounds */
+const clipPolygonToBounds = (
+  polygon: GlobalPoint[],
+  [minX, minY, maxX, maxY]: Bounds,
+): GlobalPoint[] =>
+  // how far a point is inside each side
+  [
+    ([x]: GlobalPoint) => x - minX,
+    ([x]: GlobalPoint) => maxX - x,
+    ([, y]: GlobalPoint) => y - minY,
+    ([, y]: GlobalPoint) => maxY - y,
+  ].reduce<GlobalPoint[]>(
+    (points, getDepth) =>
+      points.flatMap((point, index) => {
+        const next = points[(index + 1) % points.length];
+        const depth = getDepth(point);
+        const nextDepth = getDepth(next);
+        const inside = depth >= 0 ? [point] : [];
+        if (inside.length === Number(nextDepth >= 0)) {
+          return inside;
+        }
+        const ratio = depth / (depth - nextDepth);
+        return [
+          ...inside,
+          pointFrom<GlobalPoint>(
+            point[0] + (next[0] - point[0]) * ratio,
+            point[1] + (next[1] - point[1]) * ratio,
+          ),
+        ];
+      }),
+    polygon,
+  );
+
 /**
  * MyOC: the bounds of an element, without its label, along the axes of a frame
  * that is turned about `pivot`. The box around the turned scene bounds of the
@@ -1778,6 +1831,7 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
 
     const strokeWidth = includeStroke ? element.strokeWidth : 0;
     let labelAABB: Bounds | null = null;
+    let clipAABB: Bounds | null = null;
     let elementAABB = getElementBounds(element, elementsMap);
 
     elementAABB = [
@@ -1813,6 +1867,7 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
       elementOverlapsWithFrame(element, associatedFrame, elementsMap)
     ) {
       const frameAABB = getElementBounds(associatedFrame, elementsMap);
+      clipAABB = frameAABB;
       elementAABB = [
         Math.max(elementAABB[0], frameAABB[0]),
         Math.max(elementAABB[1], frameAABB[1]),
@@ -1830,28 +1885,38 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
         : null;
     }
 
-    if (
-      angle &&
-      !doBoundsIntersect(selectionSceneAABB, elementAABB) &&
-      !doBoundsIntersect(selectionSceneAABB, labelAABB)
-    ) {
-      continue;
-    }
-
     const labelBounds = labelAABB && boundsToSelectionFrame(labelAABB);
-    const elementBounds = angle
-      ? intersectBounds(
-          getElementBoundsInTurnedFrame(
-            element,
-            elementsMap,
-            selectionCenter,
-            angle,
-            strokeWidth / 2,
-          ),
-          // what the frame leaves of it
-          boundsToSelectionFrame(elementAABB),
-        )
-      : elementAABB;
+    let elementBounds = boundsToSelectionFrame(elementAABB);
+    if (angle) {
+      // around the turned bounds, so larger than the element
+      if (
+        !doBoundsIntersect(selectionBounds, elementBounds) &&
+        !doBoundsIntersect(selectionBounds, labelBounds)
+      ) {
+        continue;
+      }
+      // PERF: the exact bounds are slow, and only matter at an edge of the box
+      if (!boundsContainBounds(selectionBounds, elementBounds)) {
+        elementBounds = getElementBoundsInTurnedFrame(
+          element,
+          elementsMap,
+          selectionCenter,
+          angle,
+          strokeWidth / 2,
+        );
+        if (clipAABB) {
+          elementBounds = intersectBounds(
+            elementBounds,
+            getBoundsFromPoints(
+              clipPolygonToBounds(
+                getTurnedElementCorners(element, elementsMap, strokeWidth / 2),
+                clipAABB,
+              ).map(toSelectionFrame),
+            ),
+          );
+        }
+      }
+    }
 
     const commonBounds = labelBounds
       ? ([

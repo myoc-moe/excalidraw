@@ -244,7 +244,7 @@ describe("elementsOverlappingBBox()", () => {
         ...element,
         x: element.x + x - x1,
         y: element.y + y - y1,
-        angle,
+        angle: (element.angle + angle) as Radians,
       };
     };
 
@@ -270,6 +270,31 @@ describe("elementsOverlappingBBox()", () => {
         } as Parameters<typeof API.createElement>[0]),
       ),
     ) as ExcalidrawElement[];
+    // with an angle of their own. An ellipse: the side points of the others are
+    // wrong in an upright box
+    elements.push(
+      API.createElement({
+        type: "ellipse",
+        id: "tilted-ellipse",
+        x: 90,
+        y: 60,
+        width: 70,
+        height: 20,
+        angle: 0.6 as Radians,
+      }),
+      API.createElement({
+        type: "line",
+        id: "tilted-line",
+        x: 150,
+        y: 100,
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(60, 10),
+          pointFrom<LocalPoint>(20, 40),
+        ],
+        angle: 0.6 as Radians,
+      }),
+    );
 
     it.each([30, 90, 200, 315])(
       "at %s degrees picks what an upright one picks of the upright scene",
@@ -379,6 +404,39 @@ describe("elementsOverlappingBBox()", () => {
       // the visible part is 30 x 20, so 36 across at 45 degrees
       expect(pick(44, 44)).toEqual(["child"]);
       expect(pick(30, 30)).toEqual([]);
+
+      // a level child: half of it is in the frame
+      const angle = degreesToRadians(45 as any);
+      const levelChild = {
+        ...child,
+        x: 40,
+        y: 40,
+        width: 120,
+        height: 20,
+        angle,
+      };
+      const pickLevel = (halfHeight: number) => {
+        // from beyond its start to where it leaves the frame, along its axis
+        const [start, end] = [-65, 15];
+        const { x, y } = turnBoxAbout(
+          {
+            x: 100 + start,
+            y: 50 - halfHeight,
+            width: end - start,
+            height: halfHeight * 2,
+          },
+          { x: 100, y: 50 },
+          angle,
+        );
+        return elementsOverlappingBBox({
+          elements: [frame, levelChild],
+          bounds: makeBBox(x, y, x + end - start, y + halfHeight * 2),
+          angle,
+          type: "contain",
+        }).map(({ id }) => id);
+      };
+      expect(pickLevel(12)).toEqual(["child"]);
+      expect(pickLevel(8)).toEqual([]);
     });
   });
 });
