@@ -566,11 +566,12 @@ const shouldHideLinkPopup = (
   const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
   const box = sceneBoundsToViewportBox([x1, y1, x2, y2], appState);
   // hit box to prevent hiding when hovered in the vertical area between element and popover
+  // (down to the bottom: in a turned view the box is higher than the element)
   if (
     clientX >= box.left &&
     clientX <= box.right &&
     clientY >= box.top - SPACE_BOTTOM * appState.zoom.value &&
-    clientY <= box.top
+    clientY <= box.bottom
   ) {
     return false;
   }

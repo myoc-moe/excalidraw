@@ -23,7 +23,14 @@ import {
   actionZoomToFitSelection,
 } from "../actions/actionCanvas";
 import { actionSmartZoom } from "../actions/actionSmartZoom";
+import { getViewpointAwareResizeCursor } from "../components/App.cursor";
 import { convertElementTypePopupAtom } from "../components/ConvertElementTypePopup";
+import {
+  hideHyperlinkToolip,
+  showHyperlinkTooltip,
+} from "../components/hyperlink/Hyperlink";
+import { getLinkHandleFromCoords } from "../components/hyperlink/helpers";
+import * as Tooltip from "../components/Tooltip";
 import { editorJotaiStore } from "../editor-jotai";
 import { Excalidraw } from "../index";
 import { getNormalizedZoom } from "../scene";
@@ -100,6 +107,35 @@ describe("MyOC regression: scrollbars", () => {
       API.setAppState({ viewpointRotation: toRadians(degrees) });
       expect(getBars()).toEqual({ horizontal: null, vertical: null });
     }
+  });
+});
+
+describe("MyOC regression: the side of a frame name", () => {
+  it.each([
+    [44.9, 44.9],
+    [45.1, -44.9],
+    [-44.9, -44.9],
+    [-45.1, 44.9],
+    [-170, 10],
+  ])("tilts it at %s degrees by %s", async (degrees, tilt) => {
+    await setup({ viewpointRotation: toRadians(degrees) });
+    API.setElements([
+      API.createElement({
+        type: "frame",
+        x: 200,
+        y: 150,
+        width: 200,
+        height: 80,
+      }),
+    ]);
+    await waitFor(() => {
+      const title =
+        GlobalTestState.renderResult.container.querySelector<HTMLElement>(
+          ".frame-name",
+        )!;
+      const [, angle] = title.style.transform.match(/rotate\((.+)rad\)/)!;
+      expect((Number(angle) * 180) / Math.PI).toBeCloseTo(tilt);
+    });
   });
 });
 
@@ -623,6 +659,10 @@ describe.each(VIEWS)(
         "0",
       ];
       expect((Number(angle) * 180) / Math.PI).toBeCloseTo(tilt);
+      // about the corner of the frame, under the bottom left of the name
+      expect(title.style.transformOrigin).toBe(
+        tilt ? `0 calc(100% + ${FRAME_STYLE.nameOffsetY}px)` : "",
+      );
 
       // the corner of the frame that the name starts at, and the direction to
       // the next corner along the name
@@ -681,6 +721,12 @@ describe.each(VIEWS)(
       expect(hit(-1, nameOffsetY + 10)).toBe(false);
       expect(hit(30, nameOffsetY - 1)).toBe(false);
       expect(hit(30, nameOffsetY + 21)).toBe(false);
+
+      // a turn moves the hit bounds to the next side
+      API.setAppState({ viewpointRotation: toRadians(degrees + 90) });
+      const turned = h.app.frameNameBoundsCache.get(frame)!;
+      expect(turned.width).toBeCloseTo(bounds.height);
+      expect(turned.height).toBeCloseTo(bounds.width);
     });
 
     it("turns an embed with the canvas", async () => {
@@ -776,8 +822,10 @@ describe.each(VIEWS)(
           fireEvent.pointerMove(window, { clientX, clientY });
           act(() => vi.advanceTimersByTime(600));
         };
-        move((box.left + box.right) / 2, box.top - 10);
-        expect(h.state.showHyperlinkPopup).toBe("info");
+        for (let y = (box.top + box.bottom) / 2; y > box.top - 40; y -= 5) {
+          move((box.left + box.right) / 2, y);
+          expect(h.state.showHyperlinkPopup).toBe("info");
+        }
         move((box.left + box.right) / 2, box.bottom + 100);
         expect(h.state.showHyperlinkPopup).toBe(false);
       } finally {
@@ -840,6 +888,14 @@ describe.each(VIEWS)(
         h.state,
       );
       expectPoint(getPopupCorner(), { x: box.left, y: box.bottom });
+
+      // it follows a turn while it is open
+      API.setAppState({ viewpointRotation: toRadians(degrees + 40) });
+      const turned = sceneBoundsToViewportBox(
+        getCommonBounds([single, other]),
+        h.state,
+      );
+      expectPoint(getPopupCorner(), { x: turned.left, y: turned.bottom });
 
       act(() => editorJotaiStore.set(convertElementTypePopupAtom, null));
     });
@@ -905,6 +961,135 @@ describe.each(VIEWS)(
           )}`;
         });
         expect(new Set(sides).size).toBe(4);
+      }
+    });
+
+    it("shows the tooltip of a link above its icon", () => {
+      vi.useFakeTimers();
+      try {
+        const element = {
+          ...API.createElement({
+            type: "rectangle",
+            x: 200,
+            y: 150,
+            width: 120,
+            height: 60,
+          }),
+          link: "https://example.com",
+        };
+        API.setElements([element]);
+        const [x, y, width, height] = getLinkHandleFromCoords(
+          [200, 150, 320, 210],
+          0 as Radians,
+          h.state,
+        );
+        const icon = sceneBoundsToViewportBox(
+          [x, y, x + width, y + height],
+          h.state,
+        );
+        const updatePosition = vi.spyOn(Tooltip, "updateTooltipPosition");
+        const owner = {};
+        showHyperlinkTooltip(
+          h.elements[0] as any,
+          h.state,
+          h.app.scene.getNonDeletedElementsMap(),
+          document,
+          owner,
+        );
+        act(() => vi.advanceTimersByTime(2000));
+        const [, position] = updatePosition.mock.calls[0];
+        expect(position.left).toBeCloseTo(icon.left);
+        expect(position.top).toBeCloseTo(icon.top);
+        hideHyperlinkToolip(owner);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("shows the resize cursor of the side on screen", async () => {
+      const getExpected = (cursor: string) =>
+        getViewpointAwareResizeCursor(cursor, h.state);
+      const element = API.createElement({
+        type: "rectangle",
+        x: 200,
+        y: 150,
+        width: 120,
+        height: 60,
+      });
+      API.setElements([element]);
+      API.setSelectedElements([element]);
+      const mouse = new Pointer("mouse");
+      const hover = (sceneX: number, sceneY: number) => {
+        const { x, y } = toScreen(sceneX, sceneY);
+        mouse.moveTo(x, y);
+        return canvas().style.cursor;
+      };
+      // the right side in the scene
+      const side = hover(322, 170);
+      expect(side).toBe(getExpected("ew-resize"));
+      if (degrees === 90) {
+        expect(side).toBe("ns-resize");
+      }
+
+      API.setElements([
+        API.createElement({ type: "text", text: "hello", x: 200, y: 300 }),
+      ]);
+      API.setSelectedElements([h.elements[0]]);
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+      // (measured again by the editor)
+      const text = h.elements[0];
+      expect(hover(text.x + text.width + 1, text.y + text.height / 2)).toBe(
+        getExpected("ew-resize"),
+      );
+      // the cursor that the canvas gets while the pointer is still over the
+      // editor, near its right side
+      const { x, y } = toScreen(
+        text.x + text.width - 1,
+        text.y + text.height / 2,
+      );
+      canvas().style.cursor = "";
+      fireEvent.pointerMove(editor, { clientX: x, clientY: y });
+      expect(canvas().style.cursor).toBe(getExpected("ew-resize"));
+    });
+
+    it("goes to the flowchart node on the side that the key points to", () => {
+      const node = API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 100,
+        width: 50,
+        height: 50,
+      });
+      API.setElements([node]);
+      API.setSelectedElements([node]);
+      for (const key of [KEYS.ARROW_RIGHT, KEYS.ARROW_DOWN]) {
+        API.setSelectedElements([node]);
+        Keyboard.withModifierKeys({ ctrl: true }, () => {
+          Keyboard.keyPress(key);
+        });
+        Keyboard.keyUp(KEYS.CTRL_OR_CMD);
+      }
+      const from = toScreen(125, 125);
+      for (const [key, x, y] of [
+        [KEYS.ARROW_RIGHT, 1, 0],
+        [KEYS.ARROW_DOWN, 0, 1],
+      ] as const) {
+        API.setSelectedElements([node]);
+        Keyboard.withModifierKeys({ alt: true }, () => {
+          Keyboard.keyPress(key);
+        });
+        Keyboard.keyUp(KEYS.ALT);
+        const [selected] = API.getSelectedElements();
+        expect(selected.id).not.toBe(node.id);
+        const to = toScreen(
+          selected.x + selected.width / 2,
+          selected.y + selected.height / 2,
+        );
+        const length = Math.hypot(to.x - from.x, to.y - from.y);
+        expect(
+          ((to.x - from.x) * x + (to.y - from.y) * y) / length,
+        ).toBeGreaterThan(0.8);
       }
     });
 

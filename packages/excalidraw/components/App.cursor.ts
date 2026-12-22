@@ -19,9 +19,8 @@ import type App from "./App";
 const RESIZE_CURSORS = ["ns-resize", "nesw-resize", "ew-resize", "nwse-resize"];
 
 /**
- * MyOC: a resize cursor in a view that is flipped or turned: the one of the 4
- * that is nearest to the direction of the resize on screen. Other cursors stay
- * as they are.
+ * MyOC: a resize cursor in a view that is flipped or turned: turned with the
+ * view, in 45 degree steps. Other cursors stay as they are.
  */
 export const getViewpointAwareResizeCursor = (
   cursor: string,
