@@ -5,6 +5,9 @@ import {
   getFontString,
   DRAGGING_THRESHOLD,
 } from "@excalidraw/common";
+import { pointFrom, pointRotateRads } from "@excalidraw/math";
+
+import type { GlobalPoint, Radians } from "@excalidraw/math";
 
 import type {
   AppState,
@@ -22,7 +25,7 @@ import {
   unbindBindingElement,
   updateBoundElements,
 } from "./binding";
-import { getCommonBounds } from "./bounds";
+import { getCommonBounds, turnBoxAbout } from "./bounds";
 import { getPerfectElementSize } from "./sizeHelpers";
 import { getBoundTextElement } from "./textElement";
 import { getMinTextElementWidth } from "./textMeasurements";
@@ -317,8 +320,6 @@ export const dragNewElement = ({
   originY,
   x,
   y,
-  width,
-  height,
   shouldMaintainAspectRatio,
   shouldResizeFromCenter,
   zoom,
@@ -334,8 +335,6 @@ export const dragNewElement = ({
   originY: number;
   x: number;
   y: number;
-  width: number;
-  height: number;
   shouldMaintainAspectRatio: boolean;
   shouldResizeFromCenter: boolean;
   zoom: NormalizedZoomValue;
@@ -350,6 +349,19 @@ export const dragNewElement = ({
   } | null;
   informMutation?: boolean;
 }) => {
+  const { angle } = newElement;
+  if (angle) {
+    // MyOC: size the element along its own axes, as if it had no angle, then
+    // turn it about the origin of the drag
+    [x, y] = pointRotateRads(
+      pointFrom<GlobalPoint>(x, y),
+      pointFrom<GlobalPoint>(originX, originY),
+      -angle as Radians,
+    );
+  }
+  let width = Math.abs(x - originX);
+  let height = Math.abs(y - originY);
+
   if (shouldMaintainAspectRatio && newElement.type !== "selection") {
     if (widthAspectRatio) {
       height = width / widthAspectRatio;
@@ -413,11 +425,17 @@ export const dragNewElement = ({
       };
     }
 
+    const position = turnBoxAbout(
+      { x: newX, y: newY, width, height },
+      { x: originX, y: originY },
+      angle,
+    );
+
     scene.mutateElement(
       newElement,
       {
-        x: newX + (originOffset?.x ?? 0),
-        y: newY + (originOffset?.y ?? 0),
+        x: position.x + (originOffset?.x ?? 0),
+        y: position.y + (originOffset?.y ?? 0),
         width,
         height,
         ...imageInitialDimension,

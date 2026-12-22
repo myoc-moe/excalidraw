@@ -14,6 +14,7 @@ import {
   clamp,
   degreesToRadians,
   lineSegment,
+  normalizeRadians,
   pointFrom,
   pointDistance,
   pointFromArray,
@@ -1525,6 +1526,32 @@ export const getCenterForBounds = (bounds: Bounds): GlobalPoint =>
   );
 
 /**
+ * MyOC: the position of a box after it turns about a point. An element with this
+ * position, the size of the box and the angle covers the turned box. So lay an
+ * element out as if it had no angle, then turn it about the point that stays.
+ */
+export const turnBoxAbout = (
+  {
+    x,
+    y,
+    width,
+    height,
+  }: { x: number; y: number; width: number; height: number },
+  pivot: { x: number; y: number },
+  angle: Radians,
+): { x: number; y: number } => {
+  if (!angle) {
+    return { x, y };
+  }
+  const [centerX, centerY] = pointRotateRads(
+    pointFrom<GlobalPoint>(x + width / 2, y + height / 2),
+    pointFrom<GlobalPoint>(pivot.x, pivot.y),
+    angle,
+  );
+  return { x: centerX - width / 2, y: centerY - height / 2 };
+};
+
+/**
  * Get the axis-aligned bounding box for a given element
  */
 export const aabbForElement = (
@@ -1622,6 +1649,56 @@ export const boundsContainBounds = (outerBounds: Bounds, innerBounds: Bounds) =>
     pointFrom<GlobalPoint>(innerBounds[2], innerBounds[3]),
   ].every((point) => pointInsideBoundsInclusive(point, outerBounds));
 
+const getBoundsCorners = ([x1, y1, x2, y2]: Bounds): GlobalPoint[] => [
+  pointFrom(x1, y1),
+  pointFrom(x2, y1),
+  pointFrom(x2, y2),
+  pointFrom(x1, y2),
+];
+
+const intersectBounds = (a: Bounds, b: Bounds): Bounds => [
+  Math.max(a[0], b[0]),
+  Math.max(a[1], b[1]),
+  Math.min(a[2], b[2]),
+  Math.min(a[3], b[3]),
+];
+
+/**
+ * MyOC: the bounds of an element, without its label, along the axes of a frame
+ * that is turned about `pivot`. The box around the turned scene bounds of the
+ * element would be larger.
+ */
+const getElementBoundsInTurnedFrame = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+  pivot: GlobalPoint,
+  angle: Radians,
+  padding: number,
+): Bounds => {
+  const [, , , , cx, cy] = getElementAbsoluteCoords(element, elementsMap);
+  const [x1, y1, x2, y2] = getElementBounds(
+    {
+      ...element,
+      angle: normalizeRadians((element.angle - angle) as Radians),
+      boundElements: null,
+    },
+    elementsMap,
+  );
+  const [centerX, centerY] = pointRotateRads(
+    pointFrom<GlobalPoint>(cx, cy),
+    pivot,
+    -angle as Radians,
+  );
+  const dx = centerX - cx;
+  const dy = centerY - cy;
+  return [
+    x1 + dx - padding,
+    y1 + dy - padding,
+    x2 + dx + padding,
+    y2 + dy + padding,
+  ];
+};
+
 /**
  * High level helper to get elements overlapping a bounding box.
  * It can be used to get elements overlapping a selection box, for example.
@@ -1631,6 +1708,7 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
   elements,
   elementsMap,
   bounds,
+  angle = 0 as Radians,
   type,
   excludeElementsInFrames,
   shouldIgnoreElementFromSelection,
@@ -1639,6 +1717,8 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
   elements: readonly T[];
   elementsMap?: ElementsMap;
   bounds: Bounds | ExcalidrawElement;
+  /** MyOC: turns the box of `bounds` about its centre */
+  angle?: Radians;
   /**
    * - overlap: elements overlapping or inside bounds
    * - contain: elements inside bounds
@@ -1655,25 +1735,25 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
   const selectionBounds = isExcalidrawElement(bounds)
     ? getElementBounds(bounds, elementsMap)
     : bounds;
-  const [selectionX1, selectionY1, selectionX2, selectionY2] = selectionBounds;
-  const selectionEdges = [
-    lineSegment<GlobalPoint>(
-      pointFrom(selectionX1, selectionY1),
-      pointFrom(selectionX2, selectionY1),
-    ),
-    lineSegment<GlobalPoint>(
-      pointFrom(selectionX2, selectionY1),
-      pointFrom(selectionX2, selectionY2),
-    ),
-    lineSegment<GlobalPoint>(
-      pointFrom(selectionX2, selectionY2),
-      pointFrom(selectionX1, selectionY2),
-    ),
-    lineSegment<GlobalPoint>(
-      pointFrom(selectionX1, selectionY2),
-      pointFrom(selectionX1, selectionY1),
-    ),
-  ];
+  // MyOC: the box can be turned. `selectionBounds` is the box in its own frame,
+  // where it is upright, so a point or bounds must be in that frame for a test
+  // against it.
+  const selectionCenter = getCenterForBounds(selectionBounds);
+  const toSelectionFrame = (point: GlobalPoint) =>
+    angle ? pointRotateRads(point, selectionCenter, -angle as Radians) : point;
+  const boundsToSelectionFrame = (bounds: Bounds) =>
+    angle
+      ? getBoundsFromPoints(getBoundsCorners(bounds).map(toSelectionFrame))
+      : bounds;
+  const selectionCorners = getBoundsCorners(selectionBounds).map((corner) =>
+    angle ? pointRotateRads(corner, selectionCenter, angle) : corner,
+  );
+  const selectionSceneAABB = angle
+    ? getBoundsFromPoints(selectionCorners)
+    : selectionBounds;
+  const selectionEdges = selectionCorners.map((corner, index) =>
+    lineSegment<GlobalPoint>(corner, selectionCorners[(index + 1) % 4]),
+  );
 
   const framesInSelection = excludeElementsInFrames
     ? new Set<ExcalidrawElement["id"]>()
@@ -1750,14 +1830,37 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
         : null;
     }
 
-    const commonAABB = labelAABB
-      ? ([
-          Math.min(labelAABB[0], elementAABB[0]),
-          Math.min(labelAABB[1], elementAABB[1]),
-          Math.max(labelAABB[2], elementAABB[2]),
-          Math.max(labelAABB[3], elementAABB[3]),
-        ] as Bounds)
+    if (
+      angle &&
+      !doBoundsIntersect(selectionSceneAABB, elementAABB) &&
+      !doBoundsIntersect(selectionSceneAABB, labelAABB)
+    ) {
+      continue;
+    }
+
+    const labelBounds = labelAABB && boundsToSelectionFrame(labelAABB);
+    const elementBounds = angle
+      ? intersectBounds(
+          getElementBoundsInTurnedFrame(
+            element,
+            elementsMap,
+            selectionCenter,
+            angle,
+            strokeWidth / 2,
+          ),
+          // what the frame leaves of it
+          boundsToSelectionFrame(elementAABB),
+        )
       : elementAABB;
+
+    const commonBounds = labelBounds
+      ? ([
+          Math.min(labelBounds[0], elementBounds[0]),
+          Math.min(labelBounds[1], elementBounds[1]),
+          Math.max(labelBounds[2], elementBounds[2]),
+          Math.max(labelBounds[3], elementBounds[3]),
+        ] as Bounds)
+      : elementBounds;
 
     // ============== Evaluation ==============
 
@@ -1766,7 +1869,7 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
     //
     //    PERF: This trick only works with axis-aligned box selection and the
     //          current convex element shapes!
-    if (boundsContainBounds(selectionBounds, commonAABB)) {
+    if (boundsContainBounds(selectionBounds, commonBounds)) {
       if (framesInSelection && isFrameLikeElement(element)) {
         framesInSelection.add(element.id);
       }
@@ -1777,8 +1880,9 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
     // 2. Handle the case where the label is overlapped by the selection box
     if (
       type === "overlap" &&
-      labelAABB &&
-      doBoundsIntersect(selectionBounds, labelAABB)
+      doBoundsIntersect(selectionBounds, labelBounds) &&
+      // two boxes meet when they do along the axes of both of them
+      doBoundsIntersect(selectionSceneAABB, labelAABB)
     ) {
       elementsInSelection.add(element);
       continue;
@@ -1786,7 +1890,10 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
 
     // 3. Handle the case where the selection is not wrapping the element, but
     //    it does intersect the element's outline (non-AABB).
-    if (type === "overlap" && doBoundsIntersect(selectionBounds, elementAABB)) {
+    if (
+      type === "overlap" &&
+      doBoundsIntersect(selectionBounds, elementBounds)
+    ) {
       let hasIntersection = false;
 
       // Preliminary check potential intersection imprecision
@@ -1799,7 +1906,10 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
             element.angle,
           );
 
-          return pointInsideBounds(rotatedPoint, selectionBounds);
+          return pointInsideBounds(
+            toSelectionFrame(rotatedPoint),
+            selectionBounds,
+          );
         });
       } else {
         const nonRotatedElementBounds = getElementBounds(
@@ -1843,7 +1953,11 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
           ),
         ].some((point) => {
           return pointInsideBounds(
-            pointRotateRads(point, center, element.angle),
+            angle
+              ? toSelectionFrame(point)
+              : // MyOC: turns the point a second time, which is wrong for an
+                // element with an angle. Kept as upstream has it.
+                pointRotateRads(point, center, element.angle),
             selectionBounds,
           );
         });

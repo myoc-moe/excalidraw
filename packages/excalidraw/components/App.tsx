@@ -45,7 +45,6 @@ import {
   toValidURL,
   getGridPoint,
   debounce,
-  distance,
   getFontString,
   getNearestScrollableContainer,
   isInputLike,
@@ -88,6 +87,7 @@ import {
   isSelectionLikeTool,
   oneOf,
   getStrokeWidthByKey,
+  getLevelAngle,
   getSceneBoxVisualTopLeft,
   getViewOrientationCSS,
   roundViewToQuarterTurn,
@@ -9610,6 +9610,9 @@ class App extends React.Component<AppProps, AppState> {
       element = newElement({
         type: elementType,
         ...baseElementAttributes,
+        ...(elementType === "selection" && {
+          angle: getLevelAngle(this.state),
+        }),
       });
     }
 
@@ -12004,8 +12007,6 @@ class App extends React.Component<AppProps, AppState> {
         originY: pointerDownState.origin.y,
         x: pointerCoords.x,
         y: pointerCoords.y,
-        width: distance(pointerDownState.origin.x, pointerCoords.x),
-        height: distance(pointerDownState.origin.y, pointerCoords.y),
         shouldMaintainAspectRatio: shouldMaintainAspectRatio(event),
         shouldResizeFromCenter: false,
         scene: this.scene,
@@ -12073,8 +12074,6 @@ class App extends React.Component<AppProps, AppState> {
         originY: pointerDownState.originInGrid.y,
         x: gridX,
         y: gridY,
-        width: distance(pointerDownState.originInGrid.x, gridX),
-        height: distance(pointerDownState.originInGrid.y, gridY),
         // images and sticky notes are proportional by default — Shift frees
         // them; every other shape is free by default and Shift constrains it
         shouldMaintainAspectRatio:

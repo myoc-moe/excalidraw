@@ -262,8 +262,9 @@ export class LinearElementEditor {
       return false;
     }
 
-    const [selectionX1, selectionY1, selectionX2, selectionY2] =
+    const [selectionX1, selectionY1, selectionX2, selectionY2, cx, cy] =
       getElementAbsoluteCoords(appState.selectionElement, elementsMap);
+    const { angle } = appState.selectionElement;
 
     const pointsSceneCoords = LinearElementEditor.getPointsGlobalCoordinates(
       element,
@@ -271,6 +272,16 @@ export class LinearElementEditor {
     );
 
     const nextSelectedPoints = pointsSceneCoords
+      // MyOC: the box is turned in a turned view
+      .map((point) =>
+        angle
+          ? pointRotateRads(
+              point,
+              pointFrom<GlobalPoint>(cx, cy),
+              -angle as Radians,
+            )
+          : point,
+      )
       .reduce((acc: number[], point, index) => {
         if (
           (point[0] >= selectionX1 &&

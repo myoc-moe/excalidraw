@@ -8,7 +8,7 @@ import {
 import { arrayToMap, type Bounds, ROUNDNESS } from "@excalidraw/common";
 import { API } from "@excalidraw/excalidraw/tests/helpers/api";
 
-import type { LocalPoint } from "@excalidraw/math";
+import type { LocalPoint, Radians } from "@excalidraw/math";
 
 import {
   CARDINALITY_ONE_OR_MANY_BAR_OFFSET,
@@ -18,6 +18,7 @@ import {
   getArrowheadSize,
   getElementAbsoluteCoords,
   getElementBounds,
+  turnBoxAbout,
 } from "../src/bounds";
 import { ShapeCache } from "../src/shape";
 
@@ -220,6 +221,165 @@ describe("elementsOverlappingBBox()", () => {
         ],
       }),
     ).toEqual([rectInside]);
+  });
+
+  describe("MyOC regression: a turned box", () => {
+    const pivot = { x: 37, y: -20 };
+
+    /** the element after the whole scene turns about the pivot */
+    const turnElement = <T extends ExcalidrawElement>(
+      element: T,
+      angle: Radians,
+    ): T => {
+      const [x1, y1, x2, y2] = getElementAbsoluteCoords(
+        element,
+        arrayToMap([element]),
+      );
+      const { x, y } = turnBoxAbout(
+        { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
+        pivot,
+        angle,
+      );
+      return {
+        ...element,
+        x: element.x + x - x1,
+        y: element.y + y - y1,
+        angle,
+      };
+    };
+
+    const elements = (
+      ["rectangle", "ellipse", "diamond", "line", "freedraw"] as const
+    ).flatMap((type, row) =>
+      [0, 1, 2, 3, 4].map((column) =>
+        API.createElement({
+          type,
+          id: `${type}-${column}`,
+          x: column * 60,
+          y: row * 50,
+          width: 45,
+          height: 30,
+          roughness: 0,
+          ...((type === "line" || type === "freedraw") && {
+            points: [
+              pointFrom<LocalPoint>(0, 0),
+              pointFrom<LocalPoint>(45, 8),
+              pointFrom<LocalPoint>(20, 30),
+            ],
+          }),
+        } as Parameters<typeof API.createElement>[0]),
+      ),
+    ) as ExcalidrawElement[];
+
+    it.each([30, 90, 200, 315])(
+      "at %s degrees picks what an upright one picks of the upright scene",
+      (degrees) => {
+        const angle = degreesToRadians(degrees as any);
+        const turned = elements.map((element) => turnElement(element, angle));
+
+        for (const type of ["contain", "overlap"] as const) {
+          for (const [x, y, width, height] of [
+            [-5, -5, 120, 90],
+            [50, 40, 130, 70],
+            [100, 5, 33, 220],
+            [57, 47, 51, 36],
+            [10, 160, 240, 60],
+            [48, 0, 8, 300],
+          ]) {
+            const pick = (
+              scene: ExcalidrawElement[],
+              box: { x: number; y: number },
+              boxAngle?: Radians,
+            ) =>
+              elementsOverlappingBBox({
+                elements: scene,
+                bounds: makeBBox(box.x, box.y, box.x + width, box.y + height),
+                angle: boxAngle,
+                type,
+              }).map(({ id }) => id);
+
+            const upright = pick(elements, { x, y });
+            expect(
+              pick(
+                turned,
+                turnBoxAbout({ x, y, width, height }, pivot, angle),
+                angle,
+              ),
+            ).toEqual(upright);
+          }
+        }
+      },
+    );
+
+    it("tests the label of an arrow where it shows", () => {
+      const arrow = API.createElement({
+        type: "arrow",
+        id: "arrow",
+        x: 0,
+        y: 0,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(0, 20)],
+        boundElements: [{ type: "text", id: "label" }],
+      });
+      const label = {
+        ...API.createElement({
+          type: "text",
+          id: "label",
+          text: "label",
+          containerId: arrow.id,
+        }),
+        width: 100,
+        height: 20,
+      };
+      // it covers (-50, 0) to (50, 20), upright
+      const pick = (x: number, y: number) =>
+        elementsOverlappingBBox({
+          elements: [arrow, label],
+          bounds: makeBBox(x - 5, y - 5, x + 5, y + 5),
+          angle: degreesToRadians(45 as any),
+          type: "overlap",
+        }).map(({ id }) => id);
+      expect(pick(45, 15)).toContain("arrow");
+      expect(pick(-45, 5)).toContain("arrow");
+      // only the box around the turned label is here
+      expect(pick(45, 35)).toEqual([]);
+      expect(pick(-45, -15)).toEqual([]);
+    });
+
+    it("tests only what a frame leaves of an element", () => {
+      const frame = API.createElement({
+        type: "frame",
+        id: "frame",
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+      });
+      // most of it is outside the frame
+      const child = API.createElement({
+        type: "rectangle",
+        id: "child",
+        x: 70,
+        y: 40,
+        width: 300,
+        height: 20,
+        frameId: frame.id,
+      });
+      const pick = (width: number, height: number) =>
+        elementsOverlappingBBox({
+          elements: [frame, child],
+          bounds: makeBBox(
+            85 - width / 2,
+            50 - height / 2,
+            85 + width / 2,
+            50 + height / 2,
+          ),
+          angle: degreesToRadians(45 as any),
+          type: "contain",
+        }).map(({ id }) => id);
+      // the visible part is 30 x 20, so 36 across at 45 degrees
+      expect(pick(44, 44)).toEqual(["child"]);
+      expect(pick(30, 30)).toEqual([]);
+    });
   });
 });
 
