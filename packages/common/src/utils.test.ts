@@ -337,6 +337,12 @@ describe("@excalidraw/common/utils", () => {
             { left: 130, top: 90, right: 330, bottom: 390 },
             view,
           );
+          const boxCentre = viewportCoordsToSceneCoords(
+            { clientX: 230, clientY: 240 },
+            view,
+          );
+          expect((x1 + x2) / 2).toBeCloseTo(boxCentre.x);
+          expect((y1 + y2) / 2).toBeCloseTo(boxCentre.y);
           expect((x2 - x1) * zoom.value).toBeCloseTo(200 * cos + 300 * sin);
           expect((y2 - y1) * zoom.value).toBeCloseTo(200 * sin + 300 * cos);
         });

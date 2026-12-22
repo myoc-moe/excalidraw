@@ -1282,7 +1282,6 @@ export const textWysiwyg = ({
     unbindUpdate();
     unsubOnChange();
     unbindOnScroll();
-    unbindViewpointFlip();
     editorBox?.removeEventListener("scroll", onEditorBoxScroll);
     editorBox?.style.removeProperty("left");
     editorBox?.style.removeProperty("right");
@@ -1493,13 +1492,11 @@ export const textWysiwyg = ({
     }
   });
 
+  // (fires for a flip and a rotation of the view, too)
   const unbindOnScroll = app.onScrollChangeEmitter.on(() => {
     updateWysiwygStyle();
   });
 
-  const unbindViewpointFlip = app.onStateChange("viewpointFlip", () => {
-    updateWysiwygStyle();
-  });
   // The browser reveals an out-of-view caret by scrolling the nearest scroll
   // container: the editor's box, which clips it to the canvas area (off a
   // sidebar too, see updateEditorBoxInsets). Scrolled, the editor
