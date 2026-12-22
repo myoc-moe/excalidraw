@@ -1,4 +1,5 @@
 import {
+  DRAGGING_THRESHOLD,
   easeOut,
   EVENT,
   KEYS,
@@ -12,12 +13,16 @@ import type { Degrees, Radians } from "@excalidraw/math";
 import { isRotateViewToolActive } from "../appState";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { AnimationController } from "../renderer/animation";
+import { getScrollForTurnAbout } from "../viewport";
 
 import { ROTATE_VIEW_DRAG_CURSOR } from "./App.cursor";
 
 import type React from "react";
 
+import type { PointerCoords } from "../types";
 import type App from "./App";
+
+type ScreenPoint = { clientX: number; clientY: number };
 
 // -----------------------------------------------------------------------------
 // MyOC: the maths of a view rotation. Angles are clockwise, in degrees, and
@@ -115,10 +120,17 @@ export const getNextStepRotation = (
 
 /** in ms */
 const TURN_ANIMATION_DURATION = 260;
+const SETTLE_ANIMATION_DURATION = 140;
+
+/** the line from one finger to the other */
+const getFingerLine = ([a, b]: readonly PointerCoords[]) => ({
+  degrees: radiansToDegrees(Math.atan2(b.y - a.y, b.x - a.x) as Radians),
+  distance: Math.hypot(b.x - a.x, b.y - a.y),
+});
 
 /**
  * MyOC: turns the view: a drag with the rotate view tool or with Shift+Space
- * held, and the animated turns. One drag at a time, which owns its window listeners and teardown, as
+ * held, the twist of a two-finger gesture, and the animated turns. One drag at a time, which owns its window listeners and teardown, as
  * a drag-pan does (see `AppPan`).
  *
  * A turn about the screen centre changes only `viewpointRotation`. It goes
@@ -128,13 +140,29 @@ export class AppRotate {
   /** Shift and Space held together turn a main-button drag into a rotation */
   private keysHeld = false;
   private teardown: (() => void) | null = null;
-  /** the drag in progress, if any */
+  /** the drag in progress, or the twist once it is past its threshold */
   private turn: ViewTurn | null = null;
+  /** whether the last drag went further than a tap does */
+  private hasDragMoved = false;
+  /** whether the drag before this one was no more than a tap */
+  private isDoubleTap = false;
+  /** the two-finger gesture in progress, if any */
+  private twist: {
+    /** the angle between the fingers at their last move */
+    lastDegrees: number;
+    /** how far they went around each other, before the view turns */
+    travelledDegrees: number;
+    smallestDistance: number;
+    /** the point between the fingers, which stays in place */
+    pivot: ScreenPoint;
+  } | null = null;
   /** the animated turn in progress, if any */
   private animation: {
     from: number;
     distance: number;
     target: Radians;
+    /** what stays in place, if not the screen centre */
+    pivot?: ScreenPoint;
   } | null = null;
 
   /** unique per instance (see `ViewportAnimationKeys`) */
@@ -160,6 +188,75 @@ export class AppRotate {
 
   setKeysHeld = (held: boolean) => {
     this.keysHeld = held;
+  };
+
+  /**
+   * Whether a two-finger gesture turns the view, or settles its angle. A locked
+   * view then keeps its overscroll until the gesture releases it.
+   */
+  isTwisting = () => (!!this.twist && !!this.turn) || !!this.animation?.pivot;
+
+  /** starts to follow the fingers of a two-finger gesture */
+  startTwist = (fingers: readonly PointerCoords[], pivot: ScreenPoint) => {
+    const { degrees, distance } = getFingerLine(fingers);
+    this.stopAnimation();
+    this.turn = null;
+    this.twist = {
+      lastDegrees: degrees,
+      travelledDegrees: 0,
+      smallestDistance: distance,
+      pivot,
+    };
+  };
+
+  /**
+   * The rotation of the view for a move of the fingers, about the point between
+   * them. `null` until they twisted far enough, so that a pan or a pinch does
+   * not turn the view.
+   */
+  moveTwist = (
+    fingers: readonly PointerCoords[],
+    pivot: ScreenPoint,
+    isCtrlOrCmd: boolean,
+  ): Radians | null => {
+    const { twist } = this;
+    if (!twist) {
+      return null;
+    }
+    const { degrees, distance } = getFingerLine(fingers);
+    const travelled = radiansToDegrees(
+      toViewRotation(degrees - twist.lastDegrees),
+    );
+    twist.lastDegrees = degrees;
+    twist.travelledDegrees += travelled;
+    twist.smallestDistance = Math.min(twist.smallestDistance, distance);
+    twist.pivot = pivot;
+
+    if (this.turn) {
+      this.turn = continueTurn(this.turn, travelled);
+    } else if (
+      Math.abs(twist.travelledDegrees) >=
+      getTwistThresholdDegrees(twist.smallestDistance)
+    ) {
+      // from here on, without a jump by the threshold
+      this.turn = startTurn(this.app.state.viewpointRotation);
+    }
+    return this.turn && this.getRotation(this.turn, isCtrlOrCmd);
+  };
+
+  /** ends the twist, if any: near a right angle, the view settles there */
+  endTwist = () => {
+    const { twist, turn } = this;
+    if (!twist) {
+      return;
+    }
+    this.twist = null;
+    this.turn = null;
+    const rotation =
+      turn && getSettledRotation(this.app.state.viewpointRotation);
+    if (rotation !== null) {
+      this.animateTo(rotation, SETTLE_ANIMATION_DURATION, twist.pivot);
+    }
   };
 
   /** ends the drag, if any */
@@ -190,6 +287,9 @@ export class AppRotate {
     app.cursor.set(ROTATE_VIEW_DRAG_CURSOR);
 
     this.turn = startTurn(app.state.viewpointRotation);
+    this.isDoubleTap = !this.hasDragMoved;
+    this.hasDragMoved = false;
+    const { clientX: startX, clientY: startY } = event;
     let { clientX: lastX, clientY: lastY } = event;
     let isCtrlOrCmd = event[KEYS.CTRL_OR_CMD];
 
@@ -201,6 +301,8 @@ export class AppRotate {
       lastX = event.clientX;
       lastY = event.clientY;
       isCtrlOrCmd = event[KEYS.CTRL_OR_CMD];
+      this.hasDragMoved ||=
+        Math.hypot(lastX - startX, lastY - startY) > DRAGGING_THRESHOLD;
       this.applyTurn(degrees, isCtrlOrCmd);
     }, app.ownerWindow);
     // the lock follows Ctrl/Cmd also while the pointer rests
@@ -224,11 +326,14 @@ export class AppRotate {
         app.cursor.reset();
         // once the last move is in the state
         app.setState({ cursorButton: "up" }, () => {
-          const pointer =
-            upEvent && "clientX" in upEvent
-              ? upEvent
-              : { clientX: lastX, clientY: lastY };
-          app.savePointer(pointer.clientX, pointer.clientY, "up");
+          // not over the button state of a new press (see `AppPan`)
+          if (app.state.cursorButton === "up") {
+            const pointer =
+              upEvent && "clientX" in upEvent
+                ? upEvent
+                : { clientX: lastX, clientY: lastY };
+            app.savePointer(pointer.clientX, pointer.clientY, "up");
+          }
           app.viewport.releaseOverscroll();
         });
       },
@@ -244,33 +349,58 @@ export class AppRotate {
     return true;
   };
 
+  /**
+   * A double-click turns the view back to upright. Returns whether the
+   * double-click was for the view.
+   */
+  handleDoubleClick = (type: string): boolean => {
+    if (!this.isReady()) {
+      return false;
+    }
+    // a double-tap is told by its presses only, which 2 quick drags have too
+    if (type !== "touch" || this.isDoubleTap) {
+      this.turnTo(0 as Radians);
+    }
+    return true;
+  };
+
   /** turns the view to an angle by the shortest way, about the screen centre */
   turnTo = (rotation: Radians) => {
     this.end();
+    this.twist = null;
+    this.turn = null;
+    this.animateTo(rotation, TURN_ANIMATION_DURATION);
+  };
+
+  private animateTo = (
+    rotation: Radians,
+    duration: number,
+    pivot?: ScreenPoint,
+  ) => {
     this.stopAnimation();
 
     const from = this.app.state.viewpointRotation;
     const distance = normalizeViewRotation((rotation - from) as Radians);
-    if (!distance) {
+    if (!distance || this.app.viewport.isLockedTransitionPending) {
       return;
     }
-    const animation = { from, distance, target: rotation };
+    const animation = { from, distance, target: rotation, pivot };
     this.animation = animation;
     AnimationController.start<{ elapsed: number }>(
       this.animationKey,
       ({ deltaTime, state }) => {
         const elapsed = (state?.elapsed ?? 0) + deltaTime;
-        if (elapsed >= TURN_ANIMATION_DURATION) {
-          this.setRotation(animation.target);
+        if (elapsed >= duration) {
+          this.setRotation(animation.target, pivot);
           this.animation = null;
           return null;
         }
         this.setRotation(
           normalizeViewRotation(
             (animation.from +
-              animation.distance *
-                easeOut(elapsed / TURN_ANIMATION_DURATION)) as Radians,
+              animation.distance * easeOut(elapsed / duration)) as Radians,
           ),
+          pivot,
         );
         return { elapsed };
       },
@@ -297,21 +427,29 @@ export class AppRotate {
     this.stopAnimation();
   };
 
-  private setRotation = (viewpointRotation: Radians) => {
-    this.app.viewport.translate({ viewpointRotation });
-  };
+  /** returns whether the view turns: not while it goes to a locked viewport */
+  private setRotation = (viewpointRotation: Radians, pivot?: ScreenPoint) =>
+    this.app.viewport.translate((state) => ({
+      viewpointRotation,
+      ...(pivot
+        ? getScrollForTurnAbout(pivot, viewpointRotation, state)
+        : { scrollX: state.scrollX, scrollY: state.scrollY }),
+    }));
+
+  private getRotation = (turn: ViewTurn, isCtrlOrCmd: boolean) =>
+    getTurnRotation(
+      turn,
+      isRotationLocked(this.app.state.objectsSnapModeEnabled, isCtrlOrCmd),
+    );
 
   private applyTurn = (degrees: number, isCtrlOrCmd: boolean) => {
     if (!this.turn) {
       return;
     }
-    this.turn = continueTurn(this.turn, degrees);
-    this.setRotation(
-      getTurnRotation(
-        this.turn,
-        isRotationLocked(this.app.state.objectsSnapModeEnabled, isCtrlOrCmd),
-      ),
-    );
+    const turn = continueTurn(this.turn, degrees);
+    if (this.setRotation(this.getRotation(turn, isCtrlOrCmd))) {
+      this.turn = turn;
+    }
   };
 
   private stopAnimation = () => {

@@ -29,6 +29,7 @@ import type { BoundsInView, SceneBounds } from "@excalidraw/element";
 
 import type { Bounds } from "@excalidraw/common";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
+import type { Radians } from "@excalidraw/math";
 
 import { getNormalizedZoom } from "./scene";
 
@@ -269,6 +270,26 @@ export const constrainScrollState = (
       give,
     ),
     zoom: { value: zoomValue },
+  };
+};
+
+/**
+ * MyOC: the scroll that leaves the scene point at `clientX`, `clientY` where it
+ * is on screen when the view turns to `viewpointRotation`.
+ */
+export const getScrollForTurnAbout = (
+  { clientX, clientY }: { clientX: number; clientY: number },
+  viewpointRotation: Radians,
+  state: AppState,
+): Pick<AppState, "scrollX" | "scrollY"> => {
+  const scenePoint = viewportCoordsToSceneCoords({ clientX, clientY }, state);
+  const { x, y } = viewportPointToUprightPoint(
+    { x: clientX - state.offsetLeft, y: clientY - state.offsetTop },
+    { ...state, viewpointRotation },
+  );
+  return {
+    scrollX: x / state.zoom.value - scenePoint.x,
+    scrollY: y / state.zoom.value - scenePoint.y,
   };
 };
 

@@ -1,6 +1,10 @@
 import React from "react";
 
-import { CURSOR_TYPE, KEYS } from "@excalidraw/common";
+import {
+  CURSOR_TYPE,
+  KEYS,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/common";
 
 import type { Radians } from "@excalidraw/math";
 
@@ -10,6 +14,7 @@ import {
   ROTATE_VIEW_DRAG_CURSOR,
 } from "../components/App.cursor";
 import { Excalidraw } from "../index";
+import { constrainScrollState } from "../viewport";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer } from "./helpers/ui";
@@ -224,6 +229,83 @@ describe("MyOC regression: rotate view tool", () => {
   });
 });
 
+describe("MyOC regression: a view rotation and other input", () => {
+  const touch = new Pointer("touch");
+
+  const tapAt = (x: number, y: number, moveBy = 0) => {
+    touch.downAt(x, y);
+    fireEvent.touchStart(canvas(), { touches: [{ clientX: x, clientY: y }] });
+    if (moveBy) {
+      touch.moveTo(x + moveBy, y);
+    }
+    touch.up();
+  };
+
+  it("goes back to upright on a double-tap, not on 2 quick drags", async () => {
+    await setup();
+    pickRotateTool();
+    tapAt(600, 300, 80);
+    tapAt(605, 300, 80);
+    expect(getDegrees()).toBeCloseTo(80);
+
+    act(() => (h.app.constructor as any).resetTapTwice());
+    tapAt(600, 300);
+    tapAt(600, 300);
+    await waitFor(() => expect(h.state.viewpointRotation).toBe(0));
+  });
+
+  it("does not zoom with the wheel during a drag", async () => {
+    await setup();
+    pickRotateTool();
+    mouse.downAt(600, 300);
+    mouse.moveTo(660, 300);
+    const viewport = getViewport();
+    fireEvent.wheel(canvas(), { deltaY: -100, ctrlKey: true });
+    expect(getViewport()).toEqual(viewport);
+    mouse.up();
+  });
+
+  it("ends a drag on a second finger and on pointercancel", async () => {
+    await setup();
+    pickRotateTool();
+    const second = new Pointer("touch", 2);
+    touch.downAt(600, 300);
+    touch.moveTo(660, 300);
+    expect(getDegrees()).toBeCloseTo(30);
+    second.downAt(800, 300);
+    expect(h.app.rotate.isActive()).toBe(false);
+    second.moveTo(804, 300);
+    expect(getDegrees()).toBeCloseTo(30);
+    second.up();
+    touch.up();
+
+    touch.downAt(600, 300);
+    fireEvent.pointerCancel(canvas(), { pointerId: 1, pointerType: "touch" });
+    expect(h.app.rotate.isActive()).toBe(false);
+    touch.moveTo(700, 300);
+    expect(getDegrees()).toBeCloseTo(30);
+  });
+
+  it("does not turn, nor jump later, while the view goes to a locked box", async () => {
+    await setup();
+    pickRotateTool();
+    act(() =>
+      h.app.viewport.setViewport({
+        target: { x: 0, y: 0, width: 3000, height: 3000 },
+        lock: { scroll: true },
+        animation: { duration: 200 },
+      }),
+    );
+    mouse.downAt(600, 300);
+    mouse.moveTo(700, 300);
+    expect(h.state.viewpointRotation).toBe(0);
+    await waitFor(() => expect(h.state.scrollConstraints).not.toBeNull());
+    mouse.moveTo(720, 300);
+    expect(getDegrees()).toBeCloseTo(10);
+    mouse.up();
+  });
+});
+
 describe("MyOC regression: Shift+Space turns the view", () => {
   const holdKeys = (first: "shift" | "space") => {
     if (first === "shift") {
@@ -318,5 +400,242 @@ describe("MyOC regression: Shift+Space turns the view", () => {
     drag(660);
     expect(getDegrees()).toBeCloseTo(30);
     Keyboard.keyUp(KEYS.SPACE);
+  });
+});
+
+describe("MyOC regression: two-finger twist", () => {
+  const CENTRE = { x: 700, y: 500 };
+  const left = new Pointer("touch", 1);
+  const right = new Pointer("touch", 2);
+
+  /** the 2 fingers around a point, at an angle */
+  const getFingers = (degrees: number, distance: number, centre = CENTRE) => {
+    const dx = (Math.cos(toRadians(degrees)) * distance) / 2;
+    const dy = (Math.sin(toRadians(degrees)) * distance) / 2;
+    return [
+      { x: centre.x - dx, y: centre.y - dy },
+      { x: centre.x + dx, y: centre.y + dy },
+    ];
+  };
+
+  const press = (degrees = 0, distance = 200) => {
+    const [a, b] = getFingers(degrees, distance);
+    left.downAt(a.x, a.y);
+    right.downAt(b.x, b.y);
+  };
+
+  const moveTo = (degrees: number, distance = 200, centre = CENTRE) => {
+    const [a, b] = getFingers(degrees, distance, centre);
+    left.moveTo(a.x, a.y);
+    right.moveTo(b.x, b.y);
+  };
+
+  /** in steps of 2 degrees */
+  const twist = (from: number, to: number) => {
+    const step = Math.sign(to - from) * 2;
+    for (let degrees = from; degrees !== to; degrees += step) {
+      moveTo(degrees + step);
+    }
+  };
+
+  const release = () => {
+    left.up();
+    right.up();
+  };
+
+  const getScenePoint = (centre = CENTRE) =>
+    viewportCoordsToSceneCoords(
+      { clientX: centre.x, clientY: centre.y },
+      h.state,
+    );
+
+  beforeEach(() => {
+    left.reset();
+    right.reset();
+  });
+
+  it("keeps the angle on a pan, and on a pinch with a small twist", async () => {
+    await setup();
+    API.setAppState({ viewpointRotation: toRadians(20) });
+    press();
+    const { scrollX, zoom } = h.state;
+    moveTo(0, 200, { x: 760, y: 540 });
+    expect(h.state.scrollX).not.toBe(scrollX);
+    expect(getDegrees()).toBeCloseTo(20);
+
+    // 25 px of travel are 14.3 degrees at this distance
+    for (const degrees of [4, 8, 12, 14]) {
+      moveTo(degrees, 200 + degrees * 10);
+    }
+    expect(h.state.zoom.value).toBeGreaterThan(zoom.value);
+    expect(getDegrees()).toBeCloseTo(20);
+    release();
+    expect(getDegrees()).toBeCloseTo(20);
+  });
+
+  it("turns about the point between the fingers after the threshold", async () => {
+    await setup();
+    API.setAppState({
+      viewpointRotation: toRadians(20),
+      scrollX: 30,
+      scrollY: -50,
+    });
+    const undoSize = API.getUndoStack().length;
+    press();
+    const scenePoint = getScenePoint();
+    twist(0, 60);
+    // the first step past the threshold turns nothing, so there is no jump
+    expect(getDegrees()).toBeGreaterThan(20 + 60 - 17);
+    expect(getDegrees()).toBeLessThan(20 + 60 - 14);
+    // the fingers move one after the other, so their centre moves a little
+    expect(getScenePoint().x).toBeCloseTo(scenePoint.x, 1);
+    expect(getScenePoint().y).toBeCloseTo(scenePoint.y, 1);
+
+    // then also a zoom
+    const degrees = getDegrees();
+    for (let step = 1; step <= 20; step++) {
+      moveTo(60 + step / 5, 200 + step * 5);
+    }
+    expect(getDegrees()).toBeCloseTo(degrees + 4);
+    expect(h.state.zoom.value).toBeCloseTo(1.5);
+    expect(Math.abs(getScenePoint().x - scenePoint.x)).toBeLessThan(0.5);
+    expect(Math.abs(getScenePoint().y - scenePoint.y)).toBeLessThan(0.5);
+    release();
+    expect(API.getUndoStack().length).toBe(undoSize);
+  });
+
+  it("turns to the left too, across the back of the circle", async () => {
+    await setup();
+    press(170);
+    twist(170, 230);
+    expect(getDegrees()).toBeGreaterThan(40);
+    twist(230, 130);
+    expect(getDegrees()).toBeLessThan(-50);
+    release();
+  });
+
+  it("follows the magnet", async () => {
+    await setup();
+    API.setAppState({ objectsSnapModeEnabled: true });
+    press();
+    twist(0, 50);
+    expect(getDegrees() / 15).toBeCloseTo(Math.round(getDegrees() / 15));
+    expect(getDegrees()).toBeGreaterThan(25);
+    release();
+  });
+
+  it("settles near a right angle, and only there", async () => {
+    await setup();
+    // the soft snap holds the angle only after 5 degrees, so go 3 further
+    API.setAppState({ viewpointRotation: (Math.PI / 2) as Radians });
+    press();
+    twist(0, 18);
+    expect(getDegrees()).toBeGreaterThan(91);
+    expect(getDegrees()).toBeLessThan(95);
+    const scenePoint = getScenePoint();
+    release();
+    await waitFor(() => expect(h.state.viewpointRotation).toBe(Math.PI / 2));
+    expect(getScenePoint().x).toBeCloseTo(scenePoint.x);
+    expect(getScenePoint().y).toBeCloseTo(scenePoint.y);
+
+    press();
+    twist(0, 40);
+    const degrees = getDegrees();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(getDegrees()).toBeCloseTo(degrees);
+  });
+
+  it("starts again from zero after a finger lifts", async () => {
+    await setup();
+    press();
+    twist(0, 40);
+    const degrees = getDegrees();
+    right.up();
+    left.moveTo(400, 200);
+    expect(getDegrees()).toBeCloseTo(degrees);
+    left.up();
+    press();
+    twist(0, 10);
+    expect(getDegrees()).toBeCloseTo(degrees);
+    release();
+  });
+
+  it("ends a one-finger draw first, and leaves its shape level", async () => {
+    await setup();
+    API.setAppState({ viewpointRotation: toRadians(30) });
+    act(() => h.app.setActiveTool({ type: "rectangle" }));
+    left.downAt(600, 500);
+    left.moveTo(660, 560);
+    expect(h.state.newElement).not.toBeNull();
+    right.downAt(800, 500);
+    expect(h.state.newElement).toBeNull();
+    const [rectangle] = h.elements;
+    const { x, y, width, height, angle } = rectangle;
+    expect(angle).toBeCloseTo(toRadians(330));
+
+    for (let y = 500; y <= 700; y += 10) {
+      right.moveTo(800, y);
+    }
+    expect(getDegrees()).toBeGreaterThan(40);
+    left.up();
+    right.up();
+    expect(h.elements.length).toBe(1);
+    expect(rectangle).toMatchObject({ x, y, width, height, angle });
+  });
+
+  it("ends a move of an element first", async () => {
+    await setup();
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 100,
+      backgroundColor: "red",
+    });
+    API.setElements([rectangle]);
+    left.downAt(150, 150);
+    left.moveTo(200, 150);
+    expect(h.state.selectedElementsAreBeingDragged).toBe(true);
+    const { x } = h.elements[0];
+    expect(x).toBeGreaterThan(100);
+    right.downAt(400, 150);
+    expect(h.state.selectedElementsAreBeingDragged).toBe(false);
+    for (let y = 150; y <= 300; y += 10) {
+      right.moveTo(400, y);
+    }
+    expect(getDegrees()).toBeGreaterThan(10);
+    expect(h.elements[0]).toMatchObject({ x, y: 100, angle: 0 });
+    release();
+  });
+
+  it("keeps the overscroll of a locked view until the fingers lift", async () => {
+    await setup();
+    act(() =>
+      h.app.viewport.setViewport({
+        target: { x: 0, y: 0, width: 600, height: 600 },
+        fit: "none",
+        lock: { scroll: true, overscroll: 150 },
+        animation: false,
+      }),
+    );
+    // the view turns about a point off its centre, and the fingers pan it
+    press();
+    twist(0, 90);
+    moveTo(94, 200, { x: CENTRE.x + 50, y: CENTRE.y });
+    const resting = constrainScrollState(h.state);
+    expect(
+      Math.hypot(
+        h.state.scrollX - resting.scrollX,
+        h.state.scrollY - resting.scrollY,
+      ),
+    ).toBeGreaterThan(20);
+    release();
+    await waitFor(() => {
+      const resting = constrainScrollState(h.state);
+      expect(h.state.scrollX).toBeCloseTo(resting.scrollX);
+      expect(h.state.scrollY).toBeCloseTo(resting.scrollY);
+    });
   });
 });

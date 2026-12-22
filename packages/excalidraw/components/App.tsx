@@ -355,6 +355,7 @@ import {
 import { Renderer } from "../scene/Renderer";
 import {
   type SetViewportOptions,
+  getScrollForTurnAbout,
   getViewportForZoomWithScrollConstraints,
 } from "../viewport";
 import { LaserTrails } from "../laserTrails";
@@ -3187,6 +3188,7 @@ class App extends React.Component<AppProps, AppState> {
     gesture.lastCenter = null;
     gesture.initialDistance = null;
     gesture.initialScale = null;
+    this.rotate.endTwist();
 
     clearTimeout(tappedTwiceTimer);
     tappedTwiceTimer = 0;
@@ -4228,7 +4230,11 @@ class App extends React.Component<AppProps, AppState> {
       prevState.viewpointFlip !== this.state.viewpointFlip ||
       prevState.viewpointRotation !== this.state.viewpointRotation
     ) {
-      this.viewport.constrain();
+      this.viewport.constrain(
+        this.rotate.isTwisting()
+          ? this.state.scrollConstraints?.overscroll
+          : undefined,
+      );
     }
 
     // MyOC: a scroll, a zoom or a scene change can move a "Show spoiler"
@@ -4799,6 +4805,9 @@ class App extends React.Component<AppProps, AppState> {
       this.state.scrollConstraints
     ) {
       this.viewport.releaseOverscroll();
+    }
+    if (gesture.pointers.size < 2) {
+      this.rotate.endTwist();
     }
   };
 
@@ -6726,8 +6735,7 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    if (this.rotate.isReady()) {
-      this.rotate.turnTo(0 as Radians);
+    if (this.rotate.handleDoubleClick(event.type)) {
       return;
     }
 
@@ -8865,6 +8873,10 @@ class App extends React.Component<AppProps, AppState> {
 
     if (gesture.pointers.size === 2) {
       gesture.lastCenter = getCenter(gesture.pointers);
+      this.rotate.startTwist(Array.from(gesture.pointers.values()), {
+        clientX: gesture.lastCenter.x,
+        clientY: gesture.lastCenter.y,
+      });
       gesture.initialScale = this.state.zoom.value;
       gesture.initialDistance = getDistance(
         Array.from(gesture.pointers.values()),
@@ -8908,6 +8920,13 @@ class App extends React.Component<AppProps, AppState> {
         ? getNormalizedZoom(initialScale * scaleFactor)
         : this.state.zoom.value;
 
+      const pivot = { clientX: center.x, clientY: center.y };
+      const viewpointRotation = this.rotate.moveTwist(
+        Array.from(gesture.pointers.values()),
+        pivot,
+        event[KEYS.CTRL_OR_CMD],
+      );
+
       this.setState((state) => {
         // Preserve any existing screen-space overscroll through the zoom,
         // then apply this frame's pan delta on top. `viewport.translate`
@@ -8923,16 +8942,33 @@ class App extends React.Component<AppProps, AppState> {
         // 2x multiplier is just a magic number that makes this work correctly
         // on touchscreen devices (note: if we get report that panning is slower/faster
         // than actual movement, consider swapping with devicePixelRatio)
+        // MyOC: not while the view turns: the point that it turns about has to
+        // stay between the fingers
+        const panSpeed = viewpointRotation === null ? 2 : 1;
         const pan = viewportVectorToSceneVector(
-          { x: 2 * deltaX, y: 2 * deltaY },
+          { x: panSpeed * deltaX, y: panSpeed * deltaY },
           { ...state, zoom: zoomedViewport.zoom },
         );
 
+        const pannedViewport = {
+          zoom: zoomedViewport.zoom,
+          scrollX: zoomedViewport.scrollX + pan.x,
+          scrollY: zoomedViewport.scrollY + pan.y,
+        };
+
         this.viewport.translate(
           {
-            zoom: zoomedViewport.zoom,
-            scrollX: zoomedViewport.scrollX + pan.x,
-            scrollY: zoomedViewport.scrollY + pan.y,
+            ...pannedViewport,
+            // MyOC: the twist
+            ...(viewpointRotation === null
+              ? { viewpointRotation: state.viewpointRotation }
+              : {
+                  viewpointRotation,
+                  ...getScrollForTurnAbout(pivot, viewpointRotation, {
+                    ...state,
+                    ...pannedViewport,
+                  }),
+                }),
             shouldCacheIgnoreZoom: true,
           },
           { zoomPreConstrained: true },
@@ -8948,6 +8984,7 @@ class App extends React.Component<AppProps, AppState> {
         gesture.initialDistance =
         gesture.initialScale =
           null;
+      this.rotate.endTwist();
     }
   };
 
