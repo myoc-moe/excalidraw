@@ -1,11 +1,16 @@
 import React from "react";
 
-import { KEYS } from "@excalidraw/common";
+import { CLASSES, KEYS } from "@excalidraw/common";
 import { pointFrom } from "@excalidraw/math";
 
-import type { ExcalidrawLinearElement } from "@excalidraw/element/types";
+import type {
+  ExcalidrawElement,
+  ExcalidrawLinearElement,
+} from "@excalidraw/element/types";
 import type { LocalPoint, Radians } from "@excalidraw/math";
 
+import { convertElementTypePopupAtom } from "../components/ConvertElementTypePopup";
+import { editorJotaiStore } from "../editor-jotai";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -25,6 +30,7 @@ import {
 } from "./helpers/levelView";
 import { Keyboard, UI } from "./helpers/ui";
 import { TEXT_EDITOR_SELECTOR } from "./queries/dom";
+import { act, GlobalTestState } from "./test-utils";
 
 import type { ScreenPoint } from "./helpers/levelView";
 
@@ -332,6 +338,112 @@ describe.each(LEVEL_VIEWS)(
         expect(start.y).toBeCloseTo(300, 0);
         expect(end.x).toBeCloseTo(700, 0);
         expect(end.y).toBeCloseTo(380, 0);
+      });
+    });
+
+    describe("Shift on a line", () => {
+      const getScreenAngle = (a: ScreenPoint, b: ScreenPoint) =>
+        (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+
+      const getPoints = (element: ExcalidrawElement) => {
+        const line = element as ExcalidrawLinearElement;
+        return line.points.map(([x, y]) =>
+          toScreen(pointFrom(line.x + x, line.y + y)),
+        );
+      };
+
+      it("locks a new line and arrow to screen directions", () => {
+        // a view angle that is not a step of the lock too
+        for (const turn of [0, -20]) {
+          API.setAppState({
+            viewpointRotation: (viewpointRotation +
+              (turn * Math.PI) / 180) as Radians,
+          });
+          for (const type of ["line", "arrow"] as const) {
+            for (const [dx, dy, degrees] of [
+              [200, 8, 0],
+              [-5, 200, 90],
+              [-200, -190, -135],
+              [200, -120, -30],
+            ]) {
+              API.setElements([]);
+              UI.clickTool(type);
+              Keyboard.withModifierKeys({ shift: true }, () => {
+                drag({ x: 600, y: 400 }, { x: 600 + dx, y: 400 + dy });
+                mouse.up();
+              });
+              const [start, end] = getPoints(h.elements[0]);
+              expect(start.x).toBeCloseTo(600, 3);
+              expect(start.y).toBeCloseTo(400, 3);
+              expect(getScreenAngle(start, end)).toBeCloseTo(degrees, 3);
+            }
+          }
+        }
+      });
+
+      it("locks a dragged point to screen directions", () => {
+        const start = toScene({ x: 600, y: 400 });
+        const end = toScene({ x: 800, y: 473 });
+        const line = API.createElement({
+          type: "line",
+          x: start.x,
+          y: start.y,
+          points: [
+            pointFrom<LocalPoint>(0, 0),
+            pointFrom<LocalPoint>(end.x - start.x, end.y - start.y),
+          ],
+        });
+        API.setElements([line]);
+        mouse.clickAt(700, 436.5);
+        Keyboard.withModifierKeys({ shift: true }, () => {
+          drag({ x: 800, y: 473 }, { x: 820, y: 280 });
+          mouse.up();
+        });
+        const [a, b] = getPoints(h.elements[0]);
+        expect(getScreenAngle(a, b)).toBeCloseTo(-30, 3);
+      });
+    });
+
+    describe("a popup at a level element", () => {
+      it("is at the corner that shows", () => {
+        const shape = createLevelElement(
+          "rectangle",
+          { x: 600, y: 400 },
+          300,
+          80,
+          { link: "https://example.com" },
+        );
+        API.setElements([shape]);
+        API.setSelectedElements([shape]);
+        const { container } = GlobalTestState.renderResult;
+
+        API.setAppState({ showHyperlinkPopup: "info" });
+        const link = container.querySelector<HTMLElement>(
+          ".excalidraw-hyperlinkContainer",
+        )!;
+        // 380 wide, 85 above
+        expect(parseFloat(link.style.left)).toBeCloseTo(600 - 190);
+        expect(parseFloat(link.style.top)).toBeCloseTo(360 - 85);
+
+        act(() =>
+          editorJotaiStore.set(convertElementTypePopupAtom, { type: "panel" }),
+        );
+        API.setAppState({ showHyperlinkPopup: false });
+        const switcher = container.querySelector<HTMLElement>(
+          `.${CLASSES.CONVERT_ELEMENT_TYPE_POPUP}`,
+        )!;
+        // the gaps to the element
+        expect(parseFloat(switcher.style.left) + 8).toBeCloseTo(450);
+        expect(parseFloat(switcher.style.top) - 18 * ZOOM).toBeCloseTo(440);
+        act(() => editorJotaiStore.set(convertElementTypePopupAtom, null));
+
+        API.setElements([{ ...shape, locked: true }]);
+        API.setAppState({ activeLockedId: shape.id });
+        const unlock = container.querySelector<HTMLElement>(".UnlockPopup")!;
+        expect(parseFloat(unlock.style.left)).toBeCloseTo(450);
+        expect(h.state.height - parseFloat(unlock.style.bottom)).toBeCloseTo(
+          360 - 12,
+        );
       });
     });
 

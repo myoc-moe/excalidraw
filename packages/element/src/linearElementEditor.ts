@@ -23,6 +23,7 @@ import { getCurvePathOps } from "@excalidraw/utils/shape";
 import {
   DRAGGING_THRESHOLD,
   KEYS,
+  getLevelAngle,
   shouldRotateWithDiscreteAngle,
   getGridPoint,
   invariant,
@@ -351,6 +352,7 @@ export class LinearElementEditor {
         pivotPoint,
         pointFrom(scenePointerX, scenePointerY),
         event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        getLevelAngle(app.state),
         customLineAngle,
       );
       const target = pointFrom<LocalPoint>(
@@ -558,6 +560,7 @@ export class LinearElementEditor {
         pivotPoint,
         pointFrom(scenePointerX, scenePointerY),
         event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        getLevelAngle(app.state),
         customLineAngle,
       );
       const target = pointFrom<LocalPoint>(
@@ -1317,6 +1320,7 @@ export class LinearElementEditor {
         anchor,
         pointFrom(scenePointerX, scenePointerY),
         event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        getLevelAngle(appState),
       );
 
       newPoint = pointFrom(width + anchor[0], height + anchor[1]);
@@ -1926,6 +1930,8 @@ export class LinearElementEditor {
     referencePoint: LocalPoint,
     scenePointer: GlobalPoint,
     gridSize: NullableGridSize,
+    /** MyOC: the angles to lock to count from here, a line level on screen */
+    levelAngle: Radians,
     customLineAngle?: number,
   ) {
     const referencePointCoords = LinearElementEditor.getPointGlobalCoordinates(
@@ -1947,18 +1953,26 @@ export class LinearElementEditor {
       gridSize,
     );
 
+    const [pointerX, pointerY] = levelAngle
+      ? pointRotateRads(
+          pointFrom<GlobalPoint>(gridX, gridY),
+          referencePointCoords,
+          -levelAngle as Radians,
+        )
+      : [gridX, gridY];
+
     const { width, height } = getLockedLinearCursorAlignSize(
       referencePointCoords[0],
       referencePointCoords[1],
-      gridX,
-      gridY,
-      customLineAngle,
+      pointerX,
+      pointerY,
+      customLineAngle && customLineAngle - levelAngle,
     );
 
     return pointRotateRads(
       pointFrom(width, height),
       pointFrom(0, 0),
-      -element.angle as Radians,
+      (levelAngle - element.angle) as Radians,
     );
   }
 
