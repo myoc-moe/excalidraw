@@ -139,6 +139,7 @@ const render2d = (
   );
   const dotAlphas = alphas.filter((_, i) => typeof fillStyles[i] === "object");
   return {
+    context,
     createPattern,
     fillRect,
     arc,
@@ -321,6 +322,41 @@ describe("canvas dot grid", () => {
     expect(matrix.a).toBe(-1);
     expect(matrix.d).toBe(1);
     expect(matrix.e).toBe(WIDTH);
+  });
+
+  it.each([0, 30, 90])(
+    "moves the line grid with the scroll in a view at %s degrees, on the pixel grid only at a right angle",
+    (degrees) => {
+      const { moveTo, lineTo } = render2d({
+        renderGrid: true,
+        scrollX: 7.3,
+        scrollY: -13.4,
+        viewpointRotation: ((degrees * Math.PI) / 180) as Radians,
+      });
+      const modulo = (value: number) => ((value % 20) + 20) % 20;
+      // the scroll is on whole pixels at a right angle, and a line covers one
+      const [expectedX, expectedY] = degrees === 30 ? [7.3, 6.6] : [7.5, 7.5];
+      moveTo.mock.calls.forEach(([x1, y1], i) => {
+        const [x2] = lineTo.mock.calls[i];
+        if (x1 === x2) {
+          expect(modulo(x1)).toBeCloseTo(expectedX);
+        } else {
+          expect(modulo(y1)).toBeCloseTo(expectedY);
+        }
+      });
+      expect(moveTo).toHaveBeenCalled();
+    },
+  );
+
+  it("keeps an export upright", () => {
+    const { context } = render2d({
+      isExporting: true,
+      viewpointRotation: 0.5 as Radians,
+      viewpointFlip: { horizontal: true, vertical: false },
+    });
+    // the transform that the scene was drawn with
+    const { a, b, c, d } = context.getTransform();
+    expect([a, b, c, d]).toEqual([1, 0, 0, 1]);
   });
 
   describe.each([30, 90, -135])("in a view turned by %s degrees", (degrees) => {

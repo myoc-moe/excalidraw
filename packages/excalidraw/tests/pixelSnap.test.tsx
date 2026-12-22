@@ -282,6 +282,11 @@ describe("element pixel snap", () => {
     expect(await isSnapped(90, 0)).toBe(true);
     expect(await isSnapped(90, 30)).toBe(false);
     expect(await isSnapped(180, 0)).toBe(true);
+
+    // a flip turns the element the other way on screen
+    API.setAppState({ viewpointFlip: { horizontal: true, vertical: false } });
+    expect(await isSnapped(30, 30)).toBe(true);
+    expect(await isSnapped(30, -30)).toBe(false);
   });
 
   it("keeps bound-label snapping stable through inherited fractional offsets", async () => {
@@ -346,6 +351,12 @@ describe("scroll pixel snap", () => {
       viewpointRotation: (Math.PI / 6) as Radians,
     };
     expect(snapScrollToDevicePixels(turned, 2)).toBe(turned);
+    expect(
+      snapScrollToDevicePixels(
+        { ...turned, viewpointRotation: (Math.PI / 2) as Radians },
+        2,
+      ).scrollX * 3,
+    ).toBeCloseTo(10, 9);
   });
 
   it("blits a shape at integer coordinates on whole device pixels at any fractional scroll", async () => {

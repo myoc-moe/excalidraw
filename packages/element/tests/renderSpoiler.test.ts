@@ -190,7 +190,7 @@ const renderImages = (
     context.rotate(viewpointRotation);
     context.translate(-VIEWPORT_WIDTH / 2, -VIEWPORT_HEIGHT / 2);
   }
-  // the viewport flip part of `applyZoomAndViewpointFlip` (this helper
+  // the viewport flip part of `applyViewTransform` (this helper
   // applies no zoom to the screen context)
   if (viewpointFlip.horizontal || viewpointFlip.vertical) {
     context.translate(

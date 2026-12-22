@@ -76,6 +76,18 @@ describe("MyOC regression: viewpoint canvas transform", () => {
     });
 
     expect([e, f]).toEqual([Math.round(e), Math.round(f)]);
+    const scaled = getContextTransform(
+      {
+        width: 801,
+        height: 600,
+        zoom: { value: 1 as any },
+        viewpointFlip: { horizontal: false, vertical: false },
+        viewpointRotation: (Math.PI / 2) as Radians,
+      },
+      1.5,
+    );
+    // 700.5 * 1.5 = 1050.75
+    expect(scaled.e).toBe(1051);
     expect(Math.abs(e - 700.5)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(f - -100.5)).toBeLessThanOrEqual(0.5);
   });
