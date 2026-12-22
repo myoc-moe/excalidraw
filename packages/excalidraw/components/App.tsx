@@ -90,6 +90,7 @@ import {
   getStrokeWidthByKey,
   getSceneBoxVisualTopLeft,
   getViewOrientationCSS,
+  sceneVectorToViewportVector,
   viewportVectorToSceneVector,
   viewToSceneDirection,
 } from "@excalidraw/common";
@@ -2090,6 +2091,10 @@ class App extends React.Component<AppProps, AppState> {
             { sceneX: el.x, sceneY: el.y },
             this.state,
           );
+          const offset = sceneVectorToViewportVector(
+            renderState.offset,
+            this.state,
+          );
 
           const isVisible = isElementInViewport(
             getRenderElementWithPositionOverride(el, renderState.offset),
@@ -2138,14 +2143,8 @@ class App extends React.Component<AppProps, AppState> {
               })}
               style={{
                 transform: isVisible
-                  ? `translate(${
-                      x +
-                      renderState.offset.x * this.state.zoom.value -
-                      this.state.offsetLeft
-                    }px, ${
-                      y +
-                      renderState.offset.y * this.state.zoom.value -
-                      this.state.offsetTop
+                  ? `translate(${x + offset.x - this.state.offsetLeft}px, ${
+                      y + offset.y - this.state.offsetTop
                     }px) scale(${scale}) ${getViewOrientationCSS(this.state)}`
                   : "none",
                 display: isVisible ? "block" : "none",
@@ -2344,13 +2343,7 @@ class App extends React.Component<AppProps, AppState> {
           getRenderElementWithPositionOverride(f, renderState.offset),
           this.canvas.width / this.ownerWindow.devicePixelRatio,
           this.canvas.height / this.ownerWindow.devicePixelRatio,
-          {
-            offsetLeft: this.state.offsetLeft,
-            offsetTop: this.state.offsetTop,
-            scrollX: this.state.scrollX,
-            scrollY: this.state.scrollY,
-            zoom: this.state.zoom,
-          },
+          this.state,
           this.scene.getNonDeletedElementsMap(),
         )
       ) {
@@ -2514,6 +2507,7 @@ class App extends React.Component<AppProps, AppState> {
       scrollY: this.state.scrollY,
       height: this.state.height,
       width: this.state.width,
+      viewpointFlip: this.state.viewpointFlip,
       editingTextElement: this.state.editingTextElement,
       newElement: this.state.newElement,
       selectedElements,
@@ -4800,13 +4794,7 @@ class App extends React.Component<AppProps, AppState> {
         elements,
         this.canvas.width / this.ownerWindow.devicePixelRatio,
         this.canvas.height / this.ownerWindow.devicePixelRatio,
-        {
-          offsetLeft: this.state.offsetLeft,
-          offsetTop: this.state.offsetTop,
-          scrollX: this.state.scrollX,
-          scrollY: this.state.scrollY,
-          zoom: this.state.zoom,
-        },
+        this.state,
         this.scene.getNonDeletedElementsMap(),
         this.viewport.getOffsets(),
       )

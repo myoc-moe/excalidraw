@@ -32,6 +32,7 @@ type GetRenderableElementsOpts = {
   scrollY: AppState["scrollY"];
   height: AppState["height"];
   width: AppState["width"];
+  viewpointFlip: AppState["viewpointFlip"];
   editingTextElement: AppState["editingTextElement"];
   newElement: AppState["newElement"];
   selectedElements: readonly NonDeletedExcalidrawElement[];
@@ -71,6 +72,7 @@ export class Renderer {
       offsetTop: appState.offsetTop,
       width: appState.width,
       height: appState.height,
+      viewpointFlip: appState.viewpointFlip,
       selectedElements: this.scene.getSelectedElements(appState),
       frameToHighlight: appState.selectedElementsAreBeingDragged
         ? appState.frameToHighlight
@@ -95,6 +97,7 @@ export class Renderer {
       | "offsetTop"
       | "width"
       | "height"
+      | "viewpointFlip"
       | "selectedElements"
       | "frameToHighlight"
     > & {
@@ -206,6 +209,7 @@ export class Renderer {
     scrollY,
     height,
     width,
+    viewpointFlip,
   }: {
     elementsMap: NonDeletedElementsMap;
     zoom: AppState["zoom"];
@@ -215,6 +219,7 @@ export class Renderer {
     scrollY: AppState["scrollY"];
     height: AppState["height"];
     width: AppState["width"];
+    viewpointFlip: AppState["viewpointFlip"];
   }): readonly NonDeletedExcalidrawElement[] {
     const visibleElements: NonDeletedExcalidrawElement[] = [];
     for (const element of elementsMap.values()) {
@@ -229,6 +234,9 @@ export class Renderer {
             offsetTop,
             scrollX,
             scrollY,
+            width,
+            height,
+            viewpointFlip,
           },
           elementsMap,
         )
@@ -319,6 +327,7 @@ export class Renderer {
       scrollY,
       height,
       width,
+      viewpointFlip,
       editingTextElement,
       newElement,
     }: Omit<
@@ -347,6 +356,7 @@ export class Renderer {
         scrollY,
         height,
         width,
+        viewpointFlip,
       });
 
       return {
@@ -384,6 +394,7 @@ export class Renderer {
       scrollY: opts.scrollY,
       height: opts.height,
       width: opts.width,
+      viewpointFlip: opts.viewpointFlip,
       editingTextElement: opts.editingTextElement,
       newElement: opts.newElement,
     });

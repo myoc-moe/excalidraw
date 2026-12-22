@@ -1,9 +1,11 @@
 import React from "react";
+import { vi } from "vitest";
 
 import {
   FRAME_STYLE,
   KEYS,
   sceneCoordsToViewportCoords,
+  viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
@@ -14,6 +16,7 @@ import { getNormalizedZoom } from "../scene";
 import { API } from "./helpers/api";
 import { Keyboard, Pointer } from "./helpers/ui";
 import {
+  act,
   fireEvent,
   GlobalTestState,
   mockBoundingClientRect,
@@ -73,6 +76,7 @@ describe.each([
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     Pointer.resetAll();
     restoreOriginalGetBoundingClientRect();
   });
@@ -210,5 +214,79 @@ describe.each([
     expect(hitBox.right).toBeCloseTo(frameBox.left + 60);
     expect(hitBox.bottom).toBeCloseTo(frameBox.top - FRAME_STYLE.nameOffsetY);
     expect(hitBox.top).toBeCloseTo(frameBox.top - FRAME_STYLE.nameOffsetY - 20);
+  });
+
+  it("puts an embed, with its render offset, on its element", async () => {
+    const embed = {
+      ...API.createElement({
+        type: "embeddable",
+        x: 100,
+        y: 120,
+        width: 200,
+        height: 100,
+      }),
+      link: "https://www.youtube.com/watch?v=gkGMXY0wekg",
+    };
+    API.setElements([embed]);
+    const container = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>(
+        ".excalidraw__embeddable-container",
+      );
+      expect(element).not.toBe(null);
+      return element!;
+    });
+    const getOrigin = () => {
+      const [, x, y] = container.style.transform.match(
+        /translate\((.+?)px, (.+?)px\)/,
+      )!;
+      return { x: Number(x) + h.state.offsetLeft, y: Number(y) };
+    };
+
+    // the origin of the container is the scene top left, also when mirrored
+    expectMove(getOrigin(), toScreen(100, 120));
+
+    act(() =>
+      h.app.api.setElementRenderOverrides(
+        new Map([[embed.id, { offset: { x: 30, y: 10 } }]]),
+      ),
+    );
+    expectMove(getOrigin(), toScreen(130, 130));
+  });
+
+  it("reveals an element that a side panel hides, and no other", () => {
+    vi.spyOn(h.app.viewport, "getOffsets").mockReturnValue({
+      left: 300,
+      top: 100,
+      right: 0,
+      bottom: 0,
+    });
+    const setViewport = vi.spyOn(h.app.viewport, "setViewport");
+    /** an element that shows at a 40px box on screen */
+    const elementAt = (left: number, top: number) => {
+      const a = viewportCoordsToSceneCoords(
+        { clientX: left, clientY: top },
+        h.state,
+      );
+      const b = viewportCoordsToSceneCoords(
+        { clientX: left + 40, clientY: top + 40 },
+        h.state,
+      );
+      return API.createElement({
+        type: "rectangle",
+        x: Math.min(a.x, b.x),
+        y: Math.min(a.y, b.y),
+        width: Math.abs(a.x - b.x),
+        height: Math.abs(a.y - b.y),
+      });
+    };
+
+    h.app.revealIfHidden([elementAt(WIDTH - 60, HEIGHT - 60)]);
+    h.app.revealIfHidden([elementAt(310, 110)]);
+    expect(setViewport).not.toHaveBeenCalled();
+
+    act(() => h.app.revealIfHidden([elementAt(100, HEIGHT - 60)]));
+    expect(setViewport).toHaveBeenCalledTimes(1);
+    act(() => h.app.revealIfHidden([elementAt(WIDTH - 60, 20)]));
+    expect(setViewport).toHaveBeenCalledTimes(2);
   });
 });
