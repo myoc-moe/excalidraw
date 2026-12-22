@@ -354,7 +354,7 @@ export type ViewpointFlip = Readonly<{
   vertical: boolean;
 }>;
 
-export const getViewpointFlipSign = (flipped: boolean) => (flipped ? -1 : 1);
+const getViewpointFlipSign = (flipped: boolean) => (flipped ? -1 : 1);
 
 // -----------------------------------------------------------------------------
 // MyOC: the view transform

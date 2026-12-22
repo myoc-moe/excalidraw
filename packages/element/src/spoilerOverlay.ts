@@ -4,7 +4,11 @@
 // angle and flip and every viewport flip. The draw and the hit test use the
 // same geometry, so the click area is always the drawn button.
 
-import { IMAGE_PLACEHOLDER_COLOR } from "@excalidraw/common";
+import {
+  IMAGE_PLACEHOLDER_COLOR,
+  undoViewOrientation,
+  viewportPointToUprightPoint,
+} from "@excalidraw/common";
 
 import type { ViewpointFlip } from "@excalidraw/common";
 
@@ -169,10 +173,11 @@ export const isPointInSpoilerButton = (
   if (!button) {
     return false;
   }
-  const sceneX = point.x - element.x;
-  const sceneY = point.y - element.y;
-  const localX = viewpointFlip?.horizontal ? element.width - sceneX : sceneX;
-  const localY = viewpointFlip?.vertical ? element.height - sceneY : sceneY;
+  // the element box is the "view" here: the layout turns about its centre
+  const { x: localX, y: localY } = viewportPointToUprightPoint(
+    { x: point.x - element.x, y: point.y - element.y },
+    { width: element.width, height: element.height, viewpointFlip },
+  );
   return (
     localX >= button.x &&
     localX <= button.x + button.width &&
@@ -240,12 +245,7 @@ export const drawSpoilerOverlay = (
   if (element.angle) {
     context.rotate(-element.angle);
   }
-  if (viewpointFlip.horizontal || viewpointFlip.vertical) {
-    context.scale(
-      viewpointFlip.horizontal ? -1 : 1,
-      viewpointFlip.vertical ? -1 : 1,
-    );
-  }
+  undoViewOrientation(context, { viewpointFlip });
   context.translate(-element.width / 2, -element.height / 2);
 
   if (icon) {

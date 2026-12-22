@@ -11,7 +11,7 @@ import {
   MIME_TYPES,
   applyDarkModeFilter,
   isRTL,
-  getViewpointFlipSign,
+  getViewOrientationCSS,
   hasRTLChars,
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
@@ -154,14 +154,18 @@ const getEditorPlacement = ({
   const degree = (180 * angle) / Math.PI;
   // MyOC: a flipped viewpoint mirrors the canvas after it rotates the text,
   // so the editor mirrors about its anchor the same way
-  const flipX = getViewpointFlipSign(viewpointFlip.horizontal);
-  const flipY = getViewpointFlipSign(viewpointFlip.vertical);
-  const mirror = flipX === 1 && flipY === 1 ? "" : `scale(${flipX}, ${flipY}) `;
+  const orientation = getViewOrientationCSS({ viewpointFlip });
   return {
     editorWidth,
-    transform: `translate(${viewportX}px, ${viewportY}px) ${mirror}rotate(${degree}deg) scale(${zoom}) translate(${
-      -editorWidth * anchorRatio
-    }px, 0px)`,
+    transform: [
+      `translate(${viewportX}px, ${viewportY}px)`,
+      orientation,
+      `rotate(${degree}deg)`,
+      `scale(${zoom})`,
+      `translate(${-editorWidth * anchorRatio}px, 0px)`,
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 };
 

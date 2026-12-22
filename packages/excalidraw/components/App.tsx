@@ -88,7 +88,10 @@ import {
   isSelectionLikeTool,
   oneOf,
   getStrokeWidthByKey,
-  getViewpointFlipSign,
+  getSceneBoxVisualTopLeft,
+  getViewOrientationCSS,
+  viewportVectorToSceneVector,
+  viewToSceneDirection,
 } from "@excalidraw/common";
 
 import {
@@ -2143,13 +2146,7 @@ class App extends React.Component<AppProps, AppState> {
                       y +
                       renderState.offset.y * this.state.zoom.value -
                       this.state.offsetTop
-                    }px) scale(${
-                      scale *
-                      getViewpointFlipSign(this.state.viewpointFlip.horizontal)
-                    }, ${
-                      scale *
-                      getViewpointFlipSign(this.state.viewpointFlip.vertical)
-                    })`
+                    }px) scale(${scale}) ${getViewOrientationCSS(this.state)}`
                   : "none",
                 display: isVisible ? "block" : "none",
                 opacity:
@@ -2270,17 +2267,18 @@ class App extends React.Component<AppProps, AppState> {
           // Only the title's size comes from layout: its visual position may
           // have an override. Hit bounds stay anchored to the document frame,
           // with the title's bottom nameOffsetY screen pixels above it.
+          const anchor = getSceneBoxVisualTopLeft(frameElement, this.state);
+          const topLeft = viewportVectorToSceneVector(
+            { x: 0, y: -(box.height + FRAME_STYLE.nameOffsetY) },
+            this.state,
+          );
+          const bottomRight = viewportVectorToSceneVector(
+            { x: box.width, y: -FRAME_STYLE.nameOffsetY },
+            this.state,
+          );
           bounds = {
-            // MyOC: on a flipped viewpoint the title sits at the frame's
-            // visual top left, i.e. its far edge in scene coords
-            x: this.state.viewpointFlip.horizontal
-              ? frameElement.x + frameElement.width - box.width / zoom
-              : frameElement.x,
-            y: this.state.viewpointFlip.vertical
-              ? frameElement.y +
-                frameElement.height +
-                FRAME_STYLE.nameOffsetY / zoom
-              : frameElement.y - (box.height + FRAME_STYLE.nameOffsetY) / zoom,
+            x: anchor.x + Math.min(topLeft.x, bottomRight.x),
+            y: anchor.y + Math.min(topLeft.y, bottomRight.y),
             width: box.width / zoom,
             height: box.height / zoom,
             zoom,
@@ -2363,17 +2361,12 @@ class App extends React.Component<AppProps, AppState> {
         return null;
       }
 
+      const anchor = getSceneBoxVisualTopLeft(
+        getRenderElementWithPositionOverride(f, renderState.offset),
+        this.state,
+      );
       const { x: x1, y: y1 } = sceneCoordsToViewportCoords(
-        {
-          sceneX:
-            f.x +
-            renderState.offset.x +
-            (this.state.viewpointFlip.horizontal ? f.width : 0),
-          sceneY:
-            f.y +
-            renderState.offset.y +
-            (this.state.viewpointFlip.vertical ? f.height : 0),
-        },
+        { sceneX: anchor.x, sceneY: anchor.y },
         this.state,
       );
 
@@ -5826,21 +5819,23 @@ class App extends React.Component<AppProps, AppState> {
             ? ELEMENT_SHIFT_TRANSLATE_AMOUNT
             : ELEMENT_TRANSLATE_AMOUNT);
 
-        let offsetX = 0;
-        let offsetY = 0;
+        // the arrow key's direction on screen, a step long in the scene
+        const screenOffset = { x: 0, y: 0 };
 
         if (event.key === KEYS.ARROW_LEFT) {
-          offsetX = -step;
+          screenOffset.x = -step;
         } else if (event.key === KEYS.ARROW_RIGHT) {
-          offsetX = step;
+          screenOffset.x = step;
         } else if (event.key === KEYS.ARROW_UP) {
-          offsetY = -step;
+          screenOffset.y = -step;
         } else if (event.key === KEYS.ARROW_DOWN) {
-          offsetY = step;
+          screenOffset.y = step;
         }
 
-        offsetX *= getViewpointFlipSign(this.state.viewpointFlip.horizontal);
-        offsetY *= getViewpointFlipSign(this.state.viewpointFlip.vertical);
+        const { x: offsetX, y: offsetY } = viewToSceneDirection(
+          screenOffset,
+          this.state,
+        );
 
         movedElements.forEach((element) => {
           if (frameArrowIds.has(element.id)) {
@@ -8806,26 +8801,19 @@ class App extends React.Component<AppProps, AppState> {
           },
           state,
         );
-        const zoomValue = zoomedViewport.zoom.value;
+        // 2x multiplier is just a magic number that makes this work correctly
+        // on touchscreen devices (note: if we get report that panning is slower/faster
+        // than actual movement, consider swapping with devicePixelRatio)
+        const pan = viewportVectorToSceneVector(
+          { x: 2 * deltaX, y: 2 * deltaY },
+          { ...state, zoom: zoomedViewport.zoom },
+        );
 
         this.viewport.translate(
           {
             zoom: zoomedViewport.zoom,
-            // 2x multiplier is just a magic number that makes this work correctly
-            // on touchscreen devices (note: if we get report that panning is slower/faster
-            // than actual movement, consider swapping with devicePixelRatio)
-            scrollX:
-              zoomedViewport.scrollX +
-              (2 *
-                deltaX *
-                getViewpointFlipSign(state.viewpointFlip.horizontal)) /
-                zoomValue,
-            scrollY:
-              zoomedViewport.scrollY +
-              (2 *
-                deltaY *
-                getViewpointFlipSign(state.viewpointFlip.vertical)) /
-                zoomValue,
+            scrollX: zoomedViewport.scrollX + pan.x,
+            scrollY: zoomedViewport.scrollY + pan.y,
             shouldCacheIgnoreZoom: true,
           },
           { zoomPreConstrained: true },

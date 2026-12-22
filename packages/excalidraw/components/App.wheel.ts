@@ -1,8 +1,8 @@
 import {
   CLASSES,
-  getViewpointFlipSign,
   KEYS,
   MIN_ZOOM,
+  viewportVectorToSceneVector,
   ZOOM_STEP,
 } from "@excalidraw/common";
 
@@ -106,36 +106,23 @@ export class AppWheel {
     if (event.shiftKey) {
       // on Mac, shift+wheel tends to result in deltaX
       const delta = deltaY || deltaX;
-      this.app.viewport.translate(
-        ({ zoom, scrollX, scrollY, viewpointFlip }) => ({
-          // MyOC: a flipped viewpoint moves the scene the other way
-          scrollX: hasZoomModifier
-            ? scrollX
-            : scrollX -
-              (delta * getViewpointFlipSign(viewpointFlip.horizontal)) /
-                zoom.value,
-          scrollY: hasZoomModifier
-            ? scrollY -
-              (delta * getViewpointFlipSign(viewpointFlip.vertical)) /
-                zoom.value
-            : scrollY,
-        }),
-      );
+      this.panBy(hasZoomModifier ? { x: 0, y: delta } : { x: delta, y: 0 });
       return;
     }
 
-    this.app.viewport.translate(
-      ({ zoom, scrollX, scrollY, viewpointFlip }) => ({
-        scrollX:
-          scrollX -
-          (deltaX * getViewpointFlipSign(viewpointFlip.horizontal)) /
-            zoom.value,
-        scrollY:
-          scrollY -
-          (deltaY * getViewpointFlipSign(viewpointFlip.vertical)) / zoom.value,
-      }),
-    );
+    this.panBy({ x: deltaX, y: deltaY });
   });
+
+  /** Moves the view over the content by a screen vector. */
+  private panBy = (vector: { x: number; y: number }) => {
+    this.app.viewport.translate((state) => {
+      const delta = viewportVectorToSceneVector(vector, state);
+      return {
+        scrollX: state.scrollX - delta.x,
+        scrollY: state.scrollY - delta.y,
+      };
+    });
+  };
 
   /**
    * Prevents the browser's own zoom over the non-interactive editor while
