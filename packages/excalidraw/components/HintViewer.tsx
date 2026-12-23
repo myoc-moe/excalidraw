@@ -17,6 +17,8 @@ import {
 
 import { isNodeInFlowchart } from "@excalidraw/element";
 
+import { round } from "@excalidraw/math";
+
 import type { EditorInterface } from "@excalidraw/common";
 
 import {
@@ -80,8 +82,10 @@ const getRotateViewHint = (
           : "hints.rotateView",
         {
           shortcut: getTaggedShortcutKey("CtrlOrCmd"),
-          degrees: resolveViewRotationOptions(app.props.viewRotationOptions)
-            .lockStep,
+          degrees: round(
+            resolveViewRotationOptions(app.props.viewRotationOptions).lockStep,
+            2,
+          ),
         },
       );
 

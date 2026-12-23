@@ -37,10 +37,10 @@ export type ViewRotationOptions = {
   /** degrees per px of a drag, above 0 */
   dragSpeed: number;
   /** the steps, in degrees, of the lock (the magnet or Ctrl/Cmd) and of the turn
-   * actions, above 0 */
+   * actions, above 0 and up to 180 */
   lockStep: number;
-  /** how near to a right angle, in degrees, a rotation snaps to it. 0 switches
-   * the snap off. */
+  /** how near to a right angle, in degrees, a rotation snaps to it, below
+   * 45. 0 switches the snap off. */
   snapRange: number;
   /** how far, in px, the fingers go around the circle between them before a
    * two-finger gesture also rotates */
@@ -65,25 +65,22 @@ export const resolveViewRotationOptions = (
   options: Partial<ViewRotationOptions> | undefined,
 ): ViewRotationOptions => {
   const defaults = DEFAULT_VIEW_ROTATION_OPTIONS;
-  const atLeastZero = (value: number | undefined, fallback: number) =>
-    value !== undefined && Number.isFinite(value) && value >= 0
+  const pick = (
+    name: Exclude<keyof ViewRotationOptions, "showIndicator">,
+    isValid: (value: number) => boolean,
+  ) => {
+    const value = options?.[name];
+    return value !== undefined && Number.isFinite(value) && isValid(value)
       ? value
-      : fallback;
+      : defaults[name];
+  };
   return {
-    dragSpeed:
-      atLeastZero(options?.dragSpeed, defaults.dragSpeed) || defaults.dragSpeed,
-    lockStep:
-      atLeastZero(options?.lockStep, defaults.lockStep) || defaults.lockStep,
-    snapRange: atLeastZero(options?.snapRange, defaults.snapRange),
-    twistThreshold: atLeastZero(
-      options?.twistThreshold,
-      defaults.twistThreshold,
-    ),
+    dragSpeed: pick("dragSpeed", (value) => value > 0),
+    lockStep: pick("lockStep", (value) => value > 0 && value <= 180),
+    snapRange: pick("snapRange", (value) => value >= 0 && value < 45),
+    twistThreshold: pick("twistThreshold", (value) => value >= 0),
     showIndicator: options?.showIndicator ?? defaults.showIndicator,
-    indicatorFadeDuration: atLeastZero(
-      options?.indicatorFadeDuration,
-      defaults.indicatorFadeDuration,
-    ),
+    indicatorFadeDuration: pick("indicatorFadeDuration", (value) => value >= 0),
   };
 };
 
@@ -174,7 +171,7 @@ export const getNextStepRotation = (
 ): Radians => {
   // without the float noise of radians, which would repeat a step
   const steps =
-    Math.round(radiansToDegrees(viewpointRotation) * 100) / 100 / lockStep;
+    Math.round((radiansToDegrees(viewpointRotation) / lockStep) * 1000) / 1000;
   return toViewRotation(
     (direction === 1 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * lockStep,
   );

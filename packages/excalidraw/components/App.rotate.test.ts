@@ -139,6 +139,19 @@ describe("MyOC regression: view rotation maths", () => {
     expect(getSettledRotation(toViewRotation(1), 0)).toBeNull();
   });
 
+  it.each([5.625, 360 / 7, 100 / 3, 360 / 11, 7])(
+    "goes on with steps of %s degrees",
+    (step) => {
+      for (const direction of [-1, 1] as const) {
+        let rotation = 0 as Radians;
+        for (let count = 1; count * step < 180; count++) {
+          rotation = getNextStepRotation(rotation, direction, step);
+          expect(toDegrees(rotation)).toBeCloseTo(direction * count * step);
+        }
+      }
+    },
+  );
+
   it("gives the default for a missing or not valid option", () => {
     expect(resolveViewRotationOptions(undefined)).toEqual(
       DEFAULT_VIEW_ROTATION_OPTIONS,
@@ -152,6 +165,10 @@ describe("MyOC regression: view rotation maths", () => {
         showIndicator: undefined,
         indicatorFadeDuration: Infinity,
       }),
+    ).toEqual(DEFAULT_VIEW_ROTATION_OPTIONS);
+    // everything would be near a right angle, or no step be left
+    expect(
+      resolveViewRotationOptions({ snapRange: 45, lockStep: 181 }),
     ).toEqual(DEFAULT_VIEW_ROTATION_OPTIONS);
     expect(
       resolveViewRotationOptions({ snapRange: 0, indicatorFadeDuration: 0 }),
