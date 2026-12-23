@@ -302,8 +302,8 @@
     "shapes": "Shapes"
   },
   "hints": {
-    "rotateView": "Drag to rotate the view. Hold {{shortcut}} to snap to every 15°",
-    "rotateViewLocked": "Drag to rotate in 15° steps. Hold {{shortcut}} to rotate freely",
+    "rotateView": "Drag to rotate the view. Hold {{shortcut}} to snap to every {{degrees}}°",
+    "rotateViewLocked": "Drag to rotate in {{degrees}}° steps. Hold {{shortcut}} to rotate freely",
     "rotateViewTouch": "Drag to rotate the view",
     "dismissSearch": "{{shortcut}} to dismiss search",
     "canvasPanning": "Pan the canvas with {{shortcut_1}} or {{shortcut_2}} or use the hand tool.\nHide hints using View Mode (bottom left)",

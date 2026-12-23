@@ -71,6 +71,7 @@ import type {
 import type { Keymap } from "./keymap";
 import type { SnapLine } from "./snapping";
 import type { ImportedDataState } from "./data/types";
+import type { ViewRotationOptions } from "./components/App.rotate";
 import type { SetViewportOptions } from "./viewport";
 
 import type { Language } from "./i18n";
@@ -1435,6 +1436,12 @@ export interface ExcalidrawProps {
    * tool, its commands and its keys are gone. The flip of the view stays.
    */
   viewRotationEnabled?: boolean;
+  /**
+   * MyOC: how the view turns: speed, snaps, twist threshold and the arrow. A
+   * missing or not valid value gives its default
+   * (`DEFAULT_VIEW_ROTATION_OPTIONS`). A change applies without a remount.
+   */
+  viewRotationOptions?: Partial<ViewRotationOptions>;
   strokeColorTopPicks?: ColorTuple;
   backgroundColorTopPicks?: ColorTuple;
   renderScrollbars?: boolean;

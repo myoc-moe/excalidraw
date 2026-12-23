@@ -31,15 +31,61 @@ import type App from "./App";
 // become an `appState.viewpointRotation` in `toViewRotation`.
 // -----------------------------------------------------------------------------
 
-/** degrees per px of a drag */
-const DRAG_SPEED = 0.5;
-/** the steps of the lock (the magnet or Ctrl/Cmd) and of the turn actions */
-const LOCK_STEP = 15;
-/** how near to a right angle, in degrees, a rotation snaps to it */
-const SOFT_SNAP_RANGE = 5;
-/** how far, in px, the fingers go around the circle between them before a
- * two-finger gesture also rotates */
-const TWIST_THRESHOLD = 25;
+/** the numbers of a view rotation that the host can change
+ * (`props.viewRotationOptions`) */
+export type ViewRotationOptions = {
+  /** degrees per px of a drag, above 0 */
+  dragSpeed: number;
+  /** the steps, in degrees, of the lock (the magnet or Ctrl/Cmd) and of the turn
+   * actions, above 0 */
+  lockStep: number;
+  /** how near to a right angle, in degrees, a rotation snaps to it. 0 switches
+   * the snap off. */
+  snapRange: number;
+  /** how far, in px, the fingers go around the circle between them before a
+   * two-finger gesture also rotates */
+  twistThreshold: number;
+  /** whether the arrow shows while the view turns */
+  showIndicator: boolean;
+  /** how long the arrow takes to fade out, in ms */
+  indicatorFadeDuration: number;
+};
+
+export const DEFAULT_VIEW_ROTATION_OPTIONS: Readonly<ViewRotationOptions> = {
+  dragSpeed: 0.5,
+  lockStep: 15,
+  snapRange: 5,
+  twistThreshold: 25,
+  showIndicator: true,
+  indicatorFadeDuration: 500,
+};
+
+/** the options with the default for each one that is missing or not valid */
+export const resolveViewRotationOptions = (
+  options: Partial<ViewRotationOptions> | undefined,
+): ViewRotationOptions => {
+  const defaults = DEFAULT_VIEW_ROTATION_OPTIONS;
+  const atLeastZero = (value: number | undefined, fallback: number) =>
+    value !== undefined && Number.isFinite(value) && value >= 0
+      ? value
+      : fallback;
+  return {
+    dragSpeed:
+      atLeastZero(options?.dragSpeed, defaults.dragSpeed) || defaults.dragSpeed,
+    lockStep:
+      atLeastZero(options?.lockStep, defaults.lockStep) || defaults.lockStep,
+    snapRange: atLeastZero(options?.snapRange, defaults.snapRange),
+    twistThreshold: atLeastZero(
+      options?.twistThreshold,
+      defaults.twistThreshold,
+    ),
+    showIndicator: options?.showIndicator ?? defaults.showIndicator,
+    indicatorFadeDuration: atLeastZero(
+      options?.indicatorFadeDuration,
+      defaults.indicatorFadeDuration,
+    ),
+  };
+};
 
 /** a drag or a twist that turns the view */
 export type ViewTurn = Readonly<{
@@ -55,19 +101,26 @@ export const toViewRotation = (degrees: number): Radians =>
 
 const getNearestRightAngle = (degrees: number) => Math.round(degrees / 90) * 90;
 
-const isNearRightAngle = (degrees: number) =>
-  Math.abs(degrees - getNearestRightAngle(degrees)) <= SOFT_SNAP_RANGE;
+const isNearRightAngle = (degrees: number, snapRange: number) =>
+  Math.abs(degrees - getNearestRightAngle(degrees)) <= snapRange;
 
-export const startTurn = (viewpointRotation: Radians): ViewTurn => {
+export const startTurn = (
+  viewpointRotation: Radians,
+  snapRange: number,
+): ViewTurn => {
   const degrees = radiansToDegrees(viewpointRotation);
-  return { degrees, softSnaps: !isNearRightAngle(degrees) };
+  return { degrees, softSnaps: !isNearRightAngle(degrees, snapRange) };
 };
 
-export const continueTurn = (turn: ViewTurn, degrees: number): ViewTurn => {
+export const continueTurn = (
+  turn: ViewTurn,
+  degrees: number,
+  snapRange: number,
+): ViewTurn => {
   const nextDegrees = turn.degrees + degrees;
   return {
     degrees: nextDegrees,
-    softSnaps: turn.softSnaps || !isNearRightAngle(nextDegrees),
+    softSnaps: turn.softSnaps || !isNearRightAngle(nextDegrees, snapRange),
   };
 };
 
@@ -75,48 +128,55 @@ export const continueTurn = (turn: ViewTurn, degrees: number): ViewTurn => {
 export const getTurnRotation = (
   { degrees, softSnaps }: ViewTurn,
   isLocked: boolean,
+  { lockStep, snapRange }: Pick<ViewRotationOptions, "lockStep" | "snapRange">,
 ): Radians =>
   toViewRotation(
     isLocked
-      ? Math.round(degrees / LOCK_STEP) * LOCK_STEP
-      : softSnaps && isNearRightAngle(degrees)
+      ? Math.round(degrees / lockStep) * lockStep
+      : softSnaps && isNearRightAngle(degrees, snapRange)
       ? getNearestRightAngle(degrees)
       : degrees,
   );
 
 /** right and up are clockwise */
-export const getDragDegrees = (deltaX: number, deltaY: number) =>
-  DRAG_SPEED * (deltaX - deltaY);
+export const getDragDegrees = (
+  deltaX: number,
+  deltaY: number,
+  dragSpeed: number,
+) => dragSpeed * (deltaX - deltaY);
 
 /** with the magnet on, Ctrl/Cmd turns the lock off, as it does for snapping */
 export const isRotationLocked = (isMagnetOn: boolean, isCtrlOrCmd: boolean) =>
   isMagnetOn !== isCtrlOrCmd;
 
 /** how far a twist has to go, for the smallest distance between the fingers */
-export const getTwistThresholdDegrees = (distance: number) =>
-  (TWIST_THRESHOLD / (Math.PI * distance)) * 360;
+export const getTwistThresholdDegrees = (
+  distance: number,
+  twistThreshold: number,
+) => (twistThreshold / (Math.PI * distance)) * 360;
 
 /** where the view goes when the fingers of a twist lift, if anywhere */
 export const getSettledRotation = (
   viewpointRotation: Radians,
+  snapRange: number,
 ): Radians | null => {
   const degrees = radiansToDegrees(viewpointRotation);
-  return isNearRightAngle(degrees)
+  return isNearRightAngle(degrees, snapRange)
     ? toViewRotation(getNearestRightAngle(degrees))
     : null;
 };
 
-/** the next lock step to the left (-1) or to the right (1) */
+/** the next step of the lock to the left (-1) or to the right (1) */
 export const getNextStepRotation = (
   viewpointRotation: Radians,
   direction: -1 | 1,
+  lockStep: number,
 ): Radians => {
   // without the float noise of radians, which would repeat a step
   const steps =
-    Math.round(radiansToDegrees(viewpointRotation) * 100) / 100 / LOCK_STEP;
+    Math.round(radiansToDegrees(viewpointRotation) * 100) / 100 / lockStep;
   return toViewRotation(
-    (direction === 1 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) *
-      LOCK_STEP,
+    (direction === 1 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * lockStep,
   );
 };
 
@@ -189,6 +249,10 @@ export class AppRotate {
       getPointerCount: () => number;
     },
   ) {}
+
+  private get options() {
+    return resolveViewRotationOptions(this.app.props.viewRotationOptions);
+  }
 
   /** whether a drag is turning the view */
   isActive = () => this.teardown !== null;
@@ -278,13 +342,19 @@ export class AppRotate {
     twist.smallestDistance = Math.min(twist.smallestDistance, distance);
 
     if (this.turn) {
-      this.turn = continueTurn(this.turn, travelled);
+      this.turn = continueTurn(this.turn, travelled, this.options.snapRange);
     } else if (
       Math.abs(twist.travelledDegrees) >=
-      getTwistThresholdDegrees(twist.smallestDistance)
+      getTwistThresholdDegrees(
+        twist.smallestDistance,
+        this.options.twistThreshold,
+      )
     ) {
       // from here on, without a jump by the threshold
-      this.turn = startTurn(this.app.state.viewpointRotation);
+      this.turn = startTurn(
+        this.app.state.viewpointRotation,
+        this.options.snapRange,
+      );
       this.setStatus({ isTurning: true });
     }
     if (!this.turn) {
@@ -310,7 +380,11 @@ export class AppRotate {
     this.turn = null;
     this.setStatus({ isTurning: false });
     const rotation =
-      turn && getSettledRotation(this.app.state.viewpointRotation);
+      turn &&
+      getSettledRotation(
+        this.app.state.viewpointRotation,
+        this.options.snapRange,
+      );
     if (rotation !== null) {
       this.animateTo(rotation, SETTLE_ANIMATION_DURATION, {
         pivot: twist.pivot,
@@ -344,7 +418,7 @@ export class AppRotate {
 
     app.cursor.set(ROTATE_VIEW_DRAG_CURSOR);
 
-    this.turn = startTurn(app.state.viewpointRotation);
+    this.turn = startTurn(app.state.viewpointRotation, this.options.snapRange);
     this.isDoubleTap = !this.hasDragMoved;
     this.hasDragMoved = false;
     const { clientX: startX, clientY: startY } = event;
@@ -355,6 +429,7 @@ export class AppRotate {
       const degrees = getDragDegrees(
         event.clientX - lastX,
         event.clientY - lastY,
+        this.options.dragSpeed,
       );
       lastX = event.clientX;
       lastY = event.clientY;
@@ -438,12 +513,13 @@ export class AppRotate {
     this.animateTo(rotation, duration, { isRestore: true });
   };
 
-  /** turns the view to the next 15 degree step, to the left or to the right */
+  /** turns the view to the next step of the lock, to the left or to the right */
   turnToNextStep = (direction: -1 | 1) => {
     this.turnUnlessPressed(
       getNextStepRotation(
         this.getPendingRotation() ?? this.app.state.viewpointRotation,
         direction,
+        this.options.lockStep,
       ),
     );
   };
@@ -593,13 +669,14 @@ export class AppRotate {
     getTurnRotation(
       turn,
       isRotationLocked(this.app.state.objectsSnapModeEnabled, isCtrlOrCmd),
+      this.options,
     );
 
   private applyTurn = (degrees: number, isCtrlOrCmd: boolean) => {
     if (!this.turn) {
       return;
     }
-    const turn = continueTurn(this.turn, degrees);
+    const turn = continueTurn(this.turn, degrees, this.options.snapRange);
     if (this.setRotation(this.getRotation(turn, isCtrlOrCmd))) {
       this.turn = turn;
       this.setStatus({ isTurning: true });

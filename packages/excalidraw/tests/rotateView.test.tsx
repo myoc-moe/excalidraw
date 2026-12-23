@@ -810,7 +810,7 @@ describe("MyOC regression: indicator and hint of a view rotation", () => {
     expect(h.state.viewpointRotation).toBe(0);
   });
 
-  it("has the colours of the islands, and fades out in half a second", () => {
+  it("has the colours of the islands", () => {
     // jsdom does not expose the imported SCSS rules
     const styles = fs.readFileSync(
       path.resolve(__dirname, "../components/ViewRotationIndicator.scss"),
@@ -818,7 +818,6 @@ describe("MyOC regression: indicator and hint of a view rotation", () => {
     );
     expect(styles).toContain("background-color: var(--island-bg-color);");
     expect(styles).toContain("box-shadow: var(--shadow-island);");
-    expect(styles).toContain("transition: opacity 0.5s linear;");
   });
 
   it.each([false, true])(
@@ -1359,5 +1358,75 @@ describe("MyOC regression: viewRotationEnabled={false}", () => {
     act(() => h.app.setActiveTool({ type: "hand" }, { toggle: true }));
     expect(h.state.activeTool.type).toBe("selection");
     expect(canvas().style.cursor).toBe("");
+  });
+});
+
+describe("MyOC regression: viewRotationOptions", () => {
+  const getIndicator = () =>
+    document.querySelector<HTMLElement>(
+      "[data-testid='view-rotation-indicator']",
+    );
+
+  it("change the drag, the lock, the hint and the turn actions", async () => {
+    await setup({ viewRotationOptions: { dragSpeed: 1, lockStep: 45 } });
+    pickRotateTool();
+    expect(document.querySelector(".HintViewer")!.textContent).toBe(
+      "Drag to rotate the view. Hold Ctrl to snap to every 45°",
+    );
+    mouse.downAt(600, 300);
+    mouse.moveTo(630, 300);
+    expect(getDegrees()).toBeCloseTo(30);
+    Keyboard.withModifierKeys({ ctrl: true }, () => mouse.moveTo(631, 300));
+    expect(getDegrees()).toBeCloseTo(45);
+    mouse.up();
+    act(() => {
+      h.app.api.executeCommand("action:rotateViewRight");
+    });
+    await waitFor(() => expect(getDegrees()).toBeCloseTo(90));
+  });
+
+  it("change the twist, and switch the snap off", async () => {
+    await setup({ viewRotationOptions: { twistThreshold: 5, snapRange: 0 } });
+    const [a, b] = [new Pointer("touch", 1), new Pointer("touch", 2)];
+    a.downAt(500, 400);
+    b.downAt(700, 400);
+    // 4.6 degrees: less than the default threshold
+    for (const y of [404, 408, 412, 416]) {
+      b.moveTo(700, y);
+    }
+    const degrees = getDegrees();
+    expect(degrees).toBeGreaterThan(0.5);
+    expect(degrees).toBeLessThan(5);
+    a.up();
+    b.up();
+    expect(h.app.rotate.getPendingRotation()).toBeNull();
+    expect(getDegrees()).toBe(degrees);
+  });
+
+  it("change the arrow, without a remount", async () => {
+    await setup();
+    const { app } = h;
+    expect(getIndicator()!.style.transitionDuration).toBe("500ms");
+    const rerender = (
+      viewRotationOptions: React.ComponentProps<
+        typeof Excalidraw
+      >["viewRotationOptions"],
+    ) =>
+      GlobalTestState.renderResult.rerender(
+        <Excalidraw
+          handleKeyboardGlobally
+          viewRotationOptions={viewRotationOptions}
+        />,
+      );
+    rerender({ indicatorFadeDuration: 1500 });
+    expect(getIndicator()!.style.transitionDuration).toBe("1500ms");
+    rerender({ showIndicator: false });
+    expect(getIndicator()).toBeNull();
+    pickRotateTool();
+    mouse.downAt(600, 300);
+    mouse.moveTo(660, 300);
+    expect(getDegrees()).toBeCloseTo(30);
+    mouse.up();
+    expect(h.app).toBe(app);
   });
 });

@@ -2,34 +2,48 @@ import type { Radians } from "@excalidraw/math";
 
 import {
   continueTurn,
+  DEFAULT_VIEW_ROTATION_OPTIONS,
   getDragDegrees,
   getNextStepRotation,
   getSettledRotation,
   getTurnRotation,
   getTwistThresholdDegrees,
   isRotationLocked,
+  resolveViewRotationOptions,
   startTurn,
   toViewRotation,
 } from "./App.rotate";
 
+const { dragSpeed, lockStep, snapRange, twistThreshold } =
+  DEFAULT_VIEW_ROTATION_OPTIONS;
+
 const toDegrees = (radians: Radians) => (radians * 180) / Math.PI;
 
 /** the angle of the view after a turn by each of the steps, in degrees */
-const turnBy = (from: number, steps: number[], isLocked = false) =>
+const turnBy = (
+  from: number,
+  steps: number[],
+  isLocked = false,
+  options = DEFAULT_VIEW_ROTATION_OPTIONS,
+) =>
   toDegrees(
     getTurnRotation(
-      steps.reduce(continueTurn, startTurn(toViewRotation(from))),
+      steps.reduce(
+        (turn, step) => continueTurn(turn, step, options.snapRange),
+        startTurn(toViewRotation(from), options.snapRange),
+      ),
       isLocked,
+      options,
     ),
   );
 
 describe("MyOC regression: view rotation maths", () => {
   it("turns by half a degree per px, clockwise to the right and up", () => {
-    expect(getDragDegrees(40, 0)).toBe(20);
-    expect(getDragDegrees(-40, 0)).toBe(-20);
-    expect(getDragDegrees(0, -40)).toBe(20);
-    expect(getDragDegrees(0, 40)).toBe(-20);
-    expect(getDragDegrees(40, 40)).toBe(0);
+    expect(getDragDegrees(40, 0, dragSpeed)).toBe(20);
+    expect(getDragDegrees(-40, 0, dragSpeed)).toBe(-20);
+    expect(getDragDegrees(0, -40, dragSpeed)).toBe(20);
+    expect(getDragDegrees(0, 40, dragSpeed)).toBe(-20);
+    expect(getDragDegrees(40, 40, dragSpeed)).toBe(0);
   });
 
   it("keeps the angle in the range (-180, 180]", () => {
@@ -80,24 +94,28 @@ describe("MyOC regression: view rotation maths", () => {
 
   it("needs 25 px of travel around the circle between the fingers", () => {
     for (const distance of [80, 200, 400]) {
-      const degrees = getTwistThresholdDegrees(distance);
+      const degrees = getTwistThresholdDegrees(distance, twistThreshold);
       expect((degrees / 360) * Math.PI * distance).toBeCloseTo(25);
     }
-    expect(getTwistThresholdDegrees(200)).toBeCloseTo(14.32, 2);
+    expect(getTwistThresholdDegrees(200, twistThreshold)).toBeCloseTo(14.32, 2);
   });
 
   it("settles within 5 degrees of a right angle", () => {
-    expect(getSettledRotation(toViewRotation(4.9))).toBe(0);
-    expect(getSettledRotation(toViewRotation(86))).toBe(Math.PI / 2);
-    expect(getSettledRotation(toViewRotation(-177))).toBe(Math.PI);
-    expect(getSettledRotation(toViewRotation(-94))).toBe(-Math.PI / 2);
-    expect(getSettledRotation(toViewRotation(5.1))).toBeNull();
-    expect(getSettledRotation(toViewRotation(45))).toBeNull();
+    expect(getSettledRotation(toViewRotation(4.9), snapRange)).toBe(0);
+    expect(getSettledRotation(toViewRotation(86), snapRange)).toBe(Math.PI / 2);
+    expect(getSettledRotation(toViewRotation(-177), snapRange)).toBe(Math.PI);
+    expect(getSettledRotation(toViewRotation(-94), snapRange)).toBe(
+      -Math.PI / 2,
+    );
+    expect(getSettledRotation(toViewRotation(5.1), snapRange)).toBeNull();
+    expect(getSettledRotation(toViewRotation(45), snapRange)).toBeNull();
   });
 
   it("goes to the next step of 15 degrees", () => {
     const next = (degrees: number, direction: -1 | 1) =>
-      toDegrees(getNextStepRotation(toViewRotation(degrees), direction));
+      toDegrees(
+        getNextStepRotation(toViewRotation(degrees), direction, lockStep),
+      );
     expect(next(0, 1)).toBeCloseTo(15);
     expect(next(0, -1)).toBeCloseTo(-15);
     expect(next(22, 1)).toBeCloseTo(30);
@@ -107,8 +125,36 @@ describe("MyOC regression: view rotation maths", () => {
     // each step counts, also where radians are not exact
     let rotation = 0 as Radians;
     for (let step = 1; step <= 24; step++) {
-      rotation = getNextStepRotation(rotation, 1);
+      rotation = getNextStepRotation(rotation, 1, lockStep);
       expect(rotation).toBeCloseTo(toViewRotation(step * 15), 10);
     }
+  });
+
+  it("uses the options of the host", () => {
+    const options = resolveViewRotationOptions({ lockStep: 45, snapRange: 10 });
+    expect(turnBy(0, [30], true, options)).toBeCloseTo(45);
+    expect(turnBy(30, [-21], false, options)).toBeCloseTo(0);
+    const noSnap = resolveViewRotationOptions({ snapRange: 0 });
+    expect(turnBy(30, [-29], false, noSnap)).toBeCloseTo(1);
+    expect(getSettledRotation(toViewRotation(1), 0)).toBeNull();
+  });
+
+  it("gives the default for a missing or not valid option", () => {
+    expect(resolveViewRotationOptions(undefined)).toEqual(
+      DEFAULT_VIEW_ROTATION_OPTIONS,
+    );
+    expect(
+      resolveViewRotationOptions({
+        dragSpeed: 0,
+        lockStep: 0,
+        snapRange: -1,
+        twistThreshold: NaN,
+        showIndicator: undefined,
+        indicatorFadeDuration: Infinity,
+      }),
+    ).toEqual(DEFAULT_VIEW_ROTATION_OPTIONS);
+    expect(
+      resolveViewRotationOptions({ snapRange: 0, indicatorFadeDuration: 0 }),
+    ).toMatchObject({ snapRange: 0, indicatorFadeDuration: 0 });
   });
 });

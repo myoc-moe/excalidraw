@@ -13,6 +13,7 @@ import {
   isShallowEqual,
 } from "@excalidraw/common";
 
+import { resolveViewRotationOptions } from "./components/App.rotate";
 import App, {
   ExcalidrawAPIContext,
   ExcalidrawAPISetContext,
@@ -123,6 +124,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     showDeprecatedFonts,
     wheelZoomsOnDefault,
     viewRotationEnabled = true,
+    viewRotationOptions,
     strokeColorTopPicks,
     backgroundColorTopPicks,
     renderScrollbars,
@@ -266,6 +268,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           showDeprecatedFonts={showDeprecatedFonts}
           wheelZoomsOnDefault={wheelZoomsOnDefault}
           viewRotationEnabled={viewRotationEnabled}
+          viewRotationOptions={viewRotationOptions}
           strokeColorTopPicks={strokeColorTopPicks}
           backgroundColorTopPicks={backgroundColorTopPicks}
           renderScrollbars={renderScrollbars}
@@ -304,6 +307,7 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
     ui: prevUI,
     activeTool: prevActiveTool,
     dotGrid: prevDotGrid,
+    viewRotationOptions: prevViewRotationOptions,
     ...prev
   } = prevProps;
   const {
@@ -314,6 +318,7 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
     ui: nextUI,
     activeTool: nextActiveTool,
     dotGrid: nextDotGrid,
+    viewRotationOptions: nextViewRotationOptions,
     ...next
   } = nextProps;
 
@@ -344,6 +349,16 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
           isShallowEqual(prevDotGridStyle, nextDotGridStyle))));
 
   if (!isDotGridSame) {
+    return false;
+  }
+
+  // by value too, for hosts that inline it
+  if (
+    !isShallowEqual(
+      resolveViewRotationOptions(prevViewRotationOptions),
+      resolveViewRotationOptions(nextViewRotationOptions),
+    )
+  ) {
     return false;
   }
 
@@ -449,6 +464,9 @@ export {
 } from "./data/restore";
 
 export { reconcileElements } from "./data/reconcile";
+
+export { DEFAULT_VIEW_ROTATION_OPTIONS } from "./components/App.rotate";
+export type { ViewRotationOptions } from "./components/App.rotate";
 
 export {
   DEFAULT_DOT_GRID_STYLE,

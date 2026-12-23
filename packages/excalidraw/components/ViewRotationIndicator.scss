@@ -23,7 +23,8 @@
     box-shadow: var(--shadow-island);
 
     opacity: 0;
-    transition: opacity 0.5s linear;
+    // its duration is a style (see `viewRotationOptions`)
+    transition: opacity linear;
 
     @include isMobile {
       // above the bottom toolbar and the undo row
@@ -32,7 +33,6 @@
 
     &--visible {
       opacity: 1;
-      transition-duration: 0.1s;
     }
 
     svg {

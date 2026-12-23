@@ -2,6 +2,8 @@ import clsx from "clsx";
 
 import type { Radians } from "@excalidraw/math";
 
+import { resolveViewRotationOptions } from "./App.rotate";
+
 import "./ViewRotationIndicator.scss";
 
 import type { AppClassProperties } from "../types";
@@ -15,11 +17,20 @@ export const ViewRotationIndicator = ({
   viewpointRotation: Radians;
 }) => {
   const { isTurning } = app.rotate.useStatus();
+  const { showIndicator, indicatorFadeDuration } = resolveViewRotationOptions(
+    app.props.viewRotationOptions,
+  );
+  if (!showIndicator) {
+    return null;
+  }
   return (
     <div
       className={clsx("ViewRotationIndicator", {
         "ViewRotationIndicator--visible": isTurning,
       })}
+      style={{
+        transitionDuration: isTurning ? "0.1s" : `${indicatorFadeDuration}ms`,
+      }}
       aria-hidden="true"
       data-testid="view-rotation-indicator"
     >

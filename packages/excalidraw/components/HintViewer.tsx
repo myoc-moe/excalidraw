@@ -31,6 +31,7 @@ import { isEraserActive, isRotateViewToolActive } from "../appState";
 import { isGridModeEnabled } from "../snapping";
 
 import { useKeymap } from "./App";
+import { resolveViewRotationOptions } from "./App.rotate";
 
 import "./HintViewer.scss";
 
@@ -69,6 +70,7 @@ const isTouchEditor = (editorInterface: EditorInterface) =>
 const getRotateViewHint = (
   appState: UIAppState,
   editorInterface: EditorInterface,
+  app: AppClassProperties,
 ) =>
   isTouchEditor(editorInterface)
     ? t("hints.rotateViewTouch")
@@ -76,7 +78,11 @@ const getRotateViewHint = (
         appState.objectsSnapModeEnabled
           ? "hints.rotateViewLocked"
           : "hints.rotateView",
-        { shortcut: getTaggedShortcutKey("CtrlOrCmd") },
+        {
+          shortcut: getTaggedShortcutKey("CtrlOrCmd"),
+          degrees: resolveViewRotationOptions(app.props.viewRotationOptions)
+            .lockStep,
+        },
       );
 
 const getHints = ({
@@ -383,7 +389,7 @@ export const HintViewer = ({
     : !appState.showHints
     ? null
     : areRotateViewKeysHeld || isRotateViewToolActive(appState)
-    ? getRotateViewHint(appState, editorInterface)
+    ? getRotateViewHint(appState, editorInterface, app)
     : appState.viewModeEnabled
     ? null
     : getHints({
