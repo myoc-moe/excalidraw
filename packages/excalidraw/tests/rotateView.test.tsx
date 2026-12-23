@@ -1,3 +1,6 @@
+import fs from "fs";
+import path from "path";
+
 import React from "react";
 
 import {
@@ -805,6 +808,17 @@ describe("MyOC regression: indicator and hint of a view rotation", () => {
     expect(isIndicatorVisible()).toBe(true);
     await waitFor(() => expect(isIndicatorVisible()).toBe(false));
     expect(h.state.viewpointRotation).toBe(0);
+  });
+
+  it("has the colours of the islands, and fades out in half a second", () => {
+    // jsdom does not expose the imported SCSS rules
+    const styles = fs.readFileSync(
+      path.resolve(__dirname, "../components/ViewRotationIndicator.scss"),
+      "utf8",
+    );
+    expect(styles).toContain("background-color: var(--island-bg-color);");
+    expect(styles).toContain("box-shadow: var(--shadow-island);");
+    expect(styles).toContain("transition: opacity 0.5s linear;");
   });
 
   it.each([false, true])(

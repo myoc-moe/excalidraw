@@ -16,15 +16,14 @@
     transform: translateX(-50%);
     pointer-events: none;
 
-    // the same in both themes, as the hint
-    color: #f1eee8;
-    background-color: rgb(28 30 32 / 90%);
-    border: 1px solid rgb(255 255 255 / 30%);
+    // as the islands, so that the theme of the host applies
+    color: var(--icon-fill-color);
+    background-color: var(--island-bg-color);
     border-radius: 50%;
-    box-shadow: 0 4px 14px rgb(0 0 0 / 30%);
+    box-shadow: var(--shadow-island);
 
     opacity: 0;
-    transition: opacity 2s linear;
+    transition: opacity 0.5s linear;
 
     @include isMobile {
       // above the bottom toolbar and the undo row
