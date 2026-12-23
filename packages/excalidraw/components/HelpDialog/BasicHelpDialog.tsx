@@ -3,7 +3,7 @@ import { t } from "../../i18n";
 import { DEFAULT_BINDINGS } from "../../keymap";
 import { getShortcutKey } from "../../shortcut";
 
-import { useKeymap } from "../App";
+import { useKeymap, useIsViewRotationEnabled } from "../App";
 
 import type { JSX } from "react";
 
@@ -79,6 +79,7 @@ const ShortcutKey = (props: { children: React.ReactNode }) => (
 );
 const BASIC_TOOL_IDS = [
   "tool:hand",
+  "tool:rotateView",
   "tool:selection",
   "tool:freedraw",
   "tool:text",
@@ -88,6 +89,7 @@ const BASIC_TOOL_IDS = [
 
 export default function BasicHelpDialog() {
   const keymap = useKeymap();
+  const isViewRotationEnabled = useIsViewRotationEnabled();
   const keysOf = (id: keyof typeof DEFAULT_BINDINGS) =>
     getBindingLabels(id, keymap);
 
@@ -97,7 +99,9 @@ export default function BasicHelpDialog() {
         className="HelpDialog__island--tools"
         caption={t("helpDialog.tools")}
       >
-        {BASIC_TOOL_IDS.map((id) => (
+        {BASIC_TOOL_IDS.filter(
+          (id) => id !== "tool:rotateView" || isViewRotationEnabled,
+        ).map((id) => (
           <Shortcut
             key={id}
             label={t(DEFAULT_BINDINGS[id].labelKey)}
@@ -137,6 +141,12 @@ export default function BasicHelpDialog() {
             (key) => `${key}+${t("helpDialog.drag")}`,
           )}
         />
+        {isViewRotationEnabled && (
+          <Shortcut
+            label={t("helpDialog.dragToRotateView")}
+            shortcuts={[getShortcutKey(`Shift+Space+${t("helpDialog.drag")}`)]}
+          />
+        )}
         <Shortcut
           label={t("buttons.objectsSnapMode")}
           shortcuts={keysOf("action:objectsSnapMode")}

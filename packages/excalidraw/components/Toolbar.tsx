@@ -13,7 +13,12 @@ import {
 } from "../actions/shortcuts";
 import { t } from "../i18n";
 
-import { useEditorInterface, useKeymap, useStylesPanelMode } from "./App";
+import {
+  useEditorInterface,
+  useIsViewRotationEnabled,
+  useKeymap,
+  useStylesPanelMode,
+} from "./App";
 import { HintViewer } from "./HintViewer";
 import { Island } from "./Island";
 import { PenModeButton } from "./PenModeButton";
@@ -36,6 +41,7 @@ import {
   getToolShortcut,
   HandToolButton,
   isToolButtonDisabled,
+  RotateViewToolButton,
   LassoToolButton,
   MYOC_EXTRA_TOOL_TYPES,
   SelectionToolButton,
@@ -76,6 +82,10 @@ const ExtraToolsDropdownItem = ({
   shortcut?: string;
 }) => {
   const keymap = useKeymap();
+  const isViewRotationEnabled = useIsViewRotationEnabled();
+  if (type === "rotateView" && !isViewRotationEnabled) {
+    return null;
+  }
   return (
     <DropdownMenu.Item
       onSelect={() => app.setActiveTool({ type })}
@@ -432,6 +442,7 @@ export const Toolbar = ({
           />
         )}
         <HandToolButton {...toolProps} />
+        <RotateViewToolButton {...toolProps} />
         {selectionTool}
         <FreedrawToolButton {...toolProps} />
         <TextToolButton {...toolProps} />

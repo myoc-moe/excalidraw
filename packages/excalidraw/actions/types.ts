@@ -99,6 +99,9 @@ export type ActionName =
   | "flipVertical"
   | "flipViewpointHorizontal"
   | "flipViewpointVertical"
+  | "rotateViewLeft"
+  | "rotateViewRight"
+  | "resetViewRotation"
   | "deselect"
   | "viewMode"
   | "increaseFontSize"
@@ -171,6 +174,11 @@ export interface Action<TData = any> {
     elements: readonly ExcalidrawElement[],
     app: AppClassProperties,
   ) => boolean;
+  /**
+   * MyOC: lists the action in the command catalog, also when it has no key, so
+   * that a host can run it with `executeCommand`.
+   */
+  isCommand?: boolean;
   predicate?: (
     elements: readonly ExcalidrawElement[],
     appState: AppState,

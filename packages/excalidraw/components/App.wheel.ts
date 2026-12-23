@@ -59,6 +59,11 @@ export class AppWheel {
     // drag-pan the button itself started
     const isWheelButtonHeld = !!(event.buttons & WHEEL_BUTTON_MASK);
 
+    // MyOC: Ctrl/Cmd, which locks the angle of a view rotation, would zoom
+    if (this.app.rotate.isActive()) {
+      return;
+    }
+
     // a drag-pan (wheel button, space+drag, hand tool) in progress owns the
     // viewport; wheel input is ignored meanwhile — except for the wheel
     // button's own zoom

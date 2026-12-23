@@ -120,6 +120,9 @@
     "distributeVertically": "Distribute vertically",
     "flipHorizontal": "Flip horizontal",
     "flipVertical": "Flip vertical",
+    "rotateViewLeft": "Rotate view left",
+    "rotateViewRight": "Rotate view right",
+    "resetViewRotation": "Reset view rotation",
     "flipViewpointHorizontal": "Flip viewpoint horizontally",
     "flipViewpointVertical": "Flip viewpoint vertically",
     "viewMode": "View mode",
@@ -285,6 +288,7 @@
     "autoshape": "Draw to shape",
     "bucketfill": "Bucket fill",
     "hand": "Hand (panning tool)",
+    "rotateView": "Rotate view",
     "extraTools": "More tools",
     "smartZoom": "Smart Zoom",
     "convertElementType": "Toggle shape type"
@@ -298,6 +302,9 @@
     "shapes": "Shapes"
   },
   "hints": {
+    "rotateView": "Drag to rotate the view. Hold {{shortcut}} to snap to every {{degrees}}°",
+    "rotateViewLocked": "Drag to rotate in {{degrees}}° steps. Hold {{shortcut}} to rotate freely",
+    "rotateViewTouch": "Drag to rotate the view",
     "dismissSearch": "{{shortcut}} to dismiss search",
     "canvasPanning": "Pan the canvas with {{shortcut_1}} or {{shortcut_2}} or use the hand tool.\nHide hints using View Mode (bottom left)",
     "linearElement": "Click to start multiple points, drag for single line",
@@ -370,6 +377,7 @@
     "view": "View",
     "smartZoom": "Smart Zoom (Fit selection or all elements if none selected)",
     "dragToZoom": "Drag to zoom",
+    "dragToRotateView": "Drag to rotate the view",
     "zoomToFit": "Zoom to fit all elements",
     "zoomToSelection": "Zoom to selection",
     "toggleElementLock": "Lock/unlock selection",

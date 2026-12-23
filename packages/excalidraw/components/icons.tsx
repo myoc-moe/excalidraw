@@ -1676,6 +1676,29 @@ export const handIcon = createIcon(
   tablerIconProps,
 );
 
+/** MyOC: also drawn as the cursor of the tool */
+export const rotateViewIconPaths = [
+  "M19.5 12a7.5 7.5 0 1 1 -2.4 -5.5",
+  "M20 3v4.5h-4.5",
+];
+
+export const rotateViewLeftIcon = createIcon(
+  <g strokeWidth={1.25}>
+    <path d="M4.5 12a7.5 7.5 0 1 0 2.4 -5.5" />
+    <path d="M4 3v4.5h4.5" />
+  </g>,
+  tablerIconProps,
+);
+
+export const rotateViewIcon = createIcon(
+  <g strokeWidth={1.25}>
+    {rotateViewIconPaths.map((path) => (
+      <path key={path} d={path} />
+    ))}
+  </g>,
+  tablerIconProps,
+);
+
 export const cutIcon = createIcon(
   <g strokeWidth={1.25}>
     <path stroke="none" d="M0 0h24v24H0z" fill="none" />

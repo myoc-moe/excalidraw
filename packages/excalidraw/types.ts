@@ -71,6 +71,7 @@ import type {
 import type { Keymap } from "./keymap";
 import type { SnapLine } from "./snapping";
 import type { ImportedDataState } from "./data/types";
+import type { ViewRotationOptions } from "./components/App.rotate";
 import type { SetViewportOptions } from "./viewport";
 
 import type { Language } from "./i18n";
@@ -234,6 +235,7 @@ export type ToolType =
   | "image"
   | "eraser"
   | "hand"
+  | "rotateView"
   | "frame"
   | "stickynote"
   | "embeddable"
@@ -559,7 +561,8 @@ export interface AppState {
   activeTool: {
     /**
      * indicates a previous tool we should revert back to if we deselect the
-     * currently active tool. At the moment applies to `eraser` and `hand` tool.
+     * currently active tool. At the moment applies to the `eraser`, `hand` and
+     * `rotateView` tools.
      */
     lastActiveTool: ActiveTool | null;
     locked: boolean;
@@ -1427,6 +1430,18 @@ export interface ExcalidrawProps {
   googleFonts?: GoogleFontsConfig;
   showDeprecatedFonts?: boolean;
   wheelZoomsOnDefault?: boolean;
+  /**
+   * MyOC: whether the user can turn the view. Default true. When false, the
+   * view is always upright, whatever sets its rotation, and the rotate view
+   * tool, its commands and its keys are gone. The flip of the view stays.
+   */
+  viewRotationEnabled?: boolean;
+  /**
+   * MyOC: how the view turns: speed, snaps, twist threshold and the arrow. A
+   * missing or not valid value gives its default
+   * (`DEFAULT_VIEW_ROTATION_OPTIONS`). A change applies without a remount.
+   */
+  viewRotationOptions?: Partial<ViewRotationOptions>;
   strokeColorTopPicks?: ColorTuple;
   backgroundColorTopPicks?: ColorTuple;
   renderScrollbars?: boolean;
@@ -1518,6 +1533,7 @@ export type AppProps = Merge<
     isCollaborating: boolean;
     children?: React.ReactNode;
     wheelZoomsOnDefault?: boolean;
+    viewRotationEnabled: boolean;
   }
 >;
 
@@ -1563,6 +1579,7 @@ export type AppClassProperties = {
   id: App["id"];
   onInsertElements: App["onInsertElements"];
   viewport: App["viewport"];
+  rotate: App["rotate"];
   lastViewportPosition: App["lastViewportPosition"];
   scrollToViewport: App["scrollToViewport"];
   scrollToContent: App["scrollToContent"];

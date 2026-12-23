@@ -1,11 +1,22 @@
 import React from "react";
 
-import { CLASSES, KEYS } from "@excalidraw/common";
+import {
+  CLASSES,
+  getLevelAngle,
+  KEYS,
+  normalizeViewRotation,
+} from "@excalidraw/common";
+import {
+  deepCopyElement,
+  getCommonBounds,
+  transformElements,
+} from "@excalidraw/element";
 import { pointFrom } from "@excalidraw/math";
 
 import type {
   ExcalidrawElement,
   ExcalidrawLinearElement,
+  NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 import type { LocalPoint, Radians } from "@excalidraw/math";
 
@@ -507,3 +518,135 @@ describe.each(LEVEL_VIEWS)(
     });
   },
 );
+
+describe.each(
+  [20, 30, 90].flatMap((degrees) =>
+    [false, true].flatMap((horizontal) =>
+      [false, true].map((vertical) => ({
+        viewpointRotation: ((degrees * Math.PI) / 180) as Radians,
+        viewpointFlip: { horizontal, vertical },
+      })),
+    ),
+  ),
+)("MyOC regression: Shift on elements in a turned view: %j", (view) => {
+  const STEP = Math.PI / 12;
+
+  beforeEach(async () => {
+    await setupLevelView(<Excalidraw />, view);
+  });
+
+  /** how far an angle is from a 15 degree step on screen */
+  const getDistanceToStep = (angle: number) => {
+    const steps = (angle - getLevelAngle(h.state)) / STEP;
+    return Math.abs(steps - Math.round(steps));
+  };
+
+  /** drags the rotation handle of the elements to an angle about their centre */
+  const rotateTo = (elements: NonDeletedExcalidrawElement[], angle: number) => {
+    const [x1, y1, x2, y2] = getCommonBounds(elements);
+    const centre = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+    transformElements(
+      new Map(
+        elements.map((element) => [element.id, deepCopyElement(element)]),
+      ),
+      "rotation",
+      elements,
+      h.app.scene,
+      true,
+      false,
+      false,
+      centre.x + Math.sin(angle) * 500,
+      centre.y - Math.cos(angle) * 500,
+      centre.x,
+      centre.y,
+      h.app.renderEnvironment,
+      getLevelAngle(h.state),
+    );
+  };
+
+  it("steps the angle of one element from level", () => {
+    for (const angle of [0.03, 1.1, 2.7, 4.4, 6.2]) {
+      const element = API.createElement({
+        type: "rectangle",
+        width: 200,
+        height: 100,
+      });
+      API.setElements([element]);
+      rotateTo([element], angle);
+      expect(getDistanceToStep(element.angle)).toBeCloseTo(0);
+      expect(
+        Math.abs(normalizeViewRotation((element.angle - angle) as Radians)),
+      ).toBeLessThanOrEqual(STEP / 2 + 1e-6);
+    }
+  });
+
+  it("steps the slope of a line from level", () => {
+    for (const elements of [1, 2]) {
+      const lines = Array.from({ length: elements }, (_, index) =>
+        API.createElement({
+          type: "arrow",
+          x: index * 300,
+          width: 200,
+          height: 70,
+          points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 70)],
+        }),
+      );
+      API.setElements(lines);
+      rotateTo(lines, 0.4);
+      for (const line of lines) {
+        expect(getDistanceToStep(line.angle + Math.atan2(70, 200))).toBeCloseTo(
+          0,
+        );
+      }
+    }
+  });
+
+  it.each(["along the canvas", "level"])(
+    "steps several elements that are %s from level",
+    (start) => {
+      const angle = start === "level" ? getLevelAngle(h.state) : (0 as Radians);
+      for (const turn of [0.03, 1.1, 4.4]) {
+        const elements = [0, 300].map((x) =>
+          API.createElement({
+            type: "rectangle",
+            x,
+            width: 200,
+            height: 100,
+            angle,
+          }),
+        );
+        API.setElements(elements);
+        rotateTo(elements, turn);
+        for (const element of elements) {
+          expect(getDistanceToStep(element.angle)).toBeCloseTo(0);
+        }
+      }
+    },
+  );
+
+  it("moves an element along one axis of the screen", () => {
+    for (const [dx, dy] of [
+      [80, 30],
+      [-20, 90],
+    ]) {
+      const element = API.createElement({
+        type: "rectangle",
+        width: 100,
+        height: 100,
+        backgroundColor: "red",
+      });
+      API.setElements([element]);
+      const before = toScreen(pointFrom(50, 50));
+      Keyboard.withModifierKeys({ shift: true }, () => {
+        mouse.downAt(before.x, before.y);
+        mouse.moveTo(before.x + dx, before.y + dy);
+        mouse.upAt(before.x + dx, before.y + dy);
+      });
+      const [moved] = h.elements;
+      const after = toScreen(pointFrom(moved.x + 50, moved.y + 50));
+      const isHorizontal = Math.abs(dx) > Math.abs(dy);
+      expect(after.x - before.x).toBeCloseTo(isHorizontal ? dx : 0);
+      expect(after.y - before.y).toBeCloseTo(isHorizontal ? 0 : dy);
+    }
+  });
+});

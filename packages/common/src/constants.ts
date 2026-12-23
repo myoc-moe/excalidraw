@@ -558,6 +558,7 @@ export const TOOL_TYPE = {
   image: "image",
   eraser: "eraser",
   hand: "hand",
+  rotateView: "rotateView",
   frame: "frame",
   stickynote: "stickynote",
   embeddable: "embeddable",

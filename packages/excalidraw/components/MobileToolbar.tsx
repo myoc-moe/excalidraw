@@ -16,6 +16,7 @@ import {
   ImageToolButton,
   isToolButtonDisabled,
   MYOC_EXTRA_TOOL_TYPES,
+  RotateViewToolButton,
   SelectionToolPopover,
   TextToolButton,
   TOOLS,
@@ -99,9 +100,11 @@ export const MobileToolbar = ({
   const WIDTH = 32;
   const GAP = 6;
 
-  // hand, selection, freedraw, eraser, rectangle, arrow, others
-  const MIN_TOOLS = 7;
-  const MIN_WIDTH = MIN_TOOLS * WIDTH + (MIN_TOOLS - 1) * GAP;
+  // hand, selection, freedraw, eraser, others, magnet, and rotate view
+  const MIN_TOOLS = app.props.viewRotationEnabled ? 7 : 6;
+  // the divider before the magnet, with its gap
+  const DIVIDER = 1 + GAP;
+  const MIN_WIDTH = MIN_TOOLS * WIDTH + (MIN_TOOLS - 1) * GAP + DIVIDER;
   const ADDITIONAL_WIDTH = WIDTH + GAP;
 
   const showTextToolOutside = toolbarWidth >= MIN_WIDTH + 1 * ADDITIONAL_WIDTH;
@@ -171,6 +174,9 @@ export const MobileToolbar = ({
     >
       {/* Hand Tool */}
       <HandToolButton {...toolProps} />
+
+      {/* MyOC: Rotate View Tool */}
+      <RotateViewToolButton {...toolProps} />
 
       {/* Selection Tool */}
       <SelectionToolPopover {...toolProps} setAppState={setAppState} />

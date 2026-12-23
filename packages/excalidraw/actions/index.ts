@@ -61,6 +61,11 @@ export {
   actionFlipViewpointHorizontal,
   actionFlipViewpointVertical,
 } from "./actionFlipViewpoint";
+export {
+  actionResetViewRotation,
+  actionRotateViewLeft,
+  actionRotateViewRight,
+} from "./actionRotateView";
 
 export { actionCopy, actionCut } from "./actionClipboard";
 

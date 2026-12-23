@@ -27,7 +27,7 @@ import {
 
 import type { BoundsInView, SceneBounds } from "@excalidraw/element";
 
-import type { Bounds } from "@excalidraw/common";
+import type { Bounds, ViewpointFlip } from "@excalidraw/common";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { getNormalizedZoom } from "./scene";
@@ -116,6 +116,18 @@ export type SetViewportOptions = {
    * target. Ignored for `fit: "none"`.
    */
   viewportZoomFactor?: number;
+
+  /**
+   * MyOC: the rotation and the flip of the view to go to, with the target. The
+   * target is then the box that the view shows when it is upright, as
+   * `getVisibleSceneBounds` returns it, so a saved view comes back as it was.
+   * The view turns by the shortest way. A change of the flip does not animate.
+   */
+  viewpoint?: {
+    /** clockwise, in radians */
+    rotation: number;
+    flip: ViewpointFlip;
+  };
 };
 
 type Viewport = Pick<AppState, "scrollX" | "scrollY" | "zoom">;
@@ -269,6 +281,37 @@ export const constrainScrollState = (
       give,
     ),
     zoom: { value: zoomValue },
+  };
+};
+
+/** MyOC: a scene point, and where it has to be on screen */
+export type ViewPivot = {
+  sceneX: number;
+  sceneY: number;
+  clientX: number;
+  clientY: number;
+};
+
+export const getPivotAt = (
+  { clientX, clientY }: { clientX: number; clientY: number },
+  state: AppState,
+): ViewPivot => {
+  const { x, y } = viewportCoordsToSceneCoords({ clientX, clientY }, state);
+  return { sceneX: x, sceneY: y, clientX, clientY };
+};
+
+/** MyOC: the scroll that puts a scene point where it has to be on screen */
+export const getScrollForPivot = (
+  { sceneX, sceneY, clientX, clientY }: ViewPivot,
+  state: AppState,
+): Pick<AppState, "scrollX" | "scrollY"> => {
+  const { x, y } = viewportPointToUprightPoint(
+    { x: clientX - state.offsetLeft, y: clientY - state.offsetTop },
+    state,
+  );
+  return {
+    scrollX: x / state.zoom.value - sceneX,
+    scrollY: y / state.zoom.value - sceneY,
   };
 };
 

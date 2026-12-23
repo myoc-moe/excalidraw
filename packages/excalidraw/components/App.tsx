@@ -295,7 +295,11 @@ import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 import { ActionManager, matchesKeyBinding } from "../actions/manager";
 import { actions } from "../actions/register";
-import { getDefaultAppState, isEraserActive } from "../appState";
+import {
+  getDefaultAppState,
+  isEraserActive,
+  isRotateViewToolActive,
+} from "../appState";
 import {
   captureDragEventData,
   copyTextToSystemClipboard,
@@ -355,6 +359,7 @@ import {
 import { Renderer } from "../scene/Renderer";
 import {
   type SetViewportOptions,
+  getScrollForPivot,
   getViewportForZoomWithScrollConstraints,
 } from "../viewport";
 import { LaserTrails } from "../laserTrails";
@@ -400,6 +405,7 @@ import { AppGifPlayback } from "./App.gif";
 import { AppSpoilers } from "./App.spoiler";
 import { AppModifiers } from "./App.modifiers";
 import { AppPan } from "./App.pan";
+import { AppRotate } from "./App.rotate";
 import { AppViewport, RIGHT_SIDEBAR_WIDTH } from "./App.viewport";
 import { AppWheel } from "./App.wheel";
 import {
@@ -425,6 +431,7 @@ import {
 } from "./hyperlink/helpers";
 import { AppHost } from "./App.host";
 import { CursorHint, CursorHints } from "./CursorHint";
+import { ViewRotationIndicator } from "./ViewRotationIndicator";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 
 import {
@@ -555,6 +562,9 @@ export const useApp = () => useContext(AppContext);
 export const useAppProps = () => useContext(AppPropsContext);
 /** the user keymap of the editor; `undefined` shows the default keys */
 export const useKeymap = () => useAppProps()?.keymap;
+/** MyOC: whether the user can turn the view (`props.viewRotationEnabled`) */
+export const useIsViewRotationEnabled = () =>
+  useAppProps()?.viewRotationEnabled !== false;
 export const useEditorInterface = () =>
   useContext<EditorInterface>(EditorInterfaceContext);
 export const useStylesPanelMode = () =>
@@ -773,6 +783,10 @@ class App extends React.Component<AppProps, AppState> {
     getPointerCount: () => gesture.pointers.size,
     isDraggingScrollBar: () => isDraggingScrollBar,
   });
+  /** MyOC: turns the view */
+  public rotate: AppRotate = new AppRotate(this, {
+    getPointerCount: () => gesture.pointers.size,
+  });
   public textTool: AppTextTool = new AppTextTool(this);
   public clipboard: AppClipboard = new AppClipboard(this, {
     getContainer: () => this.excalidrawContainerRef.current,
@@ -784,7 +798,10 @@ class App extends React.Component<AppProps, AppState> {
   public viewport: AppViewport = new AppViewport(this, {
     getContainer: () => this.excalidrawContainerRef.current,
     getStylesPanelMode: () => this.stylesPanelMode,
-    isGestureActive: () => gesture.pointers.size >= 2 || this.pan.isActive(),
+    isGestureActive: () =>
+      gesture.pointers.size >= 2 ||
+      this.pan.isActive() ||
+      this.rotate.isActive(),
   });
   public wheel: AppWheel = new AppWheel(this);
   public selection: AppSelection = new AppSelection(this);
@@ -923,15 +940,15 @@ class App extends React.Component<AppProps, AppState> {
   ): ExcalidrawCommandCatalogEntry | null => {
     // The host command bar can only execute editor commands without form data.
     // A keyboard command entry is a bindable action with default keys or an
-    // action with a `keyTest`; neither derives the display shortcut.
+    // action with a `keyTest`; neither derives the display shortcut. MyOC:
+    // `isCommand` lists an action without a key.
     const bindingId = `action:${action.name}`;
-    const isKeyboardCommand = isBindingId(bindingId)
-      ? getDefaultKeys(bindingId).length > 0
-      : Boolean(action.keyTest);
-    if (
-      !isKeyboardCommand ||
-      !this.actionManager.isActionAvailableForUI(action)
-    ) {
+    const isCommand =
+      action.isCommand ||
+      (isBindingId(bindingId)
+        ? getDefaultKeys(bindingId).length > 0
+        : Boolean(action.keyTest));
+    if (!isCommand || !this.actionManager.isActionAvailableForUI(action)) {
       return null;
     }
 
@@ -1091,6 +1108,34 @@ class App extends React.Component<AppProps, AppState> {
       onEvent: this.onEvent,
     };
     return api;
+  }
+
+  /**
+   * MyOC: with `viewRotationEnabled={false}` the view is upright and the rotate
+   * view tool is not active, whatever writes the state.
+   */
+  static getDerivedStateFromProps(
+    props: AppProps,
+    state: AppState,
+  ): Partial<AppState> | null {
+    if (props.viewRotationEnabled) {
+      return null;
+    }
+    const isToolActive = isRotateViewToolActive(state);
+    if (!state.viewpointRotation && !isToolActive) {
+      return null;
+    }
+    return {
+      viewpointRotation: 0 as Radians,
+      ...(isToolActive && {
+        activeTool: updateActiveTool(state, {
+          ...(state.activeTool.lastActiveTool || {
+            type: state.preferredSelectionTool.type,
+          }),
+          lastActiveTool: null,
+        }),
+      }),
+    };
   }
 
   constructor(props: AppProps) {
@@ -1295,8 +1340,14 @@ class App extends React.Component<AppProps, AppState> {
    */
   public isToolSupported = <T extends ToolType | "custom">(
     tool: T,
-    props: Pick<AppProps, "interaction" | "UIOptions"> = this.props,
+    props: Pick<
+      AppProps,
+      "interaction" | "UIOptions" | "viewRotationEnabled"
+    > = this.props,
   ): boolean => {
+    if (tool === "rotateView" && !props.viewRotationEnabled) {
+      return false;
+    }
     if (
       props.UIOptions.tools?.[
         tool as Extract<T, keyof AppProps["UIOptions"]["tools"]>
@@ -1834,6 +1885,8 @@ class App extends React.Component<AppProps, AppState> {
       this.lastPointerDownEvent.button !== POINTER_BUTTON.MAIN ||
       // panning
       this.pan.isSpaceHeld() ||
+      // MyOC: turning the view
+      this.rotate.areKeysHeld() ||
       // wrong tool
       !oneOf(this.state.activeTool.type, ["laser", "selection", "lasso"])
     ) {
@@ -2709,6 +2762,13 @@ class App extends React.Component<AppProps, AppState> {
                           />
                           {this.isDefaultUIEnabled() && <CursorHint />}
                           {this.isDefaultUIEnabled() &&
+                            this.props.viewRotationEnabled && (
+                              <ViewRotationIndicator
+                                app={this}
+                                viewpointRotation={this.state.viewpointRotation}
+                              />
+                            )}
+                          {this.isDefaultUIEnabled() &&
                             selectedElements.length === 1 &&
                             this.state.openDialog?.name !==
                               "elementLinkSelector" &&
@@ -3083,7 +3143,10 @@ class App extends React.Component<AppProps, AppState> {
   // Lifecycle
 
   private onBlur = withBatchedUpdates(() => {
-    this.pan.setSpaceHeld(false);
+    if (this.isSpaceKeyDown) {
+      this.setSpaceKey(false);
+      this.cursor.reset();
+    }
     this.resetSmartZoomKey();
     this.modifiers.reset();
     this.setState({
@@ -3165,7 +3228,7 @@ class App extends React.Component<AppProps, AppState> {
     // relies on. Among other things this tears down window-level listeners.
     this.maybeCleanupAfterMissingPointerUp(null);
 
-    this.pan.setSpaceHeld(false);
+    this.setSpaceKey(false);
     isHoldingZ = false;
     holdZoomKey = null;
     this.resetSmartZoomKey();
@@ -3177,6 +3240,7 @@ class App extends React.Component<AppProps, AppState> {
     gesture.lastCenter = null;
     gesture.initialDistance = null;
     gesture.initialScale = null;
+    this.rotate.endTwist();
 
     clearTimeout(tappedTwiceTimer);
     tappedTwiceTimer = 0;
@@ -3297,6 +3361,15 @@ class App extends React.Component<AppProps, AppState> {
       if (!this.isEmbedsEnabled()) {
         this.setState({ activeEmbeddable: null });
       }
+    }
+
+    if (prevProps.viewRotationEnabled && !this.props.viewRotationEnabled) {
+      this.rotate.stop();
+      if (this.isSpaceKeyDown) {
+        // Shift+Space pans from here on
+        this.setSpaceKey(true, true);
+      }
+      this.cursor.reset();
     }
 
     if (
@@ -3468,6 +3541,10 @@ class App extends React.Component<AppProps, AppState> {
 
     restoredAppState = {
       ...restoredAppState,
+      // MyOC: before the initial viewport is fitted
+      viewpointRotation: this.props.viewRotationEnabled
+        ? restoredAppState.viewpointRotation
+        : (0 as Radians),
       theme: this.props.theme || restoredAppState.theme,
       viewModeOnly: this.props.viewModeOnly || restoredAppState.viewModeOnly,
       viewModeEnabled:
@@ -3781,6 +3858,7 @@ class App extends React.Component<AppProps, AppState> {
 
     (this.ownerWindow as any).launchQueue?.setConsumer(() => {});
 
+    this.rotate.destroy();
     this.host.destroy();
 
     this.renderer.destroy(this.canvas);
@@ -4020,6 +4098,8 @@ class App extends React.Component<AppProps, AppState> {
         this.wheel.handle,
         { passive: false },
       ),
+      // MyOC: in view mode too, where Shift+Space can be held
+      addEventListener(this.ownerWindow, EVENT.BLUR, this.onBlur, false),
       addEventListener(this.ownerDocument, EVENT.COPY, this.clipboard.onCopy, {
         passive: false,
       }),
@@ -4095,7 +4175,6 @@ class App extends React.Component<AppProps, AppState> {
       }),
       addEventListener(this.ownerWindow, EVENT.RESIZE, this.onResize, false),
       addEventListener(this.ownerWindow, EVENT.UNLOAD, this.onUnload, false),
-      addEventListener(this.ownerWindow, EVENT.BLUR, this.onBlur, false),
       addEventListener(
         this.excalidrawContainerRef.current,
         EVENT.WHEEL,
@@ -4204,12 +4283,24 @@ class App extends React.Component<AppProps, AppState> {
       this.textTool.refresh();
     }
 
+    if (
+      (prevState.viewpointFlip.horizontal !==
+        this.state.viewpointFlip.horizontal) !==
+      (prevState.viewpointFlip.vertical !== this.state.viewpointFlip.vertical)
+    ) {
+      this.rotate.onViewFlip();
+    }
+
     // MyOC: a turned view covers another part of the box that it is locked to
     if (
       prevState.viewpointFlip !== this.state.viewpointFlip ||
       prevState.viewpointRotation !== this.state.viewpointRotation
     ) {
-      this.viewport.constrain();
+      this.viewport.constrain(
+        this.rotate.isTwisting()
+          ? this.state.scrollConstraints?.overscroll
+          : undefined,
+      );
     }
 
     // MyOC: a scroll, a zoom or a scene change can move a "Show spoiler"
@@ -4780,6 +4871,9 @@ class App extends React.Component<AppProps, AppState> {
       this.state.scrollConstraints
     ) {
       this.viewport.releaseOverscroll();
+    }
+    if (gesture.pointers.size < 2) {
+      this.rotate.endTwist();
     }
   };
 
@@ -5717,6 +5811,9 @@ class App extends React.Component<AppProps, AppState> {
       // re-run it now instead of on the next pointer move
       if (event.key === KEYS.SHIFT && !event.repeat) {
         maybeHandleArrowPointlikeDrag({ app: this, event });
+        if (this.isSpaceKeyDown) {
+          this.setSpaceKey(true, true);
+        }
       }
 
       if (this.actionManager.handleKeyDown(event)) {
@@ -5733,6 +5830,20 @@ class App extends React.Component<AppProps, AppState> {
         holdZoomKey = getHeldKey(event);
         this.cursor.set("zoom-in");
         event.preventDefault();
+        return;
+      }
+
+      // MyOC: a drag pans in view mode with no key, but with Shift+Space it
+      // turns the view
+      if (
+        this.state.viewModeEnabled &&
+        event.key === KEYS.SPACE &&
+        gesture.pointers.size === 0
+      ) {
+        this.setSpaceKey(true, event.shiftKey);
+        if (event.shiftKey) {
+          event.preventDefault();
+        }
         return;
       }
 
@@ -5762,7 +5873,10 @@ class App extends React.Component<AppProps, AppState> {
         const hasCommandModifier =
           event.ctrlKey || event.metaKey || event.altKey;
 
-        if (this.state.viewModeEnabled && !oneOf(shape, ["laser", "hand"])) {
+        if (
+          this.state.viewModeEnabled &&
+          !oneOf(shape, ["laser", "hand", "rotateView"])
+        ) {
           return;
         }
 
@@ -5961,8 +6075,7 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (event.key === KEYS.SPACE && gesture.pointers.size === 0) {
-        this.pan.setSpaceHeld(true);
-        this.cursor.set(CURSOR_TYPE.GRAB);
+        this.setSpaceKey(true, event.shiftKey);
         event.preventDefault();
       }
 
@@ -6015,6 +6128,27 @@ class App extends React.Component<AppProps, AppState> {
     },
   );
 
+  private isSpaceKeyDown = false;
+
+  /**
+   * While the space key is held, a drag pans. MyOC: with Shift held too, it
+   * turns the view, whichever key came first.
+   */
+  private setSpaceKey = (held: boolean, isShiftHeld = false) => {
+    const shift = isShiftHeld && this.props.viewRotationEnabled;
+    this.isSpaceKeyDown = held;
+    this.pan.setSpaceHeld(
+      held &&
+        !shift &&
+        // in view mode, the laser and custom tools keep the pointer
+        !(this.state.viewModeEnabled && this.isActiveToolPointerCapturing()),
+    );
+    this.rotate.setKeysHeld(held && shift);
+    if (held && !this.pan.isActive() && !this.rotate.isActive()) {
+      this.cursor.reset();
+    }
+  };
+
   private onKeyUp = withBatchedUpdates((event: KeyboardEvent) => {
     this.modifiers.sync(event);
     if (!this.isInteractionEnabled()) {
@@ -6025,8 +6159,16 @@ class App extends React.Component<AppProps, AppState> {
     if (this.handleSmartZoomKeyUp(event)) {
       return;
     }
+    if (event.key === KEYS.SHIFT && this.isSpaceKeyDown) {
+      this.setSpaceKey(true, false);
+    }
     if (event.key === KEYS.SPACE) {
-      if (
+      this.setSpaceKey(false);
+      if (this.rotate.isActive()) {
+        // the drag goes on, and resets the cursor when it ends
+      } else if (this.rotate.isReady()) {
+        this.cursor.reset();
+      } else if (
         (this.state.viewModeEnabled &&
           this.state.activeTool.type !== "laser") ||
         this.state.openDialog?.name === "elementLinkSelector"
@@ -6038,7 +6180,6 @@ class App extends React.Component<AppProps, AppState> {
         this.cursor.applyForTool();
         this.selection.clear();
       }
-      this.pan.setSpaceHeld(false);
     }
 
     // the modifiers are not compared: the user can release them first
@@ -6183,6 +6324,10 @@ class App extends React.Component<AppProps, AppState> {
   ) => {
     const { keepSelection = false } = opts;
 
+    if (tool.type === "rotateView" && !this.props.viewRotationEnabled) {
+      return;
+    }
+
     if (!this.isToolSupported(tool.type)) {
       console.warn(
         this.isInteractionEnabled()
@@ -6212,13 +6357,14 @@ class App extends React.Component<AppProps, AppState> {
     const isToggleTool = TOGGLE_TOOLS.includes(tool.type);
     const toggle = opts.toggle === true && isToggleTool;
 
+    const { lastActiveTool } = this.state.activeTool;
     const nextActiveTool =
       toggle && this.state.activeTool.type === tool.type
         ? // toggle back to the tool that was active before this one
           updateActiveTool(this.state, {
-            ...(this.state.activeTool.lastActiveTool || {
-              type: this.state.preferredSelectionTool.type,
-            }),
+            ...(lastActiveTool && this.isToolSupported(lastActiveTool.type)
+              ? lastActiveTool
+              : { type: this.state.preferredSelectionTool.type }),
             lastActiveTool: null,
           })
         : isToggleTool && this.state.activeTool.type !== tool.type
@@ -6231,7 +6377,7 @@ class App extends React.Component<AppProps, AppState> {
         : updateActiveTool(this.state, tool);
     if (nextActiveTool.type === "hand") {
       this.cursor.set(CURSOR_TYPE.GRAB);
-    } else if (!this.pan.isSpaceHeld()) {
+    } else if (!this.pan.isSpaceHeld() && !this.rotate.areKeysHeld()) {
       this.cursor.applyForTool(nextActiveTool);
     }
     if (isToolIcon(this.ownerDocument.activeElement)) {
@@ -6662,6 +6808,10 @@ class App extends React.Component<AppProps, AppState> {
     // MyOC: a click of this double-click showed the file. The double-click
     // does nothing to that image (no smart zoom, no crop).
     if (this.spoilers.isDoubleClickOfReveal(event)) {
+      return;
+    }
+
+    if (this.rotate.handleDoubleClick(event.type)) {
       return;
     }
 
@@ -8230,6 +8380,9 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerDown = (
     event: React.PointerEvent<HTMLElement>,
   ) => {
+    // MyOC: before the first scene point of what the press starts
+    this.rotate.finishAnimation();
+
     if (
       !this.isInteractionEnabled() &&
       !this.isToolSupported(this.state.activeTool.type)
@@ -8413,7 +8566,7 @@ class App extends React.Component<AppProps, AppState> {
       });
     }
 
-    if (this.pan.isActive()) {
+    if (this.pan.isActive() || this.rotate.isActive()) {
       return;
     }
 
@@ -8422,7 +8575,7 @@ class App extends React.Component<AppProps, AppState> {
     // we must exit before we set `cursorButton` state and `savePointer`
     // else it will send pointer state & laser pointer events in collab when
     // panning
-    if (this.pan.start(event)) {
+    if (this.rotate.start(event) || this.pan.start(event)) {
       return;
     }
 
@@ -8626,6 +8779,7 @@ class App extends React.Component<AppProps, AppState> {
     } else if (
       this.state.activeTool.type !== "eraser" &&
       this.state.activeTool.type !== "hand" &&
+      this.state.activeTool.type !== "rotateView" &&
       this.state.activeTool.type !== "image"
     ) {
       this.createGenericElementOnPointerDown(
@@ -8783,6 +8937,7 @@ class App extends React.Component<AppProps, AppState> {
    */
   private maybeCleanupAfterMissingPointerUp = (event: PointerEvent | null) => {
     this.pan.end();
+    this.rotate.end();
     this.host.runPendingPointerUp();
     this.missingPointerEventCleanupEmitter.trigger(event).clear();
   };
@@ -8797,10 +8952,15 @@ class App extends React.Component<AppProps, AppState> {
 
     if (gesture.pointers.size === 2) {
       gesture.lastCenter = getCenter(gesture.pointers);
+      this.rotate.startTwist(Array.from(gesture.pointers.values()));
       gesture.initialScale = this.state.zoom.value;
       gesture.initialDistance = getDistance(
         Array.from(gesture.pointers.values()),
       );
+    } else if (gesture.pointers.size > 2) {
+      // MyOC: a gesture of other fingers, when one of the first two lifts
+      gesture.lastCenter = null;
+      this.rotate.endTwist();
     }
   }
 
@@ -8831,14 +8991,22 @@ class App extends React.Component<AppProps, AppState> {
       gesture.lastCenter = center;
 
       const distance = getDistance(Array.from(gesture.pointers.values()));
-      const scaleFactor =
-        this.state.activeTool.type === "freedraw" && this.state.penMode
-          ? 1
-          : distance / gesture.initialDistance;
+      const isPanOnly =
+        this.state.activeTool.type === "freedraw" && this.state.penMode;
+      const scaleFactor = isPanOnly ? 1 : distance / gesture.initialDistance;
 
       const nextZoom = scaleFactor
         ? getNormalizedZoom(initialScale * scaleFactor)
         : this.state.zoom.value;
+
+      // MyOC: a pen that draws lets the fingers only pan
+      const turn = isPanOnly
+        ? null
+        : this.rotate.moveTwist(
+            Array.from(gesture.pointers.values()),
+            { clientX: center.x, clientY: center.y },
+            event[KEYS.CTRL_OR_CMD],
+          );
 
       this.setState((state) => {
         // Preserve any existing screen-space overscroll through the zoom,
@@ -8863,8 +9031,18 @@ class App extends React.Component<AppProps, AppState> {
         this.viewport.translate(
           {
             zoom: zoomedViewport.zoom,
+            viewpointRotation: state.viewpointRotation,
             scrollX: zoomedViewport.scrollX + pan.x,
             scrollY: zoomedViewport.scrollY + pan.y,
+            // MyOC: a twist keeps its scene point between the fingers
+            ...(turn && {
+              viewpointRotation: turn.viewpointRotation,
+              ...getScrollForPivot(turn.pivot, {
+                ...state,
+                zoom: zoomedViewport.zoom,
+                viewpointRotation: turn.viewpointRotation,
+              }),
+            }),
             shouldCacheIgnoreZoom: true,
           },
           { zoomPreConstrained: true },
@@ -8880,6 +9058,7 @@ class App extends React.Component<AppProps, AppState> {
         gesture.initialDistance =
         gesture.initialScale =
           null;
+      this.rotate.endTwist();
     }
   };
 
@@ -12312,9 +12491,10 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   public savePointer = (x: number, y: number, button: "up" | "down") => {
-    // Pan teardown broadcasts once the viewport has settled. Updates during
-    // the drag use a viewport that can lag behind the pointer and flicker.
-    if (this.pan.isActive()) {
+    // The teardown of a pan or a view rotation broadcasts once the viewport
+    // has settled. Updates during the drag use a viewport that can lag behind
+    // the pointer and flicker.
+    if (this.pan.isActive() || this.rotate.isActive()) {
       return;
     }
     // don't broadcast pointer updates (props.onPointerUpdate) when
