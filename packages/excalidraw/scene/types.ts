@@ -156,7 +156,8 @@ export type InteractiveCanvasRenderConfig = {
   remotePointerUsernames: Map<SocketId, string>;
   remotePointerButton: Map<SocketId, string | undefined>;
   selectionColor: string;
-  /** MyOC: width, gap and ring of the local selection border */
+  /** MyOC: width, gap and ring of the local selection border, and the fill of
+   * the drag selection box */
   selectionStyle: SelectionStyle;
   lastViewportPosition: { x: number; y: number };
   // extra options passed to the renderer

@@ -1241,6 +1241,8 @@ export const renderSelectionElement = (
   context: CanvasRenderingContext2D,
   appState: InteractiveCanvasAppState,
   selectionColor: InteractiveCanvasRenderConfig["selectionColor"],
+  /** MyOC: drawn as given, with no dark mode filter. Not set: the old blue. */
+  fillColor?: string,
 ) => {
   context.save();
   context.translate(element.x + appState.scrollX, element.y + appState.scrollY);
@@ -1250,10 +1252,9 @@ export const renderSelectionElement = (
     context.rotate(element.angle);
     context.translate(-element.width / 2, -element.height / 2);
   }
-  context.fillStyle = applyDarkModeFilter(
-    "rgba(0, 0, 200, 0.04)",
-    appState.theme === THEME.DARK,
-  );
+  context.fillStyle =
+    fillColor ??
+    applyDarkModeFilter("rgba(0, 0, 200, 0.04)", appState.theme === THEME.DARK);
 
   // render from 0.5px offset  to get 1px wide line
   // https://stackoverflow.com/questions/7530593/html5-canvas-and-line-width/7531540#7531540
