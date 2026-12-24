@@ -32,8 +32,8 @@ const createRandomBoard = (seed: number): LayoutRect[] => {
 };
 
 /** Rows of images with uneven sizes and spacing. */
-const createLooseRows = (): LayoutRect[] => {
-  const random = createRandom(4);
+const createLooseRows = (seed = 4): LayoutRect[] => {
+  const random = createRandom(seed);
   return Array.from({ length: 24 }, (_, index) => ({
     x: (index % 6) * 300 + random() * 60,
     y: Math.floor(index / 6) * 300 + random() * 60,
@@ -155,6 +155,16 @@ describe.each(Object.entries(ALGORITHMS))("%s", (_, algorithm) => {
     expect(run(algorithm, board)).toEqual(run(algorithm, board));
   });
 
+  it("does not move an arranged board again", () => {
+    for (let seed = 0; seed < 5; seed++) {
+      const arranged = run(algorithm, createLooseRows(seed));
+      run(algorithm, arranged).forEach((rect, index) => {
+        expect(rect.x).toBeCloseTo(arranged[index].x, 1);
+        expect(rect.y).toBeCloseTo(arranged[index].y, 1);
+      });
+    }
+  });
+
   it("closes a gap that is only a little too wide", () => {
     const grid = Array.from({ length: 12 }, (_, index) => ({
       x: (index % 4) * 312,
@@ -212,20 +222,6 @@ describe.each(Object.entries(ALGORITHMS))("%s", (_, algorithm) => {
   });
 });
 
-describe.each([
-  ["settle", settle],
-  ["settleGroups", settleGroups],
-] as const)("%s", (_, algorithm) => {
-  it("does not move an arranged board again", () => {
-    const arranged = run(algorithm, createCluster(0, 0));
-    const again = run(algorithm, arranged);
-    again.forEach((rect, index) => {
-      expect(rect.x).toBeCloseTo(arranged[index].x, 3);
-      expect(rect.y).toBeCloseTo(arranged[index].y, 3);
-    });
-  });
-});
-
 describe("groups", () => {
   const board = [
     ...createCluster(0, 0),
@@ -261,6 +257,37 @@ describe("groups", () => {
     const moved = run(settleGroups, board);
     moved[5] = { ...moved[5], x: moved[5].x + 5 };
     expect(getGroupSizes(run(settleGroups, moved))).toEqual([6, 6, 6]);
+  });
+
+  it("does not move arranged groups again", () => {
+    const arranged = run(settleGroups, board);
+    run(settleGroups, arranged).forEach((rect, index) => {
+      expect(rect.x).toBeCloseTo(arranged[index].x, 1);
+      expect(rect.y).toBeCloseTo(arranged[index].y, 1);
+    });
+  });
+
+  it("keeps a group inside a ring of other rects", () => {
+    const ring = Array.from({ length: 36 }, (_, index) => {
+      const side = Math.floor(index / 9);
+      const step = (index % 9) * 110;
+      const [x, y] = [
+        [step, 0],
+        [990, step],
+        [990 - step, 990],
+        [0, 990 - step],
+      ][side];
+      return { x, y, w: 100, h: 100 };
+    });
+    const inner = [0, 1, 2, 3].map((index) => ({
+      x: 440 + (index % 2) * 110,
+      y: 440 + Math.floor(index / 2) * 110,
+      w: 100,
+      h: 100,
+    }));
+    const board = [...ring, ...inner];
+    expect(getGroupSizes(board)).toEqual([36, 4]);
+    expect(getOrderKept(board, run(settleGroups, board))).toBeGreaterThan(0.9);
   });
 
   it("is the same as settle without clear groups", () => {

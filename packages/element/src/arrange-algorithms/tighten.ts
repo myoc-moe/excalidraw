@@ -51,11 +51,6 @@ export const tighten = (
   });
   return keepCenter(
     rects,
-    pickLayout(
-      before,
-      getClosedLayout(before, aspectRatio),
-      candidates,
-      aspectRatio,
-    ),
+    pickLayout(before, getClosedLayout(before), candidates, aspectRatio),
   );
 };

@@ -373,7 +373,7 @@ export type ArrangePreferences = {
   gap?: number;
   /**
    * width / height that the result should lean to, or null for no bias.
-   * "bin-packing-center" and "bin-packing-binary-tree" ignore it.
+   * "bin-packing", "bin-packing-center" and "bin-packing-binary-tree" ignore it.
    */
   aspectRatio?: number | null;
 };

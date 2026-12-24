@@ -18,15 +18,21 @@ type Axis = "x" | "y";
 /** Rounding errors below this do not count as an overlap. */
 export const EPSILON = 1e-6;
 
-/** Rects this close count as touching. Below what a user can see. */
-const TOUCH_TOLERANCE = 0.01;
+/** Moves below this are not visible to a user. */
+const MOVE_TOLERANCE = 0.01;
 
 const SHAPE_WEIGHT = 1.2;
 
-/** The current layout stays, unless a new one is better by this much. */
-const KEEP_AS_IS_MARGIN = 0.03;
+/**
+ * How much better another layout must be to win from the current one with its
+ * gaps closed. For a board with no gaps to close it is a lot, so that a second
+ * run does not shuffle an arranged board.
+ */
+const KEEP_MARGIN = 0.03;
+const KEEP_ARRANGED_MARGIN = 0.15;
 
-const CLOSE_GAPS_PASSES = 6;
+/** Sliding stops when nothing moves any more, which takes only a few passes. */
+const MAX_SLIDE_PASSES = 20;
 
 export const getRectBounds = (rects: readonly LayoutRect[]) => {
   let minX = Infinity;
@@ -177,21 +183,31 @@ export const slideTogether = (
   return rects.map((rect, index) => ({ ...rect, [axis]: position[index] }));
 };
 
+/** Whether both layouts are the same, apart from where they are on the canvas. */
+const isSameLayout = (
+  a: readonly LayoutPosition[],
+  b: readonly LayoutPosition[],
+) =>
+  a.every(
+    ({ x, y }, index) =>
+      Math.abs(x - a[0].x - b[index].x + b[0].x) < MOVE_TOLERANCE &&
+      Math.abs(y - a[0].y - b[index].y + b[0].y) < MOVE_TOLERANCE,
+  );
+
 /** Slides the rects together on both axes. None of them passes through another. */
-export const closeGaps = (
-  rects: readonly LayoutRect[],
-  passes = CLOSE_GAPS_PASSES,
-): LayoutRect[] => {
+export const closeGaps = (rects: readonly LayoutRect[]): LayoutRect[] => {
   let result = [...rects];
-  for (let pass = 0; pass < passes; pass++) {
+  for (let pass = 0; pass < MAX_SLIDE_PASSES; pass++) {
     const beforeX = result;
-    result = slideTogether(beforeX, "x", (a, b) =>
+    const beforeY = slideTogether(beforeX, "x", (a, b) =>
       overlapsOnY(beforeX[a], beforeX[b]),
     );
-    const beforeY = result;
     result = slideTogether(beforeY, "y", (a, b) =>
       overlapsOnX(beforeY[a], beforeY[b]),
     );
+    if (isSameLayout(beforeX, result)) {
+      break;
+    }
   }
   return result;
 };
@@ -252,61 +268,14 @@ const hasOverlap = (rects: readonly LayoutRect[]) =>
     ),
   );
 
-/** Whether each rect is linked to all others by rects that touch. */
-const areAllConnected = (rects: readonly LayoutRect[]) => {
-  const touches = (a: LayoutRect, b: LayoutRect) =>
-    a.x <= b.x + b.w + TOUCH_TOLERANCE &&
-    b.x <= a.x + a.w + TOUCH_TOLERANCE &&
-    a.y <= b.y + b.h + TOUCH_TOLERANCE &&
-    b.y <= a.y + a.h + TOUCH_TOLERANCE;
-  const connected = rects.slice(0, 1);
-  let rest = rects.slice(1);
-  for (const rect of connected) {
-    connected.push(...rest.filter((other) => touches(rect, other)));
-    rest = rest.filter((other) => !touches(rect, other));
-  }
-  return rest.length === 0;
-};
-
-/** Whether the rects are packed already: linked by touching, with no overlap. */
-export const isPacked = (rects: readonly LayoutRect[]) =>
-  !hasOverlap(rects) && areAllConnected(rects);
-
-/**
- * Picks between a packed layout as it is and the same layout with its last gaps
- * closed: sliding rects together can also make a layout worse.
- */
-export const keepIfClosingIsWorse = (
-  packed: readonly LayoutRect[],
-  closed: LayoutRect[] | null,
-  aspectRatio: number | null,
-): LayoutRect[] =>
-  closed &&
-  getLayoutCost(packed, closed, aspectRatio) <=
-    getLayoutCost(packed, packed, aspectRatio) + EPSILON
-    ? closed
-    : [...packed];
-
-/**
- * The layout as it is, with only its gaps closed, or null when rects overlap.
- */
+/** The layout with only its gaps closed, or null when rects overlap. */
 export const getClosedLayout = (
   rects: readonly LayoutRect[],
-  aspectRatio: number | null,
-): LayoutRect[] | null => {
-  if (hasOverlap(rects)) {
-    return null;
-  }
-  const closed = closeGaps(rects);
-  return areAllConnected(rects)
-    ? keepIfClosingIsWorse(rects, closed, aspectRatio)
-    : closed;
-};
+): LayoutRect[] | null => (hasOverlap(rects) ? null : closeGaps(rects));
 
 /**
- * Returns the candidate with the lowest cost. `closed` is the layout that only
- * has its gaps closed: it wins unless a candidate is better by a clear margin, so
- * that a second run changes little.
+ * Returns the candidate with the lowest cost. `closed` is the current layout with
+ * only its gaps closed. It wins unless a candidate is better by a margin.
  */
 export const pickLayout = (
   before: readonly LayoutRect[],
@@ -318,7 +287,12 @@ export const pickLayout = (
     getLayoutCost(before, layout, aspectRatio);
 
   let best = closed ?? [...before];
-  let bestCost = closed ? getCost(closed) - KEEP_AS_IS_MARGIN : Infinity;
+  let bestCost = Infinity;
+  if (closed) {
+    const isArranged = isSameLayout(before, closed);
+    bestCost =
+      getCost(closed) - (isArranged ? KEEP_ARRANGED_MARGIN : KEEP_MARGIN);
+  }
   for (const layout of candidates) {
     const cost = getCost(layout);
     if (cost < bestCost) {

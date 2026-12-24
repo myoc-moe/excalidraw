@@ -15,11 +15,20 @@ import "./EditorPreferencesDialog.scss";
 const ARRANGE_ALGORITHMS: {
   value: ArrangeAlgorithms;
   label: string;
+  ignoresShape?: boolean;
 }[] = [
-  { value: "bin-packing", label: "Bin packing" },
-  { value: "bin-packing-center", label: "Bin packing (center)" },
+  { value: "bin-packing", label: "Bin packing", ignoresShape: true },
+  {
+    value: "bin-packing-center",
+    label: "Bin packing (center)",
+    ignoresShape: true,
+  },
   { value: "bin-packing-max-rects", label: "Max rects" },
-  { value: "bin-packing-binary-tree", label: "Binary tree" },
+  {
+    value: "bin-packing-binary-tree",
+    label: "Binary tree",
+    ignoresShape: true,
+  },
   { value: "settle", label: "Settle" },
   { value: "settle-groups", label: "Settle by group" },
   { value: "tighten", label: "Tighten" },
@@ -264,6 +273,11 @@ export const EditorPreferencesDialog = ({
             <span>Shape</span>
             <select
               data-testid="editor-preferences-arrange-shape"
+              disabled={
+                ARRANGE_ALGORITHMS.find(
+                  ({ value }) => value === editorPreferences.arrange.algorithm,
+                )?.ignoresShape
+              }
               value={editorPreferences.arrange.aspectRatio ?? ""}
               onChange={(event) =>
                 onChange({

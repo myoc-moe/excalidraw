@@ -60,6 +60,33 @@ describe("EditorPreferencesDialog", () => {
       expect(h.app.props.editorPreferences?.arrange?.gap).toBe(48);
     });
 
+    const getShapeSelect = () =>
+      screen.getByTestId(
+        "editor-preferences-arrange-shape",
+      ) as HTMLSelectElement;
+    // the default algorithm has no use for a shape
+    expect(getShapeSelect().disabled).toBe(true);
+    fireEvent.change(
+      screen.getByTestId("editor-preferences-arrange-algorithm"),
+      { target: { value: "settle" } },
+    );
+    await waitFor(() => {
+      expect(getShapeSelect().disabled).toBe(false);
+    });
+    for (const [value, aspectRatio] of [
+      ["1", 1],
+      ["", null],
+    ] as const) {
+      fireEvent.change(getShapeSelect(), {
+        target: { value },
+      });
+      await waitFor(() => {
+        expect(h.app.props.editorPreferences?.arrange?.aspectRatio).toBe(
+          aspectRatio,
+        );
+      });
+    }
+
     fireEvent.change(screen.getByTestId("editor-preferences-normalise-mode"), {
       target: { value: "first" },
     });

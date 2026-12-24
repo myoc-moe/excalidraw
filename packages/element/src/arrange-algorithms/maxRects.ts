@@ -404,7 +404,7 @@ export const packBlocksMaxRects = <T extends Block>(
   options: {
     gap?: number;
     heuristic?: MaxRectsHeuristic;
-    /** width / height to pack for. Without it, the smallest area wins. */
+    /** width / height of the bins to try. The smallest area wins. */
     aspectRatio?: number | null;
   } = {},
 ) => {

@@ -1,3 +1,5 @@
+import { clamp } from "@excalidraw/math";
+
 import {
   EPSILON,
   addGap,
@@ -5,9 +7,7 @@ import {
   getClosedLayout,
   getRectBounds,
   getTotalArea,
-  isPacked,
   keepCenter,
-  keepIfClosingIsWorse,
   pickLayout,
   rectsOverlap,
   type LayoutOptions,
@@ -50,8 +50,6 @@ const ATTEMPTS = combineAttempts([0.98, 0.9, 0.8, 0.7], [1, 0.85], [1, 4]);
 const FEW_ATTEMPTS = combineAttempts([0.9, 0.8], [1], [4]);
 const MAX_RECTS_FOR_ALL_ATTEMPTS = 50;
 
-const CLOSE_GAPS_PASSES = 3;
-
 /** How many of the nearest placed rects can form a corner to settle into. */
 const CORNER_NEIGHBOURS = 14;
 
@@ -63,9 +61,6 @@ const overlapsAny = (rect: LayoutRect, others: readonly LayoutRect[]) => {
   }
   return false;
 };
-
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(Math.max(value, min), max);
 
 /**
  * Finds the free place that touches a placed rect and costs the least: near the
@@ -202,7 +197,7 @@ const runAttempt = (
     result[index] = findPlace(rect, target, placed, box, boxPull);
     placed.push(result[index]);
   }
-  return closeGaps(result, CLOSE_GAPS_PASSES);
+  return closeGaps(result);
 };
 
 /** `rectCount` is the number of rects on the whole board. */
@@ -224,12 +219,7 @@ const settleWithAttempts = (
   );
   return keepCenter(
     rects,
-    pickLayout(
-      before,
-      getClosedLayout(before, aspectRatio),
-      candidates,
-      aspectRatio,
-    ),
+    pickLayout(before, getClosedLayout(before), candidates, aspectRatio),
   );
 };
 
@@ -325,6 +315,46 @@ const withPositions = (
   }));
 
 /**
+ * Joins groups whose bounds overlap, such as a ring around another group. Groups
+ * are placed by their bounds, so those would be pulled apart.
+ */
+const joinOverlappingGroups = (
+  rects: readonly LayoutRect[],
+  groups: number[][],
+): number[][] => {
+  const bounds = groups.map((group) =>
+    getRectBounds(group.map((index) => rects[index])),
+  );
+  for (let i = 0; i < groups.length; i++) {
+    for (let j = i + 1; j < groups.length; j++) {
+      if (rectsOverlap(bounds[i], bounds[j])) {
+        const others = groups.filter((_, index) => index !== i && index !== j);
+        // the joined group is larger, so it can overlap more groups
+        return joinOverlappingGroups(rects, [
+          [...groups[i], ...groups[j]],
+          ...others,
+        ]);
+      }
+    }
+  }
+  return groups;
+};
+
+/** Moves each group as a whole, so that its bounds start at its position. */
+const placeGroups = (
+  arrangedGroups: readonly LayoutRect[][],
+  boxes: readonly LayoutRect[],
+  positions: readonly LayoutPosition[],
+): LayoutRect[][] =>
+  arrangedGroups.map((group, index) =>
+    group.map((rect) => ({
+      ...rect,
+      x: rect.x + positions[index].x - boxes[index].x,
+      y: rect.y + positions[index].y - boxes[index].y,
+    })),
+  );
+
+/**
  * Settles each group of rects, then settles the groups, with a wider gap. Without
  * clear groups it is the same as `settle`.
  */
@@ -333,80 +363,67 @@ export const settleGroups = (
   options: LayoutOptions,
 ): LayoutPosition[] => {
   const { gap, aspectRatio } = options;
-  const groupGap = getGroupGap(gap);
-  const groups = findSpacedGroups(rects);
-  if (groups.length < 2 || groups.length === rects.length) {
+  const groups = joinOverlappingGroups(rects, findSpacedGroups(rects));
+  if (groups.length < 2) {
     return settle(rects, options);
   }
-
   const groupRects = groups.map((group) => group.map((index) => rects[index]));
+  const groupGap = getGroupGap(gap);
 
-  /** Puts arranged groups on the board, each one moved as a whole. */
-  const joinGroups = (
-    arrangedGroups: LayoutRect[][],
-    arrangeBoxes: (boxes: LayoutRect[]) => LayoutPosition[] | null,
-  ): LayoutRect[] | null => {
-    const boxes = arrangedGroups.map(getRectBounds);
-    const boxPositions = arrangeBoxes(boxes);
-    if (!boxPositions) {
-      return null;
-    }
+  /** Puts the rects of all groups back in the order of `rects`, with their gap. */
+  const toLayout = (placedGroups: readonly LayoutRect[][]) => {
     const layout = new Array<LayoutRect>(rects.length);
-    groups.forEach((group, groupIndex) => {
-      const offsetX = boxPositions[groupIndex].x - boxes[groupIndex].x;
-      const offsetY = boxPositions[groupIndex].y - boxes[groupIndex].y;
+    groups.forEach((group, groupIndex) =>
       group.forEach((rectIndex, index) => {
-        const rect = arrangedGroups[groupIndex][index];
-        layout[rectIndex] = {
-          ...rect,
-          x: rect.x + offsetX,
-          y: rect.y + offsetY,
-        };
-      });
-    });
+        layout[rectIndex] = placedGroups[groupIndex][index];
+      }),
+    );
     return addGap(layout, gap);
   };
 
-  // the board as it is, with only the gaps in and between the groups closed
-  const closedGroups = groupRects.map((group) => {
-    const closed = getClosedLayout(addGap(group, gap), null);
-    return closed && withPositions(group, closed);
-  });
-  const closedLayout = closedGroups.every((group) => group !== null)
-    ? joinGroups(closedGroups, (boxes) =>
-        getClosedLayout(addGap(boxes, groupGap), aspectRatio),
-      )
-    : null;
-  const before = addGap(rects, gap);
-  const isBoardPacked =
-    groupRects.every((group) => isPacked(addGap(group, gap))) &&
-    isPacked(addGap(groupRects.map(getRectBounds), groupGap));
-  const currentLayout = isBoardPacked
-    ? keepIfClosingIsWorse(before, closedLayout, aspectRatio)
-    : closedLayout;
+  /** The current layout, with only the gaps in and between the groups closed. */
+  const getClosedGroups = () => {
+    const closedGroups: LayoutRect[][] = [];
+    for (const group of groupRects) {
+      const closed = getClosedLayout(addGap(group, gap));
+      if (!closed) {
+        return null;
+      }
+      closedGroups.push(withPositions(group, keepCenter(group, closed)));
+    }
+    const boxes = closedGroups.map(getRectBounds);
+    const closedBoxes = getClosedLayout(addGap(boxes, groupGap));
+    return (
+      closedBoxes && toLayout(placeGroups(closedGroups, boxes, closedBoxes))
+    );
+  };
 
   // A group may take another shape, if that helps to reach the wanted one.
   const groupAspectRatios = aspectRatio
     ? [null, 1, aspectRatio, 1 / aspectRatio]
     : [null];
-  const candidates = groupAspectRatios.map(
-    (groupAspectRatio) =>
-      joinGroups(
-        groupRects.map((group) =>
-          withPositions(
-            group,
-            settleWithAttempts(
-              group,
-              { gap, aspectRatio: groupAspectRatio },
-              rects.length,
-            ),
-          ),
+  const candidates = groupAspectRatios.map((groupAspectRatio) => {
+    const settledGroups = groupRects.map((group) =>
+      withPositions(
+        group,
+        settleWithAttempts(
+          group,
+          { gap, aspectRatio: groupAspectRatio },
+          rects.length,
         ),
-        (boxes) => settle(boxes, { gap: groupGap, aspectRatio }),
-      )!,
-  );
+      ),
+    );
+    const boxes = settledGroups.map(getRectBounds);
+    return toLayout(
+      placeGroups(
+        settledGroups,
+        boxes,
+        settle(boxes, { gap: groupGap, aspectRatio }),
+      ),
+    );
+  });
   return keepCenter(
     rects,
-    pickLayout(before, currentLayout, candidates, aspectRatio),
+    pickLayout(addGap(rects, gap), getClosedGroups(), candidates, aspectRatio),
   );
 };

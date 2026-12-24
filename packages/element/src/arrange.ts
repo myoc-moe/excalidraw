@@ -161,8 +161,14 @@ const arrangeElements = (
   elementsMap: ElementsMap,
   algorithm: ArrangeAlgorithms,
   gap: number,
-  aspectRatio: number | null = null,
+  wantedAspectRatio: number | null = null,
 ): ExcalidrawElement[] => {
+  // a host can pass any number
+  const aspectRatio =
+    wantedAspectRatio && wantedAspectRatio > 0 && isFinite(wantedAspectRatio)
+      ? wantedAspectRatio
+      : null;
+
   // Determine the groups that we would be rearranging, as we don't want to be
   // making any manipulations within groups
   const groups: ExcalidrawElement[][] = getMaximumGroups(
