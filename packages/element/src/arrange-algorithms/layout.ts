@@ -25,14 +25,19 @@ const SHAPE_WEIGHT = 1.2;
 
 /**
  * How much better another layout must be to win from the current one with its
- * gaps closed. For a board with no gaps to close it is a lot, so that a second
- * run does not shuffle an arranged board.
+ * gaps closed. For a board that is arranged already it is a lot, so that a second
+ * run does not shuffle it.
  */
 const KEEP_MARGIN = 0.03;
 const KEEP_ARRANGED_MARGIN = 0.15;
 
+/** Below this shape error, an arranged board has the wanted shape. */
+const MAX_ARRANGED_SHAPE_ERROR = 0.15;
+
 /** Sliding stops when nothing moves any more, which takes only a few passes. */
 const MAX_SLIDE_PASSES = 20;
+
+const MAX_SPREAD = 2;
 
 export const getRectBounds = (rects: readonly LayoutRect[]) => {
   let minX = Infinity;
@@ -245,6 +250,17 @@ export const getOrderKept = (
   return relations === 0 ? 1 : kept / relations;
 };
 
+/** 0 for the wanted shape, or for no wanted shape. */
+const getShapeError = (
+  rects: readonly LayoutRect[],
+  aspectRatio: number | null,
+) => {
+  const bounds = getRectBounds(rects);
+  return aspectRatio
+    ? Math.abs(Math.log(bounds.w / bounds.h / aspectRatio))
+    : 0;
+};
+
 /** Lower is better: empty space, distance from the wanted shape, lost order. */
 export const getLayoutCost = (
   before: readonly LayoutRect[],
@@ -253,25 +269,58 @@ export const getLayoutCost = (
 ): number => {
   const bounds = getRectBounds(after);
   const emptyShare = 1 - getTotalArea(after) / (bounds.w * bounds.h);
-  const shapeError = aspectRatio
-    ? Math.abs(Math.log(bounds.w / bounds.h / aspectRatio))
-    : 0;
   return (
-    emptyShare + SHAPE_WEIGHT * shapeError + (1 - getOrderKept(before, after))
+    emptyShare +
+    SHAPE_WEIGHT * getShapeError(after, aspectRatio) +
+    (1 - getOrderKept(before, after))
   );
 };
 
-const hasOverlap = (rects: readonly LayoutRect[]) =>
-  rects.some((rect, index) =>
-    rects.some(
-      (other, otherIndex) => otherIndex > index && rectsOverlap(rect, other),
-    ),
-  );
+/**
+ * How much the distances between the centers must grow until no rects overlap.
+ * It is 1 when none do.
+ */
+const getSpread = (rects: readonly LayoutRect[]): number => {
+  let spread = 1;
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i];
+      const b = rects[j];
+      if (rectsOverlap(a, b)) {
+        const distanceX = Math.abs(a.x + a.w / 2 - b.x - b.w / 2);
+        const distanceY = Math.abs(a.y + a.h / 2 - b.y - b.h / 2);
+        spread = Math.max(
+          spread,
+          Math.min((a.w + b.w) / 2 / distanceX, (a.h + b.h) / 2 / distanceY),
+        );
+      }
+    }
+  }
+  return spread;
+};
 
-/** The layout with only its gaps closed, or null when rects overlap. */
+/**
+ * The layout with only its gaps closed. If rects overlap a little, for example
+ * because the gap is larger than in the last run, it spreads them first. If they
+ * overlap a lot, there is no layout to keep and it returns null.
+ */
 export const getClosedLayout = (
   rects: readonly LayoutRect[],
-): LayoutRect[] | null => (hasOverlap(rects) ? null : closeGaps(rects));
+): LayoutRect[] | null => {
+  const spread = getSpread(rects);
+  if (spread > MAX_SPREAD) {
+    return null;
+  }
+  return closeGaps(
+    spread === 1
+      ? rects
+      : rects.map((rect) => ({
+          ...rect,
+          x: (rect.x + rect.w / 2) * spread - rect.w / 2,
+          y: (rect.y + rect.h / 2) * spread - rect.h / 2,
+        })),
+  );
+};
 
 /**
  * Returns the candidate with the lowest cost. `closed` is the current layout with
@@ -289,7 +338,9 @@ export const pickLayout = (
   let best = closed ?? [...before];
   let bestCost = Infinity;
   if (closed) {
-    const isArranged = isSameLayout(before, closed);
+    const isArranged =
+      isSameLayout(before, closed) &&
+      getShapeError(before, aspectRatio) < MAX_ARRANGED_SHAPE_ERROR;
     bestCost =
       getCost(closed) - (isArranged ? KEEP_ARRANGED_MARGIN : KEEP_MARGIN);
   }

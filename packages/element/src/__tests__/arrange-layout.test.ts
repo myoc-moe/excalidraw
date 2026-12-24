@@ -165,6 +165,22 @@ describe.each(Object.entries(ALGORITHMS))("%s", (_, algorithm) => {
     }
   });
 
+  it("keeps the order of an arranged board when the gap grows", () => {
+    for (let seed = 0; seed < 5; seed++) {
+      const arranged = run(algorithm, createLooseRows(seed));
+      const wider = run(algorithm, arranged, { gap: 32 });
+      expect(getSmallestClearance(wider)).toBeCloseTo(32, 3);
+      expect(getOrderKept(arranged, wider)).toBeGreaterThan(0.95);
+    }
+  });
+
+  it("changes the shape of an arranged board", () => {
+    const arranged = run(algorithm, createLooseRows());
+    const portrait = run(algorithm, arranged, { aspectRatio: 9 / 16 });
+    expect(getRatio(arranged)).toBeGreaterThan(1);
+    expect(getRatio(portrait)).toBeLessThan(0.75);
+  });
+
   it("closes a gap that is only a little too wide", () => {
     const grid = Array.from({ length: 12 }, (_, index) => ({
       x: (index % 4) * 312,
