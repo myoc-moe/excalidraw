@@ -19,7 +19,8 @@ export const getSelectionColor = (element: Element | null | undefined) =>
   DEFAULT_SELECTION_COLOR;
 
 /**
- * MyOC: how this client's solid selection border of an element is drawn.
+ * MyOC: how this client's solid selection border of an element is drawn, and
+ * the fill of the box that a drag on empty space draws.
  * The CSS variables and their defaults are listed in `MyocReadme.MD`
  * ("Selection style"). All sizes are in screen px (the renderer divides them
  * by zoom).
@@ -32,6 +33,8 @@ export type SelectionStyle = Readonly<{
   offset?: number;
   /** ring in the gap, from the element box outward. Not set: no ring. */
   ring?: Readonly<{ color: string; width: number }>;
+  /** fill of the drag selection box. Not set: the old blue. */
+  boxFill?: string;
 }>;
 
 export const DEFAULT_SELECTION_STYLE: SelectionStyle = Object.freeze({
@@ -62,6 +65,7 @@ const parseSelectionStyle = (
   const offset = parsePixels(read("--color-selection-offset"));
   const ringColor = read("--color-selection-ring");
   const ringWidth = parsePixels(read("--color-selection-ring-width"));
+  const boxFill = read("--color-selection-fill");
 
   return {
     width:
@@ -71,6 +75,7 @@ const parseSelectionStyle = (
       ringColor && ringWidth && isCssColor(ringColor, view)
         ? { color: ringColor, width: ringWidth }
         : undefined,
+    boxFill: boxFill && isCssColor(boxFill, view) ? boxFill : undefined,
   };
 };
 

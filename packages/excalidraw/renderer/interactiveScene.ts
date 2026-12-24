@@ -2099,6 +2099,7 @@ const _renderInteractiveScene = ({
         context,
         appState,
         renderConfig.selectionColor,
+        renderConfig.selectionStyle?.boxFill,
       );
     } catch (error: any) {
       console.error(error);

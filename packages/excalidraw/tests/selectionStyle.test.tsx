@@ -193,6 +193,15 @@ describe("getSelectionColorAndStyle", () => {
     expect(getStyle().ring).toBeUndefined();
   });
 
+  it("reads the fill of the drag selection box", () => {
+    const fill = "color-mix(in srgb, #ffcc00 50%, transparent)";
+    setVariables(element, { "--color-selection-fill": fill });
+    expect(getStyle().boxFill).toBe(fill);
+
+    setVariables(element, { "--color-selection-fill": "redd" });
+    expect(getStyle().boxFill).toBeUndefined();
+  });
+
   it("returns the defaults for sizes that are not valid", () => {
     setVariables(element, {
       "--color-selection-width": "0",
@@ -571,6 +580,47 @@ describe("selection border style", () => {
         dashed: true,
       },
     ]);
+  });
+
+  it.each([
+    ["the old blue with no variable set", {}, "rgba(0, 0, 200, 0.04)"],
+    [
+      "the variable",
+      { "--color-selection-fill": "rgba(28, 30, 32, 0.08)" },
+      "rgba(28, 30, 32, 0.08)",
+    ],
+  ])("fills the drag selection box with %s", async (_, variables, fill) => {
+    setVariables(getContainer(), variables);
+    const context = GlobalTestState.interactiveCanvas.getContext("2d")!;
+    const fills: string[] = [];
+    const fillRect = vi
+      .spyOn(context, "fillRect")
+      .mockImplementation(function (
+        this: CanvasRenderingContext2D,
+        _x: number,
+        _y: number,
+        width: number,
+      ) {
+        if (width === 120) {
+          fills.push(String(this.fillStyle));
+        }
+      });
+    act(() => {
+      API.setAppState({
+        selectionElement: API.createElement({
+          type: "rectangle",
+          x: 10,
+          y: 10,
+          width: 120,
+          height: 80,
+        }) as any,
+      });
+    });
+    await waitFor(() => {
+      expect(fills.length).toBeGreaterThan(0);
+    });
+    fillRect.mockRestore();
+    expect(new Set(fills)).toEqual(new Set([fill]));
   });
 
   it("does not change the transform handles", async () => {
