@@ -37,6 +37,8 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
+- MyOC: the link icon of an element and "Go to link" in the context menu open the link with its address already set, so a desktop shell that denies new windows can open it elsewhere. "Go to link" and "Go to element" now call `onLinkOpen`, and `preventDefault` stops them. The `onSelect` of a custom context menu item now gets the click event.
+
 - Issues
 
 - Make mobile mode more myoc looking

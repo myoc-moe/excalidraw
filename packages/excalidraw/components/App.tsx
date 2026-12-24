@@ -7313,13 +7313,13 @@ class App extends React.Component<AppProps, AppState> {
     );
     if (lastPointerDownHittingLinkIcon && lastPointerUpHittingLinkIcon) {
       hideHyperlinkToolip(this.host.hyperlinkTooltipOwner);
-      this.openElementLink(this.hitLinkElement, event);
+      this.openElementLink(this.hitLinkElement, event.nativeEvent);
     }
   };
 
   private openElementLink = (
     element: NonDeletedExcalidrawElement,
-    event?: React.PointerEvent<HTMLCanvasElement>,
+    nativeEvent: MouseEvent,
   ) => {
     let url = element.link;
     if (!url) {
@@ -7327,25 +7327,23 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     url = normalizeLink(url);
-    let customEvent;
-    if (this.props.onLinkOpen && event) {
-      customEvent = wrapEvent(EVENT.EXCALIDRAW_LINK, event.nativeEvent);
-      this.props.onLinkOpen(
-        {
-          ...element,
-          link: url,
-        },
-        customEvent,
-      );
+    const customEvent = wrapEvent(EVENT.EXCALIDRAW_LINK, nativeEvent);
+    this.props.onLinkOpen?.(
+      {
+        ...element,
+        link: url,
+      },
+      customEvent,
+    );
+    if (customEvent.defaultPrevented) {
+      return;
     }
-    if (!customEvent?.defaultPrevented) {
-      const target = isLocalLink(url) ? "_self" : "_blank";
-      const newWindow = this.ownerWindow.open(undefined, target);
-      // https://mathiasbynens.github.io/rel-noopener/
-      if (newWindow) {
-        newWindow.opener = null;
-        newWindow.location = url;
-      }
+    // Open with the address already set: a desktop shell that denies new
+    // windows and opens their address elsewhere sees only this call.
+    if (isLocalLink(url)) {
+      this.ownerWindow.open(url, "_self");
+    } else {
+      this.ownerWindow.open(url, "_blank", "noopener");
     }
   };
 
@@ -12352,7 +12350,8 @@ class App extends React.Component<AppProps, AppState> {
       {
         key: "goToLink",
         label: isObjectLink ? t("labels.link.goToElement") : "Go to link",
-        onSelect: () => this.openElementLink(hitElement),
+        onSelect: (event) =>
+          this.openElementLink(hitElement, event.nativeEvent),
       },
       !isObjectLink && {
         key: "copyLink",
