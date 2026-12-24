@@ -49,6 +49,7 @@ export const getEffectiveEditorPreferences = (
       ...editorPreferences?.align,
     },
     arrange: {
+      aspectRatio: null,
       ...appState.arrangeConfiguration,
       ...editorPreferences?.arrange,
     },

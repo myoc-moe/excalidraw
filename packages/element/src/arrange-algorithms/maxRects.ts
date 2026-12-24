@@ -44,6 +44,9 @@ type Candidate = {
 const AREA_MULTIPLIERS = [1, 1.08, 1.18, 1.32, 1.5, 1.75, 2.1, 2.6, 3.25];
 const ASPECT_RATIOS = [1, 4 / 3, 3 / 4, 3 / 2, 2 / 3, 2, 1 / 2];
 
+/** How far the bin can be from a wanted aspect ratio, to find a tighter fit. */
+const ASPECT_RATIO_TOLERANCE = 1.12;
+
 const compareScores = (a: readonly number[], b: readonly number[]) => {
   const length = Math.max(a.length, b.length);
   for (let i = 0; i < length; i++) {
@@ -401,10 +404,19 @@ export const packBlocksMaxRects = <T extends Block>(
   options: {
     gap?: number;
     heuristic?: MaxRectsHeuristic;
+    /** width / height to pack for. Without it, the smallest area wins. */
+    aspectRatio?: number | null;
   } = {},
 ) => {
   const gap = Math.max(options.gap ?? 0, 0);
   const heuristic = options.heuristic ?? "best-area-fit";
+  const aspectRatios = options.aspectRatio
+    ? [
+        options.aspectRatio,
+        options.aspectRatio * ASPECT_RATIO_TOLERANCE,
+        options.aspectRatio / ASPECT_RATIO_TOLERANCE,
+      ]
+    : ASPECT_RATIOS;
 
   blocks.forEach((block) => {
     block.fit = null;
@@ -448,7 +460,7 @@ export const packBlocksMaxRects = <T extends Block>(
   for (const areaMultiplier of AREA_MULTIPLIERS) {
     const targetArea = totalPackedArea * areaMultiplier;
 
-    for (const aspectRatio of ASPECT_RATIOS) {
+    for (const aspectRatio of aspectRatios) {
       const width = Math.max(
         maxPackedWidth,
         Math.ceil(Math.sqrt(targetArea * aspectRatio)),

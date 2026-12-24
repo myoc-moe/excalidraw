@@ -7,6 +7,10 @@ import {
   packBlocksMaxRects,
   type MaxRectsHeuristic,
 } from "./arrange-algorithms/maxRects";
+import { settle, settleGroups } from "./arrange-algorithms/settle";
+import { tighten } from "./arrange-algorithms/tighten";
+
+import type { LayoutPosition, LayoutRect } from "./arrange-algorithms/layout";
 
 import type { Scene } from "./Scene";
 
@@ -106,6 +110,7 @@ const arrangeElementsMaxRectsPacking = (
   groups: Group[],
   gap: number,
   heuristic: MaxRectsHeuristic,
+  aspectRatio: number | null = null,
 ): ExcalidrawElement[] => {
   const flattendGroups = groups.flatMap((g) => g.group);
   const commonBoundingBox = getCommonBoundingBox(flattendGroups);
@@ -117,6 +122,7 @@ const arrangeElementsMaxRectsPacking = (
   const layout = packBlocksMaxRects(groupBlocks, {
     gap,
     heuristic,
+    aspectRatio,
   });
 
   if (!layout) {
@@ -129,12 +135,33 @@ const arrangeElementsMaxRectsPacking = (
   return applyPackedGroups(scene, groupBlocks, origin);
 };
 
+/** Moves the groups to the positions of an algorithm that keeps the layout. */
+const applyLayout = (
+  scene: Scene,
+  groups: Group[],
+  arrange: (rects: LayoutRect[]) => LayoutPosition[],
+): ExcalidrawElement[] => {
+  const positions = arrange(
+    groups.map(({ boundingBox }) => ({
+      x: boundingBox.minX,
+      y: boundingBox.minY,
+      w: boundingBox.width,
+      h: boundingBox.height,
+    })),
+  );
+  groups.forEach(({ group }, index) => {
+    mutateGroup(scene, group, positions[index]);
+  });
+  return groups.flatMap(({ group }) => group);
+};
+
 const arrangeElements = (
   scene: Scene,
   selectedElements: ExcalidrawElement[],
   elementsMap: ElementsMap,
   algorithm: ArrangeAlgorithms,
   gap: number,
+  aspectRatio: number | null = null,
 ): ExcalidrawElement[] => {
   // Determine the groups that we would be rearranging, as we don't want to be
   // making any manipulations within groups
@@ -162,9 +189,22 @@ const arrangeElements = (
         groupBoundingBoxes,
         gap,
         "best-area-fit",
+        aspectRatio,
       );
     case "bin-packing-binary-tree":
       return arrangeElementsBinaryTreePacking(scene, groupBoundingBoxes, gap);
+    case "settle":
+      return applyLayout(scene, groupBoundingBoxes, (rects) =>
+        settle(rects, { gap, aspectRatio }),
+      );
+    case "settle-groups":
+      return applyLayout(scene, groupBoundingBoxes, (rects) =>
+        settleGroups(rects, { gap, aspectRatio }),
+      );
+    case "tighten":
+      return applyLayout(scene, groupBoundingBoxes, (rects) =>
+        tighten(rects, { gap, aspectRatio }),
+      );
     default:
       console.warn(
         `Unimplemented algorithm [${algorithm}] - using bin-packing`,

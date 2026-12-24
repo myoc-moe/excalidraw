@@ -38,6 +38,7 @@ const arrangeSelectedElements = (
     elementsMap,
     arrange.algorithm,
     arrange.gap,
+    arrange.aspectRatio,
   );
 
   const updatedElementsMap = arrayToMap(updatedElements);

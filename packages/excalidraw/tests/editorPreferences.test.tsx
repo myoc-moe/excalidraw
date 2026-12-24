@@ -136,6 +136,7 @@ describe("editorPreferences", () => {
       arrange: {
         algorithm: "bin-packing-binary-tree",
         gap: 48,
+        aspectRatio: null,
       },
       normalise: {
         mode: "first",
@@ -300,6 +301,7 @@ describe("editorPreferences", () => {
           arrange: {
             algorithm: "bin-packing-binary-tree",
             gap: 48,
+            aspectRatio: 16 / 9,
           },
         }}
       />,
@@ -332,7 +334,68 @@ describe("editorPreferences", () => {
       expect.anything(),
       "bin-packing-binary-tree",
       48,
+      16 / 9,
     );
+  });
+
+  it("keeps the layout with settle, and moves groups and bound text as one", async () => {
+    await render(
+      <Excalidraw
+        compressImageFile={async (file) => file}
+        editorPreferences={{ arrange: { algorithm: "settle", gap: 8 } }}
+      />,
+    );
+
+    const create = (id: string, x: number, groupIds: string[] = []) =>
+      API.createElement({
+        type: "rectangle",
+        id,
+        x,
+        y: 0,
+        width: 100,
+        height: 100,
+        groupIds,
+      });
+    // The smallest is on the left, so a sort by size would move it.
+    const left = API.createElement({
+      type: "rectangle",
+      id: "left",
+      x: 0,
+      y: 0,
+      width: 50,
+      height: 100,
+    });
+    const label = API.createElement({
+      type: "text",
+      id: "label",
+      x: 920,
+      y: 40,
+      containerId: "right",
+    });
+    const right = {
+      ...create("right", 900),
+      boundElements: [{ type: "text" as const, id: label.id }],
+    };
+    const selected = [
+      left,
+      create("group-a", 300, ["group"]),
+      create("group-b", 450, ["group"]),
+      right,
+    ];
+    API.updateScene({
+      elements: [...selected, label],
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    API.setSelectedElements(selected);
+    API.executeAction(actionArrangeElements);
+
+    const [first, groupA, groupB, last, text] = h.elements;
+    expect(groupA.x - (first.x + 50)).toBeCloseTo(8);
+    expect(groupB.x - groupA.x).toBeCloseTo(150);
+    expect(last.x - (groupB.x + 100)).toBeCloseTo(8);
+    expect(last.x).not.toBeCloseTo(900);
+    expect(text.x - last.x).toBeCloseTo(20);
+    expect(text.y - last.y).toBeCloseTo(40);
   });
 
   it("passes overridden normalise preferences into normaliseElements", async () => {

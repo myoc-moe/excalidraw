@@ -371,6 +371,11 @@ export type SmartZoomPreferences = {
 export type ArrangePreferences = {
   algorithm?: ArrangeAlgorithms;
   gap?: number;
+  /**
+   * width / height that the result should lean to, or null for no bias.
+   * "bin-packing-center" and "bin-packing-binary-tree" ignore it.
+   */
+  aspectRatio?: number | null;
 };
 
 export type AlignPreferences = {

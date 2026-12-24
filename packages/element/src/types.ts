@@ -494,7 +494,10 @@ export type ArrangeAlgorithms =
   | "bin-packing"
   | "bin-packing-center"
   | "bin-packing-max-rects"
-  | "bin-packing-binary-tree";
+  | "bin-packing-binary-tree"
+  | "settle"
+  | "settle-groups"
+  | "tighten";
 
 export type NonDeletedElementsMapOrArray =
   | readonly NonDeletedExcalidrawElement[]
