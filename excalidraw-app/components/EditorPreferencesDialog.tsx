@@ -15,11 +15,30 @@ import "./EditorPreferencesDialog.scss";
 const ARRANGE_ALGORITHMS: {
   value: ArrangeAlgorithms;
   label: string;
+  ignoresShape?: boolean;
 }[] = [
-  { value: "bin-packing", label: "Bin packing" },
-  { value: "bin-packing-center", label: "Bin packing (center)" },
+  { value: "bin-packing", label: "Bin packing", ignoresShape: true },
+  {
+    value: "bin-packing-center",
+    label: "Bin packing (center)",
+    ignoresShape: true,
+  },
   { value: "bin-packing-max-rects", label: "Max rects" },
-  { value: "bin-packing-binary-tree", label: "Binary tree" },
+  {
+    value: "bin-packing-binary-tree",
+    label: "Binary tree",
+    ignoresShape: true,
+  },
+  { value: "settle", label: "Settle" },
+  { value: "settle-groups", label: "Settle by group" },
+  { value: "tighten", label: "Tighten" },
+];
+
+const ARRANGE_SHAPES = [
+  { value: "", label: "No bias" },
+  { value: String(16 / 9), label: "Landscape 16:9" },
+  { value: "1", label: "Square" },
+  { value: String(9 / 16), label: "Portrait 9:16" },
 ];
 
 const NORMALISE_MODES: {
@@ -246,6 +265,31 @@ export const EditorPreferencesDialog = ({
               {ARRANGE_ALGORITHMS.map((algorithm) => (
                 <option key={algorithm.value} value={algorithm.value}>
                   {algorithm.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="EditorPreferencesDialog__field">
+            <span>Shape</span>
+            <select
+              data-testid="editor-preferences-arrange-shape"
+              disabled={
+                ARRANGE_ALGORITHMS.find(
+                  ({ value }) => value === editorPreferences.arrange.algorithm,
+                )?.ignoresShape
+              }
+              value={editorPreferences.arrange.aspectRatio ?? ""}
+              onChange={(event) =>
+                onChange({
+                  arrange: {
+                    aspectRatio: Number(event.target.value) || null,
+                  },
+                })
+              }
+            >
+              {ARRANGE_SHAPES.map((shape) => (
+                <option key={shape.value} value={shape.value}>
+                  {shape.label}
                 </option>
               ))}
             </select>

@@ -175,3 +175,31 @@ describe("arrange packers", () => {
     );
   });
 });
+
+describe("MaxRects aspect ratio", () => {
+  const sizes = Array.from({ length: 20 }, (_, index) => ({
+    w: 80 + ((index * 37) % 90),
+    h: 80 + ((index * 53) % 90),
+  }));
+
+  it("packs for the wanted shape", () => {
+    const pack = (aspectRatio: number | null) => {
+      const layout = packBlocksMaxRects(createBlocks(sizes), {
+        gap: 8,
+        aspectRatio,
+      })!;
+      return layout.width / layout.height;
+    };
+
+    expect(pack(16 / 9)).toBeGreaterThan(1.4);
+    expect(pack(9 / 16)).toBeLessThan(0.75);
+  });
+
+  it("does not change the result without a wanted shape", () => {
+    const blocks = createBlocks(sizes);
+    const blocksWithNull = createBlocks(sizes);
+    packBlocksMaxRects(blocks, { gap: 8 });
+    packBlocksMaxRects(blocksWithNull, { gap: 8, aspectRatio: null });
+    expect(blocksWithNull).toEqual(blocks);
+  });
+});
