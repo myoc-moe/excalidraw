@@ -970,11 +970,14 @@ const exportToCanvas = async ({
 
 type SerializedFiles = Record<string, SerializedFileData>;
 
-/** Reads the files of the image elements for JSON or for SVG markup. */
+/**
+ * Reads the files of the image elements for JSON or for SVG markup. A file for
+ * which `getBlob` gives `null` keeps its `dataURL`.
+ */
 const serializeFiles = async (
   elements: readonly ExcalidrawElement[],
   files: BinaryFiles | null | undefined,
-  getBlob: (file: BinaryFileData) => Blob | Promise<Blob>,
+  getBlob: (file: BinaryFileData) => Promise<Blob | null>,
 ): Promise<SerializedFiles> => {
   const fileIds = new Set(
     getInitializedImageElements(elements).map(({ fileId }) => fileId),
@@ -986,19 +989,19 @@ const serializeFiles = async (
       if (!file) {
         return;
       }
-      if (!file.blob && file.mimeType !== MIME_TYPES.svg) {
-        serializedFiles[fileId] = file;
-        return;
-      }
+      const blobToRead = await getBlob(file);
       const { blob, dataURL, ...metadata } = file;
       serializedFiles[fileId] = {
         ...metadata,
-        dataURL: await blobToDataURL(await getBlob(file)),
+        dataURL: blobToRead ? await blobToDataURL(blobToRead) : dataURL!,
       };
     }),
   );
   return serializedFiles;
 };
+
+const getOriginalBlob = async (file: BinaryFileData) =>
+  file.blob ? getBinaryFileBlob(file) : null;
 
 // ---------------------------------------------------------------------------
 // exportToSvg
@@ -1112,7 +1115,7 @@ const exportToSvg = async ({
   if (config?.embedScene) {
     // outside the `try`: an image that cannot be read must not silently give an
     // SVG without its scene
-    const files = await serializeFiles(elements, data.files, getBinaryFileBlob);
+    const files = await serializeFiles(elements, data.files, getOriginalBlob);
     try {
       encodeSvgBase64Payload({
         metadataElement,
@@ -1390,36 +1393,35 @@ const exportToBlob = async (
 
   const embeddedFiles =
     opts.type === "png" && opts.config?.embedScene
-      ? await serializeFiles(data.elements, data.files, getBinaryFileBlob)
+      ? await serializeFiles(data.elements, data.files, getOriginalBlob)
       : null;
 
   const canvas = await exportToCanvas({ data, config });
 
-  return new Promise((resolve, reject) => {
+  const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      async (blob) => {
-        if (!blob) {
-          return reject(new Error("couldn't export to blob"));
-        }
-        if (embeddedFiles) {
-          blob = await encodePngMetadata({
-            blob,
-            metadata: serializeAsJSON(
-              // NOTE as long as we're using the Scene hack, we need to ensure
-              // we pass the original, uncloned elements when serializing
-              // so that we keep ids stable (restoring keeps the ids)
-              restoreElements(data.elements, null),
-              data.appState ?? {},
-              embeddedFiles,
-              "local",
-            ),
-          });
-        }
-        resolve(blob);
-      },
+      (blob) =>
+        blob ? resolve(blob) : reject(new Error("couldn't export to blob")),
       opts.type === "png" ? MIME_TYPES.png : MIME_TYPES.jpg,
       opts.type === "jpeg" ? opts.config?.quality || 0.92 : undefined,
     );
+  });
+
+  if (!embeddedFiles) {
+    return blob;
+  }
+
+  return encodePngMetadata({
+    blob,
+    metadata: serializeAsJSON(
+      // NOTE as long as we're using the Scene hack, we need to ensure
+      // we pass the original, uncloned elements when serializing
+      // so that we keep ids stable (restoring keeps the ids)
+      restoreElements(data.elements, null),
+      data.appState ?? {},
+      embeddedFiles,
+      "local",
+    ),
   });
 };
 

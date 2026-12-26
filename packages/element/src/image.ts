@@ -120,17 +120,23 @@ export const loadHTMLImageElement = (
   });
 };
 
-/** The Blob to draw a file with: an SVG is made complete enough to draw. */
-export const getDisplayBlob = async (file: BinaryFileData): Promise<Blob> => {
-  const blob = getBinaryFileBlob(file);
-  if (blob.type !== MIME_TYPES.svg) {
-    return blob;
+/**
+ * The Blob to draw a file with: an SVG is made complete enough to draw.
+ * `null` when the file is best drawn from its `dataURL` as it is.
+ */
+export const getDisplayBlob = async (
+  file: BinaryFileData,
+): Promise<Blob | null> => {
+  if (file.mimeType !== MIME_TYPES.svg) {
+    return file.blob ? getBinaryFileBlob(file) : null;
   }
   try {
-    return new Blob([normalizeSVG(await blob.text())], { type: blob.type });
+    const text = await getBinaryFileBlob(file).text();
+    return new Blob([normalizeSVG(text)], { type: MIME_TYPES.svg });
   } catch (error) {
+    // the browser can still accept what we cannot parse
     console.error(error);
-    return blob;
+    return file.blob ? getBinaryFileBlob(file) : null;
   }
 };
 
@@ -138,11 +144,11 @@ const loadFileImage = async (
   file: BinaryFileData,
   createImage?: () => HTMLImageElement,
 ) => {
-  if (!file.blob && file.mimeType !== MIME_TYPES.svg) {
-    // an export can get files that never were in the editor
-    return loadHTMLImageElement(file.dataURL, createImage);
+  const blob = await getDisplayBlob(file);
+  if (!blob) {
+    return loadHTMLImageElement(file.dataURL!, createImage);
   }
-  const { src, release } = await createImageSource(await getDisplayBlob(file));
+  const { src, release } = await createImageSource(blob);
   try {
     return await loadHTMLImageElement(src, createImage);
   } finally {

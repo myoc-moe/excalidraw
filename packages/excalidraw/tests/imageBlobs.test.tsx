@@ -7,6 +7,7 @@ import { getBinaryFileBlob } from "@excalidraw/element";
 import type { FileId } from "@excalidraw/element/types";
 
 import { copyToClipboard, createPasteEvent } from "../clipboard";
+import * as imageData from "../data/image";
 import { serializeAsJSON } from "../data/json";
 import { Excalidraw } from "../index";
 import { exportScene } from "../scene/export";
@@ -218,6 +219,40 @@ describe("MyOC regression: image files are kept as Blobs", () => {
     });
     const href = svg.querySelector("image")!.getAttribute("href")!;
     expect(atob(href.split(",")[1])).toContain('width="10"');
+  });
+
+  it("draws an SVG data URL that only the browser can parse", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { blob, ...metadata } = blobFile(A, MIME_TYPES.svg);
+    // `%` is not escaped
+    const dataURL = `data:image/svg+xml;utf8,<svg width="100%"/>` as DataURL;
+    const file = { ...metadata, dataURL };
+
+    API.setElements([image(A)]);
+    act(() => h.app.api.addFiles([file]));
+    await waitFor(() => expect(sources).toEqual([dataURL]));
+
+    const svg = await exportScene({
+      type: "svg",
+      data: { elements: [image(A)], files: { [A]: file } },
+      config: { embedScene: true },
+    });
+    expect(svg.querySelector("image")!.getAttribute("href")).toBe(dataURL);
+    error.mockRestore();
+  });
+
+  it("rejects a PNG export when its metadata cannot be written", async () => {
+    const encode = vi
+      .spyOn(imageData, "encodePngMetadata")
+      .mockRejectedValue(new Error("too large"));
+    await expect(
+      exportScene({
+        type: "png",
+        data: { elements: [image(A)], files: { [A]: blobFile(A) } },
+        config: { embedScene: true },
+      }),
+    ).rejects.toThrow("too large");
+    encode.mockRestore();
   });
 
   it.each(["png", "svg"] as const)(
