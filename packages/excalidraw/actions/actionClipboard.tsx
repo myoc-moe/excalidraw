@@ -1,10 +1,11 @@
-import { KEYS, isFirefox } from "@excalidraw/common";
+import { KEYS, MIME_TYPES, isFirefox } from "@excalidraw/common";
 
 import { CaptureUpdateAction } from "@excalidraw/element";
 
 import {
   copyToClipboard,
   createPasteEvent,
+  getPendingCopy,
   readSystemClipboard,
 } from "../clipboard";
 import { DuplicateIcon, cutIcon } from "../components/icons";
@@ -48,7 +49,13 @@ export const actionPaste = register({
   perform: async (elements, appState, data, app) => {
     let types;
     try {
-      types = await readSystemClipboard();
+      const pendingCopy = getPendingCopy();
+      // no `await` without a pending copy: Safari reads the clipboard only in
+      // the gesture itself
+      const pendingJSON = pendingCopy && (await pendingCopy.catch(() => null));
+      types = pendingJSON
+        ? { [MIME_TYPES.excalidrawClipboard]: pendingJSON }
+        : await readSystemClipboard();
     } catch (error: any) {
       if (error.name === "AbortError" || error.name === "NotAllowedError") {
         // user probably aborted the action. Though not 100% sure, it's best

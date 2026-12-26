@@ -4,6 +4,8 @@ import {
   VERSIONS,
 } from "@excalidraw/common";
 
+import { toSerializableFile } from "@excalidraw/element";
+
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { cleanAppStateForExport, clearAppStateForDatabase } from "../appState";
@@ -14,7 +16,7 @@ import type { ExportedDataState, ImportedDataState } from "./types";
 /**
  * Strips out files which are only referenced by deleted elements
  */
-const filterOutDeletedFiles = (
+const getFilesForJSON = (
   elements: readonly ExcalidrawElement[],
   files: BinaryFiles,
 ) => {
@@ -26,7 +28,7 @@ const filterOutDeletedFiles = (
       element.fileId &&
       files[element.fileId]
     ) {
-      nextFiles[element.fileId] = files[element.fileId];
+      nextFiles[element.fileId] ??= toSerializableFile(files[element.fileId]);
     }
   }
   return nextFiles;
@@ -49,7 +51,7 @@ export const serializeAsJSON = (
         : clearAppStateForDatabase(appState),
     files:
       type === "local"
-        ? filterOutDeletedFiles(elements, files)
+        ? getFilesForJSON(elements, files)
         : // will be stripped from JSON
           undefined,
   };

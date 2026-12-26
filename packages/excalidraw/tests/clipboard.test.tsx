@@ -229,9 +229,9 @@ describe("copy behavior", () => {
     expect(clipboardWrite).toHaveBeenCalledTimes(1);
     expect(clipboardItemData).toBeDefined();
     expect(clipboardItemData?.[MIME_TYPES.png]).toBeInstanceOf(File);
-    const excalidrawBlob = clipboardItemData?.[
+    const excalidrawBlob = await clipboardItemData![
       `web ${MIME_TYPES.excalidrawClipboard}`
-    ] as Blob;
+    ];
     const clipboardJSON = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result as string);

@@ -1,0 +1,440 @@
+import React from "react";
+import { vi } from "vitest";
+
+import { MIME_TYPES } from "@excalidraw/common";
+import { getBinaryFileBlob } from "@excalidraw/element";
+
+import type { FileId } from "@excalidraw/element/types";
+
+import {
+  copyToClipboard,
+  createPasteEvent,
+  getPendingCopy,
+} from "../clipboard";
+import * as imageData from "../data/image";
+import { serializeAsJSON } from "../data/json";
+import { Excalidraw } from "../index";
+import { exportScene } from "../scene/export";
+
+import {
+  act,
+  GlobalTestState,
+  render,
+  unmountComponent,
+  waitFor,
+} from "./test-utils";
+import { getLiveObjectURLs } from "./helpers/polyfills";
+import { API } from "./helpers/api";
+
+import type { BinaryFileData, BinaryFiles, DataURL } from "../types";
+
+const { h } = window;
+
+// all byte values, after a UTF-8 byte order mark
+const BYTES = new Uint8Array([
+  0xef,
+  0xbb,
+  0xbf,
+  ...Array.from({ length: 256 }, (_, index) => index),
+]);
+const BASE64 = btoa(String.fromCharCode(...BYTES));
+// no `width` and `height`: a browser draws it in the wrong size
+const RAW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 20"><rect width="5" height="5"/></svg>`;
+
+const A = "file-a" as FileId;
+const B = "file-b" as FileId;
+
+const blobFile = (
+  id: FileId,
+  mimeType: BinaryFileData["mimeType"] = MIME_TYPES.png,
+  data: BlobPart = BYTES,
+): BinaryFileData => ({
+  id,
+  mimeType,
+  fileName: `${id}.png`,
+  created: 1,
+  blob: new Blob([data], { type: mimeType }),
+});
+
+const image = (fileId: FileId, x = 0) =>
+  API.createElement({
+    type: "image",
+    id: `image-${fileId}`,
+    fileId,
+    x,
+    width: 100,
+    height: 100,
+    status: "saved",
+  });
+
+const bytesOf = async (file: BinaryFileData) =>
+  Array.from(new Uint8Array(await getBinaryFileBlob(file).arrayBuffer()));
+
+describe("MyOC regression: image files are kept as Blobs", () => {
+  let sources: string[] = [];
+
+  const stubImage = (event: "onload" | "onerror") => {
+    sources = [];
+    vi.unstubAllGlobals();
+    vi.stubGlobal(
+      "Image",
+      class extends Image {
+        constructor() {
+          super();
+          // jsdom's constructor does not return an instance of this class
+          Object.defineProperty(this, "src", {
+            set: (value: string) => {
+              sources.push(value);
+              queueMicrotask(() => this[event]?.({} as Event & string));
+            },
+          });
+        }
+      },
+    );
+  };
+
+  beforeEach(async () => {
+    stubImage("onload");
+    await render(<Excalidraw autoFocus handleKeyboardGlobally />);
+    sources = [];
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    unmountComponent();
+  });
+
+  it("keeps a Blob for a file that comes in as a Blob or as a data URL", async () => {
+    const { blob, ...metadata } = blobFile(B);
+    act(() => {
+      h.app.api.addFiles([
+        blobFile(A),
+        {
+          ...metadata,
+          dataURL: `data:image/png;base64,${BASE64}` as DataURL,
+        },
+      ]);
+    });
+
+    const files = h.app.api.getFiles();
+    for (const id of [A, B]) {
+      expect(files[id].dataURL).toBeUndefined();
+      expect(files[id].blob!.type).toBe(MIME_TYPES.png);
+      expect(await bytesOf(files[id])).toEqual(Array.from(BYTES));
+    }
+  });
+
+  it("adds the other files when one data URL is not valid", () => {
+    const { blob, ...metadata } = blobFile(A);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    act(() => {
+      h.app.api.addFiles([
+        { ...metadata, dataURL: "broken" as DataURL },
+        blobFile(B),
+      ]);
+    });
+    error.mockRestore();
+    expect(h.app.api.getFiles()[A].dataURL).toBe("broken");
+    expect(h.app.api.getFiles()[B].blob).toBeInstanceOf(Blob);
+  });
+
+  it.each(["onload", "onerror"] as const)(
+    "shows an image from an object URL and revokes it (%s)",
+    async (event) => {
+      stubImage(event);
+      API.setElements([image(A)]);
+      act(() => h.app.api.addFiles([blobFile(A)]));
+
+      await waitFor(() => expect(sources).toHaveLength(1));
+      expect(sources[0]).toMatch(/^blob:/);
+      await waitFor(() => expect(getLiveObjectURLs()).toEqual([]));
+    },
+  );
+
+  it("shows a normalised SVG from a data URL and keeps the original bytes", async () => {
+    API.setElements([image(A)]);
+    act(() => h.app.api.addFiles([blobFile(A, MIME_TYPES.svg, RAW_SVG)]));
+
+    // Chromium taints the canvas for some SVGs from an object URL
+    await waitFor(() => expect(sources).toHaveLength(1));
+    expect(sources[0]).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(atob(sources[0].split(",")[1])).toContain('width="10"');
+
+    expect(await h.app.api.getFiles()[A].blob!.text()).toBe(RAW_SVG);
+  });
+
+  it("puts the bytes of every image in the copy event before it ends", () => {
+    const files: BinaryFiles = {
+      [A]: blobFile(A),
+      [B]: blobFile(B, MIME_TYPES.svg, RAW_SVG),
+    };
+    const event = createPasteEvent({ types: {} });
+
+    // not awaited: a browser drops what is set after the event
+    copyToClipboard([image(A), image(B, 200)], files, event);
+
+    for (const type of [MIME_TYPES.text, MIME_TYPES.excalidrawClipboard]) {
+      const copied = JSON.parse(event.clipboardData!.getData(type)).files;
+      expect(copied[A]).toEqual({
+        id: A,
+        mimeType: MIME_TYPES.png,
+        fileName: "file-a.png",
+        created: 1,
+        dataURL: `data:image/png;base64,${BASE64}`,
+      });
+      expect(atob(copied[B].dataURL.split(",")[1])).toBe(RAW_SVG);
+    }
+    expect(getLiveObjectURLs()).toEqual([]);
+  });
+
+  it("writes the bytes in scene JSON", () => {
+    const { files } = JSON.parse(
+      serializeAsJSON([image(A)], {}, { [A]: blobFile(A) }, "local"),
+    );
+    expect(files[A].dataURL).toBe(`data:image/png;base64,${BASE64}`);
+    expect(files[A].blob).toBeUndefined();
+  });
+
+  it("writes data URLs in an SVG export, and never an object URL", async () => {
+    const svg = await exportScene({
+      type: "svg",
+      data: {
+        elements: [image(A), image(B, 200)],
+        files: {
+          [A]: blobFile(A),
+          [B]: blobFile(B, MIME_TYPES.svg, RAW_SVG),
+        },
+      },
+    });
+    const hrefs = Array.from(
+      svg.querySelectorAll("image"),
+      (node) => node.getAttribute("href")!,
+    );
+    expect(hrefs).toHaveLength(2);
+    expect(hrefs).toContain(`data:image/png;base64,${BASE64}`);
+    const drawnSVG = hrefs.find((href) => href.includes("svg+xml"))!;
+    expect(atob(drawnSVG.split(",")[1])).toContain('width="10"');
+    expect(svg.outerHTML).not.toContain("blob:");
+  });
+
+  it("normalises an SVG export file that has only a data URL", async () => {
+    const { blob, ...metadata } = blobFile(A, MIME_TYPES.svg);
+    const dataURL = `data:image/svg+xml;base64,${btoa(RAW_SVG)}` as DataURL;
+    const svg = await exportScene({
+      type: "svg",
+      data: {
+        elements: [image(A)],
+        files: { [A]: { ...metadata, dataURL } },
+      },
+    });
+    const href = svg.querySelector("image")!.getAttribute("href")!;
+    expect(atob(href.split(",")[1])).toContain('width="10"');
+  });
+
+  it("draws an SVG data URL that only the browser can parse", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { blob, ...metadata } = blobFile(A, MIME_TYPES.svg);
+    // `%` is not escaped
+    const dataURL = `data:image/svg+xml;utf8,<svg width="100%"/>` as DataURL;
+    const file = { ...metadata, dataURL };
+
+    API.setElements([image(A)]);
+    act(() => h.app.api.addFiles([file]));
+    await waitFor(() => expect(sources).toEqual([dataURL]));
+
+    const svg = await exportScene({
+      type: "svg",
+      data: { elements: [image(A)], files: { [A]: file } },
+      config: { embedScene: true },
+    });
+    expect(svg.querySelector("image")!.getAttribute("href")).toBe(dataURL);
+    error.mockRestore();
+  });
+
+  it("rejects a PNG export when its metadata cannot be written", async () => {
+    const encode = vi
+      .spyOn(imageData, "encodePngMetadata")
+      .mockRejectedValue(new Error("too large"));
+    await expect(
+      exportScene({
+        type: "png",
+        data: { elements: [image(A)], files: { [A]: blobFile(A) } },
+        config: { embedScene: true },
+      }),
+    ).rejects.toThrow("too large");
+    encode.mockRestore();
+  });
+
+  it.each(["png", "svg"] as const)(
+    "rejects a %s export with the scene when a file cannot be read",
+    async (type) => {
+      const file = blobFile(A);
+      const read = vi
+        .spyOn(FileReader.prototype, "readAsDataURL")
+        .mockImplementation(() => {
+          throw new Error("unreadable");
+        });
+      await expect(
+        exportScene({
+          type,
+          data: { elements: [image(A)], files: { [A]: file } },
+          config: { embedScene: true },
+        }),
+      ).rejects.toThrow("unreadable");
+      read.mockRestore();
+    },
+  );
+
+  describe("keyboard copy", () => {
+    type Item = Record<string, Promise<Blob>>;
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    /** the items that reached the system clipboard, in order */
+    let written: string[] = [];
+    let holdWrites: Promise<void> | null = null;
+    let write: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      written = [];
+      holdWrites = null;
+      vi.stubGlobal(
+        "ClipboardItem",
+        class {
+          constructor(public data: Item) {}
+        },
+      );
+      // as Chromium does: a write lands when its own data is ready
+      write = vi.fn(async ([{ data }]: { data: Item }[]) => {
+        const text = await (await data[MIME_TYPES.text]).text();
+        await holdWrites;
+        written.push(text);
+      });
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { write },
+      });
+      // a paste goes in only with the pointer over the canvas
+      Object.assign(document, {
+        elementFromPoint: () => GlobalTestState.canvas,
+      });
+    });
+
+    afterEach(() => {
+      if (clipboard) {
+        Object.defineProperty(navigator, "clipboard", clipboard);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+    });
+
+    const files = () => ({ [A]: blobFile(A), [B]: blobFile(B) });
+    const pasteOldText = () =>
+      document.dispatchEvent(
+        createPasteEvent({ types: { [MIME_TYPES.text]: "old text" } }),
+      );
+
+    it("reads the images without a synchronous request", async () => {
+      const send = vi.spyOn(XMLHttpRequest.prototype, "send");
+      const copy = copyToClipboard([image(A), image(B, 200)], files());
+      // started in the gesture, before the bytes are read
+      expect(write).toHaveBeenCalledTimes(1);
+      await copy;
+      expect(JSON.parse(written[0]).files[B].dataURL).toBe(
+        `data:image/png;base64,${BASE64}`,
+      );
+      expect(send).not.toHaveBeenCalled();
+      send.mockRestore();
+    });
+
+    it("copies the elements as they are at the copy", async () => {
+      const element = image(A);
+      const copy = copyToClipboard([element, image(B, 200)], files());
+      Object.assign(element, { x: 999 });
+      await copy;
+      expect(JSON.parse(written[0]).elements[0].x).toBe(0);
+    });
+
+    it("drops a copy when a newer one starts", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const older = copyToClipboard([image(A), image(B, 200)], files());
+      const newer = copyToClipboard([image(B), image(A, 300)], files());
+      await Promise.all([older, newer]);
+      expect(written).toHaveLength(1);
+      expect(JSON.parse(written[0]).elements[0].fileId).toBe(B);
+      expect(error).not.toHaveBeenCalled();
+      error.mockRestore();
+    });
+
+    it("drops a photo that is still converted when a newer copy starts", async () => {
+      let finishConversion = () => {};
+      vi.stubGlobal(
+        "createImageBitmap",
+        () =>
+          new Promise((resolve) => {
+            finishConversion = () =>
+              resolve({ width: 1, height: 1, close: () => {} });
+          }),
+      );
+      const parts: Promise<unknown>[] = [];
+      write.mockImplementationOnce(async ([{ data }]) => {
+        parts.push(...(Object.values(data) as Promise<unknown>[]));
+        await Promise.all(parts);
+        written.push("photo");
+      });
+      const photo = copyToClipboard([image(A)], {
+        [A]: blobFile(A, MIME_TYPES.jpg),
+      });
+      await parts[0];
+      await copyToClipboard([image(A), image(B, 200)], files());
+      finishConversion();
+      await photo;
+      expect(written).toHaveLength(1);
+      expect(JSON.parse(written[0]).elements).toHaveLength(2);
+    });
+
+    it("pastes the new copy when the clipboard still has the old data", async () => {
+      let release = () => {};
+      holdWrites = new Promise((resolve) => (release = resolve));
+      const copy = copyToClipboard([image(A), image(B, 200)], files());
+      pasteOldText();
+      await waitFor(() => expect(h.elements).toHaveLength(2));
+      expect(h.elements.map(({ type }) => type)).toEqual(["image", "image"]);
+      release();
+      await copy;
+      expect(getPendingCopy()).toBeNull();
+    });
+
+    it("pastes the clipboard after a copy from a text field", async () => {
+      const copy = copyToClipboard([image(A), image(B, 200)], files());
+      const input = document.createElement("input");
+      document.body.append(input);
+      input.dispatchEvent(new Event("copy", { bubbles: true }));
+      input.remove();
+      expect(getPendingCopy()).toBeNull();
+      pasteOldText();
+      await waitFor(() => expect(h.elements).toHaveLength(1));
+      expect(h.elements[0].type).toBe("text");
+      await copy;
+      expect(written).toEqual([]);
+    });
+  });
+
+  it("copies the other images when one file cannot be read", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const send = vi
+      .spyOn(XMLHttpRequest.prototype, "send")
+      .mockImplementationOnce(() => {
+        throw new Error("unreadable");
+      });
+    const event = createPasteEvent({ types: {} });
+    copyToClipboard(
+      [image(A), image(B, 200)],
+      { [A]: blobFile(A), [B]: blobFile(B) },
+      event,
+    );
+    send.mockRestore();
+    error.mockRestore();
+    const copied = JSON.parse(event.clipboardData!.getData(MIME_TYPES.text));
+    expect(copied.elements).toHaveLength(2);
+    expect(Object.keys(copied.files)).toEqual([B]);
+  });
+});

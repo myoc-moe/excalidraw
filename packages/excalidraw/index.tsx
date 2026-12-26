@@ -556,6 +556,7 @@ export {
 export { elementsOverlappingBBox } from "@excalidraw/element";
 
 export { getDataURL } from "./data/blob";
+export { toSerializableFile } from "@excalidraw/element";
 export { isElementLink } from "@excalidraw/element";
 
 export { Fonts } from "./fonts/Fonts";

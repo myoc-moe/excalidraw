@@ -11,13 +11,14 @@ import { rgbaToThumbHash, thumbHashToRGBA } from "thumbhash";
 
 import type {
   AppClassProperties,
-  DataURL,
+  BinaryFileData,
   BinaryFiles,
 } from "@excalidraw/excalidraw/types";
 
 import { getRenderEnvironment } from "./renderEnvironment";
 import { isInitializedImageElement } from "./typeChecks";
-import { decodeGifFramesQueued, getDataURLByteLength } from "./gif";
+import { createImageSource, getBinaryFileBlob } from "./binaryFile";
+import { decodeGifFramesQueued } from "./gif";
 
 import type {
   ExcalidrawElement,
@@ -103,7 +104,7 @@ export const getThumbHashPlaceholder = (thumbHash: string) => {
 };
 
 export const loadHTMLImageElement = (
-  dataURL: DataURL,
+  src: string,
   createImage: () => HTMLImageElement = () =>
     getRenderEnvironment().createImage(),
 ) => {
@@ -115,8 +116,44 @@ export const loadHTMLImageElement = (
     image.onerror = (error) => {
       reject(error);
     };
-    image.src = dataURL;
+    image.src = src;
   });
+};
+
+/**
+ * The Blob to draw a file with: an SVG is made complete enough to draw.
+ * `null` when the file is best drawn from its `dataURL` as it is.
+ */
+export const getDisplayBlob = async (
+  file: BinaryFileData,
+): Promise<Blob | null> => {
+  if (file.mimeType !== MIME_TYPES.svg) {
+    return file.blob ? getBinaryFileBlob(file) : null;
+  }
+  try {
+    const text = await getBinaryFileBlob(file).text();
+    return new Blob([normalizeSVG(text)], { type: MIME_TYPES.svg });
+  } catch (error) {
+    // the browser can still accept what we cannot parse
+    console.error(error);
+    return file.blob ? getBinaryFileBlob(file) : null;
+  }
+};
+
+const loadFileImage = async (
+  file: BinaryFileData,
+  createImage?: () => HTMLImageElement,
+) => {
+  const blob = await getDisplayBlob(file);
+  if (!blob) {
+    return loadHTMLImageElement(file.dataURL!, createImage);
+  }
+  const { src, release } = await createImageSource(blob);
+  try {
+    return await loadHTMLImageElement(src, createImage);
+  } finally {
+    release();
+  }
 };
 
 /** NOTE: updates cache even if already populated with given image. Thus,
@@ -165,10 +202,7 @@ export const updateImageCache = async ({
                   ? previousCacheEntry.image
                   : undefined;
               const isGif = fileData.mimeType === MIME_TYPES.gif;
-              const imagePromise = loadHTMLImageElement(
-                fileData.dataURL,
-                createImage,
-              );
+              const imagePromise = loadFileImage(fileData, createImage);
               const data = {
                 image: imagePromise,
                 mimeType: fileData.mimeType,
@@ -201,12 +235,14 @@ export const updateImageCache = async ({
                 if (
                   isGif &&
                   !forceGifDecode &&
-                  getDataURLByteLength(fileData.dataURL) >
+                  getBinaryFileBlob(fileData).size >
                     gifAutoDecodeMaxFileSizeBytes
                 ) {
                   gifDecodeStatus = "deferred";
                 } else if (isGif) {
-                  gif = await decodeGifFramesQueued(fileData.dataURL);
+                  gif = await decodeGifFramesQueued(
+                    getBinaryFileBlob(fileData),
+                  );
                   gifDecodeStatus = "success";
                 }
               } catch (error: any) {
