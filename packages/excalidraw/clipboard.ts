@@ -10,6 +10,7 @@ import {
 
 import { mutateElement } from "@excalidraw/element";
 import { deepCopyElement } from "@excalidraw/element";
+import { getBinaryFileBlob, toSerializableFile } from "@excalidraw/element";
 import {
   isFrameLikeElement,
   isInitializedImageElement,
@@ -29,7 +30,6 @@ import type {
 import { ExcalidrawError } from "./errors";
 import {
   createFile,
-  dataURLToFile,
   isSupportedImageFileType,
   normalizeFile,
 } from "./data/blob";
@@ -165,7 +165,7 @@ export const serializeAsClipboardJSON = ({
     if (isInitializedImageElement(element)) {
       foundFile = true;
       if (files && files[element.fileId]) {
-        acc[element.fileId] = files[element.fileId];
+        acc[element.fileId] ??= toSerializableFile(files[element.fileId]);
       }
     }
     return acc;
@@ -240,10 +240,10 @@ export const copyToClipboard = async (
       ? files?.[elements[0].fileId]
       : null;
   const clipboardFile =
-    imageFile &&
-    isSupportedImageFileType(imageFile.mimeType) &&
-    imageFile.dataURL
-      ? dataURLToFile(imageFile.dataURL, imageFile.fileName)
+    imageFile && isSupportedImageFileType(imageFile.mimeType)
+      ? new File([getBinaryFileBlob(imageFile)], imageFile.fileName, {
+          type: imageFile.mimeType,
+        })
       : null;
 
   if (clipboardFile) {

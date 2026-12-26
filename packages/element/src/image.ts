@@ -11,13 +11,14 @@ import { rgbaToThumbHash, thumbHashToRGBA } from "thumbhash";
 
 import type {
   AppClassProperties,
-  DataURL,
+  BinaryFileData,
   BinaryFiles,
 } from "@excalidraw/excalidraw/types";
 
 import { getRenderEnvironment } from "./renderEnvironment";
 import { isInitializedImageElement } from "./typeChecks";
-import { decodeGifFramesQueued, getDataURLByteLength } from "./gif";
+import { createImageSource, getBinaryFileBlob } from "./binaryFile";
+import { decodeGifFramesQueued } from "./gif";
 
 import type {
   ExcalidrawElement,
@@ -103,7 +104,7 @@ export const getThumbHashPlaceholder = (thumbHash: string) => {
 };
 
 export const loadHTMLImageElement = (
-  dataURL: DataURL,
+  src: string,
   createImage: () => HTMLImageElement = () =>
     getRenderEnvironment().createImage(),
 ) => {
@@ -115,8 +116,38 @@ export const loadHTMLImageElement = (
     image.onerror = (error) => {
       reject(error);
     };
-    image.src = dataURL;
+    image.src = src;
   });
+};
+
+/** The Blob to draw a file with: an SVG is made complete enough to draw. */
+export const getDisplayBlob = async (file: BinaryFileData): Promise<Blob> => {
+  const blob = getBinaryFileBlob(file);
+  if (blob.type !== MIME_TYPES.svg) {
+    return blob;
+  }
+  try {
+    return new Blob([normalizeSVG(await blob.text())], { type: blob.type });
+  } catch (error) {
+    console.error(error);
+    return blob;
+  }
+};
+
+const loadFileImage = async (
+  file: BinaryFileData,
+  createImage?: () => HTMLImageElement,
+) => {
+  if (!file.blob) {
+    // an export can get files that never were in the editor
+    return loadHTMLImageElement(file.dataURL, createImage);
+  }
+  const { src, release } = await createImageSource(await getDisplayBlob(file));
+  try {
+    return await loadHTMLImageElement(src, createImage);
+  } finally {
+    release();
+  }
 };
 
 /** NOTE: updates cache even if already populated with given image. Thus,
@@ -165,10 +196,7 @@ export const updateImageCache = async ({
                   ? previousCacheEntry.image
                   : undefined;
               const isGif = fileData.mimeType === MIME_TYPES.gif;
-              const imagePromise = loadHTMLImageElement(
-                fileData.dataURL,
-                createImage,
-              );
+              const imagePromise = loadFileImage(fileData, createImage);
               const data = {
                 image: imagePromise,
                 mimeType: fileData.mimeType,
@@ -201,12 +229,14 @@ export const updateImageCache = async ({
                 if (
                   isGif &&
                   !forceGifDecode &&
-                  getDataURLByteLength(fileData.dataURL) >
+                  getBinaryFileBlob(fileData).size >
                     gifAutoDecodeMaxFileSizeBytes
                 ) {
                   gifDecodeStatus = "deferred";
                 } else if (isGif) {
-                  gif = await decodeGifFramesQueued(fileData.dataURL);
+                  gif = await decodeGifFramesQueued(
+                    getBinaryFileBlob(fileData),
+                  );
                   gifDecodeStatus = "success";
                 }
               } catch (error: any) {

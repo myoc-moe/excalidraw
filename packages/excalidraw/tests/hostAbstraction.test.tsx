@@ -242,7 +242,7 @@ describe("multi-window editors", () => {
       for (const realm of [realmA, realmB]) {
         await waitFor(() =>
           expect(
-            srcsOf(realm.images).some((src) => src.includes(";base64")),
+            srcsOf(realm.images).some((src) => src.startsWith("blob:")),
           ).toBe(true),
         );
         await waitFor(() =>

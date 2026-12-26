@@ -1182,8 +1182,7 @@ describe("image insertion", () => {
 
     const fileData = h.app.api.getFiles()[compressedFileId];
     expect(fileData.id).toBe(compressedFileId);
-    const encodedBytes = fileData.dataURL.split(",")[1];
-    expect(atob(encodedBytes)).toBe("compressed");
+    expect(await fileData.blob!.text()).toBe("compressed");
   });
 
   it("MyOC regression: preserves original GIF bytes and skips compression", async () => {
@@ -1223,7 +1222,7 @@ describe("image insertion", () => {
 
     const fileData = h.app.api.getFiles()[gifFileId];
     expect(fileData.mimeType).toBe(MIME_TYPES.gif);
-    expect(atob(fileData.dataURL.split(",")[1])).toBe("original-gif");
+    expect(await fileData.blob!.text()).toBe("original-gif");
     expect(JSON.stringify(fileData)).not.toContain("frames");
     expect(JSON.stringify(h.elements[0])).not.toContain("Uint8ClampedArray");
   });

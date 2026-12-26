@@ -1,0 +1,224 @@
+import React from "react";
+import { vi } from "vitest";
+
+import { MIME_TYPES } from "@excalidraw/common";
+import { getBinaryFileBlob } from "@excalidraw/element";
+
+import type { FileId } from "@excalidraw/element/types";
+
+import { copyToClipboard, createPasteEvent } from "../clipboard";
+import { serializeAsJSON } from "../data/json";
+import { Excalidraw } from "../index";
+import { exportScene } from "../scene/export";
+
+import { act, render, unmountComponent, waitFor } from "./test-utils";
+import { getLiveObjectURLs } from "./helpers/polyfills";
+import { API } from "./helpers/api";
+
+import type { BinaryFileData, BinaryFiles, DataURL } from "../types";
+
+const { h } = window;
+
+// all byte values, after a UTF-8 byte order mark
+const BYTES = new Uint8Array([
+  0xef,
+  0xbb,
+  0xbf,
+  ...Array.from({ length: 256 }, (_, index) => index),
+]);
+const BASE64 = btoa(String.fromCharCode(...BYTES));
+// no `width` and `height`: a browser draws it in the wrong size
+const RAW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 20"><rect width="5" height="5"/></svg>`;
+
+const A = "file-a" as FileId;
+const B = "file-b" as FileId;
+
+const blobFile = (
+  id: FileId,
+  mimeType: BinaryFileData["mimeType"] = MIME_TYPES.png,
+  data: BlobPart = BYTES,
+): BinaryFileData => ({
+  id,
+  mimeType,
+  fileName: `${id}.png`,
+  created: 1,
+  blob: new Blob([data], { type: mimeType }),
+});
+
+const image = (fileId: FileId, x = 0) =>
+  API.createElement({
+    type: "image",
+    id: `image-${fileId}`,
+    fileId,
+    x,
+    width: 100,
+    height: 100,
+    status: "saved",
+  });
+
+const bytesOf = async (file: BinaryFileData) =>
+  Array.from(new Uint8Array(await getBinaryFileBlob(file).arrayBuffer()));
+
+describe("MyOC regression: image files are kept as Blobs", () => {
+  let sources: string[] = [];
+
+  const stubImage = (event: "onload" | "onerror") => {
+    sources = [];
+    vi.unstubAllGlobals();
+    vi.stubGlobal(
+      "Image",
+      class extends Image {
+        constructor() {
+          super();
+          // jsdom's constructor does not return an instance of this class
+          Object.defineProperty(this, "src", {
+            set: (value: string) => {
+              sources.push(value);
+              queueMicrotask(() => this[event]?.({} as Event & string));
+            },
+          });
+        }
+      },
+    );
+  };
+
+  beforeEach(async () => {
+    stubImage("onload");
+    await render(<Excalidraw handleKeyboardGlobally />);
+    sources = [];
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    unmountComponent();
+  });
+
+  it("keeps a Blob for a file that comes in as a Blob or as a data URL", async () => {
+    const { blob, ...metadata } = blobFile(B);
+    act(() => {
+      h.app.api.addFiles([
+        blobFile(A),
+        {
+          ...metadata,
+          dataURL: `data:image/png;base64,${BASE64}` as DataURL,
+        },
+      ]);
+    });
+
+    const files = h.app.api.getFiles();
+    for (const id of [A, B]) {
+      expect(files[id].dataURL).toBeUndefined();
+      expect(files[id].blob!.type).toBe(MIME_TYPES.png);
+      expect(await bytesOf(files[id])).toEqual(Array.from(BYTES));
+    }
+  });
+
+  it("adds the other files when one data URL is not valid", () => {
+    const { blob, ...metadata } = blobFile(A);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    act(() => {
+      h.app.api.addFiles([
+        { ...metadata, dataURL: "broken" as DataURL },
+        blobFile(B),
+      ]);
+    });
+    error.mockRestore();
+    expect(h.app.api.getFiles()[A].dataURL).toBe("broken");
+    expect(h.app.api.getFiles()[B].blob).toBeInstanceOf(Blob);
+  });
+
+  it.each(["onload", "onerror"] as const)(
+    "shows an image from an object URL and revokes it (%s)",
+    async (event) => {
+      stubImage(event);
+      API.setElements([image(A)]);
+      act(() => h.app.api.addFiles([blobFile(A)]));
+
+      await waitFor(() => expect(sources).toHaveLength(1));
+      expect(sources[0]).toMatch(/^blob:/);
+      await waitFor(() => expect(getLiveObjectURLs()).toEqual([]));
+    },
+  );
+
+  it("shows a normalised SVG from a data URL and keeps the original bytes", async () => {
+    API.setElements([image(A)]);
+    act(() => h.app.api.addFiles([blobFile(A, MIME_TYPES.svg, RAW_SVG)]));
+
+    // Chromium taints the canvas for some SVGs from an object URL
+    await waitFor(() => expect(sources).toHaveLength(1));
+    expect(sources[0]).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(atob(sources[0].split(",")[1])).toContain('width="10"');
+
+    expect(await h.app.api.getFiles()[A].blob!.text()).toBe(RAW_SVG);
+  });
+
+  it("puts the bytes of every image in the copy event before it ends", () => {
+    const files: BinaryFiles = {
+      [A]: blobFile(A),
+      [B]: blobFile(B, MIME_TYPES.svg, RAW_SVG),
+    };
+    const event = createPasteEvent({ types: {} });
+
+    // not awaited: a browser drops what is set after the event
+    copyToClipboard([image(A), image(B, 200)], files, event);
+
+    for (const type of [MIME_TYPES.text, MIME_TYPES.excalidrawClipboard]) {
+      const copied = JSON.parse(event.clipboardData!.getData(type)).files;
+      expect(copied[A]).toEqual({
+        id: A,
+        mimeType: MIME_TYPES.png,
+        fileName: "file-a.png",
+        created: 1,
+        dataURL: `data:image/png;base64,${BASE64}`,
+      });
+      expect(atob(copied[B].dataURL.split(",")[1])).toBe(RAW_SVG);
+    }
+    expect(getLiveObjectURLs()).toEqual([]);
+  });
+
+  it("writes the bytes in scene JSON", () => {
+    const { files } = JSON.parse(
+      serializeAsJSON([image(A)], {}, { [A]: blobFile(A) }, "local"),
+    );
+    expect(files[A].dataURL).toBe(`data:image/png;base64,${BASE64}`);
+    expect(files[A].blob).toBeUndefined();
+  });
+
+  it("writes data URLs in an SVG export, and never an object URL", async () => {
+    const svg = await exportScene({
+      type: "svg",
+      data: {
+        elements: [image(A), image(B, 200)],
+        files: {
+          [A]: blobFile(A),
+          [B]: blobFile(B, MIME_TYPES.svg, RAW_SVG),
+        },
+      },
+    });
+    const hrefs = Array.from(
+      svg.querySelectorAll("image"),
+      (node) => node.getAttribute("href")!,
+    );
+    expect(hrefs).toHaveLength(2);
+    expect(hrefs).toContain(`data:image/png;base64,${BASE64}`);
+    const drawnSVG = hrefs.find((href) => href.includes("svg+xml"))!;
+    expect(atob(drawnSVG.split(",")[1])).toContain('width="10"');
+    expect(svg.outerHTML).not.toContain("blob:");
+  });
+
+  it("rejects a PNG export with the scene when a file cannot be read", async () => {
+    const send = vi
+      .spyOn(XMLHttpRequest.prototype, "send")
+      .mockImplementation(() => {
+        throw new Error("unreadable");
+      });
+    await expect(
+      exportScene({
+        type: "png",
+        data: { elements: [image(A)], files: { [A]: blobFile(A) } },
+        config: { embedScene: true },
+      }),
+    ).rejects.toThrow("unreadable");
+    send.mockRestore();
+  });
+});

@@ -649,7 +649,8 @@ const renderElementToSvg = (
           symbol.id = symbolId;
 
           const image = svgRoot.ownerDocument.createElementNS(SVG_NS, "image");
-          image.setAttribute("href", spoilerDataURL ?? fileData!.dataURL);
+          // exportToSvg gives every drawn file its data URL
+          image.setAttribute("href", spoilerDataURL ?? fileData!.dataURL!);
           image.setAttribute("preserveAspectRatio", "none");
 
           if (element.crop || !reuseImages) {

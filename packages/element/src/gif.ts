@@ -1,7 +1,5 @@
 import { decodeAnimated } from "@discourse/gif";
 
-import type { DataURL } from "@excalidraw/excalidraw/types";
-
 import { isInitializedImageElement } from "./typeChecks";
 
 import type {
@@ -65,19 +63,6 @@ type GifImageCache = Map<
 >;
 
 type ImageCacheEntry = NonNullable<ReturnType<GifImageCache["get"]>>;
-
-const dataURLToArrayBuffer = (dataURL: DataURL) => {
-  const dataIndexStart = dataURL.indexOf(",");
-  const byteString = atob(dataURL.slice(dataIndexStart + 1));
-  const buffer = new ArrayBuffer(byteString.length);
-  const bytes = new Uint8Array(buffer);
-
-  for (let index = 0; index < byteString.length; index++) {
-    bytes[index] = byteString.charCodeAt(index);
-  }
-
-  return buffer;
-};
 
 const getGifDimensions = (buffer: ArrayBuffer) => {
   if (buffer.byteLength < 10) {
@@ -157,8 +142,8 @@ const decodeGifInWorker = (buffer: ArrayBuffer) =>
     }
   });
 
-export const decodeGifFrames = async (dataURL: DataURL) => {
-  const buffer = dataURLToArrayBuffer(dataURL);
+export const decodeGifFrames = async (blob: Blob) => {
+  const buffer = await blob.arrayBuffer();
   const useWorker = Boolean(gifWorkerUrl && typeof Worker !== "undefined");
   logGifDecodeMode(useWorker ? "worker" : "main-thread", {
     byteLength: buffer.byteLength,
@@ -195,7 +180,7 @@ export const decodeGifFrames = async (dataURL: DataURL) => {
 type GifDecodeResult = Awaited<ReturnType<typeof decodeGifFrames>>;
 
 type QueuedGifDecode = {
-  dataURL: DataURL;
+  blob: Blob;
   priority: number;
   sequence: number;
   resolve: (result: GifDecodeResult) => void;
@@ -207,19 +192,10 @@ let gifDecodeSequence = 0;
 let gifDecodeSchedulePending = false;
 const gifDecodeQueue: QueuedGifDecode[] = [];
 
-export const getDataURLByteLength = (dataURL: DataURL) => {
-  const dataIndexStart = dataURL.indexOf(",");
-  const encoded = dataURL.slice(dataIndexStart + 1);
-  const padding =
-    (encoded.endsWith("==") && 2) || (encoded.endsWith("=") && 1) || 0;
-
-  return Math.floor((encoded.length * 3) / 4) - padding;
-};
-
 const runGifDecodeTask = (task: QueuedGifDecode) => {
   activeGifDecodeCount++;
 
-  decodeGifFrames(task.dataURL)
+  decodeGifFrames(task.blob)
     .then(task.resolve, task.reject)
     .finally(() => {
       activeGifDecodeCount--;
@@ -247,11 +223,11 @@ const queueGifDecodeScheduler = () => {
   queueMicrotask(scheduleNextGifDecode);
 };
 
-export const decodeGifFramesQueued = (dataURL: DataURL) => {
+export const decodeGifFramesQueued = (blob: Blob) => {
   return new Promise<GifDecodeResult>((resolve, reject) => {
     const task = {
-      dataURL,
-      priority: getDataURLByteLength(dataURL),
+      blob,
+      priority: blob.size,
       sequence: gifDecodeSequence++,
       resolve,
       reject,

@@ -27,7 +27,11 @@ import {
   updateImageCache,
 } from "@excalidraw/element";
 
-import { newElementWith } from "@excalidraw/element";
+import {
+  blobToDataURL,
+  getDisplayBlob,
+  newElementWith,
+} from "@excalidraw/element";
 
 import { isFrameLikeElement } from "@excalidraw/element";
 
@@ -54,6 +58,7 @@ import type {
   NonDeletedSceneElementsMap,
   FileId,
   Theme,
+  ExcalidrawElement,
 } from "@excalidraw/element/types";
 
 import { cleanAppStateForExport } from "../appState";
@@ -992,6 +997,31 @@ const createHTMLComment = (ownerDocument: Document, text: string) => {
   return ownerDocument.createComment(` ${text} `);
 };
 
+/** The files that an SVG draws, with the data URLs that go in its markup. */
+const getFilesForSvg = async (
+  elements: readonly ExcalidrawElement[],
+  files: BinaryFiles,
+  spoiler: SpoilerRenderConfig | undefined,
+) => {
+  const svgFiles: BinaryFiles = {};
+  for (const { fileId } of getInitializedImageElements(elements)) {
+    const file = files[fileId];
+    if (!file || svgFiles[fileId] || spoiler?.isFileHidden(fileId)) {
+      continue;
+    }
+    if (!file.blob) {
+      svgFiles[fileId] = file;
+      continue;
+    }
+    const { blob, ...metadata } = file;
+    svgFiles[fileId] = {
+      ...metadata,
+      dataURL: await blobToDataURL(await getDisplayBlob(file)),
+    };
+  }
+  return svgFiles;
+};
+
 const exportToSvg = async ({
   data,
   config,
@@ -1186,7 +1216,11 @@ const exportToSvg = async ({
     toBrandedType<RenderableElementsMap>(arrayToMap(elementsForRender)),
     rsvg,
     elementsRoot,
-    data.files || {},
+    await getFilesForSvg(
+      elementsForRender,
+      data.files || {},
+      getExportSpoilerConfig(cfg.spoileredFileIds),
+    ),
     {
       offsetX,
       offsetY,
@@ -1342,21 +1376,26 @@ const exportToBlob = async (
         if (!blob) {
           return reject(new Error("couldn't export to blob"));
         }
-        if (opts.type === "png" && opts.config?.embedScene) {
-          blob = await encodePngMetadata({
-            blob,
-            metadata: serializeAsJSON(
-              // NOTE as long as we're using the Scene hack, we need to ensure
-              // we pass the original, uncloned elements when serializing
-              // so that we keep ids stable (restoring keeps the ids)
-              restoreElements(data.elements, null),
-              data.appState ?? {},
-              data.files || {},
-              "local",
-            ),
-          });
+        try {
+          if (opts.type === "png" && opts.config?.embedScene) {
+            blob = await encodePngMetadata({
+              blob,
+              metadata: serializeAsJSON(
+                // NOTE as long as we're using the Scene hack, we need to ensure
+                // we pass the original, uncloned elements when serializing
+                // so that we keep ids stable (restoring keeps the ids)
+                restoreElements(data.elements, null),
+                data.appState ?? {},
+                data.files || {},
+                "local",
+              ),
+            });
+          }
+          resolve(blob);
+        } catch (error) {
+          // an image file that cannot be read any more
+          reject(error);
         }
-        resolve(blob);
       },
       opts.type === "png" ? MIME_TYPES.png : MIME_TYPES.jpg,
       opts.type === "jpeg" ? opts.config?.quality || 0.92 : undefined,

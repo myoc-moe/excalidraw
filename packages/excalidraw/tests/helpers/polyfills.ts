@@ -87,12 +87,90 @@ class DataTransfer {
   }
 }
 
+// jsdom has no object URLs, no `Blob.text()` / `Blob.arrayBuffer()`, and its
+// XMLHttpRequest does not load `blob:` URLs
+const objectURLs = new Map<string, Blob>();
+
+const getBlobBytes = (blob: Blob): Uint8Array => {
+  const impl = Object.getOwnPropertySymbols(blob).find(
+    (symbol) => symbol.description === "impl",
+  )!;
+  return (blob as any)[impl]._buffer;
+};
+
+export const PolyfillBlob = () => {
+  Object.defineProperty(Blob.prototype, "arrayBuffer", {
+    configurable: true,
+    async value(this: Blob) {
+      return new Uint8Array(getBlobBytes(this)).buffer;
+    },
+  });
+  Object.defineProperty(Blob.prototype, "text", {
+    configurable: true,
+    async value(this: Blob) {
+      return new TextDecoder().decode(new Uint8Array(getBlobBytes(this)));
+    },
+  });
+};
+
+/** the object URLs that were made and not revoked */
+export const getLiveObjectURLs = () => [...objectURLs.keys()];
+
+class URLWithObjectURLs extends URL {
+  static createObjectURL(blob: any) {
+    const url = `blob:test/${Math.random()}`;
+    objectURLs.set(url, blob);
+    return url;
+  }
+
+  static revokeObjectURL(url: string) {
+    objectURLs.delete(url);
+  }
+}
+
+class XMLHttpRequestWithObjectURLs extends XMLHttpRequest {
+  private objectURL: string | null = null;
+
+  open(method: string, url: string | globalThis.URL, ...rest: any[]) {
+    if (String(url).startsWith("blob:")) {
+      this.objectURL = String(url);
+      return;
+    }
+    super.open(method, url, ...(rest as [boolean]));
+  }
+
+  overrideMimeType(mimeType: string) {
+    if (!this.objectURL) {
+      super.overrideMimeType(mimeType);
+    }
+  }
+
+  send(body?: XMLHttpRequestBodyInit | null) {
+    if (!this.objectURL) {
+      super.send(body);
+    } else if (!objectURLs.has(this.objectURL)) {
+      throw new Error("NetworkError");
+    }
+  }
+
+  get responseText() {
+    if (!this.objectURL) {
+      return super.responseText;
+    }
+    // as the browser decodes `x-user-defined`
+    return Array.from(getBlobBytes(objectURLs.get(this.objectURL)!), (byte) =>
+      String.fromCharCode(byte < 0x80 ? byte : 0xf700 + byte),
+    ).join("");
+  }
+}
+
 export const testPolyfills = {
   ClipboardEvent,
   DataTransfer,
   DataTransferItem,
   // https://github.com/vitest-dev/vitest/pull/4164#issuecomment-2172729965
-  URL,
+  URL: URLWithObjectURLs,
+  XMLHttpRequest: XMLHttpRequestWithObjectURLs,
 };
 
 export const PolyfillLocalStorage = () => {

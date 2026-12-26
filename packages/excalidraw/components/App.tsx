@@ -146,6 +146,8 @@ import {
   isElementInViewport,
   isInvisiblySmallElement,
   generateThumbHash,
+  createImageSource,
+  toBlobFile,
   getCornerRadius,
   isPathALoop,
   embeddableURLValidator,
@@ -325,10 +327,7 @@ import {
   isSomeElementSelected,
 } from "../scene";
 import {
-  dataURLToString,
   generateIdFromFile,
-  getDataURL,
-  getDataURL_sync,
   isSupportedImageFile,
   normalizeFile,
   resizeImageFile,
@@ -5170,10 +5169,11 @@ class App extends React.Component<AppProps, AppState> {
       if (placeholderEntry.gifDecodeStatus === "pending") {
         this.imagePlaceholderUpdateEmitter.trigger();
       }
-      image.src = await getDataURL(normalizedFile);
+      const { src, release } = await createImageSource(normalizedFile);
+      image.src = src;
 
       try {
-        const loadedImage = await imagePromise;
+        const loadedImage = await imagePromise.finally(release);
         if (
           this.imageCache.get(fileId) !== placeholderEntry ||
           this.files[fileId]
@@ -5332,24 +5332,16 @@ class App extends React.Component<AppProps, AppState> {
         continue;
       }
 
-      addedFiles[fileData.id] = fileData;
-      nextFiles[fileData.id] = fileData;
-
-      if (fileData.mimeType === MIME_TYPES.svg) {
-        try {
-          const restoredDataURL = getDataURL_sync(
-            normalizeSVG(dataURLToString(fileData.dataURL)),
-            MIME_TYPES.svg,
-          );
-          if (fileData.dataURL !== restoredDataURL) {
-            // bump version so persistence layer can update the store
-            fileData.version = (fileData.version ?? 1) + 1;
-            fileData.dataURL = restoredDataURL;
-          }
-        } catch (error) {
-          console.error(error);
-        }
+      let file = fileData;
+      try {
+        file = toBlobFile(fileData);
+      } catch (error) {
+        // the image is then drawn as one that could not load
+        console.error(error);
       }
+
+      addedFiles[file.id] = file;
+      nextFiles[file.id] = file;
     }
 
     this.files = nextFiles;
@@ -11380,7 +11372,7 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     const existingFileData = this.files[fileId];
-    if (!existingFileData?.dataURL) {
+    if (!existingFileData) {
       const { maxFileSizeBytes } = this.props.imageOptions;
 
       if (imageFile.size > maxFileSizeBytes) {
@@ -11410,8 +11402,10 @@ class App extends React.Component<AppProps, AppState> {
     const mimeType = imageFile.type as BinaryFileData["mimeType"];
     const isGif = mimeType === MIME_TYPES.gif;
 
-    const dataURL =
-      this.files[fileId]?.dataURL || (await getDataURL(imageFile));
+    // a copy in memory: the user can delete or change the file on the disk
+    const blob =
+      this.files[fileId]?.blob ??
+      new Blob([await imageFile.arrayBuffer()], { type: mimeType });
 
     return new Promise<NonDeleted<InitializedExcalidrawImageElement>>(
       async (resolve, reject) => {
@@ -11425,7 +11419,7 @@ class App extends React.Component<AppProps, AppState> {
             {
               mimeType,
               id: fileId,
-              dataURL,
+              blob,
               fileName: imageFile.name,
               created: Date.now(),
               lastRetrieved: Date.now(),
