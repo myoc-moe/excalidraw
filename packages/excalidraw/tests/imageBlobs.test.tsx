@@ -285,81 +285,110 @@ describe("MyOC regression: image files are kept as Blobs", () => {
     },
   );
 
-  it("pastes the new copy when the paste comes before the copy is ready", async () => {
-    vi.stubGlobal("ClipboardItem", class {});
-    // a paste goes in only with the pointer over the canvas
-    Object.assign(document, {
-      elementFromPoint: () => GlobalTestState.canvas,
-    });
+  describe("keyboard copy", () => {
+    type Item = Record<string, Promise<Blob>>;
     const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-    let finishWrite = () => {};
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        write: () => new Promise<void>((resolve) => (finishWrite = resolve)),
-      },
+    /** the items that reached the system clipboard, in order */
+    let written: string[] = [];
+    let holdWrites: Promise<void> | null = null;
+    let write: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      written = [];
+      holdWrites = null;
+      vi.stubGlobal(
+        "ClipboardItem",
+        class {
+          constructor(public data: Item) {}
+        },
+      );
+      // as Chromium does: a write lands when its own data is ready
+      write = vi.fn(async ([{ data }]: { data: Item }[]) => {
+        const text = await (await data[MIME_TYPES.text]).text();
+        await holdWrites;
+        written.push(text);
+      });
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { write },
+      });
+      // a paste goes in only with the pointer over the canvas
+      Object.assign(document, {
+        elementFromPoint: () => GlobalTestState.canvas,
+      });
     });
 
-    try {
-      const copy = copyToClipboard([image(A), image(B, 200)], {
-        [A]: blobFile(A),
-        [B]: blobFile(B),
-      });
-      // the system clipboard still has what was there before
+    afterEach(() => {
+      if (clipboard) {
+        Object.defineProperty(navigator, "clipboard", clipboard);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+    });
+
+    const files = () => ({ [A]: blobFile(A), [B]: blobFile(B) });
+    const pasteOldText = () =>
       document.dispatchEvent(
         createPasteEvent({ types: { [MIME_TYPES.text]: "old text" } }),
       );
-      await waitFor(() => expect(h.elements).toHaveLength(2));
-      expect(h.elements.map(({ type }) => type)).toEqual(["image", "image"]);
-      finishWrite();
-      await copy;
-      expect(getPendingCopy()).toBeNull();
-    } finally {
-      if (clipboard) {
-        Object.defineProperty(navigator, "clipboard", clipboard);
-      } else {
-        Reflect.deleteProperty(navigator, "clipboard");
-      }
-    }
-  });
 
-  it("reads the images of a keyboard copy without a synchronous request", async () => {
-    const send = vi.spyOn(XMLHttpRequest.prototype, "send");
-    const items: Record<string, Promise<Blob>>[] = [];
-    vi.stubGlobal(
-      "ClipboardItem",
-      class {
-        constructor(data: Record<string, Promise<Blob>>) {
-          items.push(data);
-        }
-      },
-    );
-    const write = vi.fn().mockResolvedValue(undefined);
-    const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { write },
-    });
-
-    try {
-      const files = { [A]: blobFile(A), [B]: blobFile(B) };
-      const copy = copyToClipboard([image(A), image(B, 200)], files);
+    it("reads the images without a synchronous request", async () => {
+      const send = vi.spyOn(XMLHttpRequest.prototype, "send");
+      const copy = copyToClipboard([image(A), image(B, 200)], files());
       // started in the gesture, before the bytes are read
       expect(write).toHaveBeenCalledTimes(1);
       await copy;
-      const text = await (await items[0][MIME_TYPES.text]).text();
-      expect(JSON.parse(text).files[B].dataURL).toBe(
+      expect(JSON.parse(written[0]).files[B].dataURL).toBe(
         `data:image/png;base64,${BASE64}`,
       );
       expect(send).not.toHaveBeenCalled();
-    } finally {
       send.mockRestore();
-      if (clipboard) {
-        Object.defineProperty(navigator, "clipboard", clipboard);
-      } else {
-        Reflect.deleteProperty(navigator, "clipboard");
-      }
-    }
+    });
+
+    it("copies the elements as they are at the copy", async () => {
+      const element = image(A);
+      const copy = copyToClipboard([element, image(B, 200)], files());
+      Object.assign(element, { x: 999 });
+      await copy;
+      expect(JSON.parse(written[0]).elements[0].x).toBe(0);
+    });
+
+    it("drops a copy when a newer one starts", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const older = copyToClipboard([image(A), image(B, 200)], files());
+      const newer = copyToClipboard([image(B), image(A, 300)], files());
+      await Promise.all([older, newer]);
+      expect(written).toHaveLength(1);
+      expect(JSON.parse(written[0]).elements[0].fileId).toBe(B);
+      expect(error).not.toHaveBeenCalled();
+      error.mockRestore();
+    });
+
+    it("pastes the new copy when the clipboard still has the old data", async () => {
+      let release = () => {};
+      holdWrites = new Promise((resolve) => (release = resolve));
+      const copy = copyToClipboard([image(A), image(B, 200)], files());
+      pasteOldText();
+      await waitFor(() => expect(h.elements).toHaveLength(2));
+      expect(h.elements.map(({ type }) => type)).toEqual(["image", "image"]);
+      release();
+      await copy;
+      expect(getPendingCopy()).toBeNull();
+    });
+
+    it("pastes the clipboard after a copy from a text field", async () => {
+      const copy = copyToClipboard([image(A), image(B, 200)], files());
+      const input = document.createElement("input");
+      document.body.append(input);
+      input.dispatchEvent(new Event("copy", { bubbles: true }));
+      input.remove();
+      expect(getPendingCopy()).toBeNull();
+      pasteOldText();
+      await waitFor(() => expect(h.elements).toHaveLength(1));
+      expect(h.elements[0].type).toBe("text");
+      await copy;
+      expect(written).toEqual([]);
+    });
   });
 
   it("copies the other images when one file cannot be read", () => {

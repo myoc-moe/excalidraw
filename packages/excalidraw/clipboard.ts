@@ -241,6 +241,8 @@ const readClipboardJSON = async (
   elements: readonly NonDeletedExcalidrawElement[],
   files: BinaryFiles | null,
 ) => {
+  // before the first `await`: the editor changes elements in place
+  const copiedElements = elements.map((element) => deepCopyElement(element));
   const readFiles: BinaryFiles = {};
   const fileIds = new Set(
     elements.filter(isInitializedImageElement).map(({ fileId }) => fileId),
@@ -257,10 +259,15 @@ const readClipboardJSON = async (
       }
     }),
   );
-  return serializeAsClipboardJSON({ elements, files: files && readFiles });
+  return serializeAsClipboardJSON({
+    elements: copiedElements,
+    files: files && readFiles,
+  });
 };
 
+/** The last copy that was started, while the system clipboard waits for it. */
 let pendingCopy: Promise<string> | null = null;
+let lastCopyId = 0;
 
 /**
  * The JSON of a copy that the system clipboard does not have yet. A paste right
@@ -268,22 +275,41 @@ let pendingCopy: Promise<string> | null = null;
  */
 export const getPendingCopy = () => pendingCopy;
 
+/**
+ * Call it when anything else is copied. A copy that still reads its images then
+ * stops, so that it does not replace the newer one.
+ */
+export const supersedePendingCopy = () => {
+  pendingCopy = null;
+  return ++lastCopyId;
+};
+
 export const copyToClipboard = async (
   elements: readonly NonDeletedExcalidrawElement[],
   files: BinaryFiles | null,
   /** supply if available to make the operation more certain to succeed */
   clipboardEvent?: ClipboardEvent | null,
 ) => {
+  const copyId = supersedePendingCopy();
+  const isSuperseded = () => copyId !== lastCopyId;
+
   // An event takes its data only while it runs. Without one (a keyboard copy
   // runs at keydown), the clipboard waits for the data.
   if (clipboardEvent) {
     const json = serializeAsClipboardJSON({ elements, files });
-    return writeToClipboard(json, elements, files, clipboardEvent);
+    return writeToClipboard(
+      json,
+      elements,
+      files,
+      isSuperseded,
+      clipboardEvent,
+    );
   }
+
   const json = readClipboardJSON(elements, files);
   pendingCopy = json;
   try {
-    await writeToClipboard(json, elements, files);
+    await writeToClipboard(json, elements, files, isSuperseded);
   } finally {
     if (pendingCopy === json) {
       pendingCopy = null;
@@ -295,9 +321,17 @@ const writeToClipboard = async (
   json: string | Promise<string>,
   elements: readonly NonDeletedExcalidrawElement[],
   files: BinaryFiles | null,
+  isSuperseded: () => boolean,
   clipboardEvent?: ClipboardEvent,
 ) => {
-  const readJSONBlob = async (type: string) => new Blob([await json], { type });
+  const readJSONBlob = async (type: string) => {
+    const text = await json;
+    if (isSuperseded()) {
+      // makes the browser drop this write
+      throw new Error("Superseded by a newer copy");
+    }
+    return new Blob([text], { type });
+  };
 
   const imageFile =
     elements.length === 1 && isInitializedImageElement(elements[0])
@@ -336,6 +370,9 @@ const writeToClipboard = async (
         ]);
         return;
       } catch (error: any) {
+        if (isSuperseded()) {
+          return;
+        }
         console.error("Error copying image with ClipboardItem", error);
       }
     }
@@ -353,7 +390,7 @@ const writeToClipboard = async (
                 { type: MIME_TYPES.png },
               );
         clipboardEvent.clipboardData.items.add(clipboardImageFile);
-        await copyTextToSystemClipboard(
+        await writeTextToSystemClipboard(
           { [MIME_TYPES.excalidrawClipboard]: await json },
           clipboardEvent,
         );
@@ -373,13 +410,19 @@ const writeToClipboard = async (
       ]);
       return;
     } catch (error: any) {
+      if (isSuperseded()) {
+        return;
+      }
       console.error("Error copying text with ClipboardItem", error);
     }
   }
 
   // do not wait here when there is an event
   const text = typeof json === "string" ? json : await json;
-  await copyTextToSystemClipboard(
+  if (isSuperseded()) {
+    return;
+  }
+  await writeTextToSystemClipboard(
     {
       [MIME_TYPES.excalidrawClipboard]: text,
       [MIME_TYPES.text]: text,
@@ -948,6 +991,7 @@ export const parseClipboard = async (
 };
 
 export const copyBlobToClipboardAsPng = async (blob: Blob | Promise<Blob>) => {
+  supersedePendingCopy();
   try {
     // in Safari so far we need to construct the ClipboardItem synchronously
     // (i.e. in the same tick) otherwise browser will complain for lack of
@@ -977,7 +1021,15 @@ export const copyBlobToClipboardAsPng = async (blob: Blob | Promise<Blob>) => {
   }
 };
 
-export const copyTextToSystemClipboard = async <
+export const copyTextToSystemClipboard: typeof writeTextToSystemClipboard = (
+  text,
+  clipboardEvent,
+) => {
+  supersedePendingCopy();
+  return writeTextToSystemClipboard(text, clipboardEvent);
+};
+
+const writeTextToSystemClipboard = async <
   MimeType extends ValueOf<typeof STRING_MIME_TYPES>,
 >(
   text: string | { [K in MimeType]: string } | null,
