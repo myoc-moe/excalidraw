@@ -107,8 +107,11 @@ export class AppClipboard {
       .getContainer()
       ?.contains(this.app.ownerDocument.activeElement);
     if (!isExcalidrawActive || isWritableElement(event.target)) {
-      // the user copies something else, for example text in a field
-      supersedePendingCopy();
+      // the user copies something else, for example text in a field. An event
+      // that another editor on the page handled is not for us.
+      if (!event.defaultPrevented) {
+        supersedePendingCopy();
+      }
       return;
     }
     this.app.actionManager.executeAction(actionCut, "keyboard", event);
@@ -124,8 +127,11 @@ export class AppClipboard {
       .getContainer()
       ?.contains(this.app.ownerDocument.activeElement);
     if (!isExcalidrawActive || isWritableElement(event.target)) {
-      // the user copies something else, for example text in a field
-      supersedePendingCopy();
+      // the user copies something else, for example text in a field. An event
+      // that another editor on the page handled is not for us.
+      if (!event.defaultPrevented) {
+        supersedePendingCopy();
+      }
       return;
     }
     this.app.actionManager.executeAction(actionCopy, "keyboard", event);

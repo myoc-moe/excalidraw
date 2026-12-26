@@ -324,14 +324,22 @@ const writeToClipboard = async (
   isSuperseded: () => boolean,
   clipboardEvent?: ClipboardEvent,
 ) => {
-  const readJSONBlob = async (type: string) => {
-    const text = await json;
-    if (isSuperseded()) {
-      // makes the browser drop this write
-      throw new Error("Superseded by a newer copy");
-    }
-    return new Blob([text], { type });
+  /** A part of a clipboard item. A newer copy makes the browser drop the item. */
+  const getItemBlob = (data: Promise<Blob>) => {
+    const blob = data.then((value) => {
+      if (isSuperseded()) {
+        throw new Error("Superseded by a newer copy");
+      }
+      return value;
+    });
+    // the browser may not listen to it any more
+    blob.catch(() => {});
+    return blob;
   };
+  const readJSONBlob = (type: string) =>
+    getItemBlob(
+      Promise.resolve(json).then((text) => new Blob([text], { type })),
+    );
 
   const imageFile =
     elements.length === 1 && isInitializedImageElement(elements[0])
@@ -351,7 +359,7 @@ const writeToClipboard = async (
     const clipboardImagePNG =
       clipboardFile.type === MIME_TYPES.png
         ? clipboardFile
-        : convertImageFileToPNG(clipboardFile);
+        : getItemBlob(convertImageFileToPNG(clipboardFile));
 
     // Keep the async ClipboardItem path first: Chromium accepts a File on the
     // copy event's DataTransfer but does not commit it to the system clipboard.

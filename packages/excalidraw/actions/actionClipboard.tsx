@@ -49,7 +49,10 @@ export const actionPaste = register({
   perform: async (elements, appState, data, app) => {
     let types;
     try {
-      const pendingJSON = await getPendingCopy()?.catch(() => null);
+      const pendingCopy = getPendingCopy();
+      // no `await` without a pending copy: Safari reads the clipboard only in
+      // the gesture itself
+      const pendingJSON = pendingCopy && (await pendingCopy.catch(() => null));
       types = pendingJSON
         ? { [MIME_TYPES.excalidrawClipboard]: pendingJSON }
         : await readSystemClipboard();

@@ -364,6 +364,33 @@ describe("MyOC regression: image files are kept as Blobs", () => {
       error.mockRestore();
     });
 
+    it("drops a photo that is still converted when a newer copy starts", async () => {
+      let finishConversion = () => {};
+      vi.stubGlobal(
+        "createImageBitmap",
+        () =>
+          new Promise((resolve) => {
+            finishConversion = () =>
+              resolve({ width: 1, height: 1, close: () => {} });
+          }),
+      );
+      const parts: Promise<unknown>[] = [];
+      write.mockImplementationOnce(async ([{ data }]) => {
+        parts.push(...(Object.values(data) as Promise<unknown>[]));
+        await Promise.all(parts);
+        written.push("photo");
+      });
+      const photo = copyToClipboard([image(A)], {
+        [A]: blobFile(A, MIME_TYPES.jpg),
+      });
+      await parts[0];
+      await copyToClipboard([image(A), image(B, 200)], files());
+      finishConversion();
+      await photo;
+      expect(written).toHaveLength(1);
+      expect(JSON.parse(written[0]).elements).toHaveLength(2);
+    });
+
     it("pastes the new copy when the clipboard still has the old data", async () => {
       let release = () => {};
       holdWrites = new Promise((resolve) => (release = resolve));
