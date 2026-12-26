@@ -182,6 +182,7 @@ Preserve these Myoc UI removals when merging upstream Excalidraw:
   - An object URL lives only during one image load: `createImageSource` makes it, and `release` revokes it when the load ends. Never store one in a file record or in JSON.
   - An SVG is shown from a `data:` URL: Chromium taints a canvas that draws an SVG with `foreignObject` from an object URL, and then no export works. The record keeps the original SVG; `getDisplayBlob` normalises it for display and for SVG export.
   - A copy sets its data in the `copy` event, so `toSerializableFile` reads the Blob with a synchronous request. The JSON keeps `dataURL`, so older versions can paste it.
+  - A host with a Content-Security-Policy must allow `blob:` in `img-src` and `connect-src`.
   - Tests: `tests/imageBlobs.test.tsx`.
 - Host error callback (feng, 2026-12-19): every error the editor shows to the user goes through `App.reportError` / `App.reportErrorToast` with a stable `ExcalidrawErrorCode` (exported from `index.tsx`, listed in `types.ts`). With the `onError` prop the host gets `{ code, message, error? }` and the editor shows no error dialog or error toast of its own; without it the editor behaves as before. A dropped file that is not an image reports `unsupportedFileType` (only to `onError`). When an upstream merge adds a new `errorMessage`, error toast or `window.alert`, route it through `reportError` with a new code. Tests: `tests/onError.test.tsx`.
 - Keep Excalidraw's app-level end-to-end encryption shield and tooltip out of the Myoc UI.

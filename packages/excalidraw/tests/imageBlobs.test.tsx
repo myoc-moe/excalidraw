@@ -206,19 +206,56 @@ describe("MyOC regression: image files are kept as Blobs", () => {
     expect(svg.outerHTML).not.toContain("blob:");
   });
 
-  it("rejects a PNG export with the scene when a file cannot be read", async () => {
+  it("normalises an SVG export file that has only a data URL", async () => {
+    const { blob, ...metadata } = blobFile(A, MIME_TYPES.svg);
+    const dataURL = `data:image/svg+xml;base64,${btoa(RAW_SVG)}` as DataURL;
+    const svg = await exportScene({
+      type: "svg",
+      data: {
+        elements: [image(A)],
+        files: { [A]: { ...metadata, dataURL } },
+      },
+    });
+    const href = svg.querySelector("image")!.getAttribute("href")!;
+    expect(atob(href.split(",")[1])).toContain('width="10"');
+  });
+
+  it.each(["png", "svg"] as const)(
+    "rejects a %s export with the scene when a file cannot be read",
+    async (type) => {
+      const file = blobFile(A);
+      Object.defineProperty(file.blob, "arrayBuffer", {
+        value: async () => {
+          throw new Error("unreadable");
+        },
+      });
+      await expect(
+        exportScene({
+          type,
+          data: { elements: [image(A)], files: { [A]: file } },
+          config: { embedScene: true },
+        }),
+      ).rejects.toThrow("unreadable");
+    },
+  );
+
+  it("copies the other images when one file cannot be read", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const send = vi
       .spyOn(XMLHttpRequest.prototype, "send")
-      .mockImplementation(() => {
+      .mockImplementationOnce(() => {
         throw new Error("unreadable");
       });
-    await expect(
-      exportScene({
-        type: "png",
-        data: { elements: [image(A)], files: { [A]: blobFile(A) } },
-        config: { embedScene: true },
-      }),
-    ).rejects.toThrow("unreadable");
+    const event = createPasteEvent({ types: {} });
+    copyToClipboard(
+      [image(A), image(B, 200)],
+      { [A]: blobFile(A), [B]: blobFile(B) },
+      event,
+    );
     send.mockRestore();
+    error.mockRestore();
+    const copied = JSON.parse(event.clipboardData!.getData(MIME_TYPES.text));
+    expect(copied.elements).toHaveLength(2);
+    expect(Object.keys(copied.files)).toEqual([B]);
   });
 });

@@ -138,7 +138,7 @@ const loadFileImage = async (
   file: BinaryFileData,
   createImage?: () => HTMLImageElement,
 ) => {
-  if (!file.blob) {
+  if (!file.blob && file.mimeType !== MIME_TYPES.svg) {
     // an export can get files that never were in the editor
     return loadHTMLImageElement(file.dataURL, createImage);
   }

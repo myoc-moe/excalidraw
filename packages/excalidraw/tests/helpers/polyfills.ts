@@ -157,8 +157,13 @@ class XMLHttpRequestWithObjectURLs extends XMLHttpRequest {
     if (!this.objectURL) {
       return super.responseText;
     }
+    const bytes = getBlobBytes(objectURLs.get(this.objectURL)!);
+    // a byte order mark wins over the type that the caller asks for
+    if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+      return new TextDecoder().decode(new Uint8Array(bytes));
+    }
     // as the browser decodes `x-user-defined`
-    return Array.from(getBlobBytes(objectURLs.get(this.objectURL)!), (byte) =>
+    return Array.from(bytes, (byte) =>
       String.fromCharCode(byte < 0x80 ? byte : 0xf700 + byte),
     ).join("");
   }

@@ -166,8 +166,8 @@ export type BinaryFileMetadata = {
    */
   lastRetrieved?: number;
   /**
-   * indicates the version of the file. This can be used to determine whether
-   * the file has changed e.g. as part of restore due to schema update.
+   * indicates the version of the file. A host can use it to determine whether
+   * the file has changed. The editor does not change it.
    */
   version?: number;
 };
@@ -175,18 +175,27 @@ export type BinaryFileMetadata = {
 /**
  * MyOC: the bytes of a file are in `blob` or in `dataURL`. The editor takes
  * both and keeps `blob`, so `getFiles()` and `onChange` give Blobs. JSON (the
- * clipboard, a scene file) holds `dataURL`. Read either form with
- * `getBinaryFileBlob`.
+ * clipboard, a scene file) holds `dataURL`: write it with
+ * `toSerializableFile`. Only a file that came in with a `dataURL` that is
+ * not valid stays as it is.
  *
  * The editor reads the Blob again later (copy, export, GIF playback), so give
  * it one that stays readable: a Blob of a file that can be deleted or replaced
  * does not.
  */
-export type BinaryFileData = BinaryFileMetadata &
-  (
-    | { blob: Blob; dataURL?: undefined }
-    | { dataURL: DataURL; blob?: undefined }
-  );
+export type BinaryFileData = BlobFileData | SerializedFileData;
+
+/** a file as the editor keeps it */
+export type BlobFileData = BinaryFileMetadata & {
+  blob: Blob;
+  dataURL?: undefined;
+};
+
+/** a file as JSON holds it */
+export type SerializedFileData = BinaryFileMetadata & {
+  dataURL: DataURL;
+  blob?: undefined;
+};
 
 export type BinaryFiles = Record<ExcalidrawElement["id"], BinaryFileData>;
 

@@ -29,6 +29,7 @@ import {
 
 import {
   blobToDataURL,
+  getBinaryFileBlob,
   getDisplayBlob,
   newElementWith,
 } from "@excalidraw/element";
@@ -80,7 +81,13 @@ import {
 
 import type { RenderableElementsMap, SpoilerRenderConfig } from "./types";
 
-import type { AppState, BinaryFiles, NormalizedZoomValue } from "../types";
+import type {
+  AppState,
+  BinaryFileData,
+  BinaryFiles,
+  NormalizedZoomValue,
+  SerializedFileData,
+} from "../types";
 
 // Default minimum export size in pixels
 const DEFAULT_SMALLEST_EXPORT_SIZE = 20;
@@ -961,6 +968,38 @@ const exportToCanvas = async ({
   return canvas;
 };
 
+type SerializedFiles = Record<string, SerializedFileData>;
+
+/** Reads the files of the image elements for JSON or for SVG markup. */
+const serializeFiles = async (
+  elements: readonly ExcalidrawElement[],
+  files: BinaryFiles | null | undefined,
+  getBlob: (file: BinaryFileData) => Blob | Promise<Blob>,
+): Promise<SerializedFiles> => {
+  const fileIds = new Set(
+    getInitializedImageElements(elements).map(({ fileId }) => fileId),
+  );
+  const serializedFiles: SerializedFiles = {};
+  await Promise.all(
+    Array.from(fileIds, async (fileId) => {
+      const file = files?.[fileId];
+      if (!file) {
+        return;
+      }
+      if (!file.blob && file.mimeType !== MIME_TYPES.svg) {
+        serializedFiles[fileId] = file;
+        return;
+      }
+      const { blob, dataURL, ...metadata } = file;
+      serializedFiles[fileId] = {
+        ...metadata,
+        dataURL: await blobToDataURL(await getBlob(file)),
+      };
+    }),
+  );
+  return serializedFiles;
+};
+
 // ---------------------------------------------------------------------------
 // exportToSvg
 // ---------------------------------------------------------------------------
@@ -995,31 +1034,6 @@ const createHTMLComment = (ownerDocument: Document, text: string) => {
   // iterations
   // <!-- comment -->
   return ownerDocument.createComment(` ${text} `);
-};
-
-/** The files that an SVG draws, with the data URLs that go in its markup. */
-const getFilesForSvg = async (
-  elements: readonly ExcalidrawElement[],
-  files: BinaryFiles,
-  spoiler: SpoilerRenderConfig | undefined,
-) => {
-  const svgFiles: BinaryFiles = {};
-  for (const { fileId } of getInitializedImageElements(elements)) {
-    const file = files[fileId];
-    if (!file || svgFiles[fileId] || spoiler?.isFileHidden(fileId)) {
-      continue;
-    }
-    if (!file.blob) {
-      svgFiles[fileId] = file;
-      continue;
-    }
-    const { blob, ...metadata } = file;
-    svgFiles[fileId] = {
-      ...metadata,
-      dataURL: await blobToDataURL(await getDisplayBlob(file)),
-    };
-  }
-  return svgFiles;
 };
 
 const exportToSvg = async ({
@@ -1096,6 +1110,9 @@ const exportToSvg = async ({
   // we need to serialize the "original" elements before we put them through
   // the tempScene hack which duplicates and regenerates ids
   if (config?.embedScene) {
+    // outside the `try`: an image that cannot be read must not silently give an
+    // SVG without its scene
+    const files = await serializeFiles(elements, data.files, getBinaryFileBlob);
     try {
       encodeSvgBase64Payload({
         metadataElement,
@@ -1104,7 +1121,7 @@ const exportToSvg = async ({
         // keeps the ids stable. But it also requires that the exportToSvg is
         // being supplied with only the elements that we're exporting, and
         // no extra.
-        payload: serializeAsJSON(elements, appState, data.files || {}, "local"),
+        payload: serializeAsJSON(elements, appState, files, "local"),
       });
     } catch (error: any) {
       console.error(error);
@@ -1216,10 +1233,13 @@ const exportToSvg = async ({
     toBrandedType<RenderableElementsMap>(arrayToMap(elementsForRender)),
     rsvg,
     elementsRoot,
-    await getFilesForSvg(
-      elementsForRender,
-      data.files || {},
-      getExportSpoilerConfig(cfg.spoileredFileIds),
+    await serializeFiles(
+      // a hidden file is not read, its image is never drawn
+      getInitializedImageElements(elementsForRender).filter(
+        ({ fileId }) => !cfg.spoileredFileIds?.includes(fileId),
+      ),
+      data.files,
+      getDisplayBlob,
     ),
     {
       offsetX,
@@ -1368,6 +1388,11 @@ const exportToBlob = async (
     config = { ...config, canvasBackgroundColor: undefined };
   }
 
+  const embeddedFiles =
+    opts.type === "png" && opts.config?.embedScene
+      ? await serializeFiles(data.elements, data.files, getBinaryFileBlob)
+      : null;
+
   const canvas = await exportToCanvas({ data, config });
 
   return new Promise((resolve, reject) => {
@@ -1376,26 +1401,21 @@ const exportToBlob = async (
         if (!blob) {
           return reject(new Error("couldn't export to blob"));
         }
-        try {
-          if (opts.type === "png" && opts.config?.embedScene) {
-            blob = await encodePngMetadata({
-              blob,
-              metadata: serializeAsJSON(
-                // NOTE as long as we're using the Scene hack, we need to ensure
-                // we pass the original, uncloned elements when serializing
-                // so that we keep ids stable (restoring keeps the ids)
-                restoreElements(data.elements, null),
-                data.appState ?? {},
-                data.files || {},
-                "local",
-              ),
-            });
-          }
-          resolve(blob);
-        } catch (error) {
-          // an image file that cannot be read any more
-          reject(error);
+        if (embeddedFiles) {
+          blob = await encodePngMetadata({
+            blob,
+            metadata: serializeAsJSON(
+              // NOTE as long as we're using the Scene hack, we need to ensure
+              // we pass the original, uncloned elements when serializing
+              // so that we keep ids stable (restoring keeps the ids)
+              restoreElements(data.elements, null),
+              data.appState ?? {},
+              embeddedFiles,
+              "local",
+            ),
+          });
         }
+        resolve(blob);
       },
       opts.type === "png" ? MIME_TYPES.png : MIME_TYPES.jpg,
       opts.type === "jpeg" ? opts.config?.quality || 0.92 : undefined,

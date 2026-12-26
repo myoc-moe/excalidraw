@@ -144,7 +144,7 @@ export default function ExampleApp({
         const imagesArray: BinaryFileData[] = [
           {
             id: "rocket" as BinaryFileData["id"],
-            dataURL: reader.result as BinaryFileData["dataURL"],
+            dataURL: reader.result as NonNullable<BinaryFileData["dataURL"]>,
             mimeType: MIME_TYPES.jpg,
             fileName: "rocket.jpeg",
             created: 1644915140367,

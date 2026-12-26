@@ -165,7 +165,12 @@ export const serializeAsClipboardJSON = ({
     if (isInitializedImageElement(element)) {
       foundFile = true;
       if (files && files[element.fileId]) {
-        acc[element.fileId] ??= toSerializableFile(files[element.fileId]);
+        try {
+          acc[element.fileId] ??= toSerializableFile(files[element.fileId]);
+        } catch (error) {
+          // the rest of the selection is still copied
+          console.error(error);
+        }
       }
     }
     return acc;

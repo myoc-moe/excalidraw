@@ -2,8 +2,9 @@ import { MIME_TYPES } from "@excalidraw/common";
 
 import type {
   BinaryFileData,
-  BinaryFileMetadata,
+  BlobFileData,
   DataURL,
+  SerializedFileData,
 } from "@excalidraw/excalidraw/types";
 
 // MyOC: the editor keeps image files as Blobs, not as base64 strings. A Blob
@@ -62,7 +63,7 @@ const dataURLToBlob = (dataURL: DataURL, mimeType: string) => {
   const dataIndexStart = dataURL.indexOf(",");
   const header = dataURL.slice(0, dataIndexStart);
   const data = dataURL.slice(dataIndexStart + 1);
-  if (!header.startsWith("data:")) {
+  if (dataIndexStart === -1 || !header.startsWith("data:")) {
     throw new Error("Invalid data URL");
   }
   if (!header.endsWith(";base64")) {
@@ -80,11 +81,9 @@ const dataURLToBlob = (dataURL: DataURL, mimeType: string) => {
  * The bytes of a file as a Blob of the file's type.
  * Throws when the file has a `dataURL` that is not valid.
  */
-export const getBinaryFileBlob = (
-  file: Pick<BinaryFileData, "blob" | "dataURL" | "mimeType">,
-): Blob => {
+export const getBinaryFileBlob = (file: BinaryFileData): Blob => {
   if (!file.blob) {
-    return dataURLToBlob(file.dataURL!, file.mimeType);
+    return dataURLToBlob(file.dataURL, file.mimeType);
   }
   return file.blob.type === file.mimeType
     ? file.blob
@@ -92,15 +91,19 @@ export const getBinaryFileBlob = (
 };
 
 /** The file with its bytes in `blob`, as the editor keeps it. */
-export const toBlobFile = (file: BinaryFileData): BinaryFileData => {
-  const { dataURL, ...metadata } = file;
-  return { ...metadata, blob: getBinaryFileBlob(file) } as BinaryFileData;
+export const toBlobFile = (file: BinaryFileData): BlobFileData => {
+  const { dataURL, blob, ...metadata } = file;
+  return { ...metadata, blob: getBinaryFileBlob(file) };
 };
 
-/** The file with its bytes in `dataURL`, for JSON. Reads the Blob at once. */
+/**
+ * The file with its bytes in `dataURL`, for JSON. It reads the Blob without
+ * waiting and blocks the page, so use it only where the data must be ready at
+ * once.
+ */
 export const toSerializableFile = (
   file: BinaryFileData,
-): BinaryFileMetadata & { dataURL: DataURL } => {
+): SerializedFileData => {
   if (!file.blob) {
     return file;
   }
