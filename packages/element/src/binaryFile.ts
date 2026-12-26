@@ -14,6 +14,11 @@ import type {
 const BASE64_CHUNK_SIZE = 3 * 0x2000;
 
 const bytesToDataURL = (bytes: Uint8Array, mimeType: string) => {
+  // many times faster, but not in every browser yet
+  const { toBase64 } = bytes as Uint8Array & { toBase64?: () => string };
+  if (toBase64) {
+    return `data:${mimeType};base64,${toBase64.call(bytes)}` as DataURL;
+  }
   const chunks: string[] = [];
   for (let start = 0; start < bytes.length; start += BASE64_CHUNK_SIZE) {
     chunks.push(
@@ -27,8 +32,18 @@ const bytesToDataURL = (bytes: Uint8Array, mimeType: string) => {
   return `data:${mimeType};base64,${chunks.join("")}` as DataURL;
 };
 
-export const blobToDataURL = async (blob: Blob) =>
-  bytesToDataURL(new Uint8Array(await blob.arrayBuffer()), blob.type);
+export const blobToDataURL = async (blob: Blob): Promise<DataURL> => {
+  if (typeof FileReader === "undefined") {
+    return bytesToDataURL(new Uint8Array(await blob.arrayBuffer()), blob.type);
+  }
+  // encodes outside the main thread
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as DataURL);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+};
 
 /**
  * Reads a Blob without waiting. The `copy` event takes its data only while it
@@ -96,10 +111,20 @@ export const toBlobFile = (file: BinaryFileData): BlobFileData => {
   return { ...metadata, blob: getBinaryFileBlob(file) };
 };
 
+/** The file with its bytes in `dataURL`, for JSON. */
+export const readSerializableFile = async (
+  file: BinaryFileData,
+): Promise<SerializedFileData> => {
+  if (!file.blob) {
+    return file;
+  }
+  const { blob, ...metadata } = file;
+  return { ...metadata, dataURL: await blobToDataURL(getBinaryFileBlob(file)) };
+};
+
 /**
- * The file with its bytes in `dataURL`, for JSON. It reads the Blob without
- * waiting and blocks the page, so use it only where the data must be ready at
- * once.
+ * `readSerializableFile` without waiting. It blocks the page, so use it only
+ * where the data must be ready at once.
  */
 export const toSerializableFile = (
   file: BinaryFileData,

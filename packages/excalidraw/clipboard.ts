@@ -10,7 +10,11 @@ import {
 
 import { mutateElement } from "@excalidraw/element";
 import { deepCopyElement } from "@excalidraw/element";
-import { getBinaryFileBlob, toSerializableFile } from "@excalidraw/element";
+import {
+  getBinaryFileBlob,
+  readSerializableFile,
+  toSerializableFile,
+} from "@excalidraw/element";
 import {
   isFrameLikeElement,
   isInitializedImageElement,
@@ -232,13 +236,68 @@ const convertImageFileToPNG = async (file: File): Promise<Blob> => {
   }
 };
 
+/** `serializeAsClipboardJSON` that does not block the page while it reads. */
+const readClipboardJSON = async (
+  elements: readonly NonDeletedExcalidrawElement[],
+  files: BinaryFiles | null,
+) => {
+  const readFiles: BinaryFiles = {};
+  const fileIds = new Set(
+    elements.filter(isInitializedImageElement).map(({ fileId }) => fileId),
+  );
+  await Promise.all(
+    Array.from(fileIds, async (fileId) => {
+      if (files?.[fileId]) {
+        try {
+          readFiles[fileId] = await readSerializableFile(files[fileId]);
+        } catch (error) {
+          // the rest of the selection is still copied
+          console.error(error);
+        }
+      }
+    }),
+  );
+  return serializeAsClipboardJSON({ elements, files: files && readFiles });
+};
+
+let pendingCopy: Promise<string> | null = null;
+
+/**
+ * The JSON of a copy that the system clipboard does not have yet. A paste right
+ * after the copy must use it: its event still has the data from before.
+ */
+export const getPendingCopy = () => pendingCopy;
+
 export const copyToClipboard = async (
   elements: readonly NonDeletedExcalidrawElement[],
   files: BinaryFiles | null,
   /** supply if available to make the operation more certain to succeed */
   clipboardEvent?: ClipboardEvent | null,
 ) => {
-  const json = serializeAsClipboardJSON({ elements, files });
+  // An event takes its data only while it runs. Without one (a keyboard copy
+  // runs at keydown), the clipboard waits for the data.
+  if (clipboardEvent) {
+    const json = serializeAsClipboardJSON({ elements, files });
+    return writeToClipboard(json, elements, files, clipboardEvent);
+  }
+  const json = readClipboardJSON(elements, files);
+  pendingCopy = json;
+  try {
+    await writeToClipboard(json, elements, files);
+  } finally {
+    if (pendingCopy === json) {
+      pendingCopy = null;
+    }
+  }
+};
+
+const writeToClipboard = async (
+  json: string | Promise<string>,
+  elements: readonly NonDeletedExcalidrawElement[],
+  files: BinaryFiles | null,
+  clipboardEvent?: ClipboardEvent,
+) => {
+  const readJSONBlob = async (type: string) => new Blob([await json], { type });
 
   const imageFile =
     elements.length === 1 && isInitializedImageElement(elements[0])
@@ -269,9 +328,9 @@ export const copyToClipboard = async (
       try {
         await navigator.clipboard.write([
           new ClipboardItem({
-            [WEB_EXCALIDRAW_CLIPBOARD_MIME_TYPE]: new Blob([json], {
-              type: MIME_TYPES.excalidrawClipboard,
-            }),
+            [WEB_EXCALIDRAW_CLIPBOARD_MIME_TYPE]: readJSONBlob(
+              MIME_TYPES.excalidrawClipboard,
+            ),
             [MIME_TYPES.png]: clipboardImagePNG,
           }),
         ]);
@@ -295,7 +354,7 @@ export const copyToClipboard = async (
               );
         clipboardEvent.clipboardData.items.add(clipboardImageFile);
         await copyTextToSystemClipboard(
-          { [MIME_TYPES.excalidrawClipboard]: json },
+          { [MIME_TYPES.excalidrawClipboard]: await json },
           clipboardEvent,
         );
         return;
@@ -305,10 +364,25 @@ export const copyToClipboard = async (
     }
   }
 
+  if (!clipboardEvent && supportsClipboardBlob()) {
+    try {
+      // Safari takes a write only in the gesture itself, so start it now and
+      // let it wait for the text
+      await navigator.clipboard.write([
+        new ClipboardItem({ [MIME_TYPES.text]: readJSONBlob(MIME_TYPES.text) }),
+      ]);
+      return;
+    } catch (error: any) {
+      console.error("Error copying text with ClipboardItem", error);
+    }
+  }
+
+  // do not wait here when there is an event
+  const text = typeof json === "string" ? json : await json;
   await copyTextToSystemClipboard(
     {
-      [MIME_TYPES.excalidrawClipboard]: json,
-      [MIME_TYPES.text]: json,
+      [MIME_TYPES.excalidrawClipboard]: text,
+      [MIME_TYPES.text]: text,
     },
     clipboardEvent,
   );

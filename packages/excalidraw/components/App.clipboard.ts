@@ -44,6 +44,7 @@ import { actionCopy, actionCut } from "../actions";
 import { tryParseSpreadsheet } from "../charts";
 import {
   createPasteEvent,
+  getPendingCopy,
   parseClipboard,
   parseDataTransferEvent,
   readSystemClipboard,
@@ -376,7 +377,14 @@ export class AppClipboard {
       // must be called in the same frame (thus before any awaits) as the paste
       // event else some browsers (FF...) will clear the clipboardData
       // (something something security)
-      let dataTransferList = await parseDataTransferEvent(event);
+      const pendingCopy = getPendingCopy();
+      let dataTransferList = await parseDataTransferEvent(
+        pendingCopy
+          ? createPasteEvent({
+              types: { [MIME_TYPES.excalidrawClipboard]: await pendingCopy },
+            })
+          : event,
+      );
 
       let filesList = dataTransferList.getFiles();
 

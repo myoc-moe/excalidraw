@@ -6,13 +6,23 @@ import { getBinaryFileBlob } from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
 
-import { copyToClipboard, createPasteEvent } from "../clipboard";
+import {
+  copyToClipboard,
+  createPasteEvent,
+  getPendingCopy,
+} from "../clipboard";
 import * as imageData from "../data/image";
 import { serializeAsJSON } from "../data/json";
 import { Excalidraw } from "../index";
 import { exportScene } from "../scene/export";
 
-import { act, render, unmountComponent, waitFor } from "./test-utils";
+import {
+  act,
+  GlobalTestState,
+  render,
+  unmountComponent,
+  waitFor,
+} from "./test-utils";
 import { getLiveObjectURLs } from "./helpers/polyfills";
 import { API } from "./helpers/api";
 
@@ -85,7 +95,7 @@ describe("MyOC regression: image files are kept as Blobs", () => {
 
   beforeEach(async () => {
     stubImage("onload");
-    await render(<Excalidraw handleKeyboardGlobally />);
+    await render(<Excalidraw autoFocus handleKeyboardGlobally />);
     sources = [];
   });
 
@@ -259,11 +269,11 @@ describe("MyOC regression: image files are kept as Blobs", () => {
     "rejects a %s export with the scene when a file cannot be read",
     async (type) => {
       const file = blobFile(A);
-      Object.defineProperty(file.blob, "arrayBuffer", {
-        value: async () => {
+      const read = vi
+        .spyOn(FileReader.prototype, "readAsDataURL")
+        .mockImplementation(() => {
           throw new Error("unreadable");
-        },
-      });
+        });
       await expect(
         exportScene({
           type,
@@ -271,8 +281,86 @@ describe("MyOC regression: image files are kept as Blobs", () => {
           config: { embedScene: true },
         }),
       ).rejects.toThrow("unreadable");
+      read.mockRestore();
     },
   );
+
+  it("pastes the new copy when the paste comes before the copy is ready", async () => {
+    vi.stubGlobal("ClipboardItem", class {});
+    // a paste goes in only with the pointer over the canvas
+    Object.assign(document, {
+      elementFromPoint: () => GlobalTestState.canvas,
+    });
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    let finishWrite = () => {};
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        write: () => new Promise<void>((resolve) => (finishWrite = resolve)),
+      },
+    });
+
+    try {
+      const copy = copyToClipboard([image(A), image(B, 200)], {
+        [A]: blobFile(A),
+        [B]: blobFile(B),
+      });
+      // the system clipboard still has what was there before
+      document.dispatchEvent(
+        createPasteEvent({ types: { [MIME_TYPES.text]: "old text" } }),
+      );
+      await waitFor(() => expect(h.elements).toHaveLength(2));
+      expect(h.elements.map(({ type }) => type)).toEqual(["image", "image"]);
+      finishWrite();
+      await copy;
+      expect(getPendingCopy()).toBeNull();
+    } finally {
+      if (clipboard) {
+        Object.defineProperty(navigator, "clipboard", clipboard);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+    }
+  });
+
+  it("reads the images of a keyboard copy without a synchronous request", async () => {
+    const send = vi.spyOn(XMLHttpRequest.prototype, "send");
+    const items: Record<string, Promise<Blob>>[] = [];
+    vi.stubGlobal(
+      "ClipboardItem",
+      class {
+        constructor(data: Record<string, Promise<Blob>>) {
+          items.push(data);
+        }
+      },
+    );
+    const write = vi.fn().mockResolvedValue(undefined);
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write },
+    });
+
+    try {
+      const files = { [A]: blobFile(A), [B]: blobFile(B) };
+      const copy = copyToClipboard([image(A), image(B, 200)], files);
+      // started in the gesture, before the bytes are read
+      expect(write).toHaveBeenCalledTimes(1);
+      await copy;
+      const text = await (await items[0][MIME_TYPES.text]).text();
+      expect(JSON.parse(text).files[B].dataURL).toBe(
+        `data:image/png;base64,${BASE64}`,
+      );
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      send.mockRestore();
+      if (clipboard) {
+        Object.defineProperty(navigator, "clipboard", clipboard);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+    }
+  });
 
   it("copies the other images when one file cannot be read", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -29,9 +29,9 @@ import {
 
 import {
   blobToDataURL,
-  getBinaryFileBlob,
   getDisplayBlob,
   newElementWith,
+  readSerializableFile,
 } from "@excalidraw/element";
 
 import { isFrameLikeElement } from "@excalidraw/element";
@@ -968,40 +968,37 @@ const exportToCanvas = async ({
   return canvas;
 };
 
-type SerializedFiles = Record<string, SerializedFileData>;
-
-/**
- * Reads the files of the image elements for JSON or for SVG markup. A file for
- * which `getBlob` gives `null` keeps its `dataURL`.
- */
+/** The files of the image elements, each read with `readFile`. */
 const serializeFiles = async (
   elements: readonly ExcalidrawElement[],
   files: BinaryFiles | null | undefined,
-  getBlob: (file: BinaryFileData) => Promise<Blob | null>,
-): Promise<SerializedFiles> => {
+  readFile: (file: BinaryFileData) => Promise<SerializedFileData>,
+) => {
+  const serializedFiles: Record<string, SerializedFileData> = {};
   const fileIds = new Set(
     getInitializedImageElements(elements).map(({ fileId }) => fileId),
   );
-  const serializedFiles: SerializedFiles = {};
   await Promise.all(
     Array.from(fileIds, async (fileId) => {
-      const file = files?.[fileId];
-      if (!file) {
-        return;
+      if (files?.[fileId]) {
+        serializedFiles[fileId] = await readFile(files[fileId]);
       }
-      const blobToRead = await getBlob(file);
-      const { blob, dataURL, ...metadata } = file;
-      serializedFiles[fileId] = {
-        ...metadata,
-        dataURL: blobToRead ? await blobToDataURL(blobToRead) : dataURL!,
-      };
     }),
   );
   return serializedFiles;
 };
 
-const getOriginalBlob = async (file: BinaryFileData) =>
-  file.blob ? getBinaryFileBlob(file) : null;
+/** The file as an SVG draws it, see `getDisplayBlob`. */
+const readFileForSvg = async (
+  file: BinaryFileData,
+): Promise<SerializedFileData> => {
+  const displayBlob = await getDisplayBlob(file);
+  const { blob, dataURL, ...metadata } = file;
+  return {
+    ...metadata,
+    dataURL: displayBlob ? await blobToDataURL(displayBlob) : dataURL!,
+  };
+};
 
 // ---------------------------------------------------------------------------
 // exportToSvg
@@ -1115,7 +1112,11 @@ const exportToSvg = async ({
   if (config?.embedScene) {
     // outside the `try`: an image that cannot be read must not silently give an
     // SVG without its scene
-    const files = await serializeFiles(elements, data.files, getOriginalBlob);
+    const files = await serializeFiles(
+      elements,
+      data.files,
+      readSerializableFile,
+    );
     try {
       encodeSvgBase64Payload({
         metadataElement,
@@ -1242,7 +1243,7 @@ const exportToSvg = async ({
         ({ fileId }) => !cfg.spoileredFileIds?.includes(fileId),
       ),
       data.files,
-      getDisplayBlob,
+      readFileForSvg,
     ),
     {
       offsetX,
@@ -1393,7 +1394,7 @@ const exportToBlob = async (
 
   const embeddedFiles =
     opts.type === "png" && opts.config?.embedScene
-      ? await serializeFiles(data.elements, data.files, getOriginalBlob)
+      ? await serializeFiles(data.elements, data.files, readSerializableFile)
       : null;
 
   const canvas = await exportToCanvas({ data, config });
