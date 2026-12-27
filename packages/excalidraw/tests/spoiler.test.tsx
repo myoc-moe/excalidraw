@@ -47,6 +47,8 @@ import {
   restoreOriginalGetBoundingClientRect,
 } from "./test-utils";
 
+import type { MockInstance } from "vitest";
+
 import type { Action } from "../actions/types";
 import type { BinaryFiles, DataURL, ExcalidrawProps } from "../types";
 
@@ -2893,7 +2895,9 @@ describe("Show spoiler button", () => {
 
     describe("repaint", () => {
       let renderStaticScene: ReturnType<typeof vi.spyOn>;
-      let trigger: ReturnType<typeof vi.spyOn>;
+      let trigger: MockInstance<
+        typeof h.app.imagePlaceholderUpdateEmitter.trigger
+      >;
       beforeEach(() => {
         renderStaticScene = vi.spyOn(StaticScene, "renderStaticScene");
       });

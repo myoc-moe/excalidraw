@@ -380,6 +380,7 @@ import { getActionShortcut } from "../actions/shortcuts";
 
 import { getImageStatusOverlayPosition } from "../renderer/interactiveScene";
 import { resolveDotGridStyle } from "../renderer/staticScene";
+import { CanvasLayers } from "../renderer/canvasLayers";
 import { isZoomRedrawSupported, ZoomRedraw } from "../renderer/zoomRedraw";
 
 import {
@@ -487,6 +488,7 @@ import type {
   UIControl,
 } from "../types";
 import type { ToolbarToolType } from "./Tools";
+import type { StaticCanvasRepaint } from "./canvases/StaticCanvas";
 import type { BindingId } from "../keymap";
 import type { RoughCanvas } from "roughjs/bin/canvas";
 import type { Action, ActionResult } from "../actions/types";
@@ -724,14 +726,20 @@ class App extends React.Component<AppProps, AppState> {
   public imageLoadingProgressEmitter = new Emitter<[]>();
   public imageStatus = new Map<FileId, ImageStatus>();
   public imageStatusEmitter = new Emitter<[]>();
-  public imagePlaceholderUpdateEmitter = new Emitter<[]>();
+  /** repaints the static canvas. @default "content" */
+  public imagePlaceholderUpdateEmitter = new Emitter<
+    [repaint?: StaticCanvasRepaint]
+  >();
   /** MyOC: null where the browser redraws everything at once after a zoom */
-  private zoomRedraw = isZoomRedrawSupported()
+  public zoomRedraw = isZoomRedrawSupported()
     ? new ZoomRedraw({
         getWindow: () => this.ownerWindow,
-        requestRepaint: () => this.imagePlaceholderUpdateEmitter.trigger(),
+        requestRepaint: () =>
+          this.imagePlaceholderUpdateEmitter.trigger("sharpness"),
       })
     : null;
+  /** MyOC: null where each step of a zoom draws the whole scene */
+  public canvasLayers = isZoomRedrawSupported() ? new CanvasLayers() : null;
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();
   /**
    * Indicates whether the embeddable's url has been validated for rendering.
@@ -3878,6 +3886,7 @@ class App extends React.Component<AppProps, AppState> {
     this.files = {};
     this.imageCache.clear();
     this.zoomRedraw?.destroy();
+    this.canvasLayers?.reset();
     this.resizeObserver?.disconnect();
     this.unmounted = true;
     this.text.destroy();

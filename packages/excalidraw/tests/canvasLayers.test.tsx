@@ -1,0 +1,507 @@
+import React from "react";
+import { vi } from "vitest";
+
+import { THEME, viewportCoordsToSceneCoords } from "@excalidraw/common";
+import { elementWithCanvasCache } from "@excalidraw/element";
+
+import type { Bounds } from "@excalidraw/common";
+import type { Radians } from "@excalidraw/math";
+import type { FileId } from "@excalidraw/element/types";
+
+import { Excalidraw } from "../index";
+import { getOverviewArea } from "../renderer/overview";
+import {
+  getViewMatrix,
+  invertMatrix,
+  multiplyMatrices,
+} from "../renderer/viewMatrix";
+
+import { API } from "./helpers/api";
+import { createLoadedImage, FakeImageWorker } from "./helpers/fakeImageWorker";
+import {
+  act,
+  fireEvent,
+  GlobalTestState,
+  render,
+  unmountComponent,
+} from "./test-utils";
+
+import type { Matrix } from "../renderer/viewMatrix";
+import type { AppState, NormalizedZoomValue } from "../types";
+
+const { h } = window;
+
+const browser = vi.hoisted(() => ({ isChrome: true }));
+
+vi.mock("@excalidraw/common", async (importOriginal) => {
+  const module = await importOriginal<typeof import("@excalidraw/common")>();
+  const { mockThrottleRAF } = await import("./helpers/mocks");
+  return {
+    ...module,
+    throttleRAF: mockThrottleRAF,
+    get isChrome() {
+      return browser.isChrome;
+    },
+  };
+});
+
+const applyMatrix = ([a, b, c, d, e, f]: Matrix, x: number, y: number) => ({
+  x: a * x + c * y + e,
+  y: b * x + d * y + f,
+});
+
+const createView = (view: Partial<AppState>) => ({
+  zoom: { value: 1 as NormalizedZoomValue },
+  scrollX: 0,
+  scrollY: 0,
+  width: 800,
+  height: 600,
+  viewpointFlip: { horizontal: false, vertical: false },
+  viewpointRotation: 0 as Radians,
+  ...view,
+});
+
+describe("view matrix", () => {
+  const views = {
+    upright: createView({
+      zoom: { value: 0.7 as NormalizedZoomValue },
+      scrollX: 123.4,
+      scrollY: -56.7,
+    }),
+    far: createView({ scrollX: -1e6, scrollY: 1e6 }),
+    flipped: createView({
+      zoom: { value: 2 as NormalizedZoomValue },
+      scrollX: 10,
+      viewpointFlip: { horizontal: true, vertical: false },
+    }),
+    turned: createView({
+      zoom: { value: 1.5 as NormalizedZoomValue },
+      scrollY: 40,
+      viewpointFlip: { horizontal: false, vertical: true },
+      viewpointRotation: 0.6 as Radians,
+    }),
+  };
+
+  it.each(Object.entries(views))(
+    "maps the scene to the screen: %s",
+    (_, view) => {
+      for (const [x, y] of [
+        [0, 0],
+        [800, 600],
+        [250, 100],
+      ]) {
+        const scene = viewportCoordsToSceneCoords(
+          { clientX: x, clientY: y },
+          { ...view, offsetLeft: 0, offsetTop: 0 },
+        );
+        const screen = applyMatrix(getViewMatrix(view), scene.x, scene.y);
+        expect(screen.x).toBeCloseTo(x, 5);
+        expect(screen.y).toBeCloseTo(y, 5);
+      }
+    },
+  );
+
+  it("moves a drawing from one view to another", () => {
+    for (const from of Object.values(views)) {
+      for (const to of Object.values(views)) {
+        const move = multiplyMatrices(
+          getViewMatrix(to),
+          invertMatrix(getViewMatrix(from)),
+        );
+        const drawnAt = applyMatrix(getViewMatrix(from), 30, 70);
+        const moved = applyMatrix(move, drawnAt.x, drawnAt.y);
+        const expected = applyMatrix(getViewMatrix(to), 30, 70);
+        expect(moved.x).toBeCloseTo(expected.x, 4);
+        expect(moved.y).toBeCloseTo(expected.y, 4);
+      }
+    }
+  });
+});
+
+describe("overview area", () => {
+  const view: Bounds = [0, 0, 100, 100];
+
+  it("is the whole board", () => {
+    const board: Bounds = [-300, -300, 500, 500];
+    expect(getOverviewArea(board, view)).toBe(board);
+  });
+
+  it("is the part around the view on a very large board", () => {
+    const board: Bounds = [-100, -10_000, 10_000, 10_000];
+    expect(getOverviewArea(board, view)).toEqual([-100, -350, 450, 450]);
+  });
+
+  it("is nothing far from a very large board", () => {
+    expect(getOverviewArea([5_000, 0, 20_000, 1_000], view)).toBeNull();
+  });
+});
+
+describe("canvas layers", () => {
+  const sceneCanvas = () => GlobalTestState.canvas;
+  const wrapper = () => sceneCanvas().parentElement!;
+  const ground = () => wrapper().children[0] as HTMLCanvasElement;
+  const overview = () => wrapper().children[1] as HTMLCanvasElement;
+  const contextOf = (canvas: HTMLCanvasElement) =>
+    canvas.getContext("2d") as any;
+
+  /** how often the scene is drawn while `run` runs */
+  const countDraws = (run: () => void) => {
+    const { clearRect } = contextOf(sceneCanvas());
+    clearRect.mockClear();
+    run();
+    return clearRect.mock.calls.length;
+  };
+
+  /** one step of a zoom gesture */
+  const zoomTo = (
+    zoom: number,
+    view: Partial<
+      Pick<AppState, "scrollX" | "scrollY" | "viewpointRotation">
+    > = {},
+  ) => {
+    const { scrollX, scrollY, viewpointRotation } = { ...h.state, ...view };
+    API.setAppState({
+      zoom: { value: zoom as NormalizedZoomValue },
+      shouldCacheIgnoreZoom: true,
+      scrollX,
+      scrollY,
+      viewpointRotation,
+    });
+  };
+
+  /** every canvas that is created from now on */
+  const collectCanvases = () => {
+    const canvases: HTMLCanvasElement[] = [];
+    const createElement = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation(((name: string) => {
+      const element = createElement(name);
+      if (element instanceof HTMLCanvasElement) {
+        canvases.push(element);
+      }
+      return element;
+    }) as typeof document.createElement);
+    return canvases;
+  };
+
+  const endZoom = () => API.setAppState({ shouldCacheIgnoreZoom: false });
+
+  const makeOverview = () => act(() => vi.advanceTimersByTime(250));
+
+  const setup = async (props = {}) => {
+    await render(<Excalidraw {...props} />);
+    vi.useFakeTimers();
+    API.setAppState({ width: 800, height: 600, scrollX: 0, scrollY: 0 });
+    API.setElements([
+      API.createElement({
+        type: "rectangle",
+        id: "inside",
+        x: 100,
+        y: 100,
+        width: 100,
+        height: 100,
+      }),
+      API.createElement({
+        type: "rectangle",
+        id: "outside",
+        x: 1500,
+        y: 100,
+        width: 100,
+        height: 100,
+      }),
+    ]);
+  };
+
+  beforeEach(() => {
+    browser.isChrome = true;
+    FakeImageWorker.install();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    unmountComponent();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("moves the drawing during a zoom, and draws at its end", async () => {
+    await setup();
+    expect(
+      countDraws(() => {
+        zoomTo(1.2);
+        zoomTo(2, { scrollX: -50, scrollY: -25 });
+      }),
+    ).toBe(0);
+    expect(sceneCanvas().style.transform).toBe("matrix(2, 0, 0, 2, -100, -50)");
+    expect(sceneCanvas().style.imageRendering).toBe("auto");
+
+    expect(countDraws(endZoom)).toBe(1);
+    expect(sceneCanvas().style.transform).toBe("");
+    expect(sceneCanvas().style.imageRendering).toBe("");
+  });
+
+  it("moves the drawing for steps of the wheel", async () => {
+    await setup();
+    expect(
+      countDraws(() => {
+        for (let step = 0; step < 5; step++) {
+          fireEvent.wheel(GlobalTestState.interactiveCanvas, {
+            deltaY: 10,
+            ctrlKey: true,
+          });
+        }
+      }),
+    ).toBe(0);
+    expect(sceneCanvas().style.transform).not.toBe("");
+    expect(countDraws(() => act(() => vi.advanceTimersByTime(80)))).toBe(1);
+  });
+
+  it("moves the drawing with a twist", async () => {
+    await setup();
+    expect(
+      countDraws(() =>
+        zoomTo(1, { viewpointRotation: (Math.PI / 2) as Radians }),
+      ),
+    ).toBe(0);
+    // about the middle of the view
+    expect(sceneCanvas().style.transform).toBe(
+      "matrix(0, 1, -1, 0, 700, -100)",
+    );
+  });
+
+  it("does not draw when the host changes the dots during a zoom", async () => {
+    await setup({ dotGrid: { style: { radius: 1 } } });
+    zoomTo(1.2);
+    expect(
+      countDraws(() =>
+        GlobalTestState.renderResult.rerender(
+          <Excalidraw dotGrid={{ style: { radius: 2 } }} />,
+        ),
+      ),
+    ).toBe(0);
+  });
+
+  it.each<[string, () => void]>([
+    ["an edit", () => API.updateElement(h.elements[0], { x: 120 })],
+    [
+      "a new element",
+      () =>
+        API.setElements([
+          ...h.elements,
+          API.createElement({ type: "ellipse" }),
+        ]),
+    ],
+    ["the theme", () => API.setAppState({ theme: THEME.DARK })],
+    [
+      "the selection",
+      () => API.setAppState({ selectedElementIds: { inside: true } }),
+    ],
+    ["the size of the editor", () => API.setAppState({ width: 700 })],
+    [
+      "a flip",
+      () =>
+        API.setAppState({
+          viewpointFlip: { horizontal: true, vertical: false },
+        }),
+    ],
+    ["a pan away from the drawing", () => API.setAppState({ scrollX: -500 })],
+  ])("draws at once during a zoom after %s", async (_, change) => {
+    await setup();
+    zoomTo(1.1);
+    expect(countDraws(change)).toBeGreaterThan(0);
+    expect(sceneCanvas().style.transform).toBe("");
+    // and goes on from there
+    expect(countDraws(() => zoomTo(1.2))).toBe(0);
+    expect(sceneCanvas().style.transform).not.toBe("");
+  });
+
+  it("draws during a zoom for a new image or GIF frame, not for sharper images", async () => {
+    await setup();
+    zoomTo(1.1);
+    const repaint = (kind?: "frame" | "sharpness") =>
+      countDraws(() =>
+        act(() => {
+          h.app.imagePlaceholderUpdateEmitter.trigger(kind);
+          vi.advanceTimersByTime(20);
+        }),
+      );
+    expect(repaint()).toBe(1);
+    expect(repaint("frame")).toBe(1);
+    expect(repaint("sharpness")).toBe(0);
+  });
+
+  it("draws the background and the dots only on the ground", async () => {
+    await setup();
+    contextOf(sceneCanvas()).fillRect.mockClear();
+    contextOf(ground()).fillRect.mockClear();
+    API.setAppState({ scrollX: 5 });
+    expect(contextOf(sceneCanvas()).fillRect).not.toHaveBeenCalled();
+    expect(contextOf(ground()).fillRect).toHaveBeenCalled();
+
+    // an edit does not change it
+    contextOf(ground()).fillRect.mockClear();
+    API.updateElement(h.elements[0], { x: 120 });
+    expect(contextOf(ground()).fillRect).not.toHaveBeenCalled();
+  });
+
+  it("draws the dots at a lower resolution during a zoom", async () => {
+    vi.stubGlobal("devicePixelRatio", 3);
+    await setup();
+    expect(ground().width).toBe(2400);
+    zoomTo(1.1);
+    expect(ground().width).toBe(800);
+    expect(ground().style.width).toBe("800px");
+    endZoom();
+    expect(ground().width).toBe(2400);
+  });
+
+  it("fills the edges from the overview, without the part that the scene covers", async () => {
+    await setup();
+    API.setAppState({ scrollX: -1000 });
+    API.setAppState({ scrollX: 0 });
+    expect(overview().width).toBe(0);
+    makeOverview();
+    expect(Math.max(overview().width, overview().height)).toBe(1536);
+    expect(overview().style.visibility).toBe("hidden");
+
+    const context = contextOf(overview());
+    context.clearRect.mockClear();
+    zoomTo(0.5);
+    expect(overview().style.visibility).toBe("visible");
+    // the board starts 50 before the first element
+    const scale = 1536 / 1600;
+    const [a, , , , e, f] = overview()
+      .style.transform.match(/[-\d.]+/g)!
+      .map(Number);
+    expect(a).toBeCloseTo(0.5 / scale);
+    expect(e).toBeCloseTo(25, 0);
+    expect(f).toBeCloseTo(25, 0);
+    // all of it, then the hole
+    expect(context.clearRect).toHaveBeenCalledTimes(2);
+    const [x, y, width, height] = context.clearRect.mock.calls[1];
+    expect(x).toBeCloseTo(1.5 / scale, 1);
+    expect(y).toBeCloseTo(1.5 / scale, 1);
+    expect(width).toBeCloseTo(800 - 3 / scale, 1);
+    expect(height).toBeCloseTo(600 - 3 / scale, 1);
+
+    // cut once for each gesture
+    zoomTo(0.4);
+    expect(context.clearRect).toHaveBeenCalledTimes(2);
+    endZoom();
+    expect(overview().style.visibility).toBe("hidden");
+  });
+
+  it("makes the overview again only when it must", async () => {
+    await setup();
+    makeOverview();
+    /** setting the size of a canvas is how a picture starts */
+    const isMadeAgain = (change: () => void) => {
+      const setWidth = vi.spyOn(overview(), "width", "set");
+      change();
+      makeOverview();
+      const { length } = setWidth.mock.calls;
+      setWidth.mockRestore();
+      return length > 0;
+    };
+    expect(isMadeAgain(() => API.setAppState({ scrollX: 10 }))).toBe(false);
+    expect(
+      isMadeAgain(() => {
+        zoomTo(1.5);
+        endZoom();
+      }),
+    ).toBe(false);
+    // it was drawn without a bitmap before
+    expect(isMadeAgain(() => API.setAppState({ scrollX: -1000 }))).toBe(false);
+    expect(
+      isMadeAgain(() => API.updateElement(h.elements[0], { x: 120 })),
+    ).toBe(true);
+    expect(
+      isMadeAgain(() =>
+        act(() => {
+          h.app.imagePlaceholderUpdateEmitter.trigger("frame");
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("hides an overview that is out of date", async () => {
+    await setup();
+    makeOverview();
+    API.updateElement(h.elements[0], { x: 120 });
+    zoomTo(0.5);
+    expect(overview().style.visibility).toBe("hidden");
+  });
+
+  it("makes the overview without new bitmaps and without decoding an image", async () => {
+    const canvases = collectCanvases();
+    await setup();
+    const image = createLoadedImage("far");
+    h.app.imageCache.set("far" as FileId, {
+      image,
+      mimeType: "image/jpeg",
+    });
+    const far = API.createElement({
+      type: "image",
+      id: "far",
+      fileId: "far" as FileId,
+      status: "saved",
+      x: 3000,
+      width: 100,
+      height: 100,
+    });
+    API.setElements([...h.elements, far]);
+    const strokes = () => contextOf(sceneCanvas()).stroke.mock.calls.length;
+    contextOf(sceneCanvas()).stroke.mockClear();
+    makeOverview();
+    expect(overview().width).toBe(1536);
+    const sources = canvases.flatMap((canvas) =>
+      contextOf(canvas).drawImage.mock.calls.map(
+        ([source]: unknown[]) => source,
+      ),
+    );
+    expect(sources).toContain(
+      elementWithCanvasCache.get(h.elements[0])!.canvas,
+    );
+    expect(sources).not.toContain(image);
+    // the shape without a bitmap is not drawn on the scene
+    expect(strokes()).toBe(0);
+    for (const element of h.elements) {
+      expect(elementWithCanvasCache.has(element)).toBe(element.id === "inside");
+    }
+    expect(FakeImageWorker.instances).toHaveLength(0);
+  });
+
+  it("reads a color from all layers", async () => {
+    await setup();
+    zoomTo(2);
+    const canvases = collectCanvases();
+    h.app.canvasLayers!.getColorAt(300, 200);
+    expect(contextOf(canvases[0]).drawImage.mock.calls).toEqual([
+      [ground(), 300, 200, 1, 1, 0, 0, 1, 1],
+      // where that point is in the drawing
+      [sceneCanvas(), 150, 100, 1, 1, 0, 0, 1, 1],
+    ]);
+  });
+
+  it("frees the canvases and the timer on unmount", async () => {
+    await setup();
+    makeOverview();
+    API.updateElement(h.elements[0], { x: 120 });
+    const canvases = [ground(), overview()];
+    const timers = vi.getTimerCount();
+    unmountComponent();
+    expect(canvases.map(({ width }) => width)).toEqual([0, 0]);
+    expect(vi.getTimerCount()).toBeLessThan(timers);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(canvases.map(({ width }) => width)).toEqual([0, 0]);
+  });
+
+  it("MyOC regression: other browsers draw on each step, on one canvas", async () => {
+    browser.isChrome = false;
+    await setup();
+    expect(wrapper().children).toHaveLength(1);
+    contextOf(sceneCanvas()).fillRect.mockClear();
+    zoomTo(1.5);
+    expect(sceneCanvas().style.transform).toBe("");
+    expect(contextOf(sceneCanvas()).fillRect).toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,411 @@
+#!/usr/bin/env node
+
+/**
+ * Checks the canvas layers (`packages/excalidraw/renderer/canvasLayers.ts`) in
+ * Chromium, with the demo app of this checkout:
+ *
+ * - in the middle of a zoom, the moved drawing lines up with a full redraw at
+ *   the same view
+ * - a wheel zoom draws the scene canvas only when it ends
+ * - after a zoom, the picture is the one of an editor without the layers: this
+ *   build with a user agent that is not Chrome, or the build at `--base <url>`
+ *
+ *   node scripts/smooth-zoom-check.mjs [--base http://localhost:3001] [--out dir]
+ */
+
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+import { chromium } from "playwright";
+
+const { values: args } = parseArgs({
+  options: {
+    base: { type: "string" },
+    // writes the compared pictures there
+    out: { type: "string" },
+  },
+});
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const VIEW = { width: 800, height: 600 };
+const SCALE = 2;
+
+/** the scene is 2000 x 1400 with its middle at 1000, 700 */
+const createScene = async (root) => {
+  const { restoreElements } = await import(
+    `/@fs${root}/packages/excalidraw/index.tsx`
+  );
+  const files = [];
+  for (const [index, hue] of [20, 140, 220, 300].entries()) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1600;
+    canvas.height = 1200;
+    const context = canvas.getContext("2d");
+    for (let y = 0; y < 6; y++) {
+      for (let x = 0; x < 8; x++) {
+        context.fillStyle = `hsl(${hue + x * 8}, 70%, ${25 + y * 9}%)`;
+        context.fillRect(x * 200, y * 200, 200, 200);
+      }
+    }
+    context.fillStyle = "white";
+    context.fillRect(100, 100, 300, 120);
+    files.push({
+      id: `file${index}`,
+      mimeType: "image/jpeg",
+      dataURL: canvas.toDataURL("image/jpeg"),
+      created: 1,
+    });
+  }
+  const image = (index, x, y, extra) => ({
+    type: "image",
+    id: `image${index}`,
+    fileId: `file${index}`,
+    status: "saved",
+    x,
+    y,
+    width: 400,
+    height: 300,
+    ...extra,
+  });
+  const shape = (type, id, x, y, extra) => ({
+    type,
+    id,
+    x,
+    y,
+    width: 260,
+    height: 180,
+    strokeWidth: 4,
+    strokeColor: "#1971c2",
+    backgroundColor: "#ffc9c9",
+    fillStyle: "solid",
+    roughness: 0,
+    seed: 1,
+    ...extra,
+  });
+  const text = (id, x, y, value) => ({
+    type: "text",
+    id,
+    x,
+    y,
+    width: 330,
+    height: 50,
+    fontSize: 40,
+    fontFamily: 2,
+    text: value,
+    originalText: value,
+    strokeColor: "#e03131",
+  });
+  const elements = restoreElements(
+    [
+      shape("rectangle", "below", 850, 520, { backgroundColor: "#b2f2bb" }),
+      image(0, 800, 560, { opacity: 50 }),
+      image(1, 100, 100, { angle: 0.5 }),
+      image(2, 1500, 80, {
+        scale: [-1, 1],
+        crop: {
+          x: 400,
+          y: 300,
+          width: 800,
+          height: 600,
+          naturalWidth: 1600,
+          naturalHeight: 1200,
+        },
+      }),
+      shape("ellipse", "ellipse", 1600, 1000, { opacity: 60 }),
+      shape("diamond", "diamond", 700, 100, { angle: 0.3 }),
+      text("text", 760, 1000, "Smooth zoom"),
+      text("text2", 60, 700, "At the edge"),
+      {
+        type: "frame",
+        id: "frame",
+        x: 150,
+        y: 950,
+        width: 400,
+        height: 300,
+        name: "Frame",
+      },
+      image(3, 350, 1050, { frameId: "frame" }),
+      shape("rectangle", "top", 1100, 800, {
+        opacity: 70,
+        backgroundColor: "#ffec99",
+      }),
+      shape("line", "line", 1250, 350, {
+        backgroundColor: "transparent",
+        points: [
+          [0, 0],
+          [260, 180],
+        ],
+      }),
+    ],
+    null,
+  );
+  window.h.app.api.addFiles(files);
+  window.h.app.api.updateScene({ elements });
+};
+
+/** @param view `zoom` around the middle of the scene and `state` */
+const setView = async (page, { zoom, x = 1000, y = 700, ...state }) => {
+  await page.evaluate(
+    ({ zoom, x, y, state }) => {
+      const { width, height } = window.h.state;
+      window.h.app.setState({
+        zoom: { value: zoom },
+        scrollX: width / 2 / zoom - x,
+        scrollY: height / 2 / zoom - y,
+        ...state,
+      });
+    },
+    { zoom, x, y, state },
+  );
+  await nextFrames(page);
+};
+
+const nextFrames = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+
+/** until every element is sharp, and the overview is made */
+const settle = async (page) => {
+  await page.waitForFunction(
+    () =>
+      !window.h.state.shouldCacheIgnoreZoom &&
+      !window.h.app.zoomRedraw?.hasPending(),
+  );
+  await sleep(450);
+};
+
+const takePicture = async (page, name) => {
+  const buffer = await page.screenshot();
+  if (args.out) {
+    fs.mkdirSync(args.out, { recursive: true });
+    fs.writeFileSync(path.join(args.out, `${name}.png`), buffer);
+  }
+  return `data:image/png;base64,${buffer.toString("base64")}`;
+};
+
+/**
+ * `max`: the largest difference of a pixel, 0-255. `blocks`: the share of
+ * blocks of 8 x 8 pixels whose mean differs by more than 12, in percent. A
+ * moved picture is softer, so its pixels differ but its blocks do not.
+ */
+const compare = (page, a, b) =>
+  page.evaluate(
+    async (sources) => {
+      const SIZE = 8;
+      const [first, second] = await Promise.all(
+        sources.map(async (source) => {
+          const image = new Image();
+          image.src = source;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const context = canvas.getContext("2d");
+          context.drawImage(image, 0, 0);
+          return context.getImageData(0, 0, image.width, image.height);
+        }),
+      );
+      const { width, height } = first;
+      let max = 0;
+      let different = 0;
+      let blocks = 0;
+      for (let top = 0; top + SIZE <= height; top += SIZE) {
+        for (let left = 0; left + SIZE <= width; left += SIZE) {
+          const sums = [0, 0, 0];
+          for (let y = top; y < top + SIZE; y++) {
+            for (let x = left; x < left + SIZE; x++) {
+              for (let channel = 0; channel < 3; channel++) {
+                const index = (y * width + x) * 4 + channel;
+                const difference = first.data[index] - second.data[index];
+                sums[channel] += difference;
+                max = Math.max(max, Math.abs(difference));
+              }
+            }
+          }
+          blocks++;
+          if (sums.some((sum) => Math.abs(sum) / SIZE ** 2 > 12)) {
+            different++;
+          }
+        }
+      }
+      return { max, blocks: (different / blocks) * 100 };
+    },
+    [a, b],
+  );
+
+const openEditor = async (browser, url, userAgent) => {
+  const context = await browser.newContext({
+    viewport: VIEW,
+    deviceScaleFactor: SCALE,
+    userAgent,
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => fail(`page error: ${error.message}`));
+  await page.goto(url);
+  await page.waitForFunction(
+    () => window.h?.app?.api && !window.h.state.isLoading,
+  );
+  // only the canvases
+  await page.addStyleTag({
+    content: `.excalidraw > :not(.excalidraw__canvas-wrapper):not(canvas), .layer-ui__wrapper, .frame-name, vite-plugin-checker-error-overlay { display: none !important; }`,
+  });
+  await page.evaluate(createScene, ROOT);
+  await page.waitForFunction(() => window.h.app.imageCache.size === 4);
+  await setView(page, { zoom: 0.4 });
+  await settle(page);
+  return page;
+};
+
+let failures = 0;
+const fail = (message) => {
+  failures++;
+  console.error(`FAIL ${message}`);
+};
+const check = (name, isOk, details) => {
+  if (isOk) {
+    console.info(`ok   ${name} ${details}`);
+  } else {
+    fail(`${name} ${details}`);
+  }
+};
+
+const getFreePort = () =>
+  new Promise((resolve) => {
+    const server = net.createServer().listen(0, () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+
+const NO_TURN = {
+  viewpointFlip: { horizontal: false, vertical: false },
+  viewpointRotation: 0,
+};
+const LOOKS = {
+  light: { theme: "light", viewBackgroundColor: "#ffffff" },
+  dark: { theme: "dark", viewBackgroundColor: "#ffffff" },
+  transparent: { theme: "light", viewBackgroundColor: "transparent" },
+  grid: { theme: "light", gridModeEnabled: true },
+  flipped: { viewpointFlip: { horizontal: true, vertical: false } },
+  turned: { viewpointRotation: 0.4 },
+};
+const DEFAULT_LOOK = { ...LOOKS.light, ...NO_TURN, gridModeEnabled: false };
+
+const port = await getFreePort();
+const server = spawn(
+  path.join(ROOT, "node_modules/.bin/vite"),
+  ["--port", String(port), "--strictPort"],
+  {
+    cwd: path.join(ROOT, "excalidraw-app"),
+    stdio: "ignore",
+    // the config opens a browser
+    env: { ...process.env, BROWSER: "none" },
+  },
+);
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+});
+try {
+  const url = `http://localhost:${port}`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fetch(url);
+      break;
+    } catch (error) {
+      if (attempt > 100) {
+        throw error;
+      }
+      await sleep(200);
+    }
+  }
+  const page = await openEditor(browser, url);
+  const reference = args.base
+    ? await openEditor(browser, args.base)
+    : await openEditor(browser, url, "Mozilla/5.0 (X11; Linux x86_64) Test");
+
+  for (const [look, state] of Object.entries(LOOKS)) {
+    const settings = { ...DEFAULT_LOOK, ...state };
+    for (const [from, to, x, y] of [
+      [0.8, 1.5, 1000, 700],
+      [1.2, 0.35, 1000, 700],
+      [1, 0.6, 1100, 640],
+    ]) {
+      const name = `${look} ${from}-${to}`;
+      await setView(page, { zoom: from, ...settings });
+      await settle(page);
+      await setView(page, { zoom: to, x, y, shouldCacheIgnoreZoom: true });
+      const moved = await takePicture(page, `${name} moved`);
+      const isMoved = await page
+        .locator("canvas.static")
+        .evaluate((canvas) => canvas.style.transform !== "");
+      // the same view with a real draw
+      await page.evaluate(() =>
+        window.h.app.imagePlaceholderUpdateEmitter.trigger("frame"),
+      );
+      await nextFrames(page);
+      const redrawn = await takePicture(page, `${name} redrawn`);
+      const middle = await compare(page, moved, redrawn);
+      check(
+        `${name}: moved like a full redraw`,
+        isMoved && middle.blocks < 0.5,
+        `${middle.blocks.toFixed(2)}% of the blocks differ`,
+      );
+
+      await setView(page, { zoom: to, x, y, shouldCacheIgnoreZoom: false });
+      await settle(page);
+      await setView(reference, { zoom: to, x, y, ...settings });
+      await settle(reference);
+      const settled = await compare(
+        page,
+        await takePicture(page, `${name} settled`),
+        await takePicture(reference, `${name} reference`),
+      );
+      check(
+        `${name}: settled like without layers`,
+        settled.max <= 15,
+        `largest difference ${settled.max}`,
+      );
+    }
+  }
+
+  await setView(page, { zoom: 1, ...DEFAULT_LOOK });
+  await settle(page);
+  await page.evaluate(() => {
+    window.draws = [];
+    const context = window.h.app.canvas.getContext("2d");
+    const clearRect = context.clearRect;
+    context.clearRect = function (...args) {
+      window.draws.push(window.h.state.shouldCacheIgnoreZoom);
+      return clearRect.apply(this, args);
+    };
+  });
+  await page.mouse.move(VIEW.width / 2, VIEW.height / 2);
+  await page.keyboard.down("Control");
+  for (let step = 0; step < 20; step++) {
+    await page.mouse.wheel(0, step < 10 ? 20 : -20);
+    await sleep(16);
+  }
+  await page.keyboard.up("Control");
+  await settle(page);
+  const draws = await page.evaluate(() => window.draws);
+  check(
+    "wheel zoom of 20 steps: scene drawn only at the end",
+    draws.length > 0 && !draws.includes(true),
+    `${draws.filter(Boolean).length} draws during the zoom, ${
+      draws.filter((isZooming) => !isZooming).length
+    } after it`,
+  );
+} finally {
+  await browser.close();
+  server.kill();
+}
+process.exitCode = failures ? 1 : 0;

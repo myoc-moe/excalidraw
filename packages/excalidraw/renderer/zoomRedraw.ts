@@ -9,6 +9,7 @@ import {
   getBoundTextElement,
   getElementBounds,
   getElementCanvasStatus,
+  isImageElement,
   isImageSpoilerHidden,
   isInitializedImageElement,
 } from "@excalidraw/element";
@@ -56,9 +57,13 @@ type Scene = Parameters<ZoomRedrawRenderConfig["prepare"]>[0];
  * redraws them over several frames, nearest to the zoom center first, and the
  * scene shows the others stretched, as during the zoom. The nearest image is
  * decoded on the main thread at once, the other images in workers.
+ *
+ * A large image that comes into view for the first time is decoded in a worker
+ * too, also while the view only moves. It shows its placeholder until then.
  */
 export class ZoomRedraw implements ZoomRedrawRenderConfig {
-  /** elements that the scene draws from their old bitmap */
+  /** elements that the scene draws from their old bitmap, or as a placeholder
+   * when they have none */
   private pending = new Set<ExcalidrawElement>();
   /** the window that owns the workers and the timer */
   private window: (Window & typeof globalThis) | null = null;
@@ -75,6 +80,9 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** no bitmap at this zoom level, e.g. too small */
   private undrawable = new WeakSet<ExcalidrawElement>();
 
+  /** Images that were on the canvas before. The browser may still have them
+   * decoded, and a placeholder in their place would flash. */
+  private shownImages = new WeakSet<HTMLImageElement>();
   private imageIds = new WeakMap<HTMLImageElement, number>();
   private nextImageId = 0;
 
@@ -99,13 +107,21 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     return this.pending.has(element);
   }
 
+  hasPending() {
+    return this.pending.size > 0;
+  }
+
   getReducedImage(
     element: ExcalidrawElement,
     renderConfig: StaticCanvasRenderConfig,
     zoom: number,
   ) {
     const request = this.getImageRequest(element, renderConfig, zoom);
-    return request ? this.reducedImages?.get(request.key) : undefined;
+    if (!request) {
+      return undefined;
+    }
+    this.shownImages.add(request.image);
+    return this.reducedImages?.get(request.key);
   }
 
   /** Redraws what fits in one frame. Call it before each draw of the scene. */
@@ -116,6 +132,12 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
 
     if (appState.shouldCacheIgnoreZoom) {
       this.cancel();
+      // a new image waits for the end of the zoom
+      for (const element of scene.visibleElements) {
+        if (this.isNewImage(element, renderConfig, zoom)) {
+          this.pending.add(element);
+        }
+      }
       return;
     }
 
@@ -130,7 +152,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       this.undrawable = new WeakSet();
     }
 
-    const elements = this.getOldZoomElements(scene);
+    const elements = this.getWaitingElements(scene);
     if (!elements.length) {
       this.cancel();
       return;
@@ -147,7 +169,10 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     }
 
     if (isNewZoom) {
-      const nearestImage = elements.find((element) => requests.has(element));
+      const nearestImage = elements.find(
+        (element) =>
+          requests.has(element) && elementWithCanvasCache.has(element),
+      );
       if (nearestImage && !reducedImages.has(requests.get(nearestImage)!.key)) {
         this.leadImageId = nearestImage.id;
       }
@@ -260,9 +285,31 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     }, Math.max(0, this.lastRedraw + IMAGE_REPAINT_INTERVAL - performance.now()));
   };
 
-  /** visible elements whose bitmap is only out of date by the zoom level,
-   * nearest to the zoom center first */
-  private getOldZoomElements({
+  /** whether it is a large image that was never drawn */
+  private isNewImage(
+    element: ExcalidrawElement,
+    renderConfig: StaticCanvasRenderConfig,
+    zoom: number,
+  ) {
+    if (elementWithCanvasCache.has(element) || !isImageElement(element)) {
+      return false;
+    }
+    const request = this.getImageRequest(element, renderConfig, zoom);
+    if (!request || this.shownImages.has(request.image)) {
+      return false;
+    }
+    const { transitionStart } = renderConfig.imageCache.get(element.fileId!)!;
+    return (
+      transitionStart === undefined ||
+      // the cross-fade from a thumbnail draws the image in each frame
+      performance.now() - transitionStart >=
+        (renderConfig.imageTransitionDuration ?? 0)
+    );
+  }
+
+  /** Visible elements whose bitmap is only out of date by the zoom level, and
+   * new images. Nearest to the zoom center first. */
+  private getWaitingElements({
     visibleElements,
     elementsMap,
     allElementsMap,
@@ -271,20 +318,26 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   }: Scene) {
     const elements = new Set<NonDeletedExcalidrawElement>();
     const add = (element: NonDeletedExcalidrawElement | null) => {
-      const cached = element && elementWithCanvasCache.get(element);
       if (
-        cached &&
-        cached.zoomValue !== appState.zoom.value &&
-        !this.undrawable.has(element) &&
+        !element ||
+        this.undrawable.has(element) ||
         // the crop editor draws the whole image next to this bitmap, so they
         // must match
-        element.id !== appState.croppingElementId &&
-        getElementCanvasStatus(
-          element,
-          allElementsMap,
-          renderConfig,
-          appState,
-        ) === "oldZoom"
+        element.id === appState.croppingElementId
+      ) {
+        return;
+      }
+      const cached = elementWithCanvasCache.get(element);
+      if (
+        cached
+          ? cached.zoomValue !== appState.zoom.value &&
+            getElementCanvasStatus(
+              element,
+              allElementsMap,
+              renderConfig,
+              appState,
+            ) === "oldZoom"
+          : this.isNewImage(element, renderConfig, appState.zoom.value)
       ) {
         elements.add(element);
       }

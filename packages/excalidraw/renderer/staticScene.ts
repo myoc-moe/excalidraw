@@ -592,57 +592,16 @@ const renderLinkIcon = (
     context.restore();
   }
 };
-const _renderStaticScene = ({
-  canvas,
-  rc,
-  elementsMap,
-  allElementsMap,
-  visibleElements,
-  scale,
-  appState: unsnappedAppState,
-  renderConfig,
-}: StaticSceneRenderConfig) => {
-  if (canvas === null) {
-    return;
-  }
 
+/** The grid or the dots, on a context with the transform of the view. */
+const drawGrid = (
+  context: CanvasRenderingContext2D,
+  appState: StaticCanvasAppState,
+  scale: number,
+  renderConfig: StaticCanvasRenderConfig,
+  [normalizedWidth, normalizedHeight]: [number, number],
+) => {
   const { renderGrid = true, isExporting } = renderConfig;
-  // export draws vectors, not cached bitmaps — nothing to keep on the grid
-  const appState = isExporting
-    ? unsnappedAppState
-    : snapScrollToDevicePixels(unsnappedAppState, scale);
-
-  renderConfig.zoomRedraw?.prepare({
-    visibleElements,
-    elementsMap,
-    allElementsMap,
-    renderConfig,
-    appState,
-  });
-
-  const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
-    canvas,
-    scale,
-  );
-
-  const context = bootstrapCanvas({
-    canvas,
-    scale,
-    normalizedWidth,
-    normalizedHeight,
-    theme: appState.theme,
-    isExporting,
-    viewBackgroundColor: appState.viewBackgroundColor,
-  });
-
-  // Keep exports in canonical document orientation. The viewpoint flip and
-  // rotation are local viewing aids and must not leak into exported output.
-  if (isExporting) {
-    context.scale(appState.zoom.value, appState.zoom.value);
-  } else {
-    applyViewTransform(context, appState);
-  }
-
   const visibleBounds = getVisibleContextBounds(
     appState,
     normalizedWidth,
@@ -650,7 +609,6 @@ const _renderStaticScene = ({
     isExporting,
   );
 
-  // Grid
   if (renderGrid) {
     strokeGrid(
       context,
@@ -672,6 +630,95 @@ const _renderStaticScene = ({
   if (renderConfig.renderDotGrid && !renderGrid && !isExporting) {
     strokeDotGrid(context, appState, scale, renderConfig, visibleBounds);
   }
+};
+
+/** MyOC: only what lies under the elements: the background color and the grid
+ * or the dots. See `CanvasLayers`. */
+export const renderGround = ({
+  canvas,
+  scale,
+  appState,
+  renderConfig,
+}: Pick<
+  StaticSceneRenderConfig,
+  "canvas" | "scale" | "appState" | "renderConfig"
+>) => {
+  const size = getNormalizedCanvasDimensions(canvas, scale);
+  const context = bootstrapCanvas({
+    canvas,
+    scale,
+    normalizedWidth: size[0],
+    normalizedHeight: size[1],
+    theme: appState.theme,
+    viewBackgroundColor: appState.viewBackgroundColor,
+  });
+  applyViewTransform(context, appState);
+  drawGrid(context, appState, scale, renderConfig, size);
+};
+
+const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
+  const {
+    canvas,
+    elementsMap,
+    allElementsMap,
+    visibleElements,
+    scale,
+    appState: unsnappedAppState,
+    renderConfig,
+    layers,
+  } = scene;
+  if (canvas === null) {
+    return;
+  }
+
+  const { isExporting } = renderConfig;
+  // export draws vectors, not cached bitmaps — nothing to keep on the grid
+  const appState = isExporting
+    ? unsnappedAppState
+    : snapScrollToDevicePixels(unsnappedAppState, scale);
+
+  renderConfig.zoomRedraw?.prepare({
+    visibleElements,
+    elementsMap,
+    allElementsMap,
+    renderConfig,
+    appState,
+  });
+
+  if (layers && !layers.canvasLayers.update({ ...scene, appState, layers })) {
+    return;
+  }
+
+  const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
+    canvas,
+    scale,
+  );
+
+  const context = bootstrapCanvas({
+    canvas,
+    scale,
+    normalizedWidth,
+    normalizedHeight,
+    theme: appState.theme,
+    isExporting,
+    // the layers draw the background on their own canvas
+    viewBackgroundColor: layers ? "transparent" : appState.viewBackgroundColor,
+  });
+
+  // Keep exports in canonical document orientation. The viewpoint flip and
+  // rotation are local viewing aids and must not leak into exported output.
+  if (isExporting) {
+    context.scale(appState.zoom.value, appState.zoom.value);
+  } else {
+    applyViewTransform(context, appState);
+  }
+
+  if (!layers) {
+    drawGrid(context, appState, scale, renderConfig, [
+      normalizedWidth,
+      normalizedHeight,
+    ]);
+  }
 
   if (renderConfig.clipToFrame) {
     const frame = renderConfig.clipToFrame;
@@ -685,6 +732,24 @@ const _renderStaticScene = ({
     context.clip();
   }
 
+  renderSceneElements(context, { ...scene, appState });
+};
+
+/** Draws the elements on a context that has the transform of the view, without
+ * the scroll. */
+export const renderSceneElements = (
+  context: CanvasRenderingContext2D,
+  {
+    rc,
+    elementsMap,
+    allElementsMap,
+    visibleElements,
+    scale,
+    appState,
+    renderConfig,
+  }: Omit<StaticSceneRenderConfig, "canvas">,
+) => {
+  const { isExporting } = renderConfig;
   const groupsToBeAddedToFrame = new Set<string>();
 
   visibleElements.forEach((element) => {

@@ -22,6 +22,12 @@ import type {
 } from "../../types";
 import type { RoughCanvas } from "roughjs/bin/canvas";
 
+/** MyOC: what a repaint without new props is for.
+ * - `content`: the picture of an element changed, e.g. its image loaded
+ * - `frame`: the next frame of a GIF or a cross-fade
+ * - `sharpness`: the same picture with more detail */
+export type StaticCanvasRepaint = "content" | "frame" | "sharpness";
+
 type StaticCanvasProps = {
   app: AppClassProperties;
   canvas: HTMLCanvasElement;
@@ -44,8 +50,20 @@ const StaticCanvas = (props: StaticCanvasProps) => {
   const transitionFrameRef = useRef<number | null>(null);
   propsRef.current = props;
 
+  /** MyOC: see `StaticSceneLayers` */
+  const versionRef = useRef({ content: 0, frame: 0 });
+  const versionPropsRef = useRef(props);
+
   const renderCanvas = React.useCallback(() => {
     const currentProps = propsRef.current;
+    const versionProps = versionPropsRef.current;
+    versionPropsRef.current = currentProps;
+    if (!hasSameContent(versionProps, currentProps)) {
+      versionRef.current.content++;
+      versionRef.current.frame++;
+    } else if (!hasSameFrame(versionProps, currentProps)) {
+      versionRef.current.frame++;
+    }
     const wrapper = wrapperRef.current;
     if (!wrapper) {
       return;
@@ -84,6 +102,10 @@ const StaticCanvas = (props: StaticCanvasProps) => {
           dotGridColor,
           dotGridBoldColor,
         },
+        layers: currentProps.app.canvasLayers && {
+          canvasLayers: currentProps.app.canvasLayers,
+          ...versionRef.current,
+        },
       },
       isRenderThrottlingEnabled(),
     );
@@ -115,6 +137,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
     ) {
       transitionFrameRef.current = requestAnimationFrame(() => {
         transitionFrameRef.current = null;
+        versionRef.current.frame++;
         renderCanvasRef.current();
       });
     }
@@ -139,7 +162,11 @@ const StaticCanvas = (props: StaticCanvasProps) => {
     if (!isComponentMounted.current) {
       isComponentMounted.current = true;
 
-      wrapper.replaceChildren(canvas);
+      if (props.app.canvasLayers) {
+        props.app.canvasLayers.mount(wrapper, canvas);
+      } else {
+        wrapper.replaceChildren(canvas);
+      }
       canvas.classList.add("excalidraw__canvas", "static");
     }
 
@@ -148,15 +175,23 @@ const StaticCanvas = (props: StaticCanvasProps) => {
 
   useEffect(() => {
     let scheduledFrame: number | null = null;
-    const unsubscribe = props.app.imagePlaceholderUpdateEmitter.on(() => {
-      if (scheduledFrame !== null) {
-        return;
-      }
-      scheduledFrame = requestAnimationFrame(() => {
-        scheduledFrame = null;
-        renderCanvas();
-      });
-    });
+    const unsubscribe = props.app.imagePlaceholderUpdateEmitter.on(
+      (repaint) => {
+        if (repaint !== "sharpness") {
+          versionRef.current.frame++;
+          if (repaint !== "frame") {
+            versionRef.current.content++;
+          }
+        }
+        if (scheduledFrame !== null) {
+          return;
+        }
+        scheduledFrame = requestAnimationFrame(() => {
+          scheduledFrame = null;
+          renderCanvas();
+        });
+      },
+    );
 
     return () => {
       unsubscribe();
@@ -209,6 +244,87 @@ const getRelevantAppStateProps = (appState: AppState): StaticCanvasAppState => {
   };
 
   return relevantAppStateProps;
+};
+
+/** MyOC: whether every element still has the same picture */
+const hasSameContent = (
+  prevProps: StaticCanvasProps,
+  nextProps: StaticCanvasProps,
+) =>
+  prevProps === nextProps ||
+  (prevProps.canvasNonce === nextProps.canvasNonce &&
+    prevProps.appState.theme === nextProps.appState.theme &&
+    isShallowEqual(
+      getContentConfig(prevProps.renderConfig),
+      getContentConfig(nextProps.renderConfig),
+    ));
+
+const getContentConfig = ({
+  // on the ground, not on the elements. A host can change the style of the
+  // dots with the zoom.
+  canvasBackgroundColor,
+  renderGrid,
+  renderDotGrid,
+  dotGridStrength,
+  dotGridSpacing,
+  dotGridBoldEvery,
+  dotGridRadius,
+  dotGridBoldRadius,
+  dotGridColor,
+  dotGridBoldColor,
+  // New with each step of a rotation, to keep the label of a hidden image
+  // level. During a zoom the label turns with the image. Hiding an image and
+  // a hovered label repaint through the emitter.
+  spoiler,
+  ...config
+}: StaticCanvasRenderConfig) => config;
+
+/** MyOC: whether nothing but the view and the ground changed */
+const hasSameFrame = (
+  prevProps: StaticCanvasProps,
+  nextProps: StaticCanvasProps,
+) =>
+  prevProps === nextProps ||
+  (prevProps.scale === nextProps.scale &&
+    isShallowEqual(
+      getFrameAppState(prevProps.appState as AppState),
+      getFrameAppState(nextProps.appState as AppState),
+    ) &&
+    // a new map with each change of the view. A text that is edited is not
+    // in it, with no change of the nonce.
+    hasSameElements(prevProps.elementsMap, nextProps.elementsMap));
+
+const getFrameAppState = (appState: AppState) => {
+  const {
+    zoom,
+    scrollX,
+    scrollY,
+    viewpointRotation,
+    shouldCacheIgnoreZoom,
+    viewBackgroundColor,
+    gridSize,
+    gridStep,
+    ...rest
+  } = getRelevantAppStateProps(appState);
+  return rest;
+};
+
+const hasSameElements = (
+  a: RenderableElementsMap,
+  b: RenderableElementsMap,
+) => {
+  if (a === b) {
+    return true;
+  }
+  if (a.size !== b.size) {
+    return false;
+  }
+  for (const [id, element] of a) {
+    if (b.get(id) !== element) {
+      return false;
+    }
+  }
+  return true;
 };
 
 const areEqual = (
