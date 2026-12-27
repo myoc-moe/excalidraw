@@ -180,7 +180,7 @@ export class AppWheel {
       },
     );
     if (didTranslate) {
-      this.app.resetShouldCacheIgnoreZoomDebounced();
+      this.app.resetShouldCacheIgnoreZoomDebounced(pointer);
     }
   };
 }

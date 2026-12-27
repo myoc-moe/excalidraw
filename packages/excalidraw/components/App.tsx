@@ -380,6 +380,7 @@ import { getActionShortcut } from "../actions/shortcuts";
 
 import { getImageStatusOverlayPosition } from "../renderer/interactiveScene";
 import { resolveDotGridStyle } from "../renderer/staticScene";
+import { isZoomRedrawSupported, ZoomRedraw } from "../renderer/zoomRedraw";
 
 import {
   getColorTargetAppStateUpdates,
@@ -724,6 +725,13 @@ class App extends React.Component<AppProps, AppState> {
   public imageStatus = new Map<FileId, ImageStatus>();
   public imageStatusEmitter = new Emitter<[]>();
   public imagePlaceholderUpdateEmitter = new Emitter<[]>();
+  /** MyOC: null where the browser redraws everything at once after a zoom */
+  private zoomRedraw = isZoomRedrawSupported()
+    ? new ZoomRedraw({
+        getWindow: () => this.ownerWindow,
+        requestRepaint: () => this.imagePlaceholderUpdateEmitter.trigger(),
+      })
+    : null;
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();
   /**
    * Indicates whether the embeddable's url has been validated for rendering.
@@ -2845,6 +2853,7 @@ class App extends React.Component<AppProps, AppState> {
                                 this.flowchart.pendingNodes,
                               theme: this.state.theme,
                               ...this.getRenderOverrideConfig(),
+                              zoomRedraw: this.zoomRedraw,
                             }}
                           />
                           {newElementCanvasElement && (
@@ -3868,6 +3877,7 @@ class App extends React.Component<AppProps, AppState> {
     this.renderer = new Renderer(this.scene);
     this.files = {};
     this.imageCache.clear();
+    this.zoomRedraw?.destroy();
     this.resizeObserver?.disconnect();
     this.unmounted = true;
     this.text.destroy();
@@ -7652,7 +7662,10 @@ class App extends React.Component<AppProps, AppState> {
       }),
       { zoomPreConstrained: true },
     );
-    this.resetShouldCacheIgnoreZoomDebounced();
+    this.resetShouldCacheIgnoreZoomDebounced({
+      x: origin.clientX,
+      y: origin.clientY,
+    });
   };
 
   private handleCanvasPointerMove = (
@@ -9049,7 +9062,7 @@ class App extends React.Component<AppProps, AppState> {
         return null;
       });
       if (!this.viewport.isLockedTransitionPending) {
-        this.resetShouldCacheIgnoreZoomDebounced();
+        this.resetShouldCacheIgnoreZoomDebounced(center);
       }
     } else {
       gesture.lastCenter =
@@ -12531,11 +12544,19 @@ class App extends React.Component<AppProps, AppState> {
     });
   };
 
-  public resetShouldCacheIgnoreZoomDebounced = debounce(() => {
-    if (!this.unmounted) {
-      this.setState({ shouldCacheIgnoreZoom: false });
-    }
-  }, 300);
+  /** Call it on each step of a zoom gesture, with the viewport position that
+   * the gesture zooms around. */
+  public resetShouldCacheIgnoreZoomDebounced = debounce(
+    (zoomCenter: { x: number; y: number }) => {
+      if (!this.unmounted) {
+        this.zoomRedraw?.setZoomCenter(zoomCenter);
+        this.setState({ shouldCacheIgnoreZoom: false });
+      }
+    },
+    // MyOC: a redraw over several frames can start sooner, because the next
+    // zoom step stops it
+    this.zoomRedraw ? 80 : 300,
+  );
 
   private updateDOMRect = (cb?: () => void) => {
     if (this.excalidrawContainerRef?.current) {

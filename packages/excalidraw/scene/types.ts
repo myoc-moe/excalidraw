@@ -18,6 +18,7 @@ import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 import type { Radians } from "@excalidraw/math";
 
 import type { SelectionStyle } from "../renderer/helpers";
+import type { ZoomRedraw } from "../renderer/zoomRedraw";
 import type {
   AppClassProperties,
   AppState,
@@ -117,6 +118,9 @@ export type StaticCanvasRenderConfig = {
   gridColorBold?: string;
   gridColorRegular?: string;
   elementRenderOverrides?: ElementRenderOverrides;
+  /** MyOC: spreads the redraw after a zoom over several frames. Only the
+   static canvas of an editor sets it, an export never does. */
+  zoomRedraw?: ZoomRedraw | null;
 };
 
 export type SVGRenderConfig = {

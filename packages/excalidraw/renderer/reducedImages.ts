@@ -1,0 +1,318 @@
+/**
+ * MyOC: smaller copies of large images, decoded in workers.
+ *
+ * Chromium decodes a large image on the main thread when it draws it to a
+ * canvas, 45 to 85 ms each. A copy at the size that Chromium would scale from
+ * anyway looks the same and draws in a few ms.
+ */
+
+type ResizeStep = Readonly<{
+  /** the size of the source when not set */
+  size?: Readonly<{ width: number; height: number }>;
+  quality?: "low" | "medium";
+}>;
+
+export type ReducedImageRequest = Readonly<{
+  /** same image and same level: same key */
+  key: string;
+  image: HTMLImageElement;
+  steps: readonly ResizeStep[];
+}>;
+
+const WORKER_COUNT = 3;
+/** a worker that takes longer is taken for dead (the system can stop one
+ * without an event) */
+const WORKER_TIMEOUT = 10_000;
+export const REDUCED_IMAGES_MAX_BYTES = 48 * 1024 * 1024;
+
+/**
+ * How many times the image can be halved with both sides still at least as
+ * large as the target (in device pixels).
+ */
+export const getReductionLevel = (
+  natural: { width: number; height: number },
+  target: { width: number; height: number },
+) => {
+  let level = 0;
+  while (
+    Math.max(natural.width, natural.height) > 2 ** level &&
+    Math.ceil(natural.width / 2 ** (level + 1)) >= target.width &&
+    Math.ceil(natural.height / 2 ** (level + 1)) >= target.height
+  ) {
+    level++;
+  }
+  return level;
+};
+
+/**
+ * The resizes that give the picture Chromium itself makes at that level. A
+ * size that does not halve evenly needs two of them, else the copy is shifted
+ * by a part of a pixel.
+ */
+export const getReductionSteps = (
+  { width, height }: { width: number; height: number },
+  level: number,
+): readonly ResizeStep[] => {
+  const scale = 2 ** level;
+  if (level === 0) {
+    return [{}];
+  }
+  if (width % scale === 0 && height % scale === 0) {
+    return [
+      {
+        size: { width: width / scale, height: height / scale },
+        quality: "medium",
+      },
+    ];
+  }
+  const previousScale = scale / 2;
+  return [
+    level === 1
+      ? {}
+      : {
+          size: {
+            width: Math.max(1, Math.floor(width / previousScale)),
+            height: Math.max(1, Math.floor(height / previousScale)),
+          },
+          quality: "medium",
+        },
+    {
+      size: {
+        width: Math.ceil(width / scale),
+        height: Math.ceil(height / scale),
+      },
+      quality: "low",
+    },
+  ];
+};
+
+type WorkerRequest = { source: string; steps: readonly ResizeStep[] };
+type WorkerResponse = { bitmap: ImageBitmap } | { error: string };
+
+/**
+ * Text and not a file: a worker file needs a URL that every bundler and shell
+ * of a host resolves, and this runs from a `blob:` URL everywhere. The worker
+ * also decodes the base64 of the data URL, so the main thread never does.
+ */
+const WORKER_SOURCE = `
+// fetch() of a data URL takes twice as long and much more memory
+const toBlob = async (source) => {
+  if (!/^data:[^,]*;base64,/.test(source)) {
+    return (await fetch(source)).blob();
+  }
+  const base64 = source.slice(source.indexOf(",") + 1);
+  return new Blob([
+    Uint8Array.fromBase64
+      ? Uint8Array.fromBase64(base64)
+      : Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)),
+  ]);
+};
+self.onmessage = async ({ data: { source, steps } }) => {
+  try {
+    let bitmap = await toBlob(source);
+    for (const { size, quality } of steps) {
+      const previous = bitmap;
+      bitmap = await createImageBitmap(
+        previous,
+        size
+          ? {
+              resizeWidth: size.width,
+              resizeHeight: size.height,
+              resizeQuality: quality,
+            }
+          : {},
+      );
+      if (previous.close) {
+        previous.close();
+      }
+    }
+    self.postMessage({ bitmap }, [bitmap]);
+  } catch (error) {
+    self.postMessage({ error: String(error) });
+  }
+};
+`;
+
+export class ReducedImages {
+  /** oldest use first */
+  private copies = new Map<string, ImageBitmap>();
+  private bytes = 0;
+  /** copies that the view still waits for, so never dropped */
+  private needed: ReadonlySet<string> = new Set();
+
+  private queue: ReducedImageRequest[] = [];
+  private running = new Map<
+    Worker,
+    { request: ReducedImageRequest; timeout: number }
+  >();
+  private idleWorkers: Worker[] = [];
+  private workerUrl: string | null = null;
+
+  private failedImages = new WeakSet<HTMLImageElement>();
+  private workersFailed = false;
+
+  constructor(
+    private readonly options: {
+      getWindow: () => Window & typeof globalThis;
+      /** a copy is ready, or will never be */
+      onSettled: (key: string) => void;
+    },
+  ) {}
+
+  has(key: string) {
+    return this.copies.has(key);
+  }
+
+  get(key: string) {
+    const copy = this.copies.get(key);
+    if (copy) {
+      this.copies.delete(key);
+      this.copies.set(key, copy);
+    }
+    return copy;
+  }
+
+  /** whether only the original image can be drawn */
+  hasFailed(image: HTMLImageElement) {
+    return this.workersFailed || this.failedImages.has(image);
+  }
+
+  /** Decodes these in this order. Replaces what an earlier call left waiting. */
+  request(requests: readonly ReducedImageRequest[]) {
+    this.setNeeded(new Set(requests.map(({ key }) => key)));
+    const known = new Set(
+      Array.from(this.running.values(), ({ request }) => request.key),
+    );
+    this.queue = requests.filter(({ key, image }) => {
+      if (known.has(key) || this.has(key) || this.hasFailed(image)) {
+        return false;
+      }
+      known.add(key);
+      return true;
+    });
+    this.startJobs();
+  }
+
+  setNeeded(keys: ReadonlySet<string>) {
+    this.needed = keys;
+    this.trim();
+  }
+
+  destroy() {
+    this.queue = [];
+    for (const [worker, { timeout }] of this.running) {
+      this.options.getWindow().clearTimeout(timeout);
+      worker.terminate();
+    }
+    this.running.clear();
+    this.stopIdleWorkers();
+    if (this.workerUrl) {
+      this.options.getWindow().URL.revokeObjectURL(this.workerUrl);
+      this.workerUrl = null;
+    }
+    this.copies.forEach((copy) => copy.close());
+    this.copies.clear();
+    this.bytes = 0;
+    this.needed = new Set();
+  }
+
+  private startJobs() {
+    while (this.queue.length && this.running.size < WORKER_COUNT) {
+      const worker = this.idleWorkers.pop() ?? this.createWorker();
+      if (!worker) {
+        return;
+      }
+      const request = this.queue.shift()!;
+      this.running.set(worker, {
+        request,
+        timeout: this.options.getWindow().setTimeout(() => {
+          worker.terminate();
+          this.failedImages.add(request.image);
+          this.settle(worker);
+        }, WORKER_TIMEOUT),
+      });
+      const message: WorkerRequest = {
+        // the attribute: the `src` property parses the whole data URL again
+        source: request.image.getAttribute("src") ?? "",
+        steps: request.steps,
+      };
+      worker.postMessage(message);
+    }
+  }
+
+  private createWorker() {
+    const { URL, Blob, Worker } = this.options.getWindow();
+    try {
+      this.workerUrl ??= URL.createObjectURL(
+        new Blob([WORKER_SOURCE], { type: "text/javascript" }),
+      );
+      const worker = new Worker(this.workerUrl);
+      worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
+        const job = this.running.get(worker);
+        if (!job) {
+          return;
+        }
+        if ("bitmap" in data) {
+          this.store(job.request.key, data.bitmap);
+        } else {
+          this.failedImages.add(job.request.image);
+        }
+        this.idleWorkers.push(worker);
+        this.settle(worker);
+      };
+      // the worker catches the errors of its jobs, so it could not start
+      worker.onerror = () => this.giveUpOnWorkers();
+      return worker;
+    } catch {
+      this.giveUpOnWorkers();
+      return null;
+    }
+  }
+
+  /** e.g. a Content-Security-Policy that denies `blob:` workers */
+  private giveUpOnWorkers() {
+    this.workersFailed = true;
+    const waiting = [
+      ...Array.from(this.running.values(), ({ request }) => request),
+      ...this.queue,
+    ];
+    this.destroy();
+    waiting.forEach(({ key }) => this.options.onSettled(key));
+  }
+
+  private settle(worker: Worker) {
+    const { request, timeout } = this.running.get(worker)!;
+    this.options.getWindow().clearTimeout(timeout);
+    this.running.delete(worker);
+    this.startJobs();
+    if (!this.running.size) {
+      this.stopIdleWorkers();
+    }
+    this.options.onSettled(request.key);
+  }
+
+  /** an idle worker keeps the memory of its last jobs */
+  private stopIdleWorkers() {
+    this.idleWorkers.forEach((worker) => worker.terminate());
+    this.idleWorkers = [];
+  }
+
+  private store(key: string, bitmap: ImageBitmap) {
+    this.copies.set(key, bitmap);
+    this.bytes += bitmap.width * bitmap.height * 4;
+    this.trim();
+  }
+
+  private trim() {
+    for (const [key, copy] of this.copies) {
+      if (this.bytes <= REDUCED_IMAGES_MAX_BYTES) {
+        return;
+      }
+      if (!this.needed.has(key)) {
+        this.copies.delete(key);
+        this.bytes -= copy.width * copy.height * 4;
+        copy.close();
+      }
+    }
+  }
+}

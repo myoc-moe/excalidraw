@@ -1,0 +1,192 @@
+import { vi } from "vitest";
+
+import {
+  getReductionLevel,
+  getReductionSteps,
+  REDUCED_IMAGES_MAX_BYTES,
+  ReducedImages,
+} from "../renderer/reducedImages";
+
+import { createLoadedImage, FakeImageWorker } from "./helpers/fakeImageWorker";
+
+import type { ReducedImageRequest } from "../renderer/reducedImages";
+
+const size = (width: number, height: number) => ({ width, height });
+
+describe("reduced image level", () => {
+  it.each([
+    [size(4000, 3000), size(4000, 3000), 0],
+    [size(4000, 3000), size(2001, 1501), 0],
+    [size(4000, 3000), size(2000, 1500), 1],
+    [size(4000, 3000), size(999, 749), 2],
+    // rounds up: 3001 / 2 = 1500.5
+    [size(3001, 2001), size(1501, 1001), 1],
+    // upscaled
+    [size(100, 100), size(4000, 4000), 0],
+    // a stretched image: the side that needs more pixels decides
+    [size(4000, 3000), size(500, 3000), 0],
+    // ends for an image that is not visible at all
+    [size(4, 1), size(0, 0), 2],
+  ])("of %o for %o device pixels is %i", (natural, target, level) => {
+    expect(getReductionLevel(natural, target)).toBe(level);
+  });
+
+  it("resizes once when the size halves evenly, else twice", () => {
+    expect(getReductionSteps(size(3001, 2003), 0)).toEqual([{}]);
+    expect(getReductionSteps(size(4000, 3000), 2)).toEqual([
+      { size: size(1000, 750), quality: "medium" },
+    ]);
+    expect(getReductionSteps(size(3001, 2003), 1)).toEqual([
+      {},
+      { size: size(1501, 1002), quality: "low" },
+    ]);
+    expect(getReductionSteps(size(3001, 2003), 3)).toEqual([
+      { size: size(750, 500), quality: "medium" },
+      { size: size(376, 251), quality: "low" },
+    ]);
+  });
+});
+
+describe("reduced images", () => {
+  const onSettled = vi.fn();
+  let images: ReducedImages;
+
+  const request = (name: string): ReducedImageRequest => ({
+    key: name,
+    image: createLoadedImage(name),
+    steps: [{}],
+  });
+  const startedNames = () =>
+    FakeImageWorker.busy.map((worker) => worker.job!.source.split(",")[1]);
+
+  beforeEach(() => {
+    FakeImageWorker.install();
+    onSettled.mockClear();
+    images = new ReducedImages({ getWindow: () => window, onSettled });
+  });
+
+  afterEach(() => {
+    images.destroy();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("decodes three at a time, in order", () => {
+    images.request(["a", "b", "c", "d"].map(request));
+    expect(startedNames()).toEqual(["a", "b", "c"]);
+
+    const copy = FakeImageWorker.busy[1].finish();
+    expect(onSettled).toHaveBeenCalledWith("b");
+    expect(images.get("b")).toBe(copy);
+    expect(startedNames()).toEqual(["a", "c", "d"]);
+    // the free worker took the next job
+    expect(FakeImageWorker.instances).toHaveLength(3);
+  });
+
+  it("drops the waiting jobs for a new request, and starts none twice", () => {
+    images.request(["a", "b", "c", "d"].map(request));
+    images.request(["b", "x", "x"].map(request));
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.busy[0].finish();
+    expect(startedNames()).toEqual(["c", "x"]);
+  });
+
+  it("stops the workers when all jobs are done", () => {
+    images.request(["a", "b"].map(request));
+    FakeImageWorker.busy[0].finish();
+    expect(FakeImageWorker.instances[0].terminate).not.toHaveBeenCalled();
+    FakeImageWorker.busy[0].finish();
+    for (const worker of FakeImageWorker.instances) {
+      expect(worker.terminate).toHaveBeenCalled();
+    }
+    expect(images.has("a")).toBe(true);
+  });
+
+  it("gives up on an image that fails, not on the others", () => {
+    const [bad, good] = [request("bad"), request("good")];
+    images.request([bad, good]);
+    FakeImageWorker.busy[0].fail();
+    expect(onSettled).toHaveBeenCalledWith("bad");
+    expect(images.hasFailed(bad.image)).toBe(true);
+    expect(images.hasFailed(good.image)).toBe(false);
+
+    images.request([bad, good]);
+    expect(startedNames()).toEqual(["good"]);
+  });
+
+  it("gives up on an image whose worker never answers", () => {
+    vi.useFakeTimers();
+    const dead = request("dead");
+    images.request([dead]);
+    const [worker] = FakeImageWorker.busy;
+    vi.advanceTimersByTime(10_000);
+    expect(worker.terminate).toHaveBeenCalled();
+    expect(images.hasFailed(dead.image)).toBe(true);
+    expect(onSettled).toHaveBeenCalledWith("dead");
+  });
+
+  it.each(["throws", "reports an error"])(
+    "gives up on workers when starting one %s",
+    (how) => {
+      FakeImageWorker.failsToStart = how === "throws";
+      const requests = ["a", "b", "c", "d"].map(request);
+      images.request(requests);
+      if (how !== "throws") {
+        FakeImageWorker.busy[0].onerror!();
+      }
+      expect(onSettled.mock.calls.flat().sort()).toEqual(["a", "b", "c", "d"]);
+      expect(images.hasFailed(requests[3].image)).toBe(true);
+      const workerCount = FakeImageWorker.instances.length;
+      images.request(requests);
+      expect(FakeImageWorker.instances).toHaveLength(workerCount);
+    },
+  );
+
+  describe("memory", () => {
+    // each a bit more than a third of the cap
+    const width = 1024;
+    const height = Math.ceil(REDUCED_IMAGES_MAX_BYTES / 4 / width / 3) + 1;
+    const add = () => FakeImageWorker.busy[0].finish(width, height);
+
+    it("keeps what the view waits for, then drops the oldest use first", () => {
+      images.request(["a", "b", "c"].map(request));
+      const copies = ["a", "b", "c"].map(add);
+      expect(["a", "b", "c"].every((key) => images.has(key))).toBe(true);
+
+      images.get("a");
+      images.setNeeded(new Set());
+      expect(["a", "b", "c"].map((key) => images.has(key))).toEqual([
+        true,
+        false,
+        true,
+      ]);
+      expect(copies.map(({ close }) => close.mock.calls.length)).toEqual([
+        0, 1, 0,
+      ]);
+    });
+
+    it("keeps an image above the cap until it is drawn", () => {
+      images.request([request("huge")]);
+      FakeImageWorker.busy[0].finish(8000, 6000);
+      expect(images.get("huge")).toBeDefined();
+      images.setNeeded(new Set());
+      expect(images.has("huge")).toBe(false);
+    });
+
+    it("frees everything on destroy, and works again after it", () => {
+      images.request(["a", "b", "c"].map(request));
+      const copy = add();
+      const running = [...FakeImageWorker.busy];
+      images.destroy();
+      expect(copy.close).toHaveBeenCalled();
+      expect(images.has("a")).toBe(false);
+      for (const worker of running) {
+        expect(worker.terminate).toHaveBeenCalled();
+      }
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:worker");
+
+      images.request([request("a")]);
+      expect(startedNames()).toEqual(["a"]);
+    });
+  });
+});

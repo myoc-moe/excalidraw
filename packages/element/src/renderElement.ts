@@ -29,7 +29,6 @@ import {
   STICKY_NOTE_EDGE_SHADOW_WIDTH,
   STICKY_NOTE_FOOTER,
   STICKY_NOTE_SHADOW_OPACITY,
-  DEFAULT_ZOOM,
   sceneToViewDirection,
 } from "@excalidraw/common";
 
@@ -397,7 +396,13 @@ const generateElementCanvas = (
 
   const rc = rough.canvas(canvas);
 
-  drawElementOnCanvas(element, rc, context, renderConfig);
+  drawElementOnCanvas(
+    element,
+    rc,
+    context,
+    renderConfig,
+    renderConfig.zoomRedraw?.getReducedImage(element, renderConfig, zoom.value),
+  );
 
   // MyOC: the icon and the button of a hidden image, in the element canvas so
   // that they move with the element
@@ -442,13 +447,15 @@ const IMAGE_ERROR_PLACEHOLDER_SRC = `data:${
   `<svg viewBox="0 0 668 668" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2"><path d="M464 448H48c-26.51 0-48-21.49-48-48V112c0-26.51 21.49-48 48-48h416c26.51 0 48 21.49 48 48v288c0 26.51-21.49 48-48 48ZM112 120c-30.928 0-56 25.072-56 56s25.072 56 56 56 56-25.072 56-56-25.072-56-56-56ZM64 384h384V272l-87.515-87.515c-4.686-4.686-12.284-4.686-16.971 0L208 320l-55.515-55.515c-4.686-4.686-12.284-4.686-16.971 0L64 336v48Z" style="fill:#888;fill-rule:nonzero" transform="matrix(.81709 0 0 .81709 124.825 145.825)"/><path d="M256 8C119.034 8 8 119.033 8 256c0 136.967 111.034 248 248 248s248-111.034 248-248S392.967 8 256 8Zm130.108 117.892c65.448 65.448 70 165.481 20.677 235.637L150.47 105.216c70.204-49.356 170.226-44.735 235.638 20.676ZM125.892 386.108c-65.448-65.448-70-165.481-20.677-235.637L361.53 406.784c-70.203 49.356-170.226 44.736-235.638-20.676Z" style="fill:#888;fill-rule:nonzero" transform="matrix(.30366 0 0 .30366 506.822 60.065)"/></svg>`,
 )}`;
 
-const getImageSourceSize = (image: HTMLImageElement | HTMLCanvasElement) =>
-  image instanceof HTMLCanvasElement
-    ? { width: image.width, height: image.height }
-    : {
+const getImageSourceSize = (
+  image: HTMLImageElement | HTMLCanvasElement | ImageBitmap,
+) =>
+  "naturalWidth" in image
+    ? {
         width: image.naturalWidth || image.width,
         height: image.naturalHeight || image.height,
-      };
+      }
+    : { width: image.width, height: image.height };
 
 /** draws `image` into the element box, with the element crop scaled to the
  * pixel size of `image` */
@@ -636,6 +643,9 @@ const drawElementOnCanvas = (
   rc: RoughCanvas,
   context: CanvasRenderingContext2D,
   renderConfig: StaticCanvasRenderConfig,
+  /** MyOC: a smaller copy of the image, with enough pixels for the element
+   * canvas. An export passes none, so it always draws the original. */
+  reducedImage?: ImageBitmap,
 ) => {
   switch (element.type) {
     case "stickynote": {
@@ -788,10 +798,10 @@ const drawElementOnCanvas = (
             cacheEntry,
             renderConfig.getGifFrameIndex?.(element),
           );
-          const imageForRender = gifFrame ?? img;
+          const imageForRender = gifFrame ?? reducedImage ?? img;
 
-          // MyOC: imageForRender can be the progressive-load thumbnail, so
-          // scale the crop to its pixel size
+          // MyOC: imageForRender can be the progressive-load thumbnail or a
+          // reduced copy, so scale the crop to its pixel size
           const imageSize = getImageSourceSize(imageForRender);
           const { x, y, width, height } = getImageCropSourceRect(
             element.crop,
@@ -945,21 +955,19 @@ export const elementWithCanvasCache = new WeakMap<
   ExcalidrawElementWithCanvas
 >();
 
-const generateElementWithCanvas = (
+/**
+ * MyOC: whether the cached bitmap of an element can be drawn as it is.
+ * "oldZoom": the zoom level is the only thing that changed, so the bitmap is
+ * still right when it is stretched.
+ */
+export const getElementCanvasStatus = (
   element: NonDeletedExcalidrawElement,
   elementsMap: NonDeletedSceneElementsMap,
   renderConfig: StaticCanvasRenderConfig,
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
-) => {
-  const zoom: Zoom = renderConfig ? appState.zoom : DEFAULT_ZOOM;
-  const renderEnvironment = getRenderEnvironment(
-    renderConfig.renderEnvironment,
-  );
-  const prevElementWithCanvas = elementWithCanvasCache.get(element);
-  const shouldRegenerateBecauseZoom =
-    prevElementWithCanvas &&
-    prevElementWithCanvas.zoomValue !== zoom.value &&
-    !appState?.shouldCacheIgnoreZoom;
+  spoilerOverlay = getSpoilerOverlay(element, renderConfig),
+): "fresh" | "oldZoom" | "outdated" => {
+  const cached = elementWithCanvasCache.get(element);
   const imageCrop = isImageElement(element) ? element.crop : null;
   // MyOC: a hidden file draws no cross-fade, so it needs no new canvas
   const hasActiveImageTransition =
@@ -968,40 +976,62 @@ const generateElementWithCanvas = (
       undefined &&
     !isImageSpoilerHidden(element, renderConfig.spoiler);
 
-  const containingFrameOpacity =
-    getContainingFrame(element, elementsMap)?.opacity || 100;
+  if (
+    !cached ||
+    cached.theme !== appState.theme ||
+    cached.deviceScale !== renderConfig.scale ||
+    cached.environment !==
+      getRenderEnvironment(renderConfig.renderEnvironment) ||
+    cached.imageCrop !== imageCrop ||
+    hasActiveImageTransition ||
+    cached.containingFrameOpacity !==
+      (getContainingFrame(element, elementsMap)?.opacity || 100) ||
+    cached.spoilerOverlayKey !== getSpoilerOverlayKey(spoilerOverlay)
+  ) {
+    return "outdated";
+  }
+  return cached.zoomValue === appState.zoom.value ? "fresh" : "oldZoom";
+};
+
+export const generateElementWithCanvas = (
+  element: NonDeletedExcalidrawElement,
+  elementsMap: NonDeletedSceneElementsMap,
+  renderConfig: StaticCanvasRenderConfig,
+  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+) => {
+  const prevElementWithCanvas = elementWithCanvasCache.get(element);
   const spoilerOverlay = getSpoilerOverlay(element, renderConfig);
+  const status = getElementCanvasStatus(
+    element,
+    elementsMap,
+    renderConfig,
+    appState,
+    spoilerOverlay,
+  );
 
   if (
-    !prevElementWithCanvas ||
-    shouldRegenerateBecauseZoom ||
-    prevElementWithCanvas.theme !== appState.theme ||
-    prevElementWithCanvas.deviceScale !== renderConfig.scale ||
-    prevElementWithCanvas.environment !== renderEnvironment ||
-    prevElementWithCanvas.imageCrop !== imageCrop ||
-    hasActiveImageTransition ||
-    prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
-    prevElementWithCanvas.spoilerOverlayKey !==
-      getSpoilerOverlayKey(spoilerOverlay)
+    prevElementWithCanvas &&
+    (status === "fresh" ||
+      (status === "oldZoom" &&
+        (appState.shouldCacheIgnoreZoom ||
+          renderConfig.zoomRedraw?.isPending(element))))
   ) {
-    const elementWithCanvas = generateElementCanvas(
-      element,
-      elementsMap,
-      zoom,
-      renderConfig,
-      appState,
-      spoilerOverlay,
-    );
-
-    if (!elementWithCanvas) {
-      return null;
-    }
-
-    elementWithCanvasCache.set(element, elementWithCanvas);
-
-    return elementWithCanvas;
+    return prevElementWithCanvas;
   }
-  return prevElementWithCanvas;
+
+  const elementWithCanvas = generateElementCanvas(
+    element,
+    elementsMap,
+    appState.zoom,
+    renderConfig,
+    appState,
+    spoilerOverlay,
+  );
+
+  if (elementWithCanvas) {
+    elementWithCanvasCache.set(element, elementWithCanvas);
+  }
+  return elementWithCanvas;
 };
 
 /**
@@ -1021,12 +1051,15 @@ const generateElementWithCanvas = (
  * Right angles qualify because smoothing can be off there without aliasing
  * (for other angles it is terrible on Chromium); the right-angle test
  * tolerates float arithmetic.
+ *
+ * MyOC: for the same reason, not while the bitmap is still from another zoom
+ * level after the gesture (see `ZoomRedraw`).
  */
 const canSnapElement = (
-  element: ExcalidrawElement,
+  { element, zoomValue }: ExcalidrawElementWithCanvas,
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
 ) => {
-  if (appState?.shouldCacheIgnoreZoom) {
+  if (appState.shouldCacheIgnoreZoom || zoomValue !== appState.zoom.value) {
     return false;
   }
   if (!appState?.viewpointRotation) {
@@ -1137,7 +1170,7 @@ const drawElementFromCanvas = (
     let drawY =
       (y1 + positionOffset.y + appState.scrollY) * devicePixelRatio - padding;
 
-    const transform = canSnapElement(element, appState)
+    const transform = canSnapElement(elementWithCanvas, appState)
       ? context.getTransform()
       : null;
 
@@ -1510,7 +1543,7 @@ const drawElement = (
 
         // see `canSnapElement` for why not during zoom gestures or at
         // other angles
-        if (canSnapElement(element, appState)) {
+        if (canSnapElement(elementWithCanvas, appState)) {
           // Disabling smoothing makes output much sharper, especially for
           // text. Unless for non-right angles, where the aliasing is really
           // terrible on Chromium.
