@@ -13,7 +13,7 @@ import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
 import { createLoadedImage, FakeImageWorker } from "./helpers/fakeImageWorker";
-import { Keyboard } from "./helpers/ui";
+import { Keyboard, Pointer } from "./helpers/ui";
 import {
   act,
   fireEvent,
@@ -94,7 +94,7 @@ const drawnFrom = (id: string) =>
   ).drawImage.mock.calls.map((args: unknown[]) => args[0]);
 
 const setup = async () => {
-  await render(<Excalidraw />);
+  await render(<Excalidraw handleKeyboardGlobally />);
   API.setAppState({ width: 2000, height: 1000, scrollX: 0, scrollY: 0 });
 };
 
@@ -187,14 +187,14 @@ describe("redraw after a zoom", () => {
 
   it("starts at the origin of a Z-drag", async () => {
     await setupImages();
-    const canvas = GlobalTestState.interactiveCanvas;
+    const mouse = new Pointer("mouse");
     Keyboard.keyDown(KEYS.Z);
-    fireEvent.pointerDown(canvas, { clientX: 650, clientY: 10 });
-    fireEvent.pointerMove(canvas, { clientX: 640, clientY: 10 });
+    mouse.downAt(650, 10);
+    mouse.moveTo(640, 10);
     expect(h.state.shouldCacheIgnoreZoom).toBe(true);
     act(() => h.app.resetShouldCacheIgnoreZoomDebounced.flush());
     expect(NAMES.filter((id) => zoomOf(id) !== 1)).toEqual(["d"]);
-    fireEvent.pointerUp(canvas, { clientX: 640, clientY: 10 });
+    mouse.up();
     Keyboard.keyUp(KEYS.Z);
   });
 
