@@ -262,6 +262,130 @@ describe("canvas layers", () => {
     expect(countDraws(() => act(() => vi.advanceTimersByTime(80)))).toBe(1);
   });
 
+  describe("pan by hand", () => {
+    const canvas = () => GlobalTestState.interactiveCanvas;
+    const pointer = (clientX: number, extra = {}) => ({
+      clientX,
+      clientY: 300,
+      ...extra,
+    });
+    const nextFrame = () => act(() => vi.advanceTimersByTime(16));
+
+    /** a drag with steps of 10 px, not released */
+    const drag = (extra = {}, target: () => Element = canvas) => {
+      fireEvent.pointerDown(target(), pointer(400, extra));
+      for (let step = 1; step <= 8; step++) {
+        fireEvent.pointerMove(target(), pointer(400 - step * 10, extra));
+        nextFrame();
+      }
+    };
+    const wheel = (extra = {}) => {
+      for (let step = 0; step < 8; step++) {
+        fireEvent.wheel(canvas(), { deltaX: 10, deltaY: 0, ...extra });
+        nextFrame();
+      }
+    };
+
+    it.each<[string, () => void]>([
+      [
+        "the hand tool",
+        () => {
+          act(() => h.app.setActiveTool({ type: "hand" }));
+          drag();
+        },
+      ],
+      [
+        "space and a drag",
+        () => {
+          Keyboard.keyDown(KEYS.SPACE);
+          drag();
+          Keyboard.keyUp(KEYS.SPACE);
+        },
+      ],
+      ["the middle button", () => drag({ button: 1 })],
+      ["the scroll of a trackpad", () => wheel()],
+      ["Shift and the wheel", () => wheel({ deltaY: 10, shiftKey: true })],
+    ])("moves the drawing with %s, and draws at the end", async (_, pan) => {
+      await setup({ handleKeyboardGlobally: true, autoFocus: true });
+      API.setAppState({ wheelZoomsOnDefault: false });
+      makeOverview();
+      act(() => vi.advanceTimersByTime(100));
+      expect(countDraws(pan)).toBe(0);
+      expect(h.state.scrollX).toBeLessThan(0);
+      expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+      expect(sceneCanvas().style.transform).toBe(
+        `matrix(1, 0, 0, 1, ${h.state.scrollX}, 0)`,
+      );
+      expect(countDraws(() => act(() => vi.advanceTimersByTime(100)))).toBe(1);
+      expect(sceneCanvas().style.transform).toBe("");
+      fireEvent.pointerUp(canvas(), pointer(320));
+    });
+
+    it("draws again when the view leaves the last drawing without an overview", async () => {
+      await setup();
+      expect(
+        countDraws(() => {
+          for (let step = 0; step < 20; step++) {
+            act(() => {
+              h.app.viewport.panBy({ x: -10, y: 0 }, { isPanStep: true });
+            });
+          }
+        }),
+      ).toBe(2);
+    });
+
+    it("draws the sharp scene once when it starts before a zoom has settled", async () => {
+      await setup();
+      makeOverview();
+      zoomTo(1.5);
+      const step = () =>
+        act(() => {
+          h.app.viewport.panBy({ x: -10, y: 0 }, { isPanStep: true });
+        });
+      expect(countDraws(step)).toBe(0);
+      expect(countDraws(endZoom)).toBe(1);
+      expect(countDraws(step)).toBe(0);
+    });
+
+    it("draws at once when code moves the view", async () => {
+      await setup();
+      makeOverview();
+      expect(
+        countDraws(() =>
+          act(() => {
+            h.app.viewport.panBy({ x: -10, y: 0 });
+          }),
+        ),
+      ).toBe(1);
+      expect(sceneCanvas().style.transform).toBe("");
+    });
+
+    it("draws an edit at once, and moves on from there", async () => {
+      await setup();
+      makeOverview();
+      const step = () =>
+        act(() => {
+          h.app.viewport.panBy({ x: -10, y: 0 }, { isPanStep: true });
+        });
+      step();
+      expect(
+        countDraws(() => API.updateElement(h.elements[0], { x: 120 })),
+      ).toBeGreaterThan(0);
+      expect(countDraws(step)).toBe(0);
+    });
+
+    it("stops with the editor", async () => {
+      await setup();
+      act(() => {
+        h.app.viewport.panBy({ x: -10, y: 0 }, { isPanStep: true });
+      });
+      const layers = h.app.canvasLayers!;
+      expect(layers.isPanning()).toBe(true);
+      unmountComponent();
+      expect(layers.isPanning()).toBe(false);
+    });
+  });
+
   it("moves the drawing with a twist", async () => {
     await setup();
     makeOverview();

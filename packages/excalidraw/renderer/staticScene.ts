@@ -444,15 +444,19 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
     ? unsnappedAppState
     : snapScrollToDevicePixels(unsnappedAppState, scale);
 
-  renderConfig.zoomRedraw?.prepare({
-    visibleElements,
-    elementsMap,
-    allElementsMap,
-    renderConfig,
-    appState,
-  });
-
-  if (layers && !layers.canvasLayers.update({ ...scene, appState, layers })) {
+  const isDrawn =
+    !layers || layers.canvasLayers.update({ ...scene, appState, layers });
+  renderConfig.zoomRedraw?.prepare(
+    {
+      visibleElements,
+      elementsMap,
+      allElementsMap,
+      renderConfig,
+      appState,
+    },
+    { isDrawn, isPanning: !!layers?.canvasLayers.isPanning() },
+  );
+  if (!isDrawn) {
     return;
   }
 

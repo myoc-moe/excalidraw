@@ -178,9 +178,13 @@ const StaticCanvas = (props: StaticCanvasProps) => {
     let scheduledFrame: number | null = null;
     const unsubscribe = props.app.imagePlaceholderUpdateEmitter.on(
       (repaint) => {
-        if (repaint !== "sharpness") {
+        // during a zoom, more detail waits for its end
+        if (
+          repaint !== "sharpness" ||
+          !propsRef.current.appState.shouldCacheIgnoreZoom
+        ) {
           versionRef.current.frame++;
-          if (repaint !== "frame") {
+          if (repaint !== "frame" && repaint !== "sharpness") {
             versionRef.current.content++;
           }
         }

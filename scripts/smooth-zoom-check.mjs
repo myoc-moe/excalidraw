@@ -7,6 +7,7 @@
  * - in the middle of a zoom, the moved drawing lines up with a full redraw at
  *   the same view
  * - a wheel zoom draws the scene canvas only when it ends
+ * - the selection and the text editor stay on the scene during a pan
  * - after a zoom, the picture is the one of an editor without the layers: this
  *   build with a user agent that is not Chrome, or the build at `--base <url>`
  *
@@ -256,7 +257,7 @@ const openEditor = async (browser, url, userAgent) => {
   );
   // only the canvases
   await page.addStyleTag({
-    content: `.excalidraw > :not(.excalidraw__canvas-wrapper):not(canvas), .layer-ui__wrapper, .frame-name, vite-plugin-checker-error-overlay { display: none !important; }`,
+    content: `.excalidraw > :not(.excalidraw__canvas-wrapper):not(canvas):not(.excalidraw-textEditorContainer), .layer-ui__wrapper, .frame-name, vite-plugin-checker-error-overlay { display: none !important; }`,
   });
   await page.evaluate(createScene, ROOT);
   await page.waitForFunction(() => window.h.app.imageCache.size === 4);
@@ -410,6 +411,66 @@ try {
       draws.filter((isZooming) => !isZooming).length
     } after it`,
   );
+
+  // The selection and the text editor are not on the scene canvas, so they must
+  // move with it.
+  for (const [name, y, prepare] of [
+    [
+      "with a selection",
+      700,
+      () =>
+        page.evaluate(() =>
+          window.h.app.setState({
+            selectedElementIds: { image0: true, below: true },
+          }),
+        ),
+    ],
+    [
+      "with an open text editor",
+      1025,
+      async () => {
+        await page.mouse.dblclick(VIEW.width / 2 - 75, VIEW.height / 2);
+        await page.waitForSelector("textarea.excalidraw-wysiwyg");
+      },
+    ],
+  ]) {
+    await setView(page, { zoom: 1, y, ...DEFAULT_LOOK });
+    await prepare();
+    await settle(page);
+    await page.evaluate(() => {
+      const { app } = window.h;
+      for (let step = 0; step < 10; step++) {
+        app.viewport.panBy({ x: -12, y: 7 }, { isPanStep: true });
+      }
+      // the pan must not end while the pictures are taken
+      clearTimeout(app.canvasLayers.panEndTimer.id);
+    });
+    await nextFrames(page);
+    const isMoved = await page
+      .locator("canvas.static")
+      .evaluate((canvas) => canvas.style.transform !== "");
+    const moved = await takePicture(page, `pan ${name} moved`);
+    await page.evaluate(() =>
+      window.h.app.imagePlaceholderUpdateEmitter.trigger("frame"),
+    );
+    await nextFrames(page);
+    const { blocks } = await compare(
+      page,
+      moved,
+      await takePicture(page, `pan ${name} redrawn`),
+    );
+    check(
+      `pan ${name}: moved like a full redraw`,
+      isMoved && blocks < 0.5,
+      `${blocks.toFixed(2)}% of the blocks differ`,
+    );
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => {
+      window.h.app.viewport.panBy({ x: 1, y: 0 }, { isPanStep: true });
+      window.h.app.setState({ selectedElementIds: {} });
+    });
+    await settle(page);
+  }
 
   // Zooms out with an overview that is out of date, or too small for the view.
   // The scene is drawn now and then, so only a narrow edge can be blank.

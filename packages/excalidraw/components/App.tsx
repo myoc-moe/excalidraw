@@ -745,6 +745,8 @@ class App extends React.Component<AppProps, AppState> {
     ? new CanvasLayers({
         isPointerDown: () =>
           this.state.cursorButton === "down" || gesture.pointers.size > 0,
+        requestRepaint: () =>
+          this.imagePlaceholderUpdateEmitter.trigger("sharpness"),
       })
     : null;
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();
@@ -10373,7 +10375,10 @@ class App extends React.Component<AppProps, AppState> {
         },
         this.state,
       );
-      this.viewport.translate({ scrollX: this.state.scrollX - delta.x });
+      this.viewport.translate(
+        { scrollX: this.state.scrollX - delta.x },
+        { isPanStep: true },
+      );
       pointerDownState.lastCoords.x = x;
       return true;
     }
@@ -10388,7 +10393,10 @@ class App extends React.Component<AppProps, AppState> {
         },
         this.state,
       );
-      this.viewport.translate({ scrollY: this.state.scrollY - delta.y });
+      this.viewport.translate(
+        { scrollY: this.state.scrollY - delta.y },
+        { isPanStep: true },
+      );
       pointerDownState.lastCoords.y = y;
       return true;
     }

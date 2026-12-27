@@ -37,6 +37,8 @@ const FRAME_BUDGET = 12;
 /** Each repaint draws the whole scene, so images that are ready wait for each
  * other this long, in ms. */
 const IMAGE_REPAINT_INTERVAL = 150;
+/** the same during a pan, which each draw disturbs */
+const PAN_REPAINT_INTERVAL = 400;
 /** a smaller image decodes in a few ms, so it is drawn directly */
 const MIN_WORKER_PIXELS = 512 * 512;
 
@@ -87,6 +89,9 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   private nextImageId = 0;
 
   private lastRedraw = 0;
+  private isPanning = false;
+  /** the elements that were pending when the scene was drawn last */
+  private drawnPending: ReadonlySet<ExcalidrawElement> = new Set();
   private repaintTimer: number | null = null;
 
   constructor(
@@ -124,10 +129,15 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     return this.reducedImages?.get(request.key);
   }
 
-  /** Redraws what fits in one frame. Call it before each draw of the scene. */
-  prepare(scene: Scene) {
+  /** Redraws what fits in one frame. Call it before each draw of the scene,
+   * and with `isDrawn` off when its last drawing is only moved. */
+  prepare(
+    scene: Scene,
+    { isDrawn, isPanning }: Parameters<ZoomRedrawRenderConfig["prepare"]>[1],
+  ) {
     const { renderConfig, allElementsMap, appState } = scene;
     const zoom = appState.zoom.value;
+    this.isPanning = isPanning;
     this.pending.clear();
 
     if (appState.shouldCacheIgnoreZoom) {
@@ -182,19 +192,38 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
         .filter(([element]) => element.id !== this.leadImageId)
         .map(([, request]) => request),
     );
+    const isInWorker = (element: ExcalidrawElement) => {
+      const request = requests.get(element);
+      return (
+        !!request &&
+        element.id !== this.leadImageId &&
+        !reducedImages.has(request.key) &&
+        !reducedImages.hasFailed(request.image)
+      );
+    };
+
+    if (!isDrawn) {
+      // Images that come into view are decoded. A draw is only worth it for
+      // one that shows a placeholder, or that the last drawing has stretched:
+      // the overview shows the others.
+      if (
+        elements.some(
+          (element) =>
+            !isInWorker(element) &&
+            (!elementWithCanvasCache.has(element) ||
+              this.drawnPending.has(element)),
+        )
+      ) {
+        this.scheduleRepaint();
+      }
+      return;
+    }
 
     const start = performance.now();
     let isFirst = true;
     let isOverBudget = false;
     for (const element of elements) {
-      const request = requests.get(element);
-      if (
-        request &&
-        element.id !== this.leadImageId &&
-        !reducedImages.has(request.key) &&
-        !reducedImages.hasFailed(request.image)
-      ) {
-        // a worker decodes it
+      if (isInWorker(element)) {
         continue;
       }
       if (!isFirst && performance.now() - start > FRAME_BUDGET) {
@@ -222,6 +251,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     }
 
     this.lastRedraw = performance.now();
+    this.drawnPending = new Set(this.pending);
     // This pass drew every image that was ready. Before `setNeeded`: that can
     // start a job, and a job that fails at once needs a new timer.
     this.clearRepaintTimer();
@@ -232,7 +262,9 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
           .map(([, request]) => request.key),
       ),
     );
-    if (isOverBudget) {
+    if (isOverBudget && isPanning) {
+      this.scheduleRepaint();
+    } else if (isOverBudget) {
       this.options.requestRepaint();
     }
   }
@@ -241,6 +273,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
    * editor twice. */
   destroy() {
     this.pending.clear();
+    this.drawnPending = new Set();
     this.clearRepaintTimer();
     this.reducedImages?.destroy();
     this.reducedImages = null;
@@ -276,14 +309,21 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   }
 
   private onImageSettled = () => {
-    if (!this.pending.size || this.repaintTimer !== null) {
+    // each step of a pan looks for itself
+    if (this.pending.size && !this.isPanning) {
+      this.scheduleRepaint();
+    }
+  };
+
+  private scheduleRepaint() {
+    if (this.repaintTimer !== null) {
       return;
     }
     this.repaintTimer = this.window!.setTimeout(() => {
       this.repaintTimer = null;
       this.options.requestRepaint();
-    }, Math.max(0, this.lastRedraw + IMAGE_REPAINT_INTERVAL - performance.now()));
-  };
+    }, Math.max(0, this.lastRedraw + (this.isPanning ? PAN_REPAINT_INTERVAL : IMAGE_REPAINT_INTERVAL) - performance.now()));
+  }
 
   /** whether it is a large image that was never drawn */
   private isNewImage(

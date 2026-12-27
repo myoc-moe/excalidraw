@@ -305,6 +305,59 @@ describe("redraw after a zoom", () => {
     expect(NAMES.filter((id) => zoomOf(id) === 1)).toHaveLength(4);
   });
 
+  it("does not draw during a pan for an image with a bitmap of another zoom level", async () => {
+    await setupImages();
+    // "a" is out of view then, with its bitmap of 100%
+    API.setAppState({ scrollX: -150 });
+    setZoom(0.9);
+    await waitFor(() => {
+      FakeImageWorker.busy.forEach((worker) => worker.finish());
+      expect(zoomOf("e")).toBe(0.9);
+      expect(h.app.zoomRedraw!.hasPending()).toBe(false);
+    });
+    // its overview is up to date
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const context = GlobalTestState.canvas.getContext("2d") as any;
+    vi.useFakeTimers();
+    try {
+      context.clearRect.mockClear();
+      for (let index = 0; index < 50; index++) {
+        act(() => {
+          h.app.viewport.panBy({ x: 2, y: 0 }, { isPanStep: true });
+          vi.advanceTimersByTime(16);
+        });
+        while (FakeImageWorker.busy.length) {
+          FakeImageWorker.busy[0].finish();
+        }
+      }
+      expect(context.clearRect).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(1000));
+      expect(zoomOf("a")).toBe(0.9);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes on during a pan that starts before all images are sharp", async () => {
+    await setupImages();
+    vi.useFakeTimers();
+    try {
+      setZoom(0.5);
+      for (let index = 0; index < 100; index++) {
+        while (FakeImageWorker.busy.length) {
+          FakeImageWorker.busy[0].finish();
+        }
+        act(() => {
+          h.app.viewport.panBy({ x: -1, y: 0 }, { isPanStep: true });
+          vi.advanceTimersByTime(16);
+        });
+      }
+      expect(NAMES.map(zoomOf)).toEqual(Array(5).fill(0.5));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("draws the original of an image that no worker can decode", async () => {
     const images = await setupImages();
     setZoom(0.5);
@@ -519,6 +572,31 @@ describe("redraw after a zoom", () => {
       const copy = FakeImageWorker.busy[0].finish();
       await waitFor(() => expect(zoomOf("far")).toBe(1));
       expect(drawnFrom("far")).toEqual([copy]);
+    });
+
+    it("appears during a long pan that never stops", async () => {
+      await setupFarImage();
+      const context = GlobalTestState.canvas.getContext("2d") as any;
+      vi.useFakeTimers();
+      try {
+        const step = () =>
+          act(() => {
+            h.app.viewport.panBy({ x: -10, y: 0 }, { isPanStep: true });
+            vi.advanceTimersByTime(16);
+          });
+        API.setAppState({ scrollX: -3010 });
+        context.clearRect.mockClear();
+        step();
+        expect(getJobNames()).toEqual(["far"]);
+        FakeImageWorker.busy[0].finish();
+        for (let index = 0; index < 30; index++) {
+          step();
+        }
+        expect(zoomOf("far")).toBe(1);
+        expect(context.clearRect.mock.calls.length).toBeLessThanOrEqual(2);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("is not decoded during a zoom, even when the scene is drawn", async () => {

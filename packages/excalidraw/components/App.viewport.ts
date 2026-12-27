@@ -1049,10 +1049,17 @@ export class AppViewport {
     opts?: {
       zoomPreConstrained?: boolean;
       preserveScrollConstraintsSnapBack?: boolean;
+      /** MyOC: a step of a pan by hand, with more steps likely to follow. The
+       * canvas is moved then and drawn at the end (see `CanvasLayers`). Not
+       * for a single move by code, which has to draw at once. */
+      isPanStep?: boolean;
     },
   ) => {
     if (this.isLockedTransitionPending) {
       return false;
+    }
+    if (opts?.isPanStep) {
+      this.app.canvasLayers?.addPanStep();
     }
 
     // a user gesture interrupting an animated `setViewport` takes over from
@@ -1095,14 +1102,17 @@ export class AppViewport {
   };
 
   /** Moves the content by a screen vector, in px, on user interaction. */
-  panBy = (screenVector: { x: number; y: number }) =>
+  panBy = (
+    screenVector: { x: number; y: number },
+    opts?: { isPanStep?: boolean },
+  ) =>
     this.translate((state) => {
       const delta = viewportVectorToSceneVector(screenVector, state);
       return {
         scrollX: state.scrollX + delta.x,
         scrollY: state.scrollY + delta.y,
       };
-    });
+    }, opts);
 
   /** Clamps the viewport into the active scroll constraints. */
   constrain = (overscroll = 0) => {

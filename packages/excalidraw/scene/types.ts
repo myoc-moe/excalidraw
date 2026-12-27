@@ -66,7 +66,8 @@ export type StaticCanvasSpoilerConfig = SpoilerRenderConfig & {
 
 /** MyOC: see `ZoomRedraw` */
 export interface ZoomRedrawRenderConfig {
-  /** called before each draw of the scene */
+  /** Called before each draw of the scene, and with `isDrawn` off when its
+   last drawing is only moved. */
   prepare: (
     scene: Pick<
       StaticSceneRenderConfig,
@@ -76,6 +77,7 @@ export interface ZoomRedrawRenderConfig {
       | "renderConfig"
       | "appState"
     >,
+    step: { isDrawn: boolean; isPanning: boolean },
   ) => void;
   /** whether to draw the element from its bitmap of another zoom level, or
    the placeholder when it has none */
@@ -94,6 +96,8 @@ export interface ZoomRedrawRenderConfig {
 export interface CanvasLayersRenderConfig {
   /** called before each draw of the scene, which is skipped on `false` */
   update: (scene: LayeredSceneRenderConfig) => boolean;
+  /** whether the user moves the view by hand now, without a zoom */
+  isPanning: () => boolean;
 }
 
 export type StaticSceneLayers = {

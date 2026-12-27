@@ -44,6 +44,9 @@ const OVERVIEW_DELAY = 200;
  * leaves the last drawing, grown by this factor. */
 const DRAWN_MARGIN = 1.2;
 
+/** ms after the last step of a pan until the scene is drawn */
+const PAN_END_DELAY = 80;
+
 /** Whether two views show at least half of the smaller one in common. A zoom
  * around a point of the view always does. */
 const shareHalf = (a: Bounds, b: Bounds) => {
@@ -59,9 +62,9 @@ const shareHalf = (a: Bounds, b: Bounds) => {
 };
 
 /**
- * MyOC: keeps a zoom smooth. The scene is not drawn on each step of it: the
+ * MyOC: keeps a zoom and a pan smooth. The scene is not drawn on each step: the
  * canvas with the last drawing is moved and scaled with CSS, and the scene is
- * drawn when the zoom ends.
+ * drawn at the end.
  *
  * Three canvases lie on each other for that:
  * - the ground, with the background color and the dots or the grid. It is drawn
@@ -76,7 +79,16 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     scene: HTMLCanvasElement;
   } | null = null;
   /** what the scene canvas shows */
-  private drawn: (DrawnView & { bounds: Bounds; frame: number }) | null = null;
+  private drawn:
+    | (DrawnView & {
+        bounds: Bounds;
+        frame: number;
+        /** null for a drawing during a zoom, with stretched elements */
+        sharpAtZoom: number | null;
+      })
+    | null = null;
+  /** set during a pan */
+  private panEndTimer: { id: number; window: Window } | null = null;
   /** where CSS moved the drawing of the scene to */
   private moved: Matrix | null = null;
   private drawnGround: Record<string, unknown> | null = null;
@@ -91,6 +103,8 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     private readonly options: {
       /** The overview waits meanwhile: making it would disturb a pen stroke. */
       isPointerDown: () => boolean;
+      /** draws the scene in the next frame */
+      requestRepaint: () => void;
     },
   ) {}
 
@@ -107,10 +121,38 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     this.mounted = { ground, overview, scene };
   }
 
-  /** Frees the memory and the timer. The next draw starts again from here:
+  /** Call it before each step of a pan by hand. */
+  addPanStep() {
+    if (!this.mounted) {
+      return;
+    }
+    this.clearPanEndTimer();
+    const ownerWindow = this.mounted.scene.ownerDocument.defaultView ?? window;
+    this.panEndTimer = {
+      window: ownerWindow,
+      id: ownerWindow.setTimeout(() => {
+        this.panEndTimer = null;
+        this.options.requestRepaint();
+      }, PAN_END_DELAY),
+    };
+  }
+
+  isPanning() {
+    return this.panEndTimer !== null;
+  }
+
+  private clearPanEndTimer() {
+    if (this.panEndTimer) {
+      this.panEndTimer.window.clearTimeout(this.panEndTimer.id);
+      this.panEndTimer = null;
+    }
+  }
+
+  /** Frees the memory and the timers. The next draw starts again from here:
    * React's strict mode unmounts an editor and mounts it again. */
   reset() {
     this.clearOverviewTimer();
+    this.clearPanEndTimer();
     this.lastScene = null;
     this.drawn = null;
     this.drawnGround = null;
@@ -137,8 +179,10 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     const matrix = getViewMatrix(appState);
     const bounds = getViewBounds(appState);
     if (
-      appState.shouldCacheIgnoreZoom &&
       this.drawn?.frame === layers.frame &&
+      (appState.shouldCacheIgnoreZoom ||
+        // a pan after a zoom draws the sharp scene first
+        (this.isPanning() && this.drawn.sharpAtZoom === appState.zoom.value)) &&
       shareHalf(this.drawn.bounds, bounds) &&
       (contains(growBounds(this.drawn.bounds, DRAWN_MARGIN), bounds) ||
         overview.covers(bounds, layers.content))
@@ -154,7 +198,14 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     this.moveScene(null);
     overview.hide();
     const { width, height } = appState;
-    this.drawn = { matrix, bounds, width, height, frame: layers.frame };
+    this.drawn = {
+      matrix,
+      bounds,
+      width,
+      height,
+      frame: layers.frame,
+      sharpAtZoom: appState.shouldCacheIgnoreZoom ? null : appState.zoom.value,
+    };
     this.scheduleOverview(scene, isSameView);
     return true;
   }
@@ -217,7 +268,9 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     // Dots at full resolution on each step are what makes a phone stutter.
     // Softer dots are not noticed while they move.
     const groundScale =
-      hasGrid && appState.shouldCacheIgnoreZoom ? Math.min(scale, 1) : scale;
+      hasGrid && (appState.shouldCacheIgnoreZoom || this.isPanning())
+        ? Math.min(scale, 1)
+        : scale;
 
     const next: Record<string, unknown> = {
       width,
