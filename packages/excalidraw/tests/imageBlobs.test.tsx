@@ -155,6 +155,20 @@ describe("MyOC regression: image files are kept as Blobs", () => {
     },
   );
 
+  it("asks the host for the bytes when an image does not load", async () => {
+    const rereadFile = vi.fn(async () => null);
+    await render(<Excalidraw rereadFile={rereadFile} />);
+    stubImage("onerror");
+    API.setElements([image(A)]);
+    act(() => h.app.api.addFiles([blobFile(A)]));
+
+    await waitFor(() =>
+      expect(rereadFile).toHaveBeenCalledWith(
+        expect.objectContaining({ id: A }),
+      ),
+    );
+  });
+
   it("shows a normalised SVG from a data URL and keeps the original bytes", async () => {
     API.setElements([image(A)]);
     act(() => h.app.api.addFiles([blobFile(A, MIME_TYPES.svg, RAW_SVG)]));

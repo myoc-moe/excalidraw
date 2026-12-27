@@ -1253,6 +1253,31 @@ describe("image insertion", () => {
     ).toBe(false);
   });
 
+  it("MyOC regression: decodes the bytes of the host when the first GIF decode fails", async () => {
+    const gifFileId = "reread-gif-file-id" as FileId;
+    mockSuccessfulGifDecode();
+    vi.mocked(decodeAnimated).mockRejectedValueOnce(new Error("NotFoundError"));
+    const rereadFile = vi.fn(
+      async () => new Blob(["same-gif"], { type: MIME_TYPES.gif }),
+    );
+
+    await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+      generateIdForFile: async () => gifFileId,
+      rereadFile,
+    });
+    await API.drop([
+      {
+        kind: "file",
+        file: new File(["same-gif"], "a.gif", { type: MIME_TYPES.gif }),
+      },
+    ]);
+
+    await waitFor(() => {
+      expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("success");
+    });
+    expect(rereadFile).toHaveBeenCalledTimes(1);
+  });
+
   it("MyOC regression: loads deferred GIFs from view mode without selection", async () => {
     const gifFileId = "large-gif-file-id" as FileId;
     mockSuccessfulGifDecode();
