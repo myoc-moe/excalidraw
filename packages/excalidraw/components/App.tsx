@@ -744,7 +744,9 @@ class App extends React.Component<AppProps, AppState> {
   public canvasLayers = isZoomRedrawSupported()
     ? new CanvasLayers({
         isPointerDown: () =>
-          this.state.cursorButton === "down" || gesture.pointers.size > 0,
+          this.state.cursorButton === "down" ||
+          gesture.pointers.size > 0 ||
+          this.pan.isActive(),
         requestRepaint: () =>
           this.imagePlaceholderUpdateEmitter.trigger("panEnd"),
       })

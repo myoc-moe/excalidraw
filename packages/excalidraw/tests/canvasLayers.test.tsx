@@ -335,9 +335,9 @@ describe("canvas layers", () => {
       expect(sceneCanvas().style.transform).toBe(
         `matrix(1, 0, 0, 1, ${h.state.scrollX}, 0)`,
       );
+      fireEvent.pointerUp(canvas(), pointer(320));
       expect(countDraws(() => act(() => vi.advanceTimersByTime(100)))).toBe(1);
       expect(sceneCanvas().style.transform).toBe("");
-      fireEvent.pointerUp(canvas(), pointer(320));
     });
 
     it("draws again when the view leaves the last drawing without an overview", async () => {
@@ -382,6 +382,33 @@ describe("canvas layers", () => {
         }),
       ).toBe(0);
       expect(countDraws(() => act(() => vi.advanceTimersByTime(100)))).toBe(1);
+    });
+
+    it.each([
+      ["a finger", { pointerType: "touch", pointerId: 7 }],
+      ["the middle button", { button: 1 }],
+    ])("goes on while %s is down and the steps are slow", async (_, extra) => {
+      await setup();
+      act(() => h.app.setActiveTool({ type: "hand" }));
+      makeOverview();
+      fireEvent.pointerDown(canvas(), pointer(400, extra));
+      expect(
+        countDraws(() => {
+          for (let step = 1; step <= 5; step++) {
+            fireEvent.pointerMove(canvas(), pointer(400 - step * 10, extra));
+            act(() => vi.advanceTimersByTime(150));
+          }
+        }),
+      ).toBe(0);
+      // held still
+      expect(countDraws(() => act(() => vi.advanceTimersByTime(200)))).toBe(1);
+
+      fireEvent.pointerMove(canvas(), pointer(340, extra));
+      nextFrame();
+      fireEvent.pointerUp(canvas(), pointer(340, extra));
+      expect(
+        countDraws(() => act(() => vi.advanceTimersByTime(100))),
+      ).toBeGreaterThan(0);
     });
 
     it("draws at once when code moves the view", async () => {

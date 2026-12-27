@@ -47,6 +47,10 @@ const DRAWN_MARGIN = 1.2;
 
 /** ms after the last step of a pan until the scene is drawn */
 const PAN_END_DELAY = 80;
+/** How many of these delays a pan lasts while the pointer is still down. On a
+ * slow device the steps can be further apart than one delay. A draw between
+ * them would slow it down more. */
+const PAN_HELD_DELAYS = 3;
 
 /** Whether two views show at least half of the smaller one in common. A zoom
  * around a point of the view always does. */
@@ -103,7 +107,8 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
 
   constructor(
     private readonly options: {
-      /** The overview waits meanwhile: making it would disturb a pen stroke. */
+      /** The overview waits meanwhile, because making it would disturb a pen
+       * stroke. A pan ends later. */
       isPointerDown: () => boolean;
       /** draws the scene in the next frame */
       requestRepaint: () => void;
@@ -125,16 +130,23 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
 
   /** Call it before each step of a pan by hand. */
   addPanStep() {
-    if (!this.mounted) {
-      return;
+    if (this.mounted) {
+      this.startPanEndTimer(PAN_HELD_DELAYS);
     }
+  }
+
+  private startPanEndTimer(heldDelays: number) {
     this.clearPanEndTimer();
-    const ownerWindow = this.mounted.scene.ownerDocument.defaultView ?? window;
+    const ownerWindow = this.mounted!.scene.ownerDocument.defaultView ?? window;
     this.panEndTimer = {
       window: ownerWindow,
       id: ownerWindow.setTimeout(() => {
         this.panEndTimer = null;
-        this.options.requestRepaint();
+        if (heldDelays > 1 && this.options.isPointerDown()) {
+          this.startPanEndTimer(heldDelays - 1);
+        } else {
+          this.options.requestRepaint();
+        }
       }, PAN_END_DELAY),
     };
   }
