@@ -18,6 +18,8 @@ export type ReducedImageRequest = Readonly<{
   /** same image and same level: same key */
   key: string;
   image: HTMLImageElement;
+  /** the file of the image */
+  blob: Blob;
   steps: readonly ResizeStep[];
 }>;
 
@@ -90,30 +92,17 @@ export const getReductionSteps = (
   ];
 };
 
-type WorkerRequest = { source: string; steps: readonly ResizeStep[] };
+type WorkerRequest = { blob: Blob; steps: readonly ResizeStep[] };
 type WorkerResponse = { bitmap: ImageBitmap } | { error: string };
 
 /**
  * Text and not a file: a worker file needs a URL that every bundler and shell
- * of a host resolves, and this runs from a `blob:` URL everywhere. The worker
- * also decodes the base64 of the data URL, so the main thread never does.
+ * of a host resolves, and this runs from a `blob:` URL everywhere.
  */
 export const REDUCED_IMAGE_WORKER_SOURCE = `
-// fetch() of a data URL takes twice as long and much more memory
-const toBlob = async (source) => {
-  if (!/^data:[^,]*;base64,/.test(source)) {
-    return (await fetch(source)).blob();
-  }
-  const base64 = source.slice(source.indexOf(",") + 1);
-  return new Blob([
-    Uint8Array.fromBase64
-      ? Uint8Array.fromBase64(base64)
-      : Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)),
-  ]);
-};
-self.onmessage = async ({ data: { source, steps } }) => {
+self.onmessage = async ({ data: { blob, steps } }) => {
   try {
-    let bitmap = await toBlob(source);
+    let bitmap = blob;
     for (const { size, quality } of steps) {
       const previous = bitmap;
       bitmap = await createImageBitmap(
@@ -237,16 +226,14 @@ export class ReducedImages {
         }, WORKER_TIMEOUT),
       });
       const message: WorkerRequest = {
-        // the attribute: the `src` property parses the whole data URL again
-        source: request.image.getAttribute("src") ?? "",
+        blob: request.blob,
         steps: request.steps,
       };
       worker.postMessage(message);
     }
   }
 
-  /** One worker for each job. A worker that lives on keeps the data of its old
-   * jobs until its garbage collection, which adds up to tens of MB. */
+  /** One worker for each job, so that its memory is free when the job ends. */
   private createWorker() {
     const { URL, Blob, Worker } = this.options.window;
     try {

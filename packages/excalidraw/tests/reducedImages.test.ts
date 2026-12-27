@@ -8,7 +8,11 @@ import {
   ReducedImages,
 } from "../renderer/reducedImages";
 
-import { createLoadedImage, FakeImageWorker } from "./helpers/fakeImageWorker";
+import {
+  createLoadedImage,
+  FakeImageWorker,
+  getJobNames,
+} from "./helpers/fakeImageWorker";
 
 import type { ReducedImageRequest } from "../renderer/reducedImages";
 
@@ -58,13 +62,17 @@ describe("reduced image level", () => {
 });
 
 describe("reduced image worker", () => {
-  const run = async (data: { source: string; steps: readonly unknown[] }) => {
+  const run = async (
+    data: { blob: Blob; steps: readonly unknown[] },
+    decode = () => {},
+  ) => {
     const scope = {
       postMessage: vi.fn(),
       onmessage: async (_: { data: unknown }) => {},
     };
     const bitmaps: { close: () => void }[] = [];
     const createImageBitmap = vi.fn(async (..._: unknown[]) => {
+      decode();
       bitmaps.push({ close: vi.fn() });
       return bitmaps[bitmaps.length - 1];
     });
@@ -77,17 +85,18 @@ describe("reduced image worker", () => {
     return { scope, createImageBitmap, bitmaps };
   };
 
-  it("decodes the data URL and does each resize on the last result", async () => {
+  it("decodes the file and does each resize on the last result", async () => {
+    const blob = new Blob(["pixels"]);
     const { scope, createImageBitmap, bitmaps } = await run({
-      source: `data:image/png;base64,${btoa("pixels")}`,
+      blob,
       steps: getReductionSteps(size(3001, 2003), 1),
     });
-    const [[blob, noResize], second] = createImageBitmap.mock.calls;
-    expect((blob as Blob).size).toBe("pixels".length);
-    expect(noResize).toEqual({});
-    expect(second).toEqual([
-      bitmaps[0],
-      { resizeWidth: 1501, resizeHeight: 1002, resizeQuality: "low" },
+    expect(createImageBitmap.mock.calls).toEqual([
+      [blob, {}],
+      [
+        bitmaps[0],
+        { resizeWidth: 1501, resizeHeight: 1002, resizeQuality: "low" },
+      ],
     ]);
     expect(bitmaps[0].close).toHaveBeenCalled();
     expect(scope.postMessage).toHaveBeenCalledWith({ bitmap: bitmaps[1] }, [
@@ -95,13 +104,12 @@ describe("reduced image worker", () => {
     ]);
   });
 
-  it("reports a source that it cannot read", async () => {
-    const { scope } = await run({
-      source: "data:image/png;base64,%",
-      steps: [{}],
+  it("reports a file that it cannot decode", async () => {
+    const { scope } = await run({ blob: new Blob([]), steps: [{}] }, () => {
+      throw new Error("no image");
     });
     expect(scope.postMessage).toHaveBeenCalledWith({
-      error: expect.any(String),
+      error: "Error: no image",
     });
   });
 });
@@ -112,12 +120,10 @@ describe("reduced images", () => {
 
   const request = (name: string): ReducedImageRequest => ({
     key: name,
-    image: createLoadedImage(name),
+    image: createLoadedImage(),
+    blob: new File([], name),
     steps: [{}],
   });
-  const startedNames = () =>
-    FakeImageWorker.busy.map((worker) => worker.job!.source.split(",")[1]);
-
   beforeEach(() => {
     device.isAndroid = false;
     FakeImageWorker.install();
@@ -134,12 +140,12 @@ describe("reduced images", () => {
 
   it("decodes three at a time, in order", () => {
     images.request(["a", "b", "c", "d"].map(request));
-    expect(startedNames()).toEqual(["a", "b", "c"]);
+    expect(getJobNames()).toEqual(["a", "b", "c"]);
 
     const copy = FakeImageWorker.busy[1].finish();
     expect(onSettled).toHaveBeenCalledWith("b");
     expect(images.get("b")).toBe(copy);
-    expect(startedNames()).toEqual(["a", "c", "d"]);
+    expect(getJobNames()).toEqual(["a", "c", "d"]);
   });
 
   it("drops the waiting jobs for a new request, and starts none twice", () => {
@@ -147,7 +153,7 @@ describe("reduced images", () => {
     images.request(["b", "x", "x"].map(request));
     FakeImageWorker.busy[0].finish();
     FakeImageWorker.busy[0].finish();
-    expect(startedNames()).toEqual(["c", "x"]);
+    expect(getJobNames()).toEqual(["c", "x"]);
   });
 
   it("stops each worker after its job, to free its memory", () => {
@@ -162,7 +168,7 @@ describe("reduced images", () => {
   it("decodes two at a time on Android", () => {
     device.isAndroid = true;
     images.request(["a", "b", "c"].map(request));
-    expect(startedNames()).toEqual(["a", "b"]);
+    expect(getJobNames()).toEqual(["a", "b"]);
   });
 
   it("gives up on an image that fails, not on the others", () => {
@@ -174,7 +180,7 @@ describe("reduced images", () => {
     expect(images.hasFailed(good.image)).toBe(false);
 
     images.request([bad, good]);
-    expect(startedNames()).toEqual(["good"]);
+    expect(getJobNames()).toEqual(["good"]);
   });
 
   it("gives up on an image whose worker never answers", () => {
@@ -233,15 +239,15 @@ describe("reduced images", () => {
       images.request(["a", "b", "c", "d", "e"].map(request));
       add();
       add();
-      expect(startedNames()).toEqual(["c", "d", "e"]);
+      expect(getJobNames()).toEqual(["c", "d", "e"]);
       images.request(["a", "b", "c", "d", "e", "f"].map(request));
       add();
-      expect(startedNames()).toEqual(["d", "e"]);
+      expect(getJobNames()).toEqual(["d", "e"]);
 
       // the view drew "a"
       images.setNeeded(new Set(["b", "c", "d", "e", "f"]));
       expect(images.has("a")).toBe(false);
-      expect(startedNames()).toEqual(["d", "e", "f"]);
+      expect(getJobNames()).toEqual(["d", "e", "f"]);
     });
 
     it("keeps an image above the cap until it is drawn", () => {
@@ -265,7 +271,7 @@ describe("reduced images", () => {
       expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:worker");
 
       images.request([request("a")]);
-      expect(startedNames()).toEqual(["a"]);
+      expect(getJobNames()).toEqual(["a"]);
     });
   });
 });

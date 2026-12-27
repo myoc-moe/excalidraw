@@ -525,7 +525,7 @@ describe("canvas layers", () => {
   it("makes the overview without new bitmaps and without decoding an image", async () => {
     const canvases = collectCanvases();
     await setup();
-    const image = createLoadedImage("far");
+    const image = createLoadedImage();
     h.app.imageCache.set("far" as FileId, {
       image,
       mimeType: "image/jpeg",

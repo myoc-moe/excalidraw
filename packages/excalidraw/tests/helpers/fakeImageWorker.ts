@@ -21,7 +21,7 @@ export class FakeImageWorker {
 
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror: (() => void) | null = null;
-  job: { source: string; steps: any[] } | null = null;
+  job: { blob: Blob; steps: any[] } | null = null;
   terminate = vi.fn(() => {
     this.job = null;
   });
@@ -33,7 +33,7 @@ export class FakeImageWorker {
     FakeImageWorker.instances.push(this);
   }
 
-  postMessage(job: { source: string; steps: any[] }) {
+  postMessage(job: { blob: Blob; steps: any[] }) {
     this.job = job;
     // `busy` is in start order
     FakeImageWorker.instances = [
@@ -63,10 +63,12 @@ export class FakeImageWorker {
   }
 }
 
-/** an image that has loaded, with its name in the source */
-export const createLoadedImage = (name: string, width = 4000, height = 3000) =>
+export const createLoadedImage = (width = 4000, height = 3000) =>
   Object.defineProperties(document.createElement("img"), {
     naturalWidth: { value: width },
     naturalHeight: { value: height },
-    getAttribute: { value: () => `data:image/jpeg;base64,${name}` },
   }) as HTMLImageElement;
+
+/** the names of the files that the workers decode now */
+export const getJobNames = () =>
+  FakeImageWorker.busy.map(({ job }) => (job!.blob as File).name);
