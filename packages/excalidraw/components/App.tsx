@@ -5090,6 +5090,7 @@ class App extends React.Component<AppProps, AppState> {
         onImageCacheUpdate: (fileId) => this.handleImageCacheUpdate(fileId),
         gifAutoDecodeMaxFileSizeBytes:
           this.props.imageOptions.gifAutoDecodeMaxFileSizeBytes,
+        rereadFile: this.props.rereadFile,
       });
 
       refreshImageCache.then(({ updatedFiles }) => {
@@ -11675,6 +11676,7 @@ class App extends React.Component<AppProps, AppState> {
       gifAutoDecodeMaxFileSizeBytes:
         this.props.imageOptions.gifAutoDecodeMaxFileSizeBytes,
       createImage: () => this.renderEnvironment.createImage(),
+      rereadFile: this.props.rereadFile,
     });
 
     for (const [fileId, placeholderImagePromise] of placeholderImages) {

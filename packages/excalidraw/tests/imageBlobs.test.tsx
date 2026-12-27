@@ -2,7 +2,11 @@ import React from "react";
 import { vi } from "vitest";
 
 import { MIME_TYPES } from "@excalidraw/common";
-import { getBinaryFileBlob, getReadableFiles } from "@excalidraw/element";
+import {
+  getBinaryFileBlob,
+  getReadableFiles,
+  updateImageCache,
+} from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
 
@@ -525,6 +529,38 @@ describe("MyOC regression: image files are kept as Blobs", () => {
       expect(await bytesOf(read.files[A])).toEqual(Array.from(BYTES));
       expect(read.files[B]).toBe(files[B]);
     });
+
+    it.each([
+      ["shows an image from the bytes of the host", freshBlob, 0],
+      ["fails when the bytes are gone", async () => null, 1],
+    ])(
+      "asks the host again while an image loads: %s",
+      async (_, rereadFile, errors) => {
+        let loads = 0;
+        const { erroredFiles, imageCache } = await updateImageCache({
+          fileIds: [A],
+          files: { [A]: blobFile(A) },
+          imageCache: new Map(),
+          rereadFile,
+          // the first load fails, as from the URL of a file that was replaced
+          createImage: () => {
+            const element = {
+              set src(_: string) {
+                if (loads++ === 0) {
+                  element.onerror?.("error");
+                } else {
+                  element.onload?.(new Event("load"));
+                }
+              },
+            } as HTMLImageElement;
+            return element;
+          },
+        });
+        expect(erroredFiles.size).toBe(errors);
+        expect(loads).toBe(errors ? 1 : 2);
+        await Promise.resolve(imageCache.get(A)?.image).catch(() => {});
+      },
+    );
 
     it("pastes the clipboard after a copy from a text field", async () => {
       const copy = copyToClipboard([image(A), image(B, 200)], files());

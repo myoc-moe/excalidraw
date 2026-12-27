@@ -13,11 +13,16 @@ import type {
   AppClassProperties,
   BinaryFileData,
   BinaryFiles,
+  RereadFile,
 } from "@excalidraw/excalidraw/types";
 
 import { getRenderEnvironment } from "./renderEnvironment";
 import { isInitializedImageElement } from "./typeChecks";
-import { createImageSource, getBinaryFileBlob } from "./binaryFile";
+import {
+  createImageSource,
+  getBinaryFileBlob,
+  readFileOrReread,
+} from "./binaryFile";
 import { decodeGifFramesQueued } from "./gif";
 
 import type {
@@ -156,6 +161,19 @@ const loadFileImage = async (
   }
 };
 
+/** `readFileOrReread`, but it fails when the bytes are gone. */
+const readImageFile = async <R extends {}>(
+  file: BinaryFileData,
+  rereadFile: RereadFile | undefined,
+  read: (file: BinaryFileData) => Promise<R>,
+): Promise<R> => {
+  const result = await readFileOrReread(file, rereadFile, read);
+  if (!result) {
+    throw new Error("Could not load the image file");
+  }
+  return result;
+};
+
 /** NOTE: updates cache even if already populated with given image. Thus,
  * you should filter out the images upstream if you want to optimize this. */
 export const updateImageCache = async ({
@@ -166,6 +184,7 @@ export const updateImageCache = async ({
   gifAutoDecodeMaxFileSizeBytes = DEFAULT_GIF_AUTO_DECODE_MAX_FILE_SIZE_BYTES,
   forceGifDecode = false,
   createImage,
+  rereadFile,
 }: {
   fileIds: FileId[];
   files: BinaryFiles;
@@ -176,6 +195,8 @@ export const updateImageCache = async ({
   /** creates images in the owner window so cross-document scenes keep
    * runtime ownership of their HTMLImageElements */
   createImage?: () => HTMLImageElement;
+  /** asked for the bytes when a Blob cannot be read any more */
+  rereadFile?: RereadFile;
 }) => {
   const updatedFiles = new Map<FileId, true>();
   const erroredFiles = new Map<FileId, true>();
@@ -202,7 +223,9 @@ export const updateImageCache = async ({
                   ? previousCacheEntry.image
                   : undefined;
               const isGif = fileData.mimeType === MIME_TYPES.gif;
-              const imagePromise = loadFileImage(fileData, createImage);
+              const imagePromise = readImageFile(fileData, rereadFile, (file) =>
+                loadFileImage(file, createImage),
+              );
               const data = {
                 image: imagePromise,
                 mimeType: fileData.mimeType,
@@ -240,8 +263,8 @@ export const updateImageCache = async ({
                 ) {
                   gifDecodeStatus = "deferred";
                 } else if (isGif) {
-                  gif = await decodeGifFramesQueued(
-                    getBinaryFileBlob(fileData),
+                  gif = await readImageFile(fileData, rereadFile, (file) =>
+                    decodeGifFramesQueued(getBinaryFileBlob(file)),
                   );
                   gifDecodeStatus = "success";
                 }
