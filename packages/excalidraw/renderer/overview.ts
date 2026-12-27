@@ -44,20 +44,22 @@ export type DrawnView = Readonly<{
   height: number;
 }>;
 
-const growBounds = ([x1, y1, x2, y2]: Bounds, factor: number): Bounds => {
+export const growBounds = (
+  [x1, y1, x2, y2]: Bounds,
+  factor: number,
+): Bounds => {
   const dx = ((x2 - x1) * (factor - 1)) / 2;
   const dy = ((y2 - y1) * (factor - 1)) / 2;
   return [x1 - dx, y1 - dy, x2 + dx, y2 + dy];
 };
 
-const contains = (outer: Bounds, inner: Bounds) =>
+export const contains = (outer: Bounds, inner: Bounds) =>
   outer[0] <= inner[0] &&
   outer[1] <= inner[1] &&
   outer[2] >= inner[2] &&
   outer[3] >= inner[3];
 
-export const getLongestSide = ([x1, y1, x2, y2]: Bounds) =>
-  Math.max(x2 - x1, y2 - y1);
+const getLongestSide = ([x1, y1, x2, y2]: Bounds) => Math.max(x2 - x1, y2 - y1);
 
 /** The part of the board to show, or null when the view is far from it. */
 export const getOverviewArea = (
@@ -172,8 +174,10 @@ export class Overview {
     }
 
     for (const canvas of [this.canvas, this.master]) {
-      canvas.width = Math.round((area[2] - area[0]) * scale);
-      canvas.height = Math.round((area[3] - area[1]) * scale);
+      // a strip of a board can be thinner than a pixel, and a canvas with no
+      // width cannot be drawn
+      canvas.width = Math.max(1, Math.round((area[2] - area[0]) * scale));
+      canvas.height = Math.max(1, Math.round((area[3] - area[1]) * scale));
     }
     const context = this.master.getContext("2d")!;
     context.scale(scale, scale);

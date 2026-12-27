@@ -264,6 +264,7 @@ describe("canvas layers", () => {
 
   it("moves the drawing with a twist", async () => {
     await setup();
+    makeOverview();
     expect(
       countDraws(() =>
         zoomTo(1, { viewpointRotation: (Math.PI / 2) as Radians }),
@@ -444,12 +445,32 @@ describe("canvas layers", () => {
     await setup();
     makeOverview();
     API.updateElement(h.elements[0], { x: 120 });
-    expect(countDraws(() => zoomTo(0.9))).toBe(0);
+    expect(countDraws(() => zoomTo(0.95))).toBe(0);
     expect(overview().style.visibility).toBe("hidden");
     // else the edges are blank until the end
     expect(countDraws(() => zoomTo(0.6))).toBe(1);
     expect(countDraws(() => zoomTo(0.55))).toBe(0);
     expect(countDraws(() => zoomTo(0.3))).toBe(1);
+    // the same when the view only moves
+    expect(countDraws(() => zoomTo(0.3, { scrollX: -100 }))).toBe(0);
+    expect(countDraws(() => zoomTo(0.3, { scrollX: -500 }))).toBe(1);
+  });
+
+  it("makes an overview of a strip that is thinner than a pixel", async () => {
+    await setup();
+    // 0.5 wide of the board is at the edge of the 8 views around the view
+    API.setElements([
+      API.createElement({
+        type: "rectangle",
+        x: 3649.5,
+        y: -10_000,
+        width: 20_000,
+        height: 20_000,
+      }),
+    ]);
+    makeOverview();
+    expect(overview().width).toBe(1);
+    expect(overview().height).toBeGreaterThan(1000);
   });
 
   it("draws during a zoom out past the overview of a very large board", async () => {

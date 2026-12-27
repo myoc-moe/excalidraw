@@ -2,7 +2,7 @@ import { isShallowEqual } from "@excalidraw/common";
 
 import type { Bounds } from "@excalidraw/common";
 
-import { getLongestSide, Overview } from "./overview";
+import { contains, growBounds, Overview } from "./overview";
 import { renderGround } from "./staticScene";
 import {
   getViewBounds,
@@ -40,9 +40,9 @@ const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 /** ms without a draw before the overview is made */
 const OVERVIEW_DELAY = 200;
 
-/** Without an overview for its edges, the scene is drawn again when a zoom out
- * shows this many times what the last drawing shows. */
-const MAX_ZOOM_OUT = 1.2;
+/** Without an overview for the edges, the scene is drawn again when the view
+ * leaves the last drawing, grown by this factor. */
+const DRAWN_MARGIN = 1.2;
 
 /** Whether two views show at least half of the smaller one in common. A zoom
  * around a point of the view always does. */
@@ -140,8 +140,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
       appState.shouldCacheIgnoreZoom &&
       this.drawn?.frame === layers.frame &&
       shareHalf(this.drawn.bounds, bounds) &&
-      (getLongestSide(bounds) <
-        getLongestSide(this.drawn.bounds) * MAX_ZOOM_OUT ||
+      (contains(growBounds(this.drawn.bounds, DRAWN_MARGIN), bounds) ||
         overview.covers(bounds, layers.content))
     ) {
       this.clearOverviewTimer();
