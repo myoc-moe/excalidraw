@@ -1,7 +1,7 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { MIME_TYPES, THEME } from "@excalidraw/common";
+import { KEYS, MIME_TYPES, THEME } from "@excalidraw/common";
 import { elementWithCanvasCache } from "@excalidraw/element";
 
 import type { IMAGE_MIME_TYPES } from "@excalidraw/common";
@@ -13,6 +13,7 @@ import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
 import { createLoadedImage, FakeImageWorker } from "./helpers/fakeImageWorker";
+import { Keyboard } from "./helpers/ui";
 import {
   act,
   fireEvent,
@@ -182,6 +183,19 @@ describe("redraw after a zoom", () => {
     expect(NAMES.filter((id) => zoomOf(id) !== 1)).toEqual(["d"]);
     fireEvent.pointerUp(canvas, finger(1, 600));
     fireEvent.pointerUp(canvas, finger(2, 690));
+  });
+
+  it("starts at the origin of a Z-drag", async () => {
+    await setupImages();
+    const canvas = GlobalTestState.interactiveCanvas;
+    Keyboard.keyDown(KEYS.Z);
+    fireEvent.pointerDown(canvas, { clientX: 650, clientY: 10 });
+    fireEvent.pointerMove(canvas, { clientX: 640, clientY: 10 });
+    expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+    act(() => h.app.resetShouldCacheIgnoreZoomDebounced.flush());
+    expect(NAMES.filter((id) => zoomOf(id) !== 1)).toEqual(["d"]);
+    fireEvent.pointerUp(canvas, { clientX: 640, clientY: 10 });
+    Keyboard.keyUp(KEYS.Z);
   });
 
   it("starts at the middle of the view for a zoom without a position", async () => {

@@ -225,7 +225,7 @@ export class ReducedImages {
       this.queue.length &&
       this.running.size < WORKER_COUNT &&
       // else wait until the view has drawn some of the copies: it draws none
-      // while the page is hidden
+      // while the page is hidden. The jobs that run can still end above it.
       this.bytes <= REDUCED_IMAGES_MAX_BYTES
     ) {
       const worker = this.idleWorkers.pop() ?? this.createWorker();
