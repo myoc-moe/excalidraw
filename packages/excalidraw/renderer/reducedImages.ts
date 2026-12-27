@@ -1,3 +1,5 @@
+import { isAndroid } from "@excalidraw/common";
+
 /**
  * MyOC: smaller copies of large images, decoded in workers.
  *
@@ -19,7 +21,9 @@ export type ReducedImageRequest = Readonly<{
   steps: readonly ResizeStep[];
 }>;
 
-const WORKER_COUNT = 3;
+/** Each worker holds an image at full size for a moment, and phones have the
+ * least memory for that. */
+const getWorkerCount = () => (isAndroid ? 2 : 3);
 /** a worker that takes longer is taken for dead (the system can stop one
  * without an event) */
 const WORKER_TIMEOUT = 10_000;
@@ -138,7 +142,6 @@ self.onmessage = async ({ data: { source, steps } }) => {
  * to the number of workers, and stops a worker that is busy for a second.
  */
 export class ReducedImages {
-  /** oldest use first */
   private copies = new Map<string, ImageBitmap>();
   private bytes = 0;
   /** copies that the view still waits for, so never dropped */
@@ -149,7 +152,6 @@ export class ReducedImages {
     Worker,
     { request: ReducedImageRequest; timeout: number }
   >();
-  private idleWorkers: Worker[] = [];
   private workerUrl: string | null = null;
 
   private failedImages = new WeakSet<HTMLImageElement>();
@@ -168,12 +170,7 @@ export class ReducedImages {
   }
 
   get(key: string) {
-    const copy = this.copies.get(key);
-    if (copy) {
-      this.copies.delete(key);
-      this.copies.set(key, copy);
-    }
-    return copy;
+    return this.copies.get(key);
   }
 
   /** whether only the original image can be drawn */
@@ -209,7 +206,6 @@ export class ReducedImages {
       worker.terminate();
     }
     this.running.clear();
-    this.stopIdleWorkers();
     if (this.workerUrl) {
       this.options.window.URL.revokeObjectURL(this.workerUrl);
       this.workerUrl = null;
@@ -223,12 +219,12 @@ export class ReducedImages {
   private startJobs() {
     while (
       this.queue.length &&
-      this.running.size < WORKER_COUNT &&
+      this.running.size < getWorkerCount() &&
       // else wait until the view has drawn some of the copies: it draws none
       // while the page is hidden. The jobs that run can still end above it.
       this.bytes <= REDUCED_IMAGES_MAX_BYTES
     ) {
-      const worker = this.idleWorkers.pop() ?? this.createWorker();
+      const worker = this.createWorker();
       if (!worker) {
         return;
       }
@@ -236,7 +232,6 @@ export class ReducedImages {
       this.running.set(worker, {
         request,
         timeout: this.options.window.setTimeout(() => {
-          worker.terminate();
           this.failedImages.add(request.image);
           this.settle(worker);
         }, WORKER_TIMEOUT),
@@ -250,6 +245,8 @@ export class ReducedImages {
     }
   }
 
+  /** One worker for each job. A worker that lives on keeps the data of its old
+   * jobs until its garbage collection, which adds up to tens of MB. */
   private createWorker() {
     const { URL, Blob, Worker } = this.options.window;
     try {
@@ -267,7 +264,6 @@ export class ReducedImages {
         } else {
           this.failedImages.add(job.request.image);
         }
-        this.idleWorkers.push(worker);
         this.settle(worker);
       };
       // the worker catches the errors of its jobs, so it could not start
@@ -297,35 +293,38 @@ export class ReducedImages {
     const { request, timeout } = this.running.get(worker)!;
     this.options.window.clearTimeout(timeout);
     this.running.delete(worker);
+    worker.terminate();
     this.startJobs();
-    if (!this.running.size) {
-      this.stopIdleWorkers();
-    }
     this.options.onSettled(request.key);
-  }
-
-  /** an idle worker keeps the memory of its last jobs */
-  private stopIdleWorkers() {
-    this.idleWorkers.forEach((worker) => worker.terminate());
-    this.idleWorkers = [];
   }
 
   private store(key: string, bitmap: ImageBitmap) {
     this.copies.set(key, bitmap);
-    this.bytes += bitmap.width * bitmap.height * 4;
+    this.bytes += getByteLength(bitmap);
     this.trim();
   }
 
+  /**
+   * Drops the largest copies first: a small copy takes as long to make again.
+   * A few copies of a view that is zoomed in would else push out all the small
+   * ones that the next zoom out needs.
+   */
   private trim() {
-    for (const [key, copy] of this.copies) {
+    if (this.bytes <= REDUCED_IMAGES_MAX_BYTES) {
+      return;
+    }
+    const unneeded = Array.from(this.copies)
+      .filter(([key]) => !this.needed.has(key))
+      .sort(([, a], [, b]) => getByteLength(b) - getByteLength(a));
+    for (const [key, copy] of unneeded) {
+      this.copies.delete(key);
+      this.bytes -= getByteLength(copy);
+      copy.close();
       if (this.bytes <= REDUCED_IMAGES_MAX_BYTES) {
         return;
-      }
-      if (!this.needed.has(key)) {
-        this.copies.delete(key);
-        this.bytes -= copy.width * copy.height * 4;
-        copy.close();
       }
     }
   }
 }
+
+const getByteLength = ({ width, height }: ImageBitmap) => width * height * 4;

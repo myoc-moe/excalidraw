@@ -12,6 +12,15 @@ import { createLoadedImage, FakeImageWorker } from "./helpers/fakeImageWorker";
 
 import type { ReducedImageRequest } from "../renderer/reducedImages";
 
+const device = vi.hoisted(() => ({ isAndroid: false }));
+
+vi.mock("@excalidraw/common", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@excalidraw/common")>()),
+  get isAndroid() {
+    return device.isAndroid;
+  },
+}));
+
 const size = (width: number, height: number) => ({ width, height });
 
 describe("reduced image level", () => {
@@ -110,6 +119,7 @@ describe("reduced images", () => {
     FakeImageWorker.busy.map((worker) => worker.job!.source.split(",")[1]);
 
   beforeEach(() => {
+    device.isAndroid = false;
     FakeImageWorker.install();
     onSettled.mockClear();
     images = new ReducedImages({ window, onSettled });
@@ -130,8 +140,6 @@ describe("reduced images", () => {
     expect(onSettled).toHaveBeenCalledWith("b");
     expect(images.get("b")).toBe(copy);
     expect(startedNames()).toEqual(["a", "c", "d"]);
-    // the free worker took the next job
-    expect(FakeImageWorker.instances).toHaveLength(3);
   });
 
   it("drops the waiting jobs for a new request, and starts none twice", () => {
@@ -142,15 +150,19 @@ describe("reduced images", () => {
     expect(startedNames()).toEqual(["c", "x"]);
   });
 
-  it("stops the workers when all jobs are done", () => {
+  it("stops each worker after its job, to free its memory", () => {
     images.request(["a", "b"].map(request));
-    FakeImageWorker.busy[0].finish();
-    expect(FakeImageWorker.instances[0].terminate).not.toHaveBeenCalled();
-    FakeImageWorker.busy[0].finish();
-    for (const worker of FakeImageWorker.instances) {
-      expect(worker.terminate).toHaveBeenCalled();
-    }
+    const [first, second] = FakeImageWorker.busy;
+    first.finish();
+    expect(first.terminate).toHaveBeenCalled();
+    expect(second.terminate).not.toHaveBeenCalled();
     expect(images.has("a")).toBe(true);
+  });
+
+  it("decodes two at a time on Android", () => {
+    device.isAndroid = true;
+    images.request(["a", "b", "c"].map(request));
+    expect(startedNames()).toEqual(["a", "b"]);
   });
 
   it("gives up on an image that fails, not on the others", () => {
@@ -201,18 +213,17 @@ describe("reduced images", () => {
     const height = Math.ceil(REDUCED_IMAGES_MAX_BYTES / 4 / width / 3) + 1;
     const add = () => FakeImageWorker.busy[0].finish(width, height);
 
-    it("keeps what the view waits for, then drops the oldest use first", () => {
-      images.request(["a", "b", "c"].map(request));
-      const copies = ["a", "b", "c"].map(add);
-      expect(["a", "b", "c"].every((key) => images.has(key))).toBe(true);
+    it("keeps what the view waits for, then drops the largest first", () => {
+      images.request(["small", "large", "medium"].map(request));
+      const copies = [height, height * 2, height + 1].map((copyHeight) =>
+        FakeImageWorker.busy[0].finish(width, copyHeight),
+      );
+      const kept = () =>
+        ["small", "large", "medium"].map((key) => images.has(key));
+      expect(kept()).toEqual([true, true, true]);
 
-      images.get("a");
       images.setNeeded(new Set());
-      expect(["a", "b", "c"].map((key) => images.has(key))).toEqual([
-        true,
-        false,
-        true,
-      ]);
+      expect(kept()).toEqual([true, false, true]);
       expect(copies.map(({ close }) => close.mock.calls.length)).toEqual([
         0, 1, 0,
       ]);
