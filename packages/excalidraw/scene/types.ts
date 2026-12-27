@@ -18,7 +18,6 @@ import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 import type { Radians } from "@excalidraw/math";
 
 import type { SelectionStyle } from "../renderer/helpers";
-import type { ZoomRedraw } from "../renderer/zoomRedraw";
 import type {
   AppClassProperties,
   AppState,
@@ -64,6 +63,29 @@ export type StaticCanvasSpoilerConfig = SpoilerRenderConfig & {
     viewpointRotation: Radians;
   } | null;
 };
+
+/** MyOC: see `ZoomRedraw` */
+export interface ZoomRedrawRenderConfig {
+  /** called before each draw of the scene */
+  prepare: (
+    scene: Pick<
+      StaticSceneRenderConfig,
+      | "visibleElements"
+      | "elementsMap"
+      | "allElementsMap"
+      | "renderConfig"
+      | "appState"
+    >,
+  ) => void;
+  /** whether to draw the element from its bitmap of another zoom level */
+  isPending: (element: ExcalidrawElement) => boolean;
+  /** a smaller copy of the image with enough pixels for the zoom level */
+  getReducedImage: (
+    element: ExcalidrawElement,
+    renderConfig: StaticCanvasRenderConfig,
+    zoom: number,
+  ) => ImageBitmap | undefined;
+}
 
 export type StaticCanvasRenderConfig = {
   canvasBackgroundColor: AppState["viewBackgroundColor"];
@@ -120,7 +142,7 @@ export type StaticCanvasRenderConfig = {
   elementRenderOverrides?: ElementRenderOverrides;
   /** MyOC: spreads the redraw after a zoom over several frames. Only the
    static canvas of an editor sets it, an export never does. */
-  zoomRedraw?: ZoomRedraw | null;
+  zoomRedraw?: ZoomRedrawRenderConfig | null;
 };
 
 export type SVGRenderConfig = {

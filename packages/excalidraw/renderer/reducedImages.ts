@@ -94,7 +94,7 @@ type WorkerResponse = { bitmap: ImageBitmap } | { error: string };
  * of a host resolves, and this runs from a `blob:` URL everywhere. The worker
  * also decodes the base64 of the data URL, so the main thread never does.
  */
-const WORKER_SOURCE = `
+export const REDUCED_IMAGE_WORKER_SOURCE = `
 // fetch() of a data URL takes twice as long and much more memory
 const toBlob = async (source) => {
   if (!/^data:[^,]*;base64,/.test(source)) {
@@ -133,6 +133,10 @@ self.onmessage = async ({ data: { source, steps } }) => {
 };
 `;
 
+/**
+ * Not on `WorkerPool`: that one takes only the URL of a module, sets no limit
+ * to the number of workers, and stops a worker that is busy for a second.
+ */
 export class ReducedImages {
   /** oldest use first */
   private copies = new Map<string, ImageBitmap>();
@@ -153,7 +157,7 @@ export class ReducedImages {
 
   constructor(
     private readonly options: {
-      getWindow: () => Window & typeof globalThis;
+      window: Window & typeof globalThis;
       /** a copy is ready, or will never be */
       onSettled: (key: string) => void;
     },
@@ -179,7 +183,6 @@ export class ReducedImages {
 
   /** Decodes these in this order. Replaces what an earlier call left waiting. */
   request(requests: readonly ReducedImageRequest[]) {
-    this.setNeeded(new Set(requests.map(({ key }) => key)));
     const known = new Set(
       Array.from(this.running.values(), ({ request }) => request.key),
     );
@@ -190,24 +193,25 @@ export class ReducedImages {
       known.add(key);
       return true;
     });
-    this.startJobs();
+    this.setNeeded(new Set(requests.map(({ key }) => key)));
   }
 
   setNeeded(keys: ReadonlySet<string>) {
     this.needed = keys;
     this.trim();
+    this.startJobs();
   }
 
   destroy() {
     this.queue = [];
     for (const [worker, { timeout }] of this.running) {
-      this.options.getWindow().clearTimeout(timeout);
+      this.options.window.clearTimeout(timeout);
       worker.terminate();
     }
     this.running.clear();
     this.stopIdleWorkers();
     if (this.workerUrl) {
-      this.options.getWindow().URL.revokeObjectURL(this.workerUrl);
+      this.options.window.URL.revokeObjectURL(this.workerUrl);
       this.workerUrl = null;
     }
     this.copies.forEach((copy) => copy.close());
@@ -217,7 +221,13 @@ export class ReducedImages {
   }
 
   private startJobs() {
-    while (this.queue.length && this.running.size < WORKER_COUNT) {
+    while (
+      this.queue.length &&
+      this.running.size < WORKER_COUNT &&
+      // else wait until the view has drawn some of the copies: it draws none
+      // while the page is hidden
+      this.bytes <= REDUCED_IMAGES_MAX_BYTES
+    ) {
       const worker = this.idleWorkers.pop() ?? this.createWorker();
       if (!worker) {
         return;
@@ -225,7 +235,7 @@ export class ReducedImages {
       const request = this.queue.shift()!;
       this.running.set(worker, {
         request,
-        timeout: this.options.getWindow().setTimeout(() => {
+        timeout: this.options.window.setTimeout(() => {
           worker.terminate();
           this.failedImages.add(request.image);
           this.settle(worker);
@@ -241,10 +251,10 @@ export class ReducedImages {
   }
 
   private createWorker() {
-    const { URL, Blob, Worker } = this.options.getWindow();
+    const { URL, Blob, Worker } = this.options.window;
     try {
       this.workerUrl ??= URL.createObjectURL(
-        new Blob([WORKER_SOURCE], { type: "text/javascript" }),
+        new Blob([REDUCED_IMAGE_WORKER_SOURCE], { type: "text/javascript" }),
       );
       const worker = new Worker(this.workerUrl);
       worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
@@ -272,6 +282,9 @@ export class ReducedImages {
   /** e.g. a Content-Security-Policy that denies `blob:` workers */
   private giveUpOnWorkers() {
     this.workersFailed = true;
+    console.warn(
+      "Excalidraw: no worker for images could start, so they are decoded on the main thread. A Content-Security-Policy needs `worker-src blob:`.",
+    );
     const waiting = [
       ...Array.from(this.running.values(), ({ request }) => request),
       ...this.queue,
@@ -282,7 +295,7 @@ export class ReducedImages {
 
   private settle(worker: Worker) {
     const { request, timeout } = this.running.get(worker)!;
-    this.options.getWindow().clearTimeout(timeout);
+    this.options.window.clearTimeout(timeout);
     this.running.delete(worker);
     this.startJobs();
     if (!this.running.size) {

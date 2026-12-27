@@ -28,7 +28,7 @@ import {
 import type { ReducedImageRequest } from "./reducedImages";
 import type {
   StaticCanvasRenderConfig,
-  StaticSceneRenderConfig,
+  ZoomRedrawRenderConfig,
 } from "../scene/types";
 
 /** time for new bitmaps in one frame, in ms */
@@ -36,6 +36,8 @@ const FRAME_BUDGET = 12;
 /** Each repaint draws the whole scene, so images that are ready wait for each
  * other this long, in ms. */
 const IMAGE_REPAINT_INTERVAL = 150;
+/** a smaller image decodes in a few ms, so it is drawn directly */
+const MIN_WORKER_PIXELS = 512 * 512;
 
 /**
  * Chromium only (also Electron and the Android WebView). It is not measured on
@@ -45,14 +47,7 @@ export const isZoomRedrawSupported = () => isChrome;
 
 type Point = Readonly<{ x: number; y: number }>;
 
-type Scene = Pick<
-  StaticSceneRenderConfig,
-  | "visibleElements"
-  | "elementsMap"
-  | "allElementsMap"
-  | "renderConfig"
-  | "appState"
->;
+type Scene = Parameters<ZoomRedrawRenderConfig["prepare"]>[0];
 
 /**
  * MyOC: makes the canvas sharp after a zoom without a freeze.
@@ -62,10 +57,13 @@ type Scene = Pick<
  * scene shows the others stretched, as during the zoom. The nearest image is
  * decoded on the main thread at once, the other images in workers.
  */
-export class ZoomRedraw {
+export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** elements that the scene draws from their old bitmap */
   private pending = new Set<ExcalidrawElement>();
-  private reducedImages: ReducedImages;
+  /** the window that owns the workers and the timer */
+  private window: (Window & typeof globalThis) | null = null;
+  private reducedImages: ReducedImages | null = null;
+  private sink: HTMLCanvasElement | null = null;
 
   private zoom: number | null = null;
   /** viewport position of the last zoom */
@@ -89,12 +87,7 @@ export class ZoomRedraw {
       /** draws the scene in the next frame */
       requestRepaint: () => void;
     },
-  ) {
-    this.reducedImages = new ReducedImages({
-      getWindow: options.getWindow,
-      onSettled: this.onImageSettled,
-    });
-  }
+  ) {}
 
   /** The viewport position that a gesture zoomed around. A zoom with none (a
    * button, an animation) starts at the middle of the view. */
@@ -112,7 +105,7 @@ export class ZoomRedraw {
     zoom: number,
   ) {
     const request = this.getImageRequest(element, renderConfig, zoom);
-    return request ? this.reducedImages.get(request.key) : undefined;
+    return request ? this.reducedImages?.get(request.key) : undefined;
   }
 
   /** Redraws what fits in one frame. Call it before each draw of the scene. */
@@ -143,6 +136,7 @@ export class ZoomRedraw {
       return;
     }
 
+    const reducedImages = this.getReducedImages();
     const requests = new Map<ExcalidrawElement, ReducedImageRequest>();
     for (const element of elements) {
       this.pending.add(element);
@@ -154,20 +148,16 @@ export class ZoomRedraw {
 
     if (isNewZoom) {
       const nearestImage = elements.find((element) => requests.has(element));
-      if (
-        nearestImage &&
-        !this.reducedImages.has(requests.get(nearestImage)!.key)
-      ) {
+      if (nearestImage && !reducedImages.has(requests.get(nearestImage)!.key)) {
         this.leadImageId = nearestImage.id;
       }
     }
-    this.reducedImages.request(
+    reducedImages.request(
       Array.from(requests)
         .filter(([element]) => element.id !== this.leadImageId)
         .map(([, request]) => request),
     );
 
-    const flush = this.createFlush();
     const start = performance.now();
     let isFirst = true;
     let isOverBudget = false;
@@ -176,8 +166,8 @@ export class ZoomRedraw {
       if (
         request &&
         element.id !== this.leadImageId &&
-        !this.reducedImages.has(request.key) &&
-        !this.reducedImages.hasFailed(request.image)
+        !reducedImages.has(request.key) &&
+        !reducedImages.hasFailed(request.image)
       ) {
         // a worker decodes it
         continue;
@@ -196,7 +186,7 @@ export class ZoomRedraw {
           appState,
         );
         if (redrawn) {
-          flush(redrawn.canvas);
+          this.flush(redrawn.canvas);
         } else {
           this.undrawable.add(element);
         }
@@ -207,15 +197,16 @@ export class ZoomRedraw {
     }
 
     this.lastRedraw = performance.now();
-    this.reducedImages.setNeeded(
+    // This pass drew every image that was ready. Before `setNeeded`: that can
+    // start a job, and a job that fails at once needs a new timer.
+    this.clearRepaintTimer();
+    reducedImages.setNeeded(
       new Set(
         Array.from(requests)
           .filter(([element]) => this.pending.has(element))
           .map(([, request]) => request.key),
       ),
     );
-    // this pass drew every image that was ready
-    this.clearRepaintTimer();
     if (isOverBudget) {
       this.options.requestRepaint();
     }
@@ -226,18 +217,35 @@ export class ZoomRedraw {
   destroy() {
     this.pending.clear();
     this.clearRepaintTimer();
-    this.reducedImages.destroy();
+    this.reducedImages?.destroy();
+    this.reducedImages = null;
+    this.sink = null;
     this.zoom = null;
   }
 
   private cancel() {
     this.clearRepaintTimer();
-    this.reducedImages.request([]);
+    this.reducedImages?.request([]);
+  }
+
+  private getReducedImages() {
+    const window = this.options.getWindow();
+    if (!this.reducedImages || this.window !== window) {
+      // the workers and the timer of a window that closed never answer
+      this.clearRepaintTimer();
+      this.reducedImages?.destroy();
+      this.window = window;
+      this.reducedImages = new ReducedImages({
+        window,
+        onSettled: this.onImageSettled,
+      });
+    }
+    return this.reducedImages;
   }
 
   private clearRepaintTimer() {
     if (this.repaintTimer !== null) {
-      this.options.getWindow().clearTimeout(this.repaintTimer);
+      this.window?.clearTimeout(this.repaintTimer);
       this.repaintTimer = null;
     }
   }
@@ -246,7 +254,7 @@ export class ZoomRedraw {
     if (!this.pending.size || this.repaintTimer !== null) {
       return;
     }
-    this.repaintTimer = this.options.getWindow().setTimeout(() => {
+    this.repaintTimer = this.window!.setTimeout(() => {
       this.repaintTimer = null;
       this.options.requestRepaint();
     }, Math.max(0, this.lastRedraw + IMAGE_REPAINT_INTERVAL - performance.now()));
@@ -340,7 +348,7 @@ export class ZoomRedraw {
 
     const { image } = cacheEntry;
     const natural = { width: image.naturalWidth, height: image.naturalHeight };
-    if (!natural.width || !natural.height) {
+    if (natural.width * natural.height < MIN_WORKER_PIXELS) {
       return null;
     }
     const level = getReductionLevel(
@@ -364,16 +372,15 @@ export class ZoomRedraw {
   }
 
   /**
-   * The raster of a canvas happens when something reads it, so without this
-   * the cost of a new bitmap falls outside of the frame budget.
+   * The raster of a canvas can wait until something reads it. Drawing it to
+   * another canvas starts it now, so that the frame budget counts it.
    */
-  private createFlush() {
-    const sink = this.options.getWindow().document.createElement("canvas");
-    sink.width = 1;
-    sink.height = 1;
-    const context = sink.getContext("2d");
-    return (canvas: HTMLCanvasElement) =>
-      context?.drawImage(canvas, 0, 0, 1, 1);
+  private flush(canvas: HTMLCanvasElement) {
+    this.sink ??= canvas.ownerDocument.createElement("canvas");
+    // also drops what was drawn before
+    this.sink.width = 1;
+    this.sink.height = 1;
+    this.sink.getContext("2d")?.drawImage(canvas, 0, 0, 1, 1);
   }
 }
 

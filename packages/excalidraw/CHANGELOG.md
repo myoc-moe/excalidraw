@@ -37,7 +37,7 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
-- MyOC: after a zoom, the canvas no longer freezes while it redraws large images. In Chromium browsers (also Electron and the Android WebView), it starts 80 ms after the last zoom step instead of 300 ms, redraws the elements over several frames from the zoom center outwards, and decodes images in `blob:` workers. A host with a Content-Security-Policy needs `worker-src blob:` for the workers. Without it, images are decoded on the main thread, still over several frames.
+- MyOC: after a zoom, the canvas no longer freezes while it redraws the large images that it has shown before. In Chromium browsers (also Electron and the Android WebView), it starts 80 ms after the last zoom step instead of 300 ms, redraws the elements over several frames from the zoom center outwards, and decodes images in `blob:` workers. A host with a Content-Security-Policy needs `worker-src blob:` for the workers. Without it, images are decoded on the main thread, still over several frames. An image that comes into view for the first time is still decoded and drawn at once.
 
 - MyOC: the link icon of an element and "Go to link" in the context menu open the link with its address already set, so a desktop shell that denies new windows can open it elsewhere. "Go to link" and "Go to element" now call `onLinkOpen`, and `preventDefault` stops them. The `onSelect` of a custom context menu item now gets the click event.
 

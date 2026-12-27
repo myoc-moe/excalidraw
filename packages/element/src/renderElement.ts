@@ -1062,7 +1062,7 @@ const canSnapElement = (
   if (appState.shouldCacheIgnoreZoom || zoomValue !== appState.zoom.value) {
     return false;
   }
-  if (!appState?.viewpointRotation) {
+  if (!appState.viewpointRotation) {
     return !element.angle || isRightAngleRads(element.angle);
   }
   const { x, y } = sceneToViewDirection(

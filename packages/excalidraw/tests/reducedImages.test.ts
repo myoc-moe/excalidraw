@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import {
   getReductionLevel,
   getReductionSteps,
+  REDUCED_IMAGE_WORKER_SOURCE,
   REDUCED_IMAGES_MAX_BYTES,
   ReducedImages,
 } from "../renderer/reducedImages";
@@ -47,6 +48,55 @@ describe("reduced image level", () => {
   });
 });
 
+describe("reduced image worker", () => {
+  const run = async (data: { source: string; steps: readonly unknown[] }) => {
+    const scope = {
+      postMessage: vi.fn(),
+      onmessage: async (_: { data: unknown }) => {},
+    };
+    const bitmaps: { close: () => void }[] = [];
+    const createImageBitmap = vi.fn(async (..._: unknown[]) => {
+      bitmaps.push({ close: vi.fn() });
+      return bitmaps[bitmaps.length - 1];
+    });
+    // eslint-disable-next-line no-new-func
+    new Function("self", "createImageBitmap", REDUCED_IMAGE_WORKER_SOURCE)(
+      scope,
+      createImageBitmap,
+    );
+    await scope.onmessage({ data });
+    return { scope, createImageBitmap, bitmaps };
+  };
+
+  it("decodes the data URL and does each resize on the last result", async () => {
+    const { scope, createImageBitmap, bitmaps } = await run({
+      source: `data:image/png;base64,${btoa("pixels")}`,
+      steps: getReductionSteps(size(3001, 2003), 1),
+    });
+    const [[blob, noResize], second] = createImageBitmap.mock.calls;
+    expect((blob as Blob).size).toBe("pixels".length);
+    expect(noResize).toEqual({});
+    expect(second).toEqual([
+      bitmaps[0],
+      { resizeWidth: 1501, resizeHeight: 1002, resizeQuality: "low" },
+    ]);
+    expect(bitmaps[0].close).toHaveBeenCalled();
+    expect(scope.postMessage).toHaveBeenCalledWith({ bitmap: bitmaps[1] }, [
+      bitmaps[1],
+    ]);
+  });
+
+  it("reports a source that it cannot read", async () => {
+    const { scope } = await run({
+      source: "data:image/png;base64,%",
+      steps: [{}],
+    });
+    expect(scope.postMessage).toHaveBeenCalledWith({
+      error: expect.any(String),
+    });
+  });
+});
+
 describe("reduced images", () => {
   const onSettled = vi.fn();
   let images: ReducedImages;
@@ -62,11 +112,12 @@ describe("reduced images", () => {
   beforeEach(() => {
     FakeImageWorker.install();
     onSettled.mockClear();
-    images = new ReducedImages({ getWindow: () => window, onSettled });
+    images = new ReducedImages({ window, onSettled });
   });
 
   afterEach(() => {
     images.destroy();
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -129,6 +180,7 @@ describe("reduced images", () => {
     "gives up on workers when starting one %s",
     (how) => {
       FakeImageWorker.failsToStart = how === "throws";
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const requests = ["a", "b", "c", "d"].map(request);
       images.request(requests);
       if (how !== "throws") {
@@ -136,6 +188,7 @@ describe("reduced images", () => {
       }
       expect(onSettled.mock.calls.flat().sort()).toEqual(["a", "b", "c", "d"]);
       expect(images.hasFailed(requests[3].image)).toBe(true);
+      expect(warn).toHaveBeenCalledTimes(1);
       const workerCount = FakeImageWorker.instances.length;
       images.request(requests);
       expect(FakeImageWorker.instances).toHaveLength(workerCount);
@@ -163,6 +216,21 @@ describe("reduced images", () => {
       expect(copies.map(({ close }) => close.mock.calls.length)).toEqual([
         0, 1, 0,
       ]);
+    });
+
+    it("starts no job while the copies that wait are above the cap", () => {
+      images.request(["a", "b", "c", "d", "e"].map(request));
+      add();
+      add();
+      expect(startedNames()).toEqual(["c", "d", "e"]);
+      images.request(["a", "b", "c", "d", "e", "f"].map(request));
+      add();
+      expect(startedNames()).toEqual(["d", "e"]);
+
+      // the view drew "a"
+      images.setNeeded(new Set(["b", "c", "d", "e", "f"]));
+      expect(images.has("a")).toBe(false);
+      expect(startedNames()).toEqual(["d", "e", "f"]);
     });
 
     it("keeps an image above the cap until it is drawn", () => {

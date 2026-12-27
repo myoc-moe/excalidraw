@@ -12554,7 +12554,7 @@ class App extends React.Component<AppProps, AppState> {
       }
     },
     // MyOC: a redraw over several frames can start sooner, because the next
-    // zoom step stops it
+    // zoom step stops it after a frame
     this.zoomRedraw ? 80 : 300,
   );
 

@@ -4,6 +4,9 @@ import { vi } from "vitest";
 import { MIME_TYPES, THEME } from "@excalidraw/common";
 import { elementWithCanvasCache } from "@excalidraw/element";
 
+import type { IMAGE_MIME_TYPES } from "@excalidraw/common";
+
+import type { ValueOf } from "@excalidraw/common/utility-types";
 import type { FileId, ImageCrop } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
@@ -37,11 +40,15 @@ vi.mock("@excalidraw/common", async (importOriginal) => {
   };
 });
 
+const NAMES = ["a", "b", "c", "d", "e"];
+
 const setImage = (
   name: string,
-  mimeType: typeof MIME_TYPES.jpg | typeof MIME_TYPES.svg = MIME_TYPES.jpg,
+  mimeType: ValueOf<typeof IMAGE_MIME_TYPES> = MIME_TYPES.jpg,
+  width?: number,
+  height?: number,
 ) => {
-  const image = createLoadedImage(name);
+  const image = createLoadedImage(name, width, height);
   h.app.imageCache.set(name as FileId, { image, mimeType });
   return image;
 };
@@ -93,11 +100,9 @@ const setup = async () => {
 /** a, b, c, d, e from left to right, drawn at 100% */
 const setupImages = async () => {
   await setup();
-  const images = ["a", "b", "c", "d", "e"].map((name) => setImage(name));
+  const images = NAMES.map((name) => setImage(name));
   API.setElements(
-    ["a", "b", "c", "d", "e"].map((name, index) =>
-      createImageElement(name, index * 200),
-    ),
+    NAMES.map((name, index) => createImageElement(name, index * 200)),
   );
   await waitFor(() => expect(zoomOf("e")).toBe(1));
   return images;
@@ -134,12 +139,49 @@ describe("redraw after a zoom", () => {
     expect(drawnFrom("e")).toEqual([copy]);
 
     // nothing else triggers a render
+    const repaint = vi.spyOn(h.app.imagePlaceholderUpdateEmitter, "trigger");
     while (FakeImageWorker.busy.length) {
       FakeImageWorker.busy[0].finish();
     }
-    await waitFor(() =>
-      expect(["a", "b", "c", "d", "e"].map(zoomOf)).toEqual(Array(5).fill(0.5)),
-    );
+    await waitFor(() => expect(NAMES.map(zoomOf)).toEqual(Array(5).fill(0.5)));
+
+    // and nothing goes on when all is sharp
+    expect(repaint).toHaveBeenCalledTimes(1);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(repaint).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts at the pointer of a wheel zoom", async () => {
+    await setupImages();
+    const pointer = { clientX: 650, clientY: 10 };
+    fireEvent.mouseMove(document, pointer);
+    fireEvent.pointerMove(GlobalTestState.interactiveCanvas, pointer);
+    fireEvent.wheel(GlobalTestState.interactiveCanvas, {
+      deltaY: 100,
+      ctrlKey: true,
+      ...pointer,
+    });
+    act(() => h.app.resetShouldCacheIgnoreZoomDebounced.flush());
+    expect(NAMES.filter((id) => zoomOf(id) !== 1)).toEqual(["d"]);
+  });
+
+  it("starts between the fingers of a pinch", async () => {
+    await setupImages();
+    const canvas = GlobalTestState.interactiveCanvas;
+    const finger = (pointerId: number, clientX: number) => ({
+      pointerType: "touch",
+      pointerId,
+      clientX,
+      clientY: 10,
+    });
+    fireEvent.pointerDown(canvas, finger(1, 600));
+    fireEvent.pointerDown(canvas, finger(2, 700));
+    fireEvent.pointerMove(canvas, finger(2, 690));
+    expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+    act(() => h.app.resetShouldCacheIgnoreZoomDebounced.flush());
+    expect(NAMES.filter((id) => zoomOf(id) !== 1)).toEqual(["d"]);
+    fireEvent.pointerUp(canvas, finger(1, 600));
+    fireEvent.pointerUp(canvas, finger(2, 690));
   });
 
   it("starts at the middle of the view for a zoom without a position", async () => {
@@ -176,14 +218,13 @@ describe("redraw after a zoom", () => {
       zoom: { value: 0.4 as NormalizedZoomValue },
       shouldCacheIgnoreZoom: true,
     });
-    while (FakeImageWorker.busy.length) {
-      FakeImageWorker.busy[0].finish();
-    }
-    // three ran and none of the others started
-    expect(FakeImageWorker.instances).toHaveLength(3);
-    expect(
-      ["a", "b", "c", "d", "e"].filter((id) => zoomOf(id) === 1),
-    ).toHaveLength(4);
+    // three run, and the fourth does not start when one is done
+    FakeImageWorker.busy[0].finish();
+    expect(FakeImageWorker.busy).toHaveLength(2);
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.busy[0].finish();
+    expect(FakeImageWorker.busy).toHaveLength(0);
+    expect(NAMES.filter((id) => zoomOf(id) === 1)).toHaveLength(4);
   });
 
   it("draws the original of an image that no worker can decode", async () => {
@@ -195,13 +236,24 @@ describe("redraw after a zoom", () => {
     expect(drawnFrom(failed)).toEqual([images["abcde".indexOf(failed)]]);
   });
 
+  it("draws the original when a worker never answers", async () => {
+    await setupImages();
+    vi.useFakeTimers();
+    try {
+      setZoom(0.5);
+      act(() => vi.advanceTimersByTime(20_500));
+      expect(NAMES.map(zoomOf)).toEqual(Array(5).fill(0.5));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("draws the originals when workers are not allowed", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     FakeImageWorker.failsToStart = true;
     const images = await setupImages();
     setZoom(0.5);
-    await waitFor(() =>
-      expect(["a", "b", "c", "d", "e"].map(zoomOf)).toEqual(Array(5).fill(0.5)),
-    );
+    await waitFor(() => expect(NAMES.map(zoomOf)).toEqual(Array(5).fill(0.5)));
     expect(drawnFrom("a")).toEqual([images[0]]);
   });
 
@@ -251,24 +303,94 @@ describe("redraw after a zoom", () => {
     await setupImages();
     setZoom(0.5);
     API.setAppState({ theme: THEME.DARK });
-    expect(["a", "b", "c", "d", "e"].map(zoomOf)).toEqual(Array(5).fill(0.5));
+    expect(NAMES.map(zoomOf)).toEqual(Array(5).fill(0.5));
   });
 
-  it("leaves SVGs and hidden images on the main thread", async () => {
+  it("waits before it repaints for the next image", async () => {
+    await setupImages();
+    setZoom(0.5);
+    const waiting = jobNames()[0];
+    FakeImageWorker.busy[0].finish();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(zoomOf(waiting)).toBe(1);
+    await waitFor(() => expect(zoomOf(waiting)).toBe(0.5));
+  });
+
+  it("redraws an image in the crop editor at once", async () => {
+    await setupImages();
+    API.setAppState({ croppingElementId: "a" });
+    setZoom(0.5);
+    expect(zoomOf("a")).toBe(0.5);
+    // and the nearest one
+    expect(NAMES.filter((id) => zoomOf(id) === 1)).toHaveLength(3);
+  });
+
+  it("redraws a label with its container", async () => {
     await setup();
+    API.setElements([
+      {
+        ...API.createElement({
+          type: "rectangle",
+          id: "box",
+          width: 200,
+          height: 100,
+        }),
+        boundElements: [{ type: "text", id: "label" }],
+      },
+      API.createElement({ type: "text", id: "label", containerId: "box" }),
+    ]);
+    await waitFor(() => expect(zoomOf("label")).toBe(1));
+    let now = performance.now();
+    vi.spyOn(performance, "now").mockImplementation(() => (now += 20));
+    setZoom(0.5);
+    // one for each frame
+    expect(["box", "label"].map(zoomOf).sort()).toEqual([0.5, 1]);
+    await waitFor(() =>
+      expect(["box", "label"].map(zoomOf)).toEqual([0.5, 0.5]),
+    );
+  });
+
+  it("works on in a new owner window", async () => {
+    await setupImages();
+    setZoom(0.5);
+    const oldWorkers = [...FakeImageWorker.busy];
+    const otherWindow = Object.create(window, {
+      setTimeout: { value: window.setTimeout.bind(window) },
+      clearTimeout: { value: window.clearTimeout.bind(window) },
+      requestAnimationFrame: { value: window.requestAnimationFrame },
+    });
+    const ownerWindow = vi
+      .spyOn(h.app, "ownerWindow", "get")
+      .mockReturnValue(otherWindow);
+    API.setAppState({ scrollX: -1 });
+    for (const worker of oldWorkers) {
+      expect(worker.terminate).toHaveBeenCalled();
+    }
+    expect(FakeImageWorker.busy).toHaveLength(3);
+    ownerWindow.mockRestore();
+  });
+
+  it("leaves small images, SVGs, GIFs and hidden images on the main thread", async () => {
+    await setup();
+    setImage("small", MIME_TYPES.png, 300, 200);
     setImage("svg", MIME_TYPES.svg);
+    setImage("gif", MIME_TYPES.gif);
     setImage("hidden");
     setImage("shown");
     API.setElements([
       createImageElement("shown", 0),
       createImageElement("svg", 200),
       createImageElement("hidden", 400),
+      createImageElement("small", 600),
+      createImageElement("gif", 800),
     ]);
     act(() => h.app.api.markFileSpoilered("hidden" as FileId, true));
     await waitFor(() => expect(zoomOf("hidden")).toBe(1));
     setZoom(0.5);
     await waitFor(() =>
-      expect(["svg", "hidden"].map(zoomOf)).toEqual([0.5, 0.5]),
+      expect(["svg", "gif", "small", "hidden"].map(zoomOf)).toEqual(
+        Array(4).fill(0.5),
+      ),
     );
     expect(FakeImageWorker.instances).toHaveLength(0);
   });
@@ -330,7 +452,7 @@ describe("redraw after a zoom", () => {
     browser.isChrome = false;
     await setupImages();
     setZoom(0.5);
-    expect(["a", "b", "c", "d", "e"].map(zoomOf)).toEqual(Array(5).fill(0.5));
+    expect(NAMES.map(zoomOf)).toEqual(Array(5).fill(0.5));
     expect(FakeImageWorker.instances).toHaveLength(0);
 
     vi.useFakeTimers();
