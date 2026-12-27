@@ -19,8 +19,8 @@ export type RenderEnvironment = {
   /** Creates a blank canvas. Callers set `width`/`height` themselves. */
   createCanvas: () => HTMLCanvasElement;
   /**
-   * Creates an image to be decoded from a data URL and later used as a
-   * `drawImage` source.
+   * Creates an image to be decoded from a data URL (in a browser also from an
+   * object URL) and later used as a `drawImage` source.
    *
    * NOTE: typed as `HTMLImageElement` because the renderer is typed against
    * the DOM lib throughout. Non-DOM implementations (node-canvas et al) need

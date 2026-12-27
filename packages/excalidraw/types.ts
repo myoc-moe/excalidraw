@@ -144,14 +144,13 @@ export type CollaboratorPointer = {
 
 export type DataURL = string & { _brand: "DataURL" };
 
-export type BinaryFileData = {
+export type BinaryFileMetadata = {
   mimeType:
     | ValueOf<typeof IMAGE_MIME_TYPES>
     // future user or unknown file type
     | typeof MIME_TYPES.binary;
   id: FileId;
   fileName: string;
-  dataURL: DataURL;
   /** compact image placeholder, also stored on the corresponding image element */
   thumbHash?: string;
   /**
@@ -167,13 +166,43 @@ export type BinaryFileData = {
    */
   lastRetrieved?: number;
   /**
-   * indicates the version of the file. This can be used to determine whether
-   * the file dataURL has changed e.g. as part of restore due to schema update.
+   * indicates the version of the file. A host can use it to determine whether
+   * the file has changed. The editor does not change it.
    */
   version?: number;
 };
 
-export type BinaryFileMetadata = Omit<BinaryFileData, "dataURL">;
+/**
+ * MyOC: the bytes of a file are in `blob` or in `dataURL`. The editor takes
+ * both and keeps `blob`, so `getFiles()` and `onChange` give Blobs. JSON (the
+ * clipboard, a scene file) holds `dataURL`: write it with
+ * `toSerializableFile`. Only a file that came in with a `dataURL` that is
+ * not valid stays as it is.
+ *
+ * The editor reads the Blob again later (copy, GIF playback). A host that gives
+ * Blobs of stored files, which can be deleted or replaced, sets `rereadFile`.
+ */
+export type BinaryFileData = BlobFileData | SerializedFileData;
+
+/** a file as the editor keeps it */
+export type BlobFileData = BinaryFileMetadata & {
+  blob: Blob;
+  dataURL?: undefined;
+};
+
+/** a file as JSON holds it */
+export type SerializedFileData = BinaryFileMetadata & {
+  dataURL: DataURL;
+  blob?: undefined;
+};
+
+/**
+ * MyOC: gets the bytes of a file again, when its Blob cannot be read any more.
+ * `null` when the bytes are gone: the image is then left out. A paste after a
+ * copy waits for it, so it must settle. The editor does not keep the Blob, and
+ * asks again at the next copy.
+ */
+export type RereadFile = (file: BinaryFileData) => Promise<Blob | null>;
 
 export type BinaryFiles = Record<ExcalidrawElement["id"], BinaryFileData>;
 
@@ -1227,6 +1256,8 @@ export interface ExcalidrawProps {
   onBeforeInsertFiles?: (
     request: BeforeInsertFilesRequest,
   ) => boolean | Promise<boolean>;
+  /** MyOC: see {@link RereadFile}. A copy and a GIF that is decoded later use it. */
+  rereadFile?: RereadFile;
   /**
    * MyOC: called for each error the editor would show to the user (error
    * dialog or error toast), with a stable code. When it is set, the editor

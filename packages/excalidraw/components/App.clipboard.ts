@@ -44,6 +44,8 @@ import { actionCopy, actionCut } from "../actions";
 import { tryParseSpreadsheet } from "../charts";
 import {
   createPasteEvent,
+  getPendingCopy,
+  supersedePendingCopy,
   parseClipboard,
   parseDataTransferEvent,
   readSystemClipboard,
@@ -105,6 +107,11 @@ export class AppClipboard {
       .getContainer()
       ?.contains(this.app.ownerDocument.activeElement);
     if (!isExcalidrawActive || isWritableElement(event.target)) {
+      // the user copies something else, for example text in a field. An event
+      // that another editor on the page handled is not for us.
+      if (!event.defaultPrevented) {
+        supersedePendingCopy();
+      }
       return;
     }
     this.app.actionManager.executeAction(actionCut, "keyboard", event);
@@ -120,6 +127,11 @@ export class AppClipboard {
       .getContainer()
       ?.contains(this.app.ownerDocument.activeElement);
     if (!isExcalidrawActive || isWritableElement(event.target)) {
+      // the user copies something else, for example text in a field. An event
+      // that another editor on the page handled is not for us.
+      if (!event.defaultPrevented) {
+        supersedePendingCopy();
+      }
       return;
     }
     this.app.actionManager.executeAction(actionCopy, "keyboard", event);
@@ -376,7 +388,15 @@ export class AppClipboard {
       // must be called in the same frame (thus before any awaits) as the paste
       // event else some browsers (FF...) will clear the clipboardData
       // (something something security)
-      let dataTransferList = await parseDataTransferEvent(event);
+      const eventData = parseDataTransferEvent(event);
+      const pendingJSON = await getPendingCopy()?.catch(() => null);
+      let dataTransferList = pendingJSON
+        ? await parseDataTransferEvent(
+            createPasteEvent({
+              types: { [MIME_TYPES.excalidrawClipboard]: pendingJSON },
+            }),
+          )
+        : await eventData;
 
       let filesList = dataTransferList.getFiles();
 

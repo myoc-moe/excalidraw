@@ -1182,8 +1182,7 @@ describe("image insertion", () => {
 
     const fileData = h.app.api.getFiles()[compressedFileId];
     expect(fileData.id).toBe(compressedFileId);
-    const encodedBytes = fileData.dataURL.split(",")[1];
-    expect(atob(encodedBytes)).toBe("compressed");
+    expect(await fileData.blob!.text()).toBe("compressed");
   });
 
   it("MyOC regression: preserves original GIF bytes and skips compression", async () => {
@@ -1223,7 +1222,7 @@ describe("image insertion", () => {
 
     const fileData = h.app.api.getFiles()[gifFileId];
     expect(fileData.mimeType).toBe(MIME_TYPES.gif);
-    expect(atob(fileData.dataURL.split(",")[1])).toBe("original-gif");
+    expect(await fileData.blob!.text()).toBe("original-gif");
     expect(JSON.stringify(fileData)).not.toContain("frames");
     expect(JSON.stringify(h.elements[0])).not.toContain("Uint8ClampedArray");
   });
@@ -1252,6 +1251,31 @@ describe("image insertion", () => {
     expect(
       hasActiveGifDecode(h.app.scene.getNonDeletedElements(), h.app.imageCache),
     ).toBe(false);
+  });
+
+  it("MyOC regression: decodes the bytes of the host when the first GIF decode fails", async () => {
+    const gifFileId = "reread-gif-file-id" as FileId;
+    mockSuccessfulGifDecode();
+    vi.mocked(decodeAnimated).mockRejectedValueOnce(new Error("NotFoundError"));
+    const rereadFile = vi.fn(
+      async () => new Blob(["same-gif"], { type: MIME_TYPES.gif }),
+    );
+
+    await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+      generateIdForFile: async () => gifFileId,
+      rereadFile,
+    });
+    await API.drop([
+      {
+        kind: "file",
+        file: new File(["same-gif"], "a.gif", { type: MIME_TYPES.gif }),
+      },
+    ]);
+
+    await waitFor(() => {
+      expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("success");
+    });
+    expect(rereadFile).toHaveBeenCalledTimes(1);
   });
 
   it("MyOC regression: loads deferred GIFs from view mode without selection", async () => {
@@ -1347,6 +1371,61 @@ describe("image insertion", () => {
     expect(decodeAnimated).toHaveBeenCalledTimes(1);
     expect(h.app.imageCache.get(gifFileId)?.gif?.frames).toHaveLength(2);
   });
+
+  it.each([
+    ["decodes the bytes of the host", "success"],
+    ["keeps the still image when the bytes are gone", "deferred"],
+  ])(
+    "MyOC regression: a deferred GIF whose Blob cannot be read %s",
+    async (_, status) => {
+      const gifFileId = "moved-gif-file-id" as FileId;
+      mockSuccessfulGifDecode();
+      const rereadFile = vi.fn(async () =>
+        status === "success"
+          ? new Blob(["same-gif"], { type: MIME_TYPES.gif })
+          : null,
+      );
+      await setupImageTest(
+        [DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS],
+        {
+          generateIdForFile: async () => gifFileId,
+          imageOptions: { gifAutoDecodeMaxFileSizeBytes: 1 },
+          rereadFile,
+        },
+      );
+      await API.drop([
+        {
+          kind: "file",
+          file: new File(["same-gif"], "a.gif", { type: MIME_TYPES.gif }),
+        },
+      ]);
+      await waitFor(() => {
+        expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe(
+          "deferred",
+        );
+      });
+      const { blob } = h.app.files[gifFileId];
+      for (const method of ["slice", "arrayBuffer"]) {
+        Object.defineProperty(blob, method, {
+          value: () => {
+            throw new Error("NotFoundError");
+          },
+        });
+      }
+
+      const stillImage = h.app.imageCache.get(gifFileId)?.image;
+
+      await act(async () => {
+        await h.app.loadDeferredGif(gifFileId);
+      });
+
+      expect(rereadFile).toHaveBeenCalledTimes(1);
+      expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe(status);
+      if (status === "deferred") {
+        expect(h.app.imageCache.get(gifFileId)?.image).toBe(stillImage);
+      }
+    },
+  );
 
   it("MyOC regression: GIF playback controls emit document changes without creating undo history entries", async () => {
     const gifFileId = "gif-history-file-id" as FileId;
