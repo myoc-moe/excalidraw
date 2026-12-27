@@ -178,7 +178,7 @@ const settle = async (page) => {
   await page.waitForFunction(
     () =>
       !window.h.state.shouldCacheIgnoreZoom &&
-      !window.h.app.zoomRedraw?.hasPending(),
+      !window.h.app.zoomRedraw?.pending.size,
   );
   await sleep(450);
 };
