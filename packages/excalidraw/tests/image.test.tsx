@@ -1347,45 +1347,60 @@ describe("image insertion", () => {
     expect(h.app.imageCache.get(gifFileId)?.gif?.frames).toHaveLength(2);
   });
 
-  it("MyOC regression: a deferred GIF whose Blob cannot be read is read again", async () => {
-    const gifFileId = "moved-gif-file-id" as FileId;
-    mockSuccessfulGifDecode();
-    const rereadFile = vi.fn(
-      async () => new Blob(["same-gif"], { type: MIME_TYPES.gif }),
-    );
-    await setupImageTest(
-      [DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS],
-      {
-        generateIdForFile: async () => gifFileId,
-        imageOptions: { gifAutoDecodeMaxFileSizeBytes: 1 },
-        rereadFile,
-      },
-    );
-    await API.drop([
-      {
-        kind: "file",
-        file: new File(["same-gif"], "a.gif", { type: MIME_TYPES.gif }),
-      },
-    ]);
-    await waitFor(() => {
-      expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("deferred");
-    });
-    const { blob } = h.app.files[gifFileId];
-    for (const method of ["slice", "arrayBuffer"]) {
-      Object.defineProperty(blob, method, {
-        value: () => {
-          throw new Error("NotFoundError");
+  it.each([
+    ["decodes the bytes of the host", "success"],
+    ["keeps the still image when the bytes are gone", "error"],
+  ])(
+    "MyOC regression: a deferred GIF whose Blob cannot be read %s",
+    async (_, status) => {
+      const gifFileId = "moved-gif-file-id" as FileId;
+      mockSuccessfulGifDecode();
+      const rereadFile = vi.fn(async () =>
+        status === "success"
+          ? new Blob(["same-gif"], { type: MIME_TYPES.gif })
+          : null,
+      );
+      await setupImageTest(
+        [DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS],
+        {
+          generateIdForFile: async () => gifFileId,
+          imageOptions: { gifAutoDecodeMaxFileSizeBytes: 1 },
+          rereadFile,
         },
+      );
+      await API.drop([
+        {
+          kind: "file",
+          file: new File(["same-gif"], "a.gif", { type: MIME_TYPES.gif }),
+        },
+      ]);
+      await waitFor(() => {
+        expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe(
+          "deferred",
+        );
       });
-    }
+      const { blob } = h.app.files[gifFileId];
+      for (const method of ["slice", "arrayBuffer"]) {
+        Object.defineProperty(blob, method, {
+          value: () => {
+            throw new Error("NotFoundError");
+          },
+        });
+      }
 
-    await act(async () => {
-      await h.app.loadDeferredGif(gifFileId);
-    });
+      const stillImage = h.app.imageCache.get(gifFileId)?.image;
 
-    expect(rereadFile).toHaveBeenCalledTimes(1);
-    expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("success");
-  });
+      await act(async () => {
+        await h.app.loadDeferredGif(gifFileId);
+      });
+
+      expect(rereadFile).toHaveBeenCalledTimes(1);
+      expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe(status);
+      if (status === "error") {
+        expect(h.app.imageCache.get(gifFileId)?.image).toBe(stillImage);
+      }
+    },
+  );
 
   it("MyOC regression: GIF playback controls emit document changes without creating undo history entries", async () => {
     const gifFileId = "gif-history-file-id" as FileId;

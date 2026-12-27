@@ -147,7 +147,8 @@ import {
   isInvisiblySmallElement,
   generateThumbHash,
   createImageSource,
-  getReadableFile,
+  getBinaryFileBlob,
+  readFileOrReread,
   toBlobFile,
   getCornerRadius,
   isPathALoop,
@@ -11741,12 +11742,26 @@ class App extends React.Component<AppProps, AppState> {
     });
     this.handleImageCacheUpdate(fileId);
 
-    const readableFile = await getReadableFile(fileData, this.props.rereadFile);
+    const gif = await readFileOrReread(
+      fileData,
+      this.props.rereadFile,
+      async (file) => {
+        // the decoder reads all of it a moment later
+        await getBinaryFileBlob(file).arrayBuffer();
+        return file;
+      },
+    );
+    if (!gif) {
+      // keep the still image
+      this.imageCache.set(fileId, { ...cacheEntry, gifDecodeStatus: "error" });
+      this.handleImageCacheUpdate(fileId);
+      return;
+    }
 
     await _updateImageCache({
       imageCache: this.imageCache,
       fileIds: [fileId],
-      files: { [fileId]: readableFile ?? fileData },
+      files: { [fileId]: gif },
       onImageCacheUpdate: (updatedFileId) =>
         this.handleImageCacheUpdate(updatedFileId),
       forceGifDecode: true,

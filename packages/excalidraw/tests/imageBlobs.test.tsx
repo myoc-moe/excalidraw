@@ -403,9 +403,11 @@ describe("MyOC regression: image files are kept as Blobs", () => {
       expect(getPendingCopy()).toBeNull();
     });
 
-    /** a file whose stored file was deleted, moved or replaced */
-    const deadFile = (id: FileId, mimeType?: BinaryFileData["mimeType"]) => {
-      const file = blobFile(id, mimeType, "dead");
+    // a Blob whose stored file was deleted, moved or replaced
+    const deadBlobs = new WeakSet<Blob>();
+    const deadFile = (id: FileId) => {
+      const file = blobFile(id, undefined, "dead");
+      deadBlobs.add(file.blob!);
       Object.defineProperty(file.blob, "slice", {
         value: () => ({
           arrayBuffer: () => Promise.reject(new Error("NotFoundError")),
@@ -413,6 +415,22 @@ describe("MyOC regression: image files are kept as Blobs", () => {
       });
       return file;
     };
+    beforeEach(() => {
+      const read = FileReader.prototype.readAsDataURL;
+      vi.spyOn(FileReader.prototype, "readAsDataURL").mockImplementation(
+        function (this: FileReader, blob) {
+          if (deadBlobs.has(blob)) {
+            throw new Error("NotFoundError");
+          }
+          read.call(this, blob);
+        },
+      );
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
     const freshBlob = async ({ mimeType }: BinaryFileData) =>
       new Blob([BYTES], { type: mimeType });
 
@@ -428,6 +446,18 @@ describe("MyOC regression: image files are kept as Blobs", () => {
       const { files, elements } = JSON.parse(written[0]);
       expect(elements).toHaveLength(2);
       expect(files[A].dataURL).toBe(`data:image/png;base64,${BASE64}`);
+    });
+
+    it("leaves out an image when the bytes of the host cannot be read", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      await copyToClipboard(
+        [image(A), image(B, 200)],
+        { [A]: deadFile(A), [B]: blobFile(B) },
+        null,
+        async () => deadFile(A).blob!,
+      );
+      error.mockRestore();
+      expect(Object.keys(JSON.parse(written[0]).files)).toEqual([B]);
     });
 
     it.each([
@@ -466,7 +496,6 @@ describe("MyOC regression: image files are kept as Blobs", () => {
     });
 
     it("reads in the background when a copy event cannot read a file", async () => {
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const send = vi
         .spyOn(XMLHttpRequest.prototype, "send")
         .mockImplementation(() => {
@@ -480,7 +509,6 @@ describe("MyOC regression: image files are kept as Blobs", () => {
         freshBlob,
       );
       send.mockRestore();
-      warn.mockRestore();
       expect(event.clipboardData!.getData(MIME_TYPES.text)).toBe("");
       expect(Object.keys(JSON.parse(written[0]).files)).toEqual([A, B]);
     });

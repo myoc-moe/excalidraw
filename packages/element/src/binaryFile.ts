@@ -117,57 +117,66 @@ export const toBlobFile = (file: BinaryFileData): BlobFileData => {
   return { ...metadata, blob: getBinaryFileBlob(file) };
 };
 
-const isReadable = async (blob: Blob) => {
-  try {
-    await blob.slice(0, 1).arrayBuffer();
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /**
- * The file with bytes that can be read, or `null` when they are gone. A Blob of
- * a stored file cannot be read after that file is deleted, moved or replaced:
- * the host then gets the bytes again (`rereadFile`).
+ * Reads a file with `read`. A Blob of a stored file cannot be read after that
+ * file is deleted, moved or replaced: the host then gives the bytes again
+ * (`rereadFile`). `null` when they are gone.
  */
-export const getReadableFile = async (
+export const readFileOrReread = async <R>(
   file: BinaryFileData,
   rereadFile: RereadFile | undefined,
-): Promise<BinaryFileData | null> => {
-  if (!file.blob || (await isReadable(file.blob))) {
-    return file;
+  read: (file: BinaryFileData) => Promise<R>,
+): Promise<R | null> => {
+  try {
+    return await read(file);
+  } catch (error) {
+    console.warn("Could not read an image file, asking the host", error);
   }
   try {
     const blob = await rereadFile?.(file);
-    return blob ? toBlobFile({ ...file, blob }) : null;
+    return blob
+      ? await read(toBlobFile({ ...file, blob, dataURL: undefined }))
+      : null;
   } catch (error) {
     console.error(error);
     return null;
   }
 };
 
+/** Fails when the Blob of the file cannot be read any more. */
+const checkFile = async (file: BinaryFileData) => {
+  await file.blob?.slice(0, 1).arrayBuffer();
+  return file;
+};
+
 /**
- * The files of the image elements with bytes that can be read, and the elements
- * without the images whose bytes are gone. An image that never had a file stays.
+ * Reads the files of the image elements (`readFileOrReread`). `elements` comes
+ * back without the images whose bytes are gone. An image that never had a file
+ * stays.
  */
-export const getReadableFiles = async <T extends ExcalidrawElement>(
+export const readElementFiles = async <
+  T extends ExcalidrawElement,
+  R extends {},
+>(
   elements: readonly T[],
   files: BinaryFiles,
   rereadFile: RereadFile | undefined,
-): Promise<{ elements: T[]; files: BinaryFiles }> => {
-  const readableFiles: BinaryFiles = {};
+  read: (file: BinaryFileData) => Promise<R>,
+): Promise<{ elements: T[]; files: Record<string, R> }> => {
+  const readFiles: Record<string, R> = {};
   const goneFileIds = new Set<string>();
   const fileIds = new Set(
-    elements.filter(isInitializedImageElement).map(({ fileId }) => fileId),
+    elements
+      .filter(isInitializedImageElement)
+      .map(({ fileId }) => fileId)
+      .filter((fileId) => files[fileId]),
   );
   await Promise.all(
     Array.from(fileIds, async (fileId) => {
-      const file =
-        files[fileId] && (await getReadableFile(files[fileId], rereadFile));
-      if (file) {
-        readableFiles[fileId] = file;
-      } else if (file === null) {
+      const result = await readFileOrReread(files[fileId], rereadFile, read);
+      if (result) {
+        readFiles[fileId] = result;
+      } else {
         goneFileIds.add(fileId);
       }
     }),
@@ -177,9 +186,20 @@ export const getReadableFiles = async <T extends ExcalidrawElement>(
       (element) =>
         !isInitializedImageElement(element) || !goneFileIds.has(element.fileId),
     ),
-    files: readableFiles,
+    files: readFiles,
   };
 };
+
+/**
+ * For an export of the host: the elements and files that can be read now. It
+ * reads only the start of each file, so a later read can still fail.
+ */
+export const getReadableFiles = <T extends ExcalidrawElement>(
+  elements: readonly T[],
+  files: BinaryFiles,
+  rereadFile: RereadFile | undefined,
+): Promise<{ elements: T[]; files: BinaryFiles }> =>
+  readElementFiles(elements, files, rereadFile, checkFile);
 
 /** The file with its bytes in `dataURL`, for JSON. */
 export const readSerializableFile = async (
