@@ -10,7 +10,7 @@
  * - after a zoom, the picture is the one of an editor without the layers: this
  *   build with a user agent that is not Chrome, or the build at `--base <url>`
  *
- *   node scripts/smooth-zoom-check.mjs [--base http://localhost:3001] [--out dir]
+ *   yarn test:zoom [--base http://localhost:3001] [--out dir]
  */
 
 import { spawn } from "node:child_process";
@@ -298,7 +298,12 @@ const LOOKS = {
   flipped: { viewpointFlip: { horizontal: true, vertical: false } },
   turned: { viewpointRotation: 0.4 },
 };
-const DEFAULT_LOOK = { ...LOOKS.light, ...NO_TURN, gridModeEnabled: false };
+const DEFAULT_LOOK = {
+  ...LOOKS.light,
+  ...NO_TURN,
+  gridModeEnabled: false,
+  shouldCacheIgnoreZoom: false,
+};
 
 const port = await getFreePort();
 const server = spawn(
@@ -360,10 +365,11 @@ try {
         `${middle.blocks.toFixed(2)}% of the blocks differ`,
       );
 
-      await setView(page, { zoom: to, x, y, shouldCacheIgnoreZoom: false });
-      await settle(page);
-      await setView(reference, { zoom: to, x, y, ...settings });
-      await settle(reference);
+      await Promise.all([
+        setView(page, { zoom: to, x, y, shouldCacheIgnoreZoom: false }),
+        setView(reference, { zoom: to, x, y, ...settings }),
+      ]);
+      await Promise.all([settle(page), settle(reference)]);
       const settled = await compare(
         page,
         await takePicture(page, `${name} settled`),
@@ -404,6 +410,51 @@ try {
       draws.filter((isZooming) => !isZooming).length
     } after it`,
   );
+
+  // Zooms out with an overview that is out of date, or too small for the view.
+  // The scene is drawn now and then, so only a narrow edge can be blank.
+  for (const [name, from, to, change] of [
+    ["straight after an edit", 1.2, 0.35, () => ({ x: 1110 })],
+    ["on a very large board", 1, 0.1, () => ({ x: 30_000 })],
+  ]) {
+    await setView(page, { zoom: from, ...DEFAULT_LOOK });
+    await settle(page);
+    await page.evaluate((update) => {
+      const { api } = window.h.app;
+      const elements = api.getSceneElements();
+      api.updateScene({
+        elements: elements.map((element) =>
+          element.id === "top"
+            ? { ...element, ...update, version: element.version + 1 }
+            : element,
+        ),
+      });
+    }, change());
+    if (to === 0.1) {
+      await settle(page);
+    }
+    for (let step = 1; step <= 25; step++) {
+      await setView(page, {
+        zoom: from * (to / from) ** (step / 25),
+        shouldCacheIgnoreZoom: true,
+      });
+    }
+    const moved = await takePicture(page, `${name} moved`);
+    await page.evaluate(() =>
+      window.h.app.imagePlaceholderUpdateEmitter.trigger("frame"),
+    );
+    await nextFrames(page);
+    const { blocks } = await compare(
+      page,
+      moved,
+      await takePicture(page, `${name} redrawn`),
+    );
+    check(
+      `zoom out ${name}: no blank edges`,
+      blocks < 3,
+      `${blocks.toFixed(2)}% of the blocks differ`,
+    );
+  }
 } finally {
   await browser.close();
   server.kill();

@@ -1,7 +1,7 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { THEME, viewportCoordsToSceneCoords } from "@excalidraw/common";
+import { KEYS, THEME, viewportCoordsToSceneCoords } from "@excalidraw/common";
 import { elementWithCanvasCache } from "@excalidraw/element";
 
 import type { Bounds } from "@excalidraw/common";
@@ -18,12 +18,14 @@ import {
 
 import { API } from "./helpers/api";
 import { createLoadedImage, FakeImageWorker } from "./helpers/fakeImageWorker";
+import { Keyboard } from "./helpers/ui";
 import {
   act,
   fireEvent,
   GlobalTestState,
   render,
   unmountComponent,
+  waitFor,
 } from "./test-utils";
 
 import type { Matrix } from "../renderer/viewMatrix";
@@ -187,8 +189,12 @@ describe("canvas layers", () => {
 
   const makeOverview = () => act(() => vi.advanceTimersByTime(250));
 
-  const setup = async (props = {}) => {
-    await render(<Excalidraw {...props} />);
+  const setup = async (props = {}, Wrapper: React.ElementType = "div") => {
+    await render(
+      <Wrapper>
+        <Excalidraw {...props} />
+      </Wrapper>,
+    );
     vi.useFakeTimers();
     API.setAppState({ width: 800, height: 600, scrollX: 0, scrollY: 0 });
     API.setElements([
@@ -241,6 +247,7 @@ describe("canvas layers", () => {
 
   it("moves the drawing for steps of the wheel", async () => {
     await setup();
+    makeOverview();
     expect(
       countDraws(() => {
         for (let step = 0; step < 5; step++) {
@@ -274,7 +281,9 @@ describe("canvas layers", () => {
     expect(
       countDraws(() =>
         GlobalTestState.renderResult.rerender(
-          <Excalidraw dotGrid={{ style: { radius: 2 } }} />,
+          <div>
+            <Excalidraw dotGrid={{ style: { radius: 2 } }} />
+          </div>,
         ),
       ),
     ).toBe(0);
@@ -416,6 +425,14 @@ describe("canvas layers", () => {
     ).toBe(true);
     expect(
       isMadeAgain(() =>
+        API.setAppState({ frameRendering: { ...h.state.frameRendering } }),
+      ),
+    ).toBe(true);
+    expect(
+      isMadeAgain(() => API.setAppState({ viewBackgroundColor: "#123456" })),
+    ).toBe(true);
+    expect(
+      isMadeAgain(() =>
         act(() => {
           h.app.imagePlaceholderUpdateEmitter.trigger("frame");
         }),
@@ -423,12 +440,65 @@ describe("canvas layers", () => {
     ).toBe(false);
   });
 
-  it("hides an overview that is out of date", async () => {
+  it("draws now and then during a zoom out without an overview that is up to date", async () => {
     await setup();
     makeOverview();
     API.updateElement(h.elements[0], { x: 120 });
-    zoomTo(0.5);
+    expect(countDraws(() => zoomTo(0.9))).toBe(0);
     expect(overview().style.visibility).toBe("hidden");
+    // else the edges are blank until the end
+    expect(countDraws(() => zoomTo(0.6))).toBe(1);
+    expect(countDraws(() => zoomTo(0.55))).toBe(0);
+    expect(countDraws(() => zoomTo(0.3))).toBe(1);
+  });
+
+  it("draws during a zoom out past the overview of a very large board", async () => {
+    await setup();
+    API.setElements([
+      ...h.elements,
+      API.createElement({ type: "rectangle", id: "far", x: 20_000 }),
+    ]);
+    makeOverview();
+    expect(countDraws(() => zoomTo(0.3))).toBe(0);
+    expect(countDraws(() => zoomTo(0.1))).toBe(1);
+  });
+
+  it("does not make the overview while a pointer is down", async () => {
+    await setup();
+    API.setAppState({ cursorButton: "down" });
+    makeOverview();
+    expect(overview().width).toBe(0);
+    API.setAppState({ cursorButton: "up" });
+    makeOverview();
+    expect(overview().width).toBeGreaterThan(0);
+  });
+
+  it("works after React's strict mode has mounted the editor twice", async () => {
+    await setup({}, React.StrictMode);
+    makeOverview();
+    expect(wrapper().children).toHaveLength(3);
+    expect(ground().width).toBe(800);
+    expect(overview().width).toBeGreaterThan(0);
+    expect(countDraws(() => zoomTo(0.5))).toBe(0);
+  });
+
+  it("gives the eyedropper the color of the background", async () => {
+    await setup({ autoFocus: true, handleKeyboardGlobally: true });
+    vi.useRealTimers();
+    const getColorAt = vi
+      .spyOn(h.app.canvasLayers!, "getColorAt")
+      .mockReturnValue(new Uint8ClampedArray([255, 0, 0, 255]));
+    Keyboard.keyPress(KEYS.I);
+    const backdrop = await waitFor(() => {
+      const element = document.querySelector(
+        ".excalidraw-eye-dropper-backdrop",
+      );
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    fireEvent.pointerUp(backdrop, { clientX: 50, clientY: 60 });
+    expect(getColorAt).toHaveBeenLastCalledWith(50, 60);
+    expect(h.state.currentItemStrokeColor).toBe("#ff0000");
   });
 
   it("makes the overview without new bitmaps and without decoding an image", async () => {
@@ -472,11 +542,13 @@ describe("canvas layers", () => {
 
   it("reads a color from all layers", async () => {
     await setup();
+    makeOverview();
     zoomTo(2);
     const canvases = collectCanvases();
     h.app.canvasLayers!.getColorAt(300, 200);
     expect(contextOf(canvases[0]).drawImage.mock.calls).toEqual([
       [ground(), 300, 200, 1, 1, 0, 0, 1, 1],
+      [overview(), expect.any(Number), expect.any(Number), 1, 1, 0, 0, 1, 1],
       // where that point is in the drawing
       [sceneCanvas(), 150, 100, 1, 1, 0, 0, 1, 1],
     ]);

@@ -471,7 +471,7 @@ export type { ViewRotationOptions } from "./components/App.rotate";
 export {
   DEFAULT_DOT_GRID_STYLE,
   DEFAULT_DOT_GRID_COLORS,
-} from "./renderer/staticScene";
+} from "./renderer/dotGrid";
 
 export { exportScene, exportToClipboard } from "./scene/export";
 // MyOC: the object-style export functions, over `exportScene` (deprecated)

@@ -50,7 +50,14 @@ const growBounds = ([x1, y1, x2, y2]: Bounds, factor: number): Bounds => {
   return [x1 - dx, y1 - dy, x2 + dx, y2 + dy];
 };
 
-const getLongestSide = ([x1, y1, x2, y2]: Bounds) => Math.max(x2 - x1, y2 - y1);
+const contains = (outer: Bounds, inner: Bounds) =>
+  outer[0] <= inner[0] &&
+  outer[1] <= inner[1] &&
+  outer[2] >= inner[2] &&
+  outer[3] >= inner[3];
+
+export const getLongestSide = ([x1, y1, x2, y2]: Bounds) =>
+  Math.max(x2 - x1, y2 - y1);
 
 /** The part of the board to show, or null when the view is far from it. */
 export const getOverviewArea = (
@@ -136,10 +143,7 @@ export class Overview {
     const { area } = picture;
     return (
       !area ||
-      area[0] > needed[0] ||
-      area[1] > needed[1] ||
-      area[2] < needed[2] ||
-      area[3] < needed[3] ||
+      !contains(area, needed) ||
       getLongestSide(area) > 2 * getLongestSide(ideal)
     );
   }
@@ -168,8 +172,8 @@ export class Overview {
     }
 
     for (const canvas of [this.canvas, this.master]) {
-      canvas.width = Math.ceil((area[2] - area[0]) * scale);
-      canvas.height = Math.ceil((area[3] - area[1]) * scale);
+      canvas.width = Math.round((area[2] - area[0]) * scale);
+      canvas.height = Math.round((area[3] - area[1]) * scale);
     }
     const context = this.master.getContext("2d")!;
     context.scale(scale, scale);
@@ -189,19 +193,36 @@ export class Overview {
       },
       renderConfig: {
         ...renderConfig,
-        drawWithoutBitmap: (element) => {
+        getMissingBitmapMode: (element) => {
           if (
             !isImageElement(element) &&
             performance.now() - start < DIRECT_DRAW_BUDGET
           ) {
-            return true;
+            return "direct";
           }
           missing.add(element);
-          return false;
+          return "withhold";
         },
         zoomRedraw: null,
       },
     });
+  }
+
+  /** Whether it can fill all that a view shows of the board. */
+  covers(view: Bounds, content: number) {
+    const { picture } = this;
+    if (picture?.content !== content) {
+      return false;
+    }
+    const { area, board } = picture;
+    const x1 = Math.max(view[0], board[0]);
+    const y1 = Math.max(view[1], board[1]);
+    const x2 = Math.min(view[2], board[2]);
+    const y2 = Math.min(view[3], board[3]);
+    return (
+      // nothing of the board
+      x1 >= x2 || y1 >= y2 || (!!area && contains(area, [x1, y1, x2, y2]))
+    );
   }
 
   /** Shows it around the scene, which was drawn at `drawn` and is moved to

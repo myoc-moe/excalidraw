@@ -379,7 +379,7 @@ import {
 import { getActionShortcut } from "../actions/shortcuts";
 
 import { getImageStatusOverlayPosition } from "../renderer/interactiveScene";
-import { resolveDotGridStyle } from "../renderer/staticScene";
+import { resolveDotGridStyle } from "../renderer/dotGrid";
 import { CanvasLayers } from "../renderer/canvasLayers";
 import { isZoomRedrawSupported, ZoomRedraw } from "../renderer/zoomRedraw";
 
@@ -730,7 +730,8 @@ class App extends React.Component<AppProps, AppState> {
   public imagePlaceholderUpdateEmitter = new Emitter<
     [repaint?: StaticCanvasRepaint]
   >();
-  /** MyOC: null where the browser redraws everything at once after a zoom */
+  /** MyOC: null where the browser redraws everything at once after a zoom.
+   * Public for `scripts/smooth-zoom-check.mjs`. */
   public zoomRedraw = isZoomRedrawSupported()
     ? new ZoomRedraw({
         getWindow: () => this.ownerWindow,
@@ -739,7 +740,12 @@ class App extends React.Component<AppProps, AppState> {
       })
     : null;
   /** MyOC: null where each step of a zoom draws the whole scene */
-  public canvasLayers = isZoomRedrawSupported() ? new CanvasLayers() : null;
+  public canvasLayers = isZoomRedrawSupported()
+    ? new CanvasLayers({
+        isPointerDown: () =>
+          this.state.cursorButton === "down" || gesture.pointers.size > 0,
+      })
+    : null;
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();
   /**
    * Indicates whether the embeddable's url has been validated for rendering.

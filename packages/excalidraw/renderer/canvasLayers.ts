@@ -2,7 +2,7 @@ import { isShallowEqual } from "@excalidraw/common";
 
 import type { Bounds } from "@excalidraw/common";
 
-import { Overview } from "./overview";
+import { getLongestSide, Overview } from "./overview";
 import { renderGround } from "./staticScene";
 import {
   getViewBounds,
@@ -17,12 +17,32 @@ import type { Matrix } from "./viewMatrix";
 import type {
   CanvasLayersRenderConfig,
   LayeredSceneRenderConfig,
+  StaticCanvasRenderConfig,
 } from "../scene/types";
+
+/** The settings of the ground. They change nothing on the scene. */
+export const GROUND_CONFIG_KEYS: readonly (keyof StaticCanvasRenderConfig)[] = [
+  "renderGrid",
+  "gridColorBold",
+  "gridColorRegular",
+  "renderDotGrid",
+  "dotGridStrength",
+  "dotGridSpacing",
+  "dotGridBoldEvery",
+  "dotGridRadius",
+  "dotGridBoldRadius",
+  "dotGridColor",
+  "dotGridBoldColor",
+];
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
 /** ms without a draw before the overview is made */
 const OVERVIEW_DELAY = 200;
+
+/** Without an overview for its edges, the scene is drawn again when a zoom out
+ * shows this many times what the last drawing shows. */
+const MAX_ZOOM_OUT = 1.2;
 
 /** Whether two views show at least half of the smaller one in common. A zoom
  * around a point of the view always does. */
@@ -63,7 +83,16 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
 
   /** the last scene that was drawn, for the overview */
   private lastScene: LayeredSceneRenderConfig | null = null;
+  /** 1 x 1, for `getColorAt` */
+  private picker: CanvasRenderingContext2D | null = null;
   private overviewTimer: { id: number; window: Window } | null = null;
+
+  constructor(
+    private readonly options: {
+      /** The overview waits meanwhile: making it would disturb a pen stroke. */
+      isPointerDown: () => boolean;
+    },
+  ) {}
 
   /** Puts the canvases of an editor into its wrapper. */
   mount(wrapper: HTMLElement, scene: HTMLCanvasElement) {
@@ -110,7 +139,10 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     if (
       appState.shouldCacheIgnoreZoom &&
       this.drawn?.frame === layers.frame &&
-      shareHalf(this.drawn.bounds, bounds)
+      shareHalf(this.drawn.bounds, bounds) &&
+      (getLongestSide(bounds) <
+        getLongestSide(this.drawn.bounds) * MAX_ZOOM_OUT ||
+        overview.covers(bounds, layers.content))
     ) {
       this.clearOverviewTimer();
       this.moveScene(multiplyMatrices(matrix, invertMatrix(this.drawn.matrix)));
@@ -139,10 +171,14 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     if (overview.moved) {
       layers.splice(1, 0, [overview.canvas, overview.moved]);
     }
-    const canvas = scene.ownerDocument.createElement("canvas");
-    canvas.width = 1;
-    canvas.height = 1;
-    const context = canvas.getContext("2d")!;
+    if (!this.picker) {
+      const canvas = scene.ownerDocument.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      this.picker = canvas.getContext("2d", { willReadFrequently: true })!;
+    }
+    const context = this.picker;
+    context.clearRect(0, 0, 1, 1);
     for (const [layer, matrix] of layers) {
       const [a, b, c, d, e, f] = invertMatrix(matrix);
       // the overview has no size of its own: one canvas px is one CSS px
@@ -199,16 +235,9 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
         flippedY: appState.viewpointFlip.vertical,
         gridSize: appState.gridSize,
         gridStep: appState.gridStep,
-        renderGrid: renderConfig.renderGrid,
-        gridColorBold: renderConfig.gridColorBold,
-        gridColorRegular: renderConfig.gridColorRegular,
-        dotGridStrength: renderConfig.dotGridStrength,
-        dotGridSpacing: renderConfig.dotGridSpacing,
-        dotGridBoldEvery: renderConfig.dotGridBoldEvery,
-        dotGridRadius: renderConfig.dotGridRadius,
-        dotGridBoldRadius: renderConfig.dotGridBoldRadius,
-        dotGridColor: renderConfig.dotGridColor,
-        dotGridBoldColor: renderConfig.dotGridBoldColor,
+        ...Object.fromEntries(
+          GROUND_CONFIG_KEYS.map((key) => [key, renderConfig[key]]),
+        ),
       }),
     };
     if (this.drawnGround && isShallowEqual(this.drawnGround, next)) {
@@ -257,11 +286,18 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     if (scene.appState.shouldCacheIgnoreZoom) {
       return;
     }
-    const window = scene.canvas.ownerDocument.defaultView!;
+    this.startOverviewTimer(scene.canvas.ownerDocument.defaultView ?? window);
+  }
+
+  private startOverviewTimer(ownerWindow: Window) {
     this.overviewTimer = {
-      window,
-      id: window.setTimeout(() => {
+      window: ownerWindow,
+      id: ownerWindow.setTimeout(() => {
         this.overviewTimer = null;
+        if (this.options.isPointerDown()) {
+          this.startOverviewTimer(ownerWindow);
+          return;
+        }
         const scene = this.lastScene!;
         const { overview } = this.mounted!;
         if (

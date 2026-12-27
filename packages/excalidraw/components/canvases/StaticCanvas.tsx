@@ -9,6 +9,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { isRenderThrottlingEnabled } from "../../reactUtils";
+import { GROUND_CONFIG_KEYS } from "../../renderer/canvasLayers";
 import { renderStaticScene } from "../../renderer/staticScene";
 
 import type {
@@ -254,30 +255,26 @@ const hasSameContent = (
   prevProps === nextProps ||
   (prevProps.canvasNonce === nextProps.canvasNonce &&
     prevProps.appState.theme === nextProps.appState.theme &&
+    // the link icons are filled with it
+    prevProps.appState.viewBackgroundColor ===
+      nextProps.appState.viewBackgroundColor &&
+    prevProps.appState.frameRendering === nextProps.appState.frameRendering &&
     isShallowEqual(
       getContentConfig(prevProps.renderConfig),
       getContentConfig(nextProps.renderConfig),
     ));
 
-const getContentConfig = ({
-  // on the ground, not on the elements. A host can change the style of the
-  // dots with the zoom.
-  canvasBackgroundColor,
-  renderGrid,
-  renderDotGrid,
-  dotGridStrength,
-  dotGridSpacing,
-  dotGridBoldEvery,
-  dotGridRadius,
-  dotGridBoldRadius,
-  dotGridColor,
-  dotGridBoldColor,
-  // New with each step of a rotation, to keep the label of a hidden image
-  // level. During a zoom the label turns with the image. Hiding an image and
-  // a hovered label repaint through the emitter.
-  spoiler,
-  ...config
-}: StaticCanvasRenderConfig) => config;
+/** The rest is either on the ground, where a host can change the dots with the
+ * zoom, or `spoiler`. That one is new with each step of a rotation, to keep the
+ * label of a hidden image level. During a zoom the label turns with the image.
+ * Hiding an image and a hovered label repaint through the emitter. */
+const getContentConfig = (renderConfig: StaticCanvasRenderConfig) => {
+  const { spoiler, ...config } = renderConfig;
+  for (const key of GROUND_CONFIG_KEYS) {
+    delete config[key as keyof typeof config];
+  }
+  return config;
+};
 
 /** MyOC: whether nothing but the view and the ground changed */
 const hasSameFrame = (

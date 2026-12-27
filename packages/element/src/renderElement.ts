@@ -1032,8 +1032,8 @@ export const getElementCanvasStatus = (
 /** MyOC: whether to make no bitmap now for an element that has none. */
 const isBitmapWithheld = (
   element: ExcalidrawElement,
-  { drawWithoutBitmap, zoomRedraw }: StaticCanvasRenderConfig,
-) => !!drawWithoutBitmap || !!zoomRedraw?.isPending(element);
+  { getMissingBitmapMode, zoomRedraw }: StaticCanvasRenderConfig,
+) => !!getMissingBitmapMode || !!zoomRedraw?.isPending(element);
 
 export const generateElementWithCanvas = (
   element: NonDeletedExcalidrawElement,
@@ -1370,7 +1370,7 @@ export const renderElement = (
 
   const isDrawnDirectly =
     renderConfig.isExporting ||
-    (!!renderConfig.drawWithoutBitmap &&
+    (!!renderConfig.getMissingBitmapMode &&
       !isFrameLikeElement(element) &&
       getElementCanvasStatus(
         element,
@@ -1378,7 +1378,7 @@ export const renderElement = (
         renderConfig,
         appState,
       ) === "outdated" &&
-      renderConfig.drawWithoutBitmap(element));
+      renderConfig.getMissingBitmapMode(element) === "direct");
 
   context.save();
   context.globalAlpha =

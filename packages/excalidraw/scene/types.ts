@@ -165,10 +165,13 @@ export type StaticCanvasRenderConfig = {
   /** MyOC: spreads the redraw after a zoom over several frames. Only the
    static canvas of an editor sets it, an export never does. */
   zoomRedraw?: ZoomRedrawRenderConfig | null;
-  /** MyOC: when set, no element bitmap is made. Called for each element that
-   has none. On `true` it is drawn directly, as for an export. On `false` it is
-   left out, but an image shows its placeholder. */
-  drawWithoutBitmap?: (element: NonDeletedExcalidrawElement) => boolean;
+  /** MyOC: when set, no element bitmap is made. Called once for each element
+   that has none:
+   - `direct`: draw it without a bitmap, as for an export
+   - `withhold`: leave it out, but show the placeholder of an image */
+  getMissingBitmapMode?: (
+    element: NonDeletedExcalidrawElement,
+  ) => "direct" | "withhold";
 };
 
 export type SVGRenderConfig = {
