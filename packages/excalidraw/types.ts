@@ -179,9 +179,8 @@ export type BinaryFileMetadata = {
  * `toSerializableFile`. Only a file that came in with a `dataURL` that is
  * not valid stays as it is.
  *
- * The editor reads the Blob again later (copy, export, GIF playback), so give
- * it one that stays readable: a Blob of a file that can be deleted or replaced
- * does not.
+ * The editor reads the Blob again later (copy, GIF playback). A host that gives
+ * Blobs of stored files, which can be deleted or replaced, sets `rereadFile`.
  */
 export type BinaryFileData = BlobFileData | SerializedFileData;
 
@@ -196,6 +195,12 @@ export type SerializedFileData = BinaryFileMetadata & {
   dataURL: DataURL;
   blob?: undefined;
 };
+
+/**
+ * MyOC: gets the bytes of a file again, when its Blob cannot be read any more.
+ * `null` when the bytes are gone: the image is then left out.
+ */
+export type RereadFile = (file: BinaryFileData) => Promise<Blob | null>;
 
 export type BinaryFiles = Record<ExcalidrawElement["id"], BinaryFileData>;
 
@@ -1249,6 +1254,8 @@ export interface ExcalidrawProps {
   onBeforeInsertFiles?: (
     request: BeforeInsertFilesRequest,
   ) => boolean | Promise<boolean>;
+  /** MyOC: see {@link RereadFile}. A copy and a GIF that is decoded later use it. */
+  rereadFile?: RereadFile;
   /**
    * MyOC: called for each error the editor would show to the user (error
    * dialog or error toast), with a stable code. When it is set, the editor

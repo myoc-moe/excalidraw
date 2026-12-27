@@ -26,7 +26,12 @@ export const actionCopy = register<ClipboardEvent | null>({
     });
 
     try {
-      await copyToClipboard(elementsToCopy, app.files, event);
+      await copyToClipboard(
+        elementsToCopy,
+        app.files,
+        event,
+        app.props.rereadFile,
+      );
     } catch (error: any) {
       app.reportError({ code: "copyFailed", message: error.message, error });
       return {

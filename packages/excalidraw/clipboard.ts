@@ -12,6 +12,7 @@ import { mutateElement } from "@excalidraw/element";
 import { deepCopyElement } from "@excalidraw/element";
 import {
   getBinaryFileBlob,
+  getReadableFiles,
   readSerializableFile,
   toSerializableFile,
 } from "@excalidraw/element";
@@ -38,7 +39,7 @@ import {
   normalizeFile,
 } from "./data/blob";
 
-import type { BinaryFiles } from "./types";
+import type { BinaryFiles, RereadFile } from "./types";
 
 type ElementsClipboard = {
   type: typeof EXPORT_DATA_TYPES.excalidrawClipboard;
@@ -169,12 +170,7 @@ export const serializeAsClipboardJSON = ({
     if (isInitializedImageElement(element)) {
       foundFile = true;
       if (files && files[element.fileId]) {
-        try {
-          acc[element.fileId] ??= toSerializableFile(files[element.fileId]);
-        } catch (error) {
-          // the rest of the selection is still copied
-          console.error(error);
-        }
+        acc[element.fileId] ??= toSerializableFile(files[element.fileId]);
       }
     }
     return acc;
@@ -236,34 +232,24 @@ const convertImageFileToPNG = async (file: File): Promise<Blob> => {
   }
 };
 
-/** `serializeAsClipboardJSON` that does not block the page while it reads. */
-const readClipboardJSON = async (
-  elements: readonly NonDeletedExcalidrawElement[],
-  files: BinaryFiles | null,
-) => {
-  // before the first `await`: the editor changes elements in place
-  const copiedElements = elements.map((element) => deepCopyElement(element));
-  const readFiles: BinaryFiles = {};
-  const fileIds = new Set(
-    elements.filter(isInitializedImageElement).map(({ fileId }) => fileId),
-  );
-  await Promise.all(
-    Array.from(fileIds, async (fileId) => {
-      if (files?.[fileId]) {
-        try {
-          readFiles[fileId] = await readSerializableFile(files[fileId]);
-        } catch (error) {
-          // the rest of the selection is still copied
-          console.error(error);
-        }
-      }
-    }),
-  );
-  return serializeAsClipboardJSON({
-    elements: copiedElements,
-    files: files && readFiles,
-  });
+type ReadableContent = {
+  elements: readonly NonDeletedExcalidrawElement[];
+  files: BinaryFiles;
 };
+
+/** `serializeAsClipboardJSON` that does not block the page while it reads. */
+const readClipboardJSON = async ({ elements, files }: ReadableContent) =>
+  serializeAsClipboardJSON({
+    elements,
+    files: Object.fromEntries(
+      await Promise.all(
+        Object.entries(files).map(
+          async ([fileId, file]) =>
+            [fileId, await readSerializableFile(file)] as const,
+        ),
+      ),
+    ),
+  });
 
 /** The last copy that was started, while the system clipboard waits for it. */
 let pendingCopy: Promise<string> | null = null;
@@ -289,6 +275,7 @@ export const copyToClipboard = async (
   files: BinaryFiles | null,
   /** supply if available to make the operation more certain to succeed */
   clipboardEvent?: ClipboardEvent | null,
+  rereadFile?: RereadFile,
 ) => {
   const copyId = supersedePendingCopy();
   const isSuperseded = () => copyId !== lastCopyId;
@@ -296,20 +283,41 @@ export const copyToClipboard = async (
   // An event takes its data only while it runs. Without one (a keyboard copy
   // runs at keydown), the clipboard waits for the data.
   if (clipboardEvent) {
-    const json = serializeAsClipboardJSON({ elements, files });
-    return writeToClipboard(
-      json,
-      elements,
-      files,
-      isSuperseded,
-      clipboardEvent,
-    );
+    let json: string | null = null;
+    try {
+      json = serializeAsClipboardJSON({ elements, files });
+    } catch (error) {
+      // a Blob that cannot be read any more: only the host can get its bytes
+      // again, and that takes longer than the event
+      console.warn(error);
+    }
+    if (json !== null) {
+      return writeToClipboard(
+        json,
+        Promise.resolve({ elements, files: files ?? {} }),
+        elements,
+        files,
+        isSuperseded,
+        clipboardEvent,
+      );
+    }
   }
 
-  const json = readClipboardJSON(elements, files);
+  const content = getReadableFiles(
+    // now: the editor changes elements in place
+    elements.map((element) => deepCopyElement(element)),
+    files ?? {},
+    rereadFile,
+  ).then((readable) => {
+    if (elements.length && !readable.elements.length) {
+      throw new Error("Error copying to clipboard.");
+    }
+    return readable;
+  });
+  const json = content.then(readClipboardJSON);
   pendingCopy = json;
   try {
-    await writeToClipboard(json, elements, files, isSuperseded);
+    await writeToClipboard(json, content, elements, files, isSuperseded);
   } finally {
     if (pendingCopy === json) {
       pendingCopy = null;
@@ -319,6 +327,7 @@ export const copyToClipboard = async (
 
 const writeToClipboard = async (
   json: string | Promise<string>,
+  content: Promise<ReadableContent>,
   elements: readonly NonDeletedExcalidrawElement[],
   files: BinaryFiles | null,
   isSuperseded: () => boolean,
@@ -345,21 +354,23 @@ const writeToClipboard = async (
     elements.length === 1 && isInitializedImageElement(elements[0])
       ? files?.[elements[0].fileId]
       : null;
-  const clipboardFile =
-    imageFile && isSupportedImageFileType(imageFile.mimeType)
-      ? new File([getBinaryFileBlob(imageFile)], imageFile.fileName, {
-          type: imageFile.mimeType,
-        })
-      : null;
 
-  if (clipboardFile) {
+  if (imageFile && isSupportedImageFileType(imageFile.mimeType)) {
     // MyOC: Native image clipboard data uses PNG because browsers may reject
     // other image MIME types. Keep the original file in the Excalidraw JSON so
     // paste back into Excalidraw remains lossless.
-    const clipboardImagePNG =
-      clipboardFile.type === MIME_TYPES.png
-        ? clipboardFile
-        : getItemBlob(convertImageFileToPNG(clipboardFile));
+    const clipboardImagePNG = getItemBlob(
+      content.then(async ({ files }) => {
+        const file = new File(
+          [getBinaryFileBlob(files[imageFile.id])],
+          imageFile.fileName,
+          { type: imageFile.mimeType },
+        );
+        return file.type === MIME_TYPES.png
+          ? file
+          : await convertImageFileToPNG(file);
+      }),
+    );
 
     // Keep the async ClipboardItem path first: Chromium accepts a File on the
     // copy event's DataTransfer but does not commit it to the system clipboard.
@@ -389,14 +400,11 @@ const writeToClipboard = async (
     // do not support (or reject) async clipboard writes.
     if (clipboardEvent?.clipboardData?.items) {
       try {
-        const clipboardImageFile =
-          clipboardFile.type === MIME_TYPES.png
-            ? clipboardFile
-            : new File(
-                [await clipboardImagePNG],
-                `${clipboardFile.name.replace(/\.[^/.]+$/, "") || "image"}.png`,
-                { type: MIME_TYPES.png },
-              );
+        const clipboardImageFile = new File(
+          [await clipboardImagePNG],
+          `${imageFile.fileName.replace(/\.[^/.]+$/, "") || "image"}.png`,
+          { type: MIME_TYPES.png },
+        );
         clipboardEvent.clipboardData.items.add(clipboardImageFile);
         await writeTextToSystemClipboard(
           { [MIME_TYPES.excalidrawClipboard]: await json },

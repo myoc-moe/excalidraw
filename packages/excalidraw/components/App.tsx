@@ -147,6 +147,7 @@ import {
   isInvisiblySmallElement,
   generateThumbHash,
   createImageSource,
+  getReadableFile,
   toBlobFile,
   getCornerRadius,
   isPathALoop,
@@ -11740,10 +11741,12 @@ class App extends React.Component<AppProps, AppState> {
     });
     this.handleImageCacheUpdate(fileId);
 
+    const readableFile = await getReadableFile(fileData, this.props.rereadFile);
+
     await _updateImageCache({
       imageCache: this.imageCache,
       fileIds: [fileId],
-      files: this.files,
+      files: { [fileId]: readableFile ?? fileData },
       onImageCacheUpdate: (updatedFileId) =>
         this.handleImageCacheUpdate(updatedFileId),
       forceGifDecode: true,

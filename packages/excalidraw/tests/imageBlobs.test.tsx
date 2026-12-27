@@ -2,7 +2,7 @@ import React from "react";
 import { vi } from "vitest";
 
 import { MIME_TYPES } from "@excalidraw/common";
-import { getBinaryFileBlob } from "@excalidraw/element";
+import { getBinaryFileBlob, getReadableFiles } from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
 
@@ -403,6 +403,101 @@ describe("MyOC regression: image files are kept as Blobs", () => {
       expect(getPendingCopy()).toBeNull();
     });
 
+    /** a file whose stored file was deleted, moved or replaced */
+    const deadFile = (id: FileId, mimeType?: BinaryFileData["mimeType"]) => {
+      const file = blobFile(id, mimeType, "dead");
+      Object.defineProperty(file.blob, "slice", {
+        value: () => ({
+          arrayBuffer: () => Promise.reject(new Error("NotFoundError")),
+        }),
+      });
+      return file;
+    };
+    const freshBlob = async ({ mimeType }: BinaryFileData) =>
+      new Blob([BYTES], { type: mimeType });
+
+    it("asks the host for the bytes that it cannot read any more", async () => {
+      const rereadFile = vi.fn(freshBlob);
+      await copyToClipboard(
+        [image(A), image(B, 200)],
+        { [A]: deadFile(A), [B]: blobFile(B) },
+        null,
+        rereadFile,
+      );
+      expect(rereadFile.mock.calls.map(([{ id }]) => id)).toEqual([A]);
+      const { files, elements } = JSON.parse(written[0]);
+      expect(elements).toHaveLength(2);
+      expect(files[A].dataURL).toBe(`data:image/png;base64,${BASE64}`);
+    });
+
+    it.each([
+      ["the host has no bytes", async () => null],
+      [
+        "the host fails",
+        async () => {
+          throw new Error("offline");
+        },
+      ],
+      ["there is no host callback", undefined],
+    ])(
+      "leaves out an image whose bytes are gone: %s",
+      async (_, rereadFile) => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        await copyToClipboard(
+          [image(A), image(B, 200)],
+          { [A]: deadFile(A), [B]: blobFile(B) },
+          null,
+          rereadFile,
+        );
+        error.mockRestore();
+        const { files, elements } = JSON.parse(written[0]);
+        expect(elements.map(({ fileId }: any) => fileId)).toEqual([B]);
+        expect(Object.keys(files)).toEqual([B]);
+      },
+    );
+
+    it("rejects a copy with nothing left", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      await expect(
+        copyToClipboard([image(A)], { [A]: deadFile(A) }, null),
+      ).rejects.toThrow("Error copying to clipboard.");
+      error.mockRestore();
+      expect(written).toEqual([]);
+    });
+
+    it("reads in the background when a copy event cannot read a file", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const send = vi
+        .spyOn(XMLHttpRequest.prototype, "send")
+        .mockImplementation(() => {
+          throw new Error("NetworkError");
+        });
+      const event = createPasteEvent({ types: {} });
+      await copyToClipboard(
+        [image(A), image(B, 200)],
+        { [A]: deadFile(A), [B]: blobFile(B) },
+        event,
+        freshBlob,
+      );
+      send.mockRestore();
+      warn.mockRestore();
+      expect(event.clipboardData!.getData(MIME_TYPES.text)).toBe("");
+      expect(Object.keys(JSON.parse(written[0]).files)).toEqual([A, B]);
+    });
+
+    it("gives a host export the elements and files that can be read", async () => {
+      const elements = [image(A), image(B, 200), image("no-file" as FileId)];
+      const files = { [A]: deadFile(A), [B]: blobFile(B) };
+      const gone = await getReadableFiles(elements, files, async () => null);
+      expect(gone.elements).toEqual([elements[1], elements[2]]);
+      expect(Object.keys(gone.files)).toEqual([B]);
+
+      const read = await getReadableFiles(elements, files, freshBlob);
+      expect(read.elements).toEqual(elements);
+      expect(await bytesOf(read.files[A])).toEqual(Array.from(BYTES));
+      expect(read.files[B]).toBe(files[B]);
+    });
+
     it("pastes the clipboard after a copy from a text field", async () => {
       const copy = copyToClipboard([image(A), image(B, 200)], files());
       const input = document.createElement("input");
@@ -416,25 +511,5 @@ describe("MyOC regression: image files are kept as Blobs", () => {
       await copy;
       expect(written).toEqual([]);
     });
-  });
-
-  it("copies the other images when one file cannot be read", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const send = vi
-      .spyOn(XMLHttpRequest.prototype, "send")
-      .mockImplementationOnce(() => {
-        throw new Error("unreadable");
-      });
-    const event = createPasteEvent({ types: {} });
-    copyToClipboard(
-      [image(A), image(B, 200)],
-      { [A]: blobFile(A), [B]: blobFile(B) },
-      event,
-    );
-    send.mockRestore();
-    error.mockRestore();
-    const copied = JSON.parse(event.clipboardData!.getData(MIME_TYPES.text));
-    expect(copied.elements).toHaveLength(2);
-    expect(Object.keys(copied.files)).toEqual([B]);
   });
 });

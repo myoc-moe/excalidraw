@@ -228,7 +228,7 @@ describe("copy behavior", () => {
     const json = serializeAsClipboardJSON({ elements: [image], files });
     expect(clipboardWrite).toHaveBeenCalledTimes(1);
     expect(clipboardItemData).toBeDefined();
-    expect(clipboardItemData?.[MIME_TYPES.png]).toBeInstanceOf(File);
+    expect(await clipboardItemData?.[MIME_TYPES.png]).toBeInstanceOf(File);
     const excalidrawBlob = await clipboardItemData![
       `web ${MIME_TYPES.excalidrawClipboard}`
     ];

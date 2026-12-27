@@ -2,10 +2,16 @@ import { MIME_TYPES } from "@excalidraw/common";
 
 import type {
   BinaryFileData,
+  BinaryFiles,
   BlobFileData,
   DataURL,
+  RereadFile,
   SerializedFileData,
 } from "@excalidraw/excalidraw/types";
+
+import { isInitializedImageElement } from "./typeChecks";
+
+import type { ExcalidrawElement } from "./types";
 
 // MyOC: the editor keeps image files as Blobs, not as base64 strings. A Blob
 // lives outside the JS heap and is a quarter smaller than its data URL.
@@ -109,6 +115,70 @@ export const getBinaryFileBlob = (file: BinaryFileData): Blob => {
 export const toBlobFile = (file: BinaryFileData): BlobFileData => {
   const { dataURL, blob, ...metadata } = file;
   return { ...metadata, blob: getBinaryFileBlob(file) };
+};
+
+const isReadable = async (blob: Blob) => {
+  try {
+    await blob.slice(0, 1).arrayBuffer();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The file with bytes that can be read, or `null` when they are gone. A Blob of
+ * a stored file cannot be read after that file is deleted, moved or replaced:
+ * the host then gets the bytes again (`rereadFile`).
+ */
+export const getReadableFile = async (
+  file: BinaryFileData,
+  rereadFile: RereadFile | undefined,
+): Promise<BinaryFileData | null> => {
+  if (!file.blob || (await isReadable(file.blob))) {
+    return file;
+  }
+  try {
+    const blob = await rereadFile?.(file);
+    return blob ? toBlobFile({ ...file, blob }) : null;
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+};
+
+/**
+ * The files of the image elements with bytes that can be read, and the elements
+ * without the images whose bytes are gone. An image that never had a file stays.
+ */
+export const getReadableFiles = async <T extends ExcalidrawElement>(
+  elements: readonly T[],
+  files: BinaryFiles,
+  rereadFile: RereadFile | undefined,
+): Promise<{ elements: T[]; files: BinaryFiles }> => {
+  const readableFiles: BinaryFiles = {};
+  const goneFileIds = new Set<string>();
+  const fileIds = new Set(
+    elements.filter(isInitializedImageElement).map(({ fileId }) => fileId),
+  );
+  await Promise.all(
+    Array.from(fileIds, async (fileId) => {
+      const file =
+        files[fileId] && (await getReadableFile(files[fileId], rereadFile));
+      if (file) {
+        readableFiles[fileId] = file;
+      } else if (file === null) {
+        goneFileIds.add(fileId);
+      }
+    }),
+  );
+  return {
+    elements: elements.filter(
+      (element) =>
+        !isInitializedImageElement(element) || !goneFileIds.has(element.fileId),
+    ),
+    files: readableFiles,
+  };
 };
 
 /** The file with its bytes in `dataURL`, for JSON. */
