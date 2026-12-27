@@ -26,8 +26,9 @@ import type { RoughCanvas } from "roughjs/bin/canvas";
 /** MyOC: what a repaint without new props is for.
  * - `content`: the picture of an element changed, e.g. its image loaded
  * - `frame`: the next frame of a GIF or a cross-fade
- * - `sharpness`: the same picture with more detail */
-export type StaticCanvasRepaint = "content" | "frame" | "sharpness";
+ * - `sharpness`: the same picture with more detail
+ * - `panEnd`: the last drawing was moved, and can be drawn at its place now */
+export type StaticCanvasRepaint = "content" | "frame" | "sharpness" | "panEnd";
 
 type StaticCanvasProps = {
   app: AppClassProperties;
@@ -178,11 +179,13 @@ const StaticCanvas = (props: StaticCanvasProps) => {
     let scheduledFrame: number | null = null;
     const unsubscribe = props.app.imagePlaceholderUpdateEmitter.on(
       (repaint) => {
-        // during a zoom, more detail waits for its end
-        if (
-          repaint !== "sharpness" ||
-          !propsRef.current.appState.shouldCacheIgnoreZoom
-        ) {
+        const isNewFrame =
+          repaint === "sharpness"
+            ? // during a zoom, more detail waits for its end
+              !propsRef.current.appState.shouldCacheIgnoreZoom
+            : // when the pan goes on before the draw, there is nothing to draw
+              repaint !== "panEnd";
+        if (isNewFrame) {
           versionRef.current.frame++;
           if (repaint !== "frame" && repaint !== "sharpness") {
             versionRef.current.content++;

@@ -212,6 +212,11 @@ export class Overview {
     });
   }
 
+  /** whether it shows no element, or only the placeholder of an image */
+  isMissing(element: NonDeletedExcalidrawElement) {
+    return !this.picture || this.picture.missing.has(element);
+  }
+
   /** Whether it can fill all that a view shows of the board. */
   covers(view: Bounds, content: number) {
     const { picture } = this;

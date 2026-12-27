@@ -77,7 +77,12 @@ export interface ZoomRedrawRenderConfig {
       | "renderConfig"
       | "appState"
     >,
-    step: { isDrawn: boolean; isPanning: boolean },
+    step: {
+      isDrawn: boolean;
+      isPanning: boolean;
+      /** see `CanvasLayersRenderConfig` */
+      isMissing: (element: NonDeletedExcalidrawElement) => boolean;
+    },
   ) => void;
   /** whether to draw the element from its bitmap of another zoom level, or
    the placeholder when it has none */
@@ -98,6 +103,9 @@ export interface CanvasLayersRenderConfig {
   update: (scene: LayeredSceneRenderConfig) => boolean;
   /** whether the user moves the view by hand now, without a zoom */
   isPanning: () => boolean;
+  /** whether neither the last drawing nor the overview shows the element, or
+   only a placeholder of it */
+  isMissing: (element: NonDeletedExcalidrawElement) => boolean;
 }
 
 export type StaticSceneLayers = {

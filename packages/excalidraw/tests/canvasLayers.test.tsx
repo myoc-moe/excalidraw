@@ -272,10 +272,10 @@ describe("canvas layers", () => {
     const nextFrame = () => act(() => vi.advanceTimersByTime(16));
 
     /** a drag with steps of 10 px, not released */
-    const drag = (extra = {}, target: () => Element = canvas) => {
-      fireEvent.pointerDown(target(), pointer(400, extra));
+    const drag = (extra = {}) => {
+      fireEvent.pointerDown(canvas(), pointer(400, extra));
       for (let step = 1; step <= 8; step++) {
-        fireEvent.pointerMove(target(), pointer(400 - step * 10, extra));
+        fireEvent.pointerMove(canvas(), pointer(400 - step * 10, extra));
         nextFrame();
       }
     };
@@ -303,6 +303,25 @@ describe("canvas layers", () => {
         },
       ],
       ["the middle button", () => drag({ button: 1 })],
+      ["the right button", () => drag({ button: 2 })],
+      [
+        "a scrollbar",
+        () => {
+          const pointerDownState = {
+            lastCoords: { x: 400, y: 300 },
+            scrollbars: { isOverHorizontal: true },
+          };
+          for (let step = 1; step <= 8; step++) {
+            act(() => {
+              (h.app as any).handlePointerMoveOverScrollbars(
+                pointer(400 + step * 10),
+                pointerDownState,
+              );
+            });
+            nextFrame();
+          }
+        },
+      ],
       ["the scroll of a trackpad", () => wheel()],
       ["Shift and the wheel", () => wheel({ deltaY: 10, shiftKey: true })],
     ])("moves the drawing with %s, and draws at the end", async (_, pan) => {
@@ -347,6 +366,24 @@ describe("canvas layers", () => {
       expect(countDraws(step)).toBe(0);
     });
 
+    it("does not draw when it goes on in the frame after a pause", async () => {
+      await setup();
+      makeOverview();
+      const step = () =>
+        act(() => {
+          h.app.viewport.panBy({ x: -10, y: 0 }, { isPanStep: true });
+        });
+      step();
+      expect(
+        countDraws(() => {
+          act(() => vi.advanceTimersByTime(81));
+          step();
+          act(() => vi.advanceTimersByTime(40));
+        }),
+      ).toBe(0);
+      expect(countDraws(() => act(() => vi.advanceTimersByTime(100)))).toBe(1);
+    });
+
     it("draws at once when code moves the view", async () => {
       await setup();
       makeOverview();
@@ -358,6 +395,38 @@ describe("canvas layers", () => {
         ),
       ).toBe(1);
       expect(sceneCanvas().style.transform).toBe("");
+    });
+
+    it("draws now and then for an image that the overview has no picture of", async () => {
+      await setup();
+      // too small for a worker
+      h.app.imageCache.set("small" as FileId, {
+        image: createLoadedImage(300, 200),
+        blob: new Blob(),
+        mimeType: "image/png",
+      });
+      const small = API.createElement({
+        type: "image",
+        id: "small",
+        fileId: "small" as FileId,
+        status: "saved",
+        x: 810,
+        y: 0,
+        width: 100,
+        height: 100,
+      });
+      API.setElements([...h.elements, small]);
+      makeOverview();
+      const draws = countDraws(() => {
+        for (let step = 0; step < 35; step++) {
+          act(() => {
+            h.app.viewport.panBy({ x: -5, y: 0 }, { isPanStep: true });
+          });
+          nextFrame();
+        }
+      });
+      expect(draws).toBe(1);
+      expect(elementWithCanvasCache.has(h.elements[2])).toBe(true);
     });
 
     it("draws an edit at once, and moves on from there", async () => {

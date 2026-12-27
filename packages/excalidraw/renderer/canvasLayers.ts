@@ -1,6 +1,7 @@
 import { isShallowEqual } from "@excalidraw/common";
 
 import type { Bounds } from "@excalidraw/common";
+import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { contains, growBounds, Overview } from "./overview";
 import { renderGround } from "./staticScene";
@@ -83,6 +84,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     | (DrawnView & {
         bounds: Bounds;
         frame: number;
+        elements: ReadonlySet<NonDeletedExcalidrawElement>;
         /** null for a drawing during a zoom, with stretched elements */
         sharpAtZoom: number | null;
       })
@@ -139,6 +141,13 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
 
   isPanning() {
     return this.panEndTimer !== null;
+  }
+
+  isMissing(element: NonDeletedExcalidrawElement) {
+    return (
+      !this.drawn?.elements.has(element) &&
+      !!this.mounted?.overview.isMissing(element)
+    );
   }
 
   private clearPanEndTimer() {
@@ -204,6 +213,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
       width,
       height,
       frame: layers.frame,
+      elements: new Set(scene.visibleElements),
       sharpAtZoom: appState.shouldCacheIgnoreZoom ? null : appState.zoom.value,
     };
     this.scheduleOverview(scene, isSameView);

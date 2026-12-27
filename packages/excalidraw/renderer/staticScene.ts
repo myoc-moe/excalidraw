@@ -454,7 +454,11 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
       renderConfig,
       appState,
     },
-    { isDrawn, isPanning: !!layers?.canvasLayers.isPanning() },
+    {
+      isDrawn,
+      isPanning: !!layers?.canvasLayers.isPanning(),
+      isMissing: (element) => !!layers?.canvasLayers.isMissing(element),
+    },
   );
   if (!isDrawn) {
     return;

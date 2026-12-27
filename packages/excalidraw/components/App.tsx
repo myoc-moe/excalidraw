@@ -746,7 +746,7 @@ class App extends React.Component<AppProps, AppState> {
         isPointerDown: () =>
           this.state.cursorButton === "down" || gesture.pointers.size > 0,
         requestRepaint: () =>
-          this.imagePlaceholderUpdateEmitter.trigger("sharpness"),
+          this.imagePlaceholderUpdateEmitter.trigger("panEnd"),
       })
     : null;
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();

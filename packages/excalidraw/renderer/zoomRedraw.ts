@@ -133,7 +133,11 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
    * and with `isDrawn` off when its last drawing is only moved. */
   prepare(
     scene: Scene,
-    { isDrawn, isPanning }: Parameters<ZoomRedrawRenderConfig["prepare"]>[1],
+    {
+      isDrawn,
+      isPanning,
+      isMissing,
+    }: Parameters<ZoomRedrawRenderConfig["prepare"]>[1],
   ) {
     const { renderConfig, allElementsMap, appState } = scene;
     const zoom = appState.zoom.value;
@@ -163,12 +167,14 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     }
 
     const elements = this.getWaitingElements(scene);
-    if (!elements.length) {
+    const reducedImages = this.getReducedImages();
+    if (!elements.length && isDrawn) {
       this.cancel();
+      this.lastRedraw = performance.now();
+      this.drawnPending = new Set();
       return;
     }
 
-    const reducedImages = this.getReducedImages();
     const requests = new Map<ExcalidrawElement, ReducedImageRequest>();
     for (const element of elements) {
       this.pending.add(element);
@@ -203,15 +209,14 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     };
 
     if (!isDrawn) {
-      // Images that come into view are decoded. A draw is only worth it for
-      // one that shows a placeholder, or that the last drawing has stretched:
-      // the overview shows the others.
+      // Images that come into view are decoded. A draw is only worth it for an
+      // element that shows as a placeholder or not at all, or that the last
+      // drawing has stretched: the overview shows the others.
       if (
-        elements.some(
+        scene.visibleElements.some(
           (element) =>
-            !isInWorker(element) &&
-            (!elementWithCanvasCache.has(element) ||
-              this.drawnPending.has(element)),
+            (isMissing(element) || this.drawnPending.has(element)) &&
+            !isInWorker(element),
         )
       ) {
         this.scheduleRepaint();
@@ -319,10 +324,13 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     if (this.repaintTimer !== null) {
       return;
     }
+    const interval = this.isPanning
+      ? PAN_REPAINT_INTERVAL
+      : IMAGE_REPAINT_INTERVAL;
     this.repaintTimer = this.window!.setTimeout(() => {
       this.repaintTimer = null;
       this.options.requestRepaint();
-    }, Math.max(0, this.lastRedraw + (this.isPanning ? PAN_REPAINT_INTERVAL : IMAGE_REPAINT_INTERVAL) - performance.now()));
+    }, Math.max(0, this.lastRedraw + interval - performance.now()));
   }
 
   /** whether it is a large image that was never drawn */
