@@ -130,7 +130,7 @@ export const readFileOrReread = async <R>(
   try {
     return await read(file);
   } catch (error) {
-    console.warn("Could not read an image file, asking the host", error);
+    console.warn("Could not read an image file", error);
   }
   try {
     const blob = await rereadFile?.(file);

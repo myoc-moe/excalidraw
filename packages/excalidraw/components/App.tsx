@@ -11752,8 +11752,11 @@ class App extends React.Component<AppProps, AppState> {
       },
     );
     if (!gif) {
-      // keep the still image
-      this.imageCache.set(fileId, { ...cacheEntry, gifDecodeStatus: "error" });
+      // keep the still image, and let the user try again
+      this.imageCache.set(fileId, {
+        ...cacheEntry,
+        gifDecodeStatus: "deferred",
+      });
       this.handleImageCacheUpdate(fileId);
       return;
     }

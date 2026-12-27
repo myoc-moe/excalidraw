@@ -1349,7 +1349,7 @@ describe("image insertion", () => {
 
   it.each([
     ["decodes the bytes of the host", "success"],
-    ["keeps the still image when the bytes are gone", "error"],
+    ["keeps the still image when the bytes are gone", "deferred"],
   ])(
     "MyOC regression: a deferred GIF whose Blob cannot be read %s",
     async (_, status) => {
@@ -1396,7 +1396,7 @@ describe("image insertion", () => {
 
       expect(rereadFile).toHaveBeenCalledTimes(1);
       expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe(status);
-      if (status === "error") {
+      if (status === "deferred") {
         expect(h.app.imageCache.get(gifFileId)?.image).toBe(stillImage);
       }
     },
