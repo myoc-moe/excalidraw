@@ -551,9 +551,10 @@ describe("MyOC regression: image files are kept as Blobs", () => {
       "asks the host again while an image loads: %s",
       async (_, rereadFile, errors) => {
         let loads = 0;
+        const file = blobFile(A);
         const { erroredFiles, imageCache } = await updateImageCache({
           fileIds: [A],
-          files: { [A]: blobFile(A) },
+          files: { [A]: file },
           imageCache: new Map(),
           rereadFile,
           // the first load fails, as from the URL of a file that was replaced
@@ -573,6 +574,10 @@ describe("MyOC regression: image files are kept as Blobs", () => {
         expect(erroredFiles.size).toBe(errors);
         expect(loads).toBe(errors ? 1 : 2);
         await Promise.resolve(imageCache.get(A)?.image).catch(() => {});
+        // the workers decode the Blob that the image was loaded from
+        const { blob } = imageCache.get(A)!;
+        expect(blob).not.toBe(file.blob);
+        expect(blob !== undefined).toBe(!errors);
       },
     );
 

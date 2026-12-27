@@ -199,8 +199,9 @@ export type SerializedFileData = BinaryFileMetadata & {
 /**
  * MyOC: gets the bytes of a file again, when its Blob cannot be read any more.
  * `null` when the bytes are gone: the image is then left out. A paste after a
- * copy waits for it, so it must settle. The editor does not keep the Blob, and
- * asks again at the next copy.
+ * copy waits for it, so it must settle. The next copy asks again. The
+ * editor keeps the Blob only for an image that it loaded from it, as long as
+ * that image is cached.
  */
 export type RereadFile = (file: BinaryFileData) => Promise<Blob | null>;
 
