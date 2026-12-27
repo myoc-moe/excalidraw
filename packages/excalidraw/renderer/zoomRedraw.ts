@@ -341,12 +341,12 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       cacheEntry.image instanceof Promise ||
       cacheEntry.mimeType === MIME_TYPES.svg ||
       cacheEntry.mimeType === MIME_TYPES.gif ||
-      !/^(data|blob):/.test(cacheEntry.image.getAttribute("src") ?? "")
+      !cacheEntry.blob
     ) {
       return null;
     }
 
-    const { image } = cacheEntry;
+    const { image, blob } = cacheEntry;
     const natural = { width: image.naturalWidth, height: image.naturalHeight };
     if (natural.width * natural.height < MIN_WORKER_PIXELS) {
       return null;
@@ -358,6 +358,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     return {
       key: `${this.getImageId(image)}:${level}`,
       image,
+      blob,
       steps: getReductionSteps(natural, level),
     };
   }

@@ -1590,6 +1590,9 @@ export type AppClassProperties = {
     FileId,
     {
       image: HTMLImageElement | Promise<HTMLImageElement>;
+      /** MyOC: the file that `image` was loaded from. The URL of `image` is
+       * revoked after the load, so a worker can only decode this. */
+      blob?: Blob;
       mimeType: ValueOf<typeof IMAGE_MIME_TYPES>;
       isPlaceholder?: boolean;
       placeholderImage?: HTMLImageElement;

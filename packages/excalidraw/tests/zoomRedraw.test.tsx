@@ -12,7 +12,11 @@ import type { FileId, ImageCrop } from "@excalidraw/element/types";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { createLoadedImage, FakeImageWorker } from "./helpers/fakeImageWorker";
+import {
+  createLoadedImage,
+  FakeImageWorker,
+  getJobNames,
+} from "./helpers/fakeImageWorker";
 import { Keyboard, Pointer } from "./helpers/ui";
 import {
   act,
@@ -23,7 +27,7 @@ import {
   waitFor,
 } from "./test-utils";
 
-import type { NormalizedZoomValue } from "../types";
+import type { DataURL, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
@@ -49,8 +53,12 @@ const setImage = (
   width?: number,
   height?: number,
 ) => {
-  const image = createLoadedImage(name, width, height);
-  h.app.imageCache.set(name as FileId, { image, mimeType });
+  const image = createLoadedImage(width, height);
+  h.app.imageCache.set(name as FileId, {
+    image,
+    mimeType,
+    blob: new File([], name),
+  });
   return image;
 };
 
@@ -81,9 +89,6 @@ const setZoom = (zoom: number) =>
     zoom: { value: zoom as NormalizedZoomValue },
     shouldCacheIgnoreZoom: false,
   });
-
-const jobNames = () =>
-  FakeImageWorker.busy.map((worker) => worker.job!.source.split(",")[1]);
 
 /** what the bitmap of the element was drawn from */
 const drawnFrom = (id: string) =>
@@ -132,7 +137,7 @@ describe("redraw after a zoom", () => {
 
     expect(zoomOf("d")).toBe(0.5);
     expect(drawnFrom("d")).toEqual([images[3]]);
-    expect(jobNames()).toEqual(["e", "c", "b"]);
+    expect(getJobNames()).toEqual(["e", "c", "b"]);
     expect(["a", "b", "c", "e"].map(zoomOf)).toEqual([1, 1, 1, 1]);
 
     const copy = FakeImageWorker.busy[0].finish();
@@ -223,6 +228,50 @@ describe("redraw after a zoom", () => {
     expect(smoothing).not.toContain(false);
   });
 
+  it("gives the workers the files that the editor loaded", async () => {
+    vi.stubGlobal(
+      "Image",
+      class extends Image {
+        constructor() {
+          super();
+          // jsdom loads no images
+          Object.defineProperties(this, {
+            naturalWidth: { value: 4000 },
+            naturalHeight: { value: 3000 },
+            src: {
+              set: () => queueMicrotask(() => this.onload?.({} as Event)),
+            },
+          });
+        }
+      },
+    );
+    await setup();
+    const metadata = { mimeType: MIME_TYPES.jpg, fileName: "", created: 1 };
+    API.setElements([
+      createImageElement("near", 900),
+      createImageElement("blob", 0),
+      createImageElement("text", 200),
+    ]);
+    act(() =>
+      h.app.api.addFiles([
+        { ...metadata, id: "near" as FileId, blob: new Blob(["near"]) },
+        { ...metadata, id: "blob" as FileId, blob: new Blob(["blob"]) },
+        {
+          ...metadata,
+          id: "text" as FileId,
+          dataURL: `data:image/jpeg;base64,${btoa("text")}` as DataURL,
+        },
+      ]),
+    );
+    await waitFor(() => expect(h.app.imageCache.size).toBe(3));
+    await waitFor(() => expect(zoomOf("text")).toBe(1));
+    setZoom(0.5);
+    const blobs = FakeImageWorker.busy.map(({ job }) => job!.blob);
+    expect(blobs).toHaveLength(2);
+    expect(blobs).toContain(h.app.files.blob.blob);
+    expect(blobs).toContain(h.app.files.text.blob);
+  });
+
   it("drops the waiting jobs when a new zoom starts", async () => {
     await setupImages();
     setZoom(0.5);
@@ -244,7 +293,7 @@ describe("redraw after a zoom", () => {
   it("draws the original of an image that no worker can decode", async () => {
     const images = await setupImages();
     setZoom(0.5);
-    const failed = jobNames()[0];
+    const failed = getJobNames()[0];
     FakeImageWorker.busy[0].fail();
     await waitFor(() => expect(zoomOf(failed)).toBe(0.5));
     expect(drawnFrom(failed)).toEqual([images["abcde".indexOf(failed)]]);
@@ -299,7 +348,7 @@ describe("redraw after a zoom", () => {
   it("goes on while the view moves and elements change", async () => {
     await setupImages();
     setZoom(0.5);
-    const waiting = jobNames()[0];
+    const waiting = getJobNames()[0];
     API.setAppState({ scrollX: -10 });
     expect(FakeImageWorker.instances).toHaveLength(3);
 
@@ -323,7 +372,7 @@ describe("redraw after a zoom", () => {
   it("waits before it repaints for the next image", async () => {
     await setupImages();
     setZoom(0.5);
-    const waiting = jobNames()[0];
+    const waiting = getJobNames()[0];
     FakeImageWorker.busy[0].finish();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(zoomOf(waiting)).toBe(1);
@@ -427,7 +476,7 @@ describe("redraw after a zoom", () => {
     await waitFor(() => expect(zoomOf("cropped")).toBe(1));
     setZoom(2);
     // the whole image would be 2000 wide on screen
-    expect(jobNames()).toEqual(["cropped"]);
+    expect(getJobNames()).toEqual(["cropped"]);
     expect(FakeImageWorker.busy[0].job!.steps).toEqual([
       { size: { width: 2000, height: 1500 }, quality: "medium" },
     ]);
