@@ -1,10 +1,9 @@
 import { isShallowEqual } from "@excalidraw/common";
-import { isElementInViewBounds } from "@excalidraw/element";
 
 import type { Bounds } from "@excalidraw/common";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import { growBounds, Overview } from "./overview";
+import { getShownBounds, growBounds, overlaps, Overview } from "./overview";
 import { renderGround } from "./staticScene";
 import {
   getViewBounds,
@@ -46,7 +45,7 @@ const OVERVIEW_DELAY = 200;
 
 /** A drawing during a zoom or a pan shows this many times the width and the
  * height of the view, so that the next steps can move it. More is softer. */
-const GROWTH = 1.2;
+const GROWTH = 1.3;
 /** The same for a zoom out, which makes the drawing sharper with each step. */
 const ZOOM_OUT_GROWTH = 1.5;
 
@@ -97,8 +96,8 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
         frame: number;
         elements: ReadonlySet<NonDeletedExcalidrawElement>;
         zoom: number;
-        /** off for a drawing during a zoom, with stretched elements */
-        isSharp: boolean;
+        /** with stretched elements */
+        isFromZoom: boolean;
       })
     | null = null;
   /** set during a pan */
@@ -199,7 +198,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
    */
   update(scene: LayeredSceneRenderConfig): SceneDrawing | null {
     if (!this.mounted) {
-      return { growth: 1, visibleElements: scene.visibleElements };
+      return { shrink: null, visibleElements: scene.visibleElements };
     }
     const { appState, layers } = scene;
     const { overview } = this.mounted;
@@ -213,7 +212,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
       (shouldCacheIgnoreZoom ||
         // a pan after a zoom draws the sharp scene first
         (this.isPanning() &&
-          this.drawn.isSharp &&
+          !this.drawn.isFromZoom &&
           this.drawn.zoom === zoom.value)) &&
       shareHalf(this.drawn.bounds, viewBounds) &&
       (isBoxInside(
@@ -230,45 +229,65 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
 
     const isSameView =
       !!this.drawn && isShallowEqual(this.drawn.matrix, matrix);
-    let growth = 1;
-    if (
-      (shouldCacheIgnoreZoom || this.isPanning()) &&
-      // each step of a drag draws, and can have its own order of the elements
-      !appState.selectedElementsAreBeingDragged
-    ) {
-      growth =
-        this.drawn && zoom.value < this.drawn.zoom ? ZOOM_OUT_GROWTH : GROWTH;
-    }
-    // from the view to the canvas
-    const shrink: Matrix = [
-      1 / growth,
-      0,
-      0,
-      1 / growth,
-      (width * (1 - 1 / growth)) / 2,
-      (height * (1 - 1 / growth)) / 2,
-    ];
+    const view = { matrix, width, height };
+    const growth = this.getGrowth(scene, view, viewBounds);
     const bounds = growBounds(viewBounds, growth);
-    const visibleElements =
+    const shrink: Matrix | null =
       growth > 1
-        ? Array.from(scene.elementsMap.values()).filter((element) =>
-            isElementInViewBounds(element, bounds, scene.elementsMap),
-          )
-        : scene.visibleElements;
-    this.moveScene(growth > 1 ? invertMatrix(shrink) : null);
+        ? [
+            1 / growth,
+            0,
+            0,
+            1 / growth,
+            (width * (1 - 1 / growth)) / 2,
+            (height * (1 - 1 / growth)) / 2,
+          ]
+        : null;
+    const visibleElements = shrink
+      ? Array.from(scene.elementsMap.values()).filter((element) =>
+          overlaps(getShownBounds(element, scene), bounds),
+        )
+      : scene.visibleElements;
+    this.moveScene(shrink && invertMatrix(shrink));
     overview.hide();
     this.drawn = {
-      matrix: growth > 1 ? multiplyMatrices(shrink, matrix) : matrix,
+      ...view,
+      matrix: shrink ? multiplyMatrices(shrink, matrix) : matrix,
       bounds,
-      width,
-      height,
       frame: layers.frame,
       elements: new Set(visibleElements),
       zoom: zoom.value,
-      isSharp: !shouldCacheIgnoreZoom,
+      isFromZoom: shouldCacheIgnoreZoom,
     };
     this.scheduleOverview(scene, isSameView);
-    return { growth, visibleElements };
+    return { shrink, visibleElements };
+  }
+
+  /** How many times the width and the height of the view to draw. */
+  private getGrowth(
+    scene: LayeredSceneRenderConfig,
+    view: DrawnView,
+    viewBounds: Bounds,
+  ) {
+    const { zoom, shouldCacheIgnoreZoom, selectedElementsAreBeingDragged } =
+      scene.appState;
+    if (
+      !(shouldCacheIgnoreZoom || this.isPanning()) ||
+      // each step of a drag draws, and can have its own order of the elements
+      selectedElementsAreBeingDragged
+    ) {
+      return 1;
+    }
+    const growth =
+      this.drawn && zoom.value < this.drawn.zoom ? ZOOM_OUT_GROWTH : GROWTH;
+    // e.g. for a GIF, whose frames draw in the middle of a move
+    return this.mounted!.overview.covers(
+      growBounds(viewBounds, growth),
+      view,
+      scene,
+    )
+      ? 1
+      : growth;
   }
 
   /** The color `[r, g, b, a]` that shows at a point, in CSS px from the top

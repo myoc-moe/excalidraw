@@ -196,8 +196,9 @@ const takePicture = async (page, name) => {
 
 /**
  * `max`: the largest difference of a pixel, 0-255. `blocks`: the share of
- * blocks of `size` x `size` pixels whose mean differs by more than 12, in percent. A
- * moved picture is softer, so its pixels differ but its blocks do not.
+ * blocks of `size` x `size` pixels whose mean differs by more than 12, in
+ * percent. A moved picture is softer, so its pixels differ but its blocks do
+ * not.
  */
 const compare = (page, a, b, size = 8) =>
   page.evaluate(

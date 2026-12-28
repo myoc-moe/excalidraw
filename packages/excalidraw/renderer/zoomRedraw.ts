@@ -334,7 +334,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   }
 
   /** whether it is a large image that was never drawn */
-  private isNewImage(
+  isNewImage(
     element: ExcalidrawElement,
     renderConfig: StaticCanvasRenderConfig,
     zoom: number,

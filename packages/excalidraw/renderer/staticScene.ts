@@ -428,6 +428,7 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
     canvas,
     elementsMap,
     allElementsMap,
+    scale,
     appState: unsnappedAppState,
     renderConfig,
     layers,
@@ -440,11 +441,11 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
   // export draws vectors, not cached bitmaps — nothing to keep on the grid
   const appState = isExporting
     ? unsnappedAppState
-    : snapScrollToDevicePixels(unsnappedAppState, scene.scale);
+    : snapScrollToDevicePixels(unsnappedAppState, scale);
 
   const drawing = layers
     ? layers.canvasLayers.update({ ...scene, appState, layers })
-    : { growth: 1, visibleElements: scene.visibleElements };
+    : { shrink: null, visibleElements: scene.visibleElements };
   renderConfig.zoomRedraw?.prepare(
     {
       visibleElements: drawing?.visibleElements ?? scene.visibleElements,
@@ -463,9 +464,7 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
     return;
   }
 
-  const { growth, visibleElements } = drawing;
-  // a drawing of more than the view has fewer px for each unit
-  const scale = scene.scale / growth;
+  const { shrink, visibleElements } = drawing;
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
     scale,
@@ -487,11 +486,8 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
   if (isExporting) {
     context.scale(appState.zoom.value, appState.zoom.value);
   } else {
-    if (growth > 1) {
-      context.translate(
-        (appState.width * (growth - 1)) / 2,
-        (appState.height * (growth - 1)) / 2,
-      );
+    if (shrink) {
+      context.transform(...shrink);
     }
     applyViewTransform(context, appState);
   }
@@ -518,12 +514,10 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
   renderSceneElements(context, {
     ...scene,
     visibleElements,
-    scale,
-    appState:
-      growth > 1
-        ? // resamples the bitmaps, which do not fit on the pixels of the canvas
-          { ...appState, shouldCacheIgnoreZoom: true }
-        : appState,
+    appState: shrink
+      ? // resamples the bitmaps, which do not fit on the pixels of the canvas
+        { ...appState, shouldCacheIgnoreZoom: true }
+      : appState,
   });
 };
 

@@ -350,8 +350,8 @@ describe("canvas layers", () => {
             });
           }
         }),
-        // the first step, and each time the 80 px next to the view are used up
-      ).toBe(3);
+        // the first step, and when the 120 px next to the view are used up
+      ).toBe(2);
     });
 
     it("draws the sharp scene once when it starts before a zoom has settled", async () => {
@@ -539,9 +539,9 @@ describe("canvas layers", () => {
     await setup();
     zoomTo(1.1);
     expect(countDraws(change)).toBeGreaterThan(0);
-    // the drawing is 1.2 times as large as the view
+    // the drawing is 1.3 times as large as the view
     const { transform } = sceneCanvas().style;
-    expect(transform).toMatch(/^matrix\(1\.2, 0, 0, 1\.2, -/);
+    expect(transform).toMatch(/^matrix\(1\.3\d*, 0, 0, 1\.3\d*, -/);
     // and goes on from there
     expect(countDraws(() => zoomTo(1.2))).toBe(0);
     expect(sceneCanvas().style.transform).not.toBe(transform);
@@ -829,6 +829,68 @@ describe("canvas layers", () => {
         scrollY,
         zoom,
       ]);
+    });
+
+    it("draws an element that the host shows in the view with an offset", async () => {
+      vi.spyOn(Overview.prototype, "build").mockReturnValue();
+      await setup();
+      API.updateElement(h.elements[1], { x: 5000 });
+      act(() =>
+        h.app.api.setElementRenderOverrides(
+          new Map([["outside", { offset: { x: -4900, y: 0 } }]]),
+        ),
+      );
+      const { drawImage } = contextOf(sceneCanvas());
+      drawImage.mockClear();
+      expect(countDraws(() => zoomTo(0.9))).toBe(1);
+      expect(
+        drawImage.mock.calls.map(([source]: unknown[]) => source),
+      ).toContain(elementWithCanvasCache.get(h.elements[1])!.canvas);
+    });
+
+    it("draws only the view, and so sharp, for a GIF frame when the overview is ready", async () => {
+      await setup();
+      makeOverview();
+      act(() => {
+        h.app.viewport.panBy({ x: -10, y: 0 }, { isPanStep: true });
+      });
+      expect(sceneCanvas().style.transform).not.toBe("");
+      expect(
+        countDraws(() =>
+          act(() => {
+            h.app.imagePlaceholderUpdateEmitter.trigger("frame");
+            vi.advanceTimersByTime(20);
+          }),
+        ),
+      ).toBe(1);
+      expect(sceneCanvas().style.transform).toBe("");
+    });
+
+    it.each([
+      ["draws a small image", 300, 1],
+      ["does not draw for a large image, a placeholder", 3000, 0],
+    ])("%s that was never shown", async (_, size, draws) => {
+      await setup();
+      h.app.imageCache.set("new" as FileId, {
+        image: createLoadedImage(size, size),
+        blob: new Blob(),
+        mimeType: "image/png",
+      });
+      API.setElements([
+        ...h.elements,
+        API.createElement({
+          type: "image",
+          id: "new",
+          fileId: "new" as FileId,
+          status: "saved",
+          x: 900,
+          y: 0,
+          width: 100,
+          height: 100,
+        }),
+      ]);
+      makeOverview();
+      expect(countDraws(() => zoomTo(0.7))).toBe(draws);
     });
 
     it("draws when the overview had no time for a shape at the edge", async () => {

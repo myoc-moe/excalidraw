@@ -4,6 +4,7 @@ import {
   elementWithCanvasCache,
   getCommonBounds,
   getElementBounds,
+  getElementRenderOffset,
   isElementInViewBounds,
   isImageElement,
 } from "@excalidraw/element";
@@ -60,6 +61,30 @@ export const contains = (outer: Bounds, inner: Bounds) =>
   outer[1] <= inner[1] &&
   outer[2] >= inner[2] &&
   outer[3] >= inner[3];
+
+/** the bounds of the element where it shows, which a host can shift */
+export const getShownBounds = (
+  element: NonDeletedExcalidrawElement,
+  {
+    elementsMap,
+    allElementsMap,
+    renderConfig,
+  }: Pick<
+    LayeredSceneRenderConfig,
+    "elementsMap" | "allElementsMap" | "renderConfig"
+  >,
+): Bounds => {
+  const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
+  const { x, y } = getElementRenderOffset(
+    element,
+    allElementsMap,
+    renderConfig.elementRenderOverrides,
+  ) ?? { x: 0, y: 0 };
+  return [x1 + x, y1 + y, x2 + x, y2 + y];
+};
+
+export const overlaps = (a: Bounds, b: Bounds) =>
+  a[0] <= b[2] && a[1] <= b[3] && a[2] >= b[0] && a[3] >= b[1];
 
 /** whether the drawing shows all of some bounds in the scene */
 const isInDrawing = (
@@ -239,13 +264,9 @@ export class Overview {
 
   /** Whether it can fill all that a view shows of the board outside of the
    * last drawing. */
-  covers(
-    view: Bounds,
-    drawn: DrawnView,
-    { layers: { content }, elementsMap }: LayeredSceneRenderConfig,
-  ) {
+  covers(view: Bounds, drawn: DrawnView, scene: LayeredSceneRenderConfig) {
     const { picture } = this;
-    if (picture?.content !== content) {
+    if (picture?.content !== scene.layers.content) {
       return false;
     }
     const { area, board } = picture;
@@ -260,12 +281,18 @@ export class Overview {
     if (!area || !contains(area, [x1, y1, x2, y2])) {
       return false;
     }
+    const { appState, renderConfig } = scene;
     for (const element of picture.missing) {
+      const bounds = getShownBounds(element, scene);
       if (
+        overlaps(bounds, view) &&
+        !isInDrawing(bounds, drawn) &&
         // the scene would show the same placeholder
-        !(isImageElement(element) && !elementWithCanvasCache.has(element)) &&
-        isElementInViewBounds(element, view, elementsMap) &&
-        !isInDrawing(getElementBounds(element, elementsMap), drawn)
+        !renderConfig.zoomRedraw?.isNewImage(
+          element,
+          renderConfig,
+          appState.zoom.value,
+        )
       ) {
         return false;
       }

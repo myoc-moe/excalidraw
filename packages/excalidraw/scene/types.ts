@@ -18,6 +18,7 @@ import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 import type { Radians } from "@excalidraw/math";
 
 import type { SelectionStyle } from "../renderer/helpers";
+import type { Matrix } from "../renderer/viewMatrix";
 import type {
   AppClassProperties,
   AppState,
@@ -84,6 +85,13 @@ export interface ZoomRedrawRenderConfig {
       isMissing: (element: NonDeletedExcalidrawElement) => boolean;
     },
   ) => void;
+  /** whether the scene shows only the placeholder of the image now, because it
+   was never drawn */
+  isNewImage: (
+    element: ExcalidrawElement,
+    renderConfig: StaticCanvasRenderConfig,
+    zoom: number,
+  ) => boolean;
   /** whether to draw the element from its bitmap of another zoom level, or
    the placeholder when it has none */
   isPending: (element: ExcalidrawElement) => boolean;
@@ -111,9 +119,9 @@ export interface CanvasLayersRenderConfig {
 
 /** MyOC: a drawing on the scene canvas */
 export type SceneDrawing = Readonly<{
-  /** How many times the width and the height of the view it shows, around the
-   middle of the view. The canvas keeps its size, so above 1 it is softer. */
-  growth: number;
+  /** From the view to the canvas, when the canvas shows more than the view. It
+   keeps its size, so the drawing is softer then. */
+  shrink: Matrix | null;
   visibleElements: readonly NonDeletedExcalidrawElement[];
 }>;
 
