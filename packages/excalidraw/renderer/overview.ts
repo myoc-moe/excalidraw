@@ -2,10 +2,8 @@ import rough from "roughjs/bin/rough";
 
 import {
   elementWithCanvasCache,
-  getCommonBounds,
   getElementBounds,
   getElementRenderOffset,
-  isElementInViewBounds,
   isImageElement,
 } from "@excalidraw/element";
 
@@ -199,7 +197,14 @@ export class Overview {
     const { layers, elementsMap, appState, renderConfig } = scene;
     const start = performance.now();
     this.clear();
-    const [x1, y1, x2, y2] = getCommonBounds(elementsMap, elementsMap);
+    let [x1, y1, x2, y2] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const element of elementsMap.values()) {
+      const shown = getShownBounds(element, scene);
+      x1 = Math.min(x1, shown[0]);
+      y1 = Math.min(y1, shown[1]);
+      x2 = Math.max(x2, shown[2]);
+      y2 = Math.max(y2, shown[3]);
+    }
     const board: Bounds = [x1 - MARGIN, y1 - MARGIN, x2 + MARGIN, y2 + MARGIN];
     const area = elementsMap.size
       ? getOverviewArea(board, getViewBounds(appState))
@@ -213,7 +218,7 @@ export class Overview {
 
     const elements: NonDeletedExcalidrawElement[] = [];
     for (const element of elementsMap.values()) {
-      if (isElementInViewBounds(element, area, elementsMap)) {
+      if (overlaps(getShownBounds(element, scene), area)) {
         elements.push(element);
       }
     }

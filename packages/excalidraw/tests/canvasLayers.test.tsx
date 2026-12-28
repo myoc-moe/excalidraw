@@ -848,6 +848,19 @@ describe("canvas layers", () => {
       ).toContain(elementWithCanvasCache.get(h.elements[1])!.canvas);
     });
 
+    it("has an element in the overview where the host shows it", async () => {
+      await setup();
+      act(() =>
+        h.app.api.setElementRenderOverrides(
+          new Map([["outside", { offset: { x: 0, y: 1400 } }]]),
+        ),
+      );
+      makeOverview();
+      // the board is from 50 to 1650, and now also to 1650 down
+      expect([overview().width, overview().height]).toEqual([1536, 1536]);
+      expect(countDraws(() => zoomTo(0.4))).toBe(0);
+    });
+
     it("draws only the view, and so sharp, for a GIF frame when the overview is ready", async () => {
       await setup();
       makeOverview();
