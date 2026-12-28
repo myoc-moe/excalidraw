@@ -223,8 +223,14 @@ export const updateImageCache = async ({
                   ? previousCacheEntry.image
                   : undefined;
               const isGif = fileData.mimeType === MIME_TYPES.gif;
-              const imagePromise = readImageFile(fileData, rereadFile, (file) =>
-                loadFileImage(file, createImage),
+              let blob: Blob | undefined;
+              const imagePromise = readImageFile(
+                fileData,
+                rereadFile,
+                (file) => {
+                  blob = file.blob;
+                  return loadFileImage(file, createImage);
+                },
               );
               const data = {
                 image: imagePromise,
@@ -305,6 +311,7 @@ export const updateImageCache = async ({
               imageCache.set(fileId, {
                 ...data,
                 image,
+                blob,
                 gif,
                 gifDecodeStatus,
                 ...placeholderTransition,

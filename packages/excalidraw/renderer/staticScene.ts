@@ -612,6 +612,14 @@ const _renderStaticScene = ({
     ? unsnappedAppState
     : snapScrollToDevicePixels(unsnappedAppState, scale);
 
+  renderConfig.zoomRedraw?.prepare({
+    visibleElements,
+    elementsMap,
+    allElementsMap,
+    renderConfig,
+    appState,
+  });
+
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
     scale,

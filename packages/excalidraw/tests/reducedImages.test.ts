@@ -1,0 +1,277 @@
+import { vi } from "vitest";
+
+import {
+  getReductionLevel,
+  getReductionSteps,
+  REDUCED_IMAGE_WORKER_SOURCE,
+  REDUCED_IMAGES_MAX_BYTES,
+  ReducedImages,
+} from "../renderer/reducedImages";
+
+import {
+  createLoadedImage,
+  FakeImageWorker,
+  getJobNames,
+} from "./helpers/fakeImageWorker";
+
+import type { ReducedImageRequest } from "../renderer/reducedImages";
+
+const device = vi.hoisted(() => ({ isAndroid: false }));
+
+vi.mock("@excalidraw/common", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@excalidraw/common")>()),
+  get isAndroid() {
+    return device.isAndroid;
+  },
+}));
+
+const size = (width: number, height: number) => ({ width, height });
+
+describe("reduced image level", () => {
+  it.each([
+    [size(4000, 3000), size(4000, 3000), 0],
+    [size(4000, 3000), size(2001, 1501), 0],
+    [size(4000, 3000), size(2000, 1500), 1],
+    [size(4000, 3000), size(999, 749), 2],
+    // rounds up: 3001 / 2 = 1500.5
+    [size(3001, 2001), size(1501, 1001), 1],
+    // upscaled
+    [size(100, 100), size(4000, 4000), 0],
+    // a stretched image: the side that needs more pixels decides
+    [size(4000, 3000), size(500, 3000), 0],
+    // ends for an image that is not visible at all
+    [size(4, 1), size(0, 0), 2],
+  ])("of %o for %o device pixels is %i", (natural, target, level) => {
+    expect(getReductionLevel(natural, target)).toBe(level);
+  });
+
+  it("resizes once when the size halves evenly, else twice", () => {
+    expect(getReductionSteps(size(3001, 2003), 0)).toEqual([{}]);
+    expect(getReductionSteps(size(4000, 3000), 2)).toEqual([
+      { size: size(1000, 750), quality: "medium" },
+    ]);
+    expect(getReductionSteps(size(3001, 2003), 1)).toEqual([
+      {},
+      { size: size(1501, 1002), quality: "low" },
+    ]);
+    expect(getReductionSteps(size(3001, 2003), 3)).toEqual([
+      { size: size(750, 500), quality: "medium" },
+      { size: size(376, 251), quality: "low" },
+    ]);
+  });
+});
+
+describe("reduced image worker", () => {
+  const run = async (
+    data: { blob: Blob; steps: readonly unknown[] },
+    decode = () => {},
+  ) => {
+    const scope = {
+      postMessage: vi.fn(),
+      onmessage: async (_: { data: unknown }) => {},
+    };
+    const bitmaps: { close: () => void }[] = [];
+    const createImageBitmap = vi.fn(async (..._: unknown[]) => {
+      decode();
+      bitmaps.push({ close: vi.fn() });
+      return bitmaps[bitmaps.length - 1];
+    });
+    // eslint-disable-next-line no-new-func
+    new Function("self", "createImageBitmap", REDUCED_IMAGE_WORKER_SOURCE)(
+      scope,
+      createImageBitmap,
+    );
+    await scope.onmessage({ data });
+    return { scope, createImageBitmap, bitmaps };
+  };
+
+  it("decodes the file and does each resize on the last result", async () => {
+    const blob = new Blob(["pixels"]);
+    const { scope, createImageBitmap, bitmaps } = await run({
+      blob,
+      steps: getReductionSteps(size(3001, 2003), 1),
+    });
+    expect(createImageBitmap.mock.calls).toEqual([
+      [blob, {}],
+      [
+        bitmaps[0],
+        { resizeWidth: 1501, resizeHeight: 1002, resizeQuality: "low" },
+      ],
+    ]);
+    expect(bitmaps[0].close).toHaveBeenCalled();
+    expect(scope.postMessage).toHaveBeenCalledWith({ bitmap: bitmaps[1] }, [
+      bitmaps[1],
+    ]);
+  });
+
+  it("reports a file that it cannot decode", async () => {
+    const { scope } = await run({ blob: new Blob([]), steps: [{}] }, () => {
+      throw new Error("no image");
+    });
+    expect(scope.postMessage).toHaveBeenCalledWith({
+      error: "Error: no image",
+    });
+  });
+});
+
+describe("reduced images", () => {
+  const onSettled = vi.fn();
+  let images: ReducedImages;
+
+  const request = (name: string): ReducedImageRequest => ({
+    key: name,
+    image: createLoadedImage(),
+    blob: new File([], name),
+    steps: [{}],
+  });
+  beforeEach(() => {
+    device.isAndroid = false;
+    FakeImageWorker.install();
+    onSettled.mockClear();
+    images = new ReducedImages({ window, onSettled });
+  });
+
+  afterEach(() => {
+    images.destroy();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("decodes three at a time, in order", () => {
+    images.request(["a", "b", "c", "d"].map(request));
+    expect(getJobNames()).toEqual(["a", "b", "c"]);
+
+    const copy = FakeImageWorker.busy[1].finish();
+    expect(onSettled).toHaveBeenCalledWith("b");
+    expect(images.get("b")).toBe(copy);
+    expect(getJobNames()).toEqual(["a", "c", "d"]);
+  });
+
+  it("drops the waiting jobs for a new request, and starts none twice", () => {
+    images.request(["a", "b", "c", "d"].map(request));
+    images.request(["b", "x", "x"].map(request));
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.busy[0].finish();
+    expect(getJobNames()).toEqual(["c", "x"]);
+  });
+
+  it("stops each worker after its job, to free its memory", () => {
+    images.request(["a", "b"].map(request));
+    const [first, second] = FakeImageWorker.busy;
+    first.finish();
+    expect(first.terminate).toHaveBeenCalled();
+    expect(second.terminate).not.toHaveBeenCalled();
+    expect(images.has("a")).toBe(true);
+  });
+
+  it("decodes two at a time on Android", () => {
+    device.isAndroid = true;
+    images.request(["a", "b", "c"].map(request));
+    expect(getJobNames()).toEqual(["a", "b"]);
+  });
+
+  it("gives up on an image that fails, not on the others", () => {
+    const [bad, good] = [request("bad"), request("good")];
+    images.request([bad, good]);
+    FakeImageWorker.busy[0].fail();
+    expect(onSettled).toHaveBeenCalledWith("bad");
+    expect(images.hasFailed(bad.image)).toBe(true);
+    expect(images.hasFailed(good.image)).toBe(false);
+
+    images.request([bad, good]);
+    expect(getJobNames()).toEqual(["good"]);
+  });
+
+  it("gives up on an image whose worker never answers", () => {
+    vi.useFakeTimers();
+    const dead = request("dead");
+    images.request([dead]);
+    const [worker] = FakeImageWorker.busy;
+    vi.advanceTimersByTime(10_000);
+    expect(worker.terminate).toHaveBeenCalled();
+    expect(images.hasFailed(dead.image)).toBe(true);
+    expect(onSettled).toHaveBeenCalledWith("dead");
+  });
+
+  it.each(["throws", "reports an error"])(
+    "gives up on workers when starting one %s",
+    (how) => {
+      FakeImageWorker.failsToStart = how === "throws";
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const requests = ["a", "b", "c", "d"].map(request);
+      images.request(requests);
+      if (how !== "throws") {
+        FakeImageWorker.busy[0].onerror!();
+      }
+      expect(onSettled.mock.calls.flat().sort()).toEqual(["a", "b", "c", "d"]);
+      expect(images.hasFailed(requests[3].image)).toBe(true);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const workerCount = FakeImageWorker.instances.length;
+      images.request(requests);
+      expect(FakeImageWorker.instances).toHaveLength(workerCount);
+    },
+  );
+
+  describe("memory", () => {
+    // each a bit more than a third of the cap
+    const width = 1024;
+    const height = Math.ceil(REDUCED_IMAGES_MAX_BYTES / 4 / width / 3) + 1;
+    const add = () => FakeImageWorker.busy[0].finish(width, height);
+
+    it("keeps what the view waits for, then drops the largest first", () => {
+      images.request(["small", "large", "medium"].map(request));
+      const copies = [height, height * 2, height + 1].map((copyHeight) =>
+        FakeImageWorker.busy[0].finish(width, copyHeight),
+      );
+      const kept = () =>
+        ["small", "large", "medium"].map((key) => images.has(key));
+      expect(kept()).toEqual([true, true, true]);
+
+      images.setNeeded(new Set());
+      expect(kept()).toEqual([true, false, true]);
+      expect(copies.map(({ close }) => close.mock.calls.length)).toEqual([
+        0, 1, 0,
+      ]);
+    });
+
+    it("starts no job while the copies that wait are above the cap", () => {
+      images.request(["a", "b", "c", "d", "e"].map(request));
+      add();
+      add();
+      expect(getJobNames()).toEqual(["c", "d", "e"]);
+      images.request(["a", "b", "c", "d", "e", "f"].map(request));
+      add();
+      expect(getJobNames()).toEqual(["d", "e"]);
+
+      // the view drew "a"
+      images.setNeeded(new Set(["b", "c", "d", "e", "f"]));
+      expect(images.has("a")).toBe(false);
+      expect(getJobNames()).toEqual(["d", "e", "f"]);
+    });
+
+    it("keeps an image above the cap until it is drawn", () => {
+      images.request([request("huge")]);
+      FakeImageWorker.busy[0].finish(8000, 6000);
+      expect(images.get("huge")).toBeDefined();
+      images.setNeeded(new Set());
+      expect(images.has("huge")).toBe(false);
+    });
+
+    it("frees everything on destroy, and works again after it", () => {
+      images.request(["a", "b", "c"].map(request));
+      const copy = add();
+      const running = [...FakeImageWorker.busy];
+      images.destroy();
+      expect(copy.close).toHaveBeenCalled();
+      expect(images.has("a")).toBe(false);
+      for (const worker of running) {
+        expect(worker.terminate).toHaveBeenCalled();
+      }
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:worker");
+
+      images.request([request("a")]);
+      expect(getJobNames()).toEqual(["a"]);
+    });
+  });
+});
