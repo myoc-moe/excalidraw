@@ -428,8 +428,6 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
     canvas,
     elementsMap,
     allElementsMap,
-    visibleElements,
-    scale,
     appState: unsnappedAppState,
     renderConfig,
     layers,
@@ -442,28 +440,32 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
   // export draws vectors, not cached bitmaps — nothing to keep on the grid
   const appState = isExporting
     ? unsnappedAppState
-    : snapScrollToDevicePixels(unsnappedAppState, scale);
+    : snapScrollToDevicePixels(unsnappedAppState, scene.scale);
 
-  const isDrawn =
-    !layers || layers.canvasLayers.update({ ...scene, appState, layers });
+  const drawing = layers
+    ? layers.canvasLayers.update({ ...scene, appState, layers })
+    : { growth: 1, visibleElements: scene.visibleElements };
   renderConfig.zoomRedraw?.prepare(
     {
-      visibleElements,
+      visibleElements: drawing?.visibleElements ?? scene.visibleElements,
       elementsMap,
       allElementsMap,
       renderConfig,
       appState,
     },
     {
-      isDrawn,
+      isDrawn: !!drawing,
       isPanning: !!layers?.canvasLayers.isPanning(),
       isMissing: (element) => !!layers?.canvasLayers.isMissing(element),
     },
   );
-  if (!isDrawn) {
+  if (!drawing) {
     return;
   }
 
+  const { growth, visibleElements } = drawing;
+  // a drawing of more than the view has fewer px for each unit
+  const scale = scene.scale / growth;
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
     scale,
@@ -485,6 +487,12 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
   if (isExporting) {
     context.scale(appState.zoom.value, appState.zoom.value);
   } else {
+    if (growth > 1) {
+      context.translate(
+        (appState.width * (growth - 1)) / 2,
+        (appState.height * (growth - 1)) / 2,
+      );
+    }
     applyViewTransform(context, appState);
   }
 
@@ -507,7 +515,16 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
     context.clip();
   }
 
-  renderSceneElements(context, { ...scene, appState });
+  renderSceneElements(context, {
+    ...scene,
+    visibleElements,
+    scale,
+    appState:
+      growth > 1
+        ? // resamples the bitmaps, which do not fit on the pixels of the canvas
+          { ...appState, shouldCacheIgnoreZoom: true }
+        : appState,
+  });
 };
 
 /** Draws the elements on a context that has the transform of the view, without

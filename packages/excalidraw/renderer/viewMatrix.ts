@@ -45,6 +45,23 @@ export const invertMatrix = ([a, b, c, d, e, f]: Matrix): Matrix => {
   ];
 };
 
+/** Whether the box from 0, 0 to `width`, `height` is still inside itself after
+ * the transform, to half a px. */
+export const isBoxInside = (
+  [a, b, c, d, e, f]: Matrix,
+  { width, height }: { width: number; height: number },
+) =>
+  [
+    [0, 0],
+    [width, 0],
+    [0, height],
+    [width, height],
+  ].every(([x, y]) => {
+    const x2 = a * x + c * y + e;
+    const y2 = b * x + d * y + f;
+    return x2 > -0.5 && y2 > -0.5 && x2 < width + 0.5 && y2 < height + 0.5;
+  });
+
 export const matrixToCSS = (matrix: Matrix) => `matrix(${matrix.join(", ")})`;
 
 /** Scene coords to CSS px from the top left of the editor. */

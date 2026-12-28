@@ -3,6 +3,7 @@ import rough from "roughjs/bin/rough";
 import {
   elementWithCanvasCache,
   getCommonBounds,
+  getElementBounds,
   isElementInViewBounds,
   isImageElement,
 } from "@excalidraw/element";
@@ -14,6 +15,7 @@ import { renderSceneElements } from "./staticScene";
 import {
   getViewBounds,
   invertMatrix,
+  isBoxInside,
   matrixToCSS,
   multiplyMatrices,
 } from "./viewMatrix";
@@ -37,7 +39,7 @@ const DIRECT_DRAW_BUDGET = 30;
  * none, a thin line shows between them. */
 const CUT_OVERLAP = 1.5;
 
-/** The view that the static canvas shows. */
+/** What the static canvas shows. */
 export type DrawnView = Readonly<{
   matrix: Matrix;
   width: number;
@@ -58,6 +60,24 @@ export const contains = (outer: Bounds, inner: Bounds) =>
   outer[1] <= inner[1] &&
   outer[2] >= inner[2] &&
   outer[3] >= inner[3];
+
+/** whether the drawing shows all of some bounds in the scene */
+const isInDrawing = (
+  [x1, y1, x2, y2]: Bounds,
+  { matrix, width, height }: DrawnView,
+) =>
+  isBoxInside(
+    // the bounds as a transform of the box of the drawing
+    multiplyMatrices(matrix, [
+      (x2 - x1) / width,
+      0,
+      0,
+      (y2 - y1) / height,
+      x1,
+      y1,
+    ]),
+    { width, height },
+  );
 
 const getLongestSide = ([x1, y1, x2, y2]: Bounds) => Math.max(x2 - x1, y2 - y1);
 
@@ -217,8 +237,13 @@ export class Overview {
     return !this.picture || this.picture.missing.has(element);
   }
 
-  /** Whether it can fill all that a view shows of the board. */
-  covers(view: Bounds, content: number) {
+  /** Whether it can fill all that a view shows of the board outside of the
+   * last drawing. */
+  covers(
+    view: Bounds,
+    drawn: DrawnView,
+    { layers: { content }, elementsMap }: LayeredSceneRenderConfig,
+  ) {
     const { picture } = this;
     if (picture?.content !== content) {
       return false;
@@ -228,10 +253,24 @@ export class Overview {
     const y1 = Math.max(view[1], board[1]);
     const x2 = Math.min(view[2], board[2]);
     const y2 = Math.min(view[3], board[3]);
-    return (
+    if (x1 >= x2 || y1 >= y2) {
       // nothing of the board
-      x1 >= x2 || y1 >= y2 || (!!area && contains(area, [x1, y1, x2, y2]))
-    );
+      return true;
+    }
+    if (!area || !contains(area, [x1, y1, x2, y2])) {
+      return false;
+    }
+    for (const element of picture.missing) {
+      if (
+        // the scene would show the same placeholder
+        !(isImageElement(element) && !elementWithCanvasCache.has(element)) &&
+        isElementInViewBounds(element, view, elementsMap) &&
+        !isInDrawing(getElementBounds(element, elementsMap), drawn)
+      ) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Shows it around the scene, which was drawn at `drawn` and is moved to

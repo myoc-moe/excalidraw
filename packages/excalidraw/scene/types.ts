@@ -99,14 +99,23 @@ export interface ZoomRedrawRenderConfig {
 
 /** MyOC: see `CanvasLayers` */
 export interface CanvasLayersRenderConfig {
-  /** called before each draw of the scene, which is skipped on `false` */
-  update: (scene: LayeredSceneRenderConfig) => boolean;
+  /** Called before each draw of the scene. Gives what to draw, or null when
+   the scene needs no draw. */
+  update: (scene: LayeredSceneRenderConfig) => SceneDrawing | null;
   /** whether the user moves the view by hand now, without a zoom */
   isPanning: () => boolean;
   /** whether neither the last drawing nor the overview shows the element, or
    only a placeholder of it */
   isMissing: (element: NonDeletedExcalidrawElement) => boolean;
 }
+
+/** MyOC: a drawing on the scene canvas */
+export type SceneDrawing = Readonly<{
+  /** How many times the width and the height of the view it shows, around the
+   middle of the view. The canvas keeps its size, so above 1 it is softer. */
+  growth: number;
+  visibleElements: readonly NonDeletedExcalidrawElement[];
+}>;
 
 export type StaticSceneLayers = {
   canvasLayers: CanvasLayersRenderConfig;
