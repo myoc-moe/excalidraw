@@ -7,7 +7,8 @@ import { areTurned, createTurnedPhotoJobs } from "./turnedPhotoCheck";
  *
  * Chromium decodes a large image on the main thread when it draws it to a
  * canvas, 45 to 85 ms each. A copy at the size that Chromium would scale from
- * anyway looks the same and draws in a few ms. WebKit gets the same copies.
+ * anyway looks the same and draws in a few ms. WebKit gets the same copies:
+ * they look a bit different there, but closer to the photo than its own scaling.
  */
 
 export type ResizeStep = Readonly<{
