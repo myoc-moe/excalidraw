@@ -1,5 +1,7 @@
 import {
   isChrome,
+  isIPhone,
+  isWebKit,
   MIME_TYPES,
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
@@ -42,11 +44,24 @@ const PAN_REPAINT_INTERVAL = 400;
 /** a smaller image decodes in a few ms, so it is drawn directly */
 const MIN_WORKER_PIXELS = 512 * 512;
 
+/** Set it to false to keep only the iPhone on the old way. It has the least
+ * memory, and too much of it makes the page reload. */
+const IS_ON_FOR_IPHONE = true;
+
 /**
- * Chromium only (also Electron and the Android WebView). It is not measured on
- * WebKit, and Firefox decodes slower in workers than on the main thread.
+ * Chromium (also Electron and the Android WebView) and WebKit (Safari, and the
+ * browsers and apps on iPad and iPhone). Firefox decodes slower in workers than
+ * on the main thread.
  */
-export const isZoomRedrawSupported = () => isChrome;
+export const isZoomRedrawSupported = () =>
+  isChrome || (isWebKit && (IS_ON_FOR_IPHONE || !isIPhone));
+
+/**
+ * Whether new images may be drawn without a worker while they fit in the frame
+ * budget. An iPad decodes a photo in a few ms, and starting the workers takes
+ * longer. Not on an iPhone: the page would hold the photos at full size.
+ */
+const canTryDirectDraw = () => isWebKit && !isIPhone;
 
 type Point = Readonly<{ x: number; y: number }>;
 
@@ -93,6 +108,8 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** the elements that were pending when the scene was drawn last */
   private drawnPending: ReadonlySet<ExcalidrawElement> = new Set();
   private repaintTimer: number | null = null;
+  /** ms for the last new image that was drawn without a worker */
+  private directDrawTime = 0;
 
   constructor(
     private readonly options: {
@@ -228,7 +245,15 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     let isFirst = true;
     let isOverBudget = false;
     for (const element of elements) {
-      if (isInWorker(element)) {
+      const isDirect =
+        isInWorker(element) &&
+        !isPanning &&
+        canTryDirectDraw() &&
+        // one slow image is enough to leave the others to the workers
+        this.directDrawTime <= FRAME_BUDGET &&
+        !elementWithCanvasCache.has(element) &&
+        !reducedImages.isRunning(requests.get(element)!.key);
+      if (isInWorker(element) && !isDirect) {
         continue;
       }
       if (!isFirst && performance.now() - start > FRAME_BUDGET) {
@@ -237,6 +262,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       }
       isFirst = false;
       this.pending.delete(element);
+      const drawStart = performance.now();
       try {
         const redrawn = generateElementWithCanvas(
           element,
@@ -245,13 +271,16 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
           appState,
         );
         if (redrawn) {
-          this.flush(redrawn.canvas);
+          this.flush(redrawn.canvas, isDirect);
         } else {
           this.undrawable.add(element);
         }
       } catch {
         // the scene fails on it too, and logs it
         this.undrawable.add(element);
+      }
+      if (isDirect) {
+        this.directDrawTime = performance.now() - drawStart;
       }
     }
 
@@ -475,14 +504,19 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
 
   /**
    * The raster of a canvas can wait until something reads it. Drawing it to
-   * another canvas starts it now, so that the frame budget counts it.
+   * another canvas starts it now, so that the frame budget counts it. WebKit
+   * can draw in another process, so only reading a pixel waits for it.
    */
-  private flush(canvas: HTMLCanvasElement) {
+  private flush(canvas: HTMLCanvasElement, isWaiting: boolean) {
     this.sink ??= canvas.ownerDocument.createElement("canvas");
     // also drops what was drawn before
     this.sink.width = 1;
     this.sink.height = 1;
-    this.sink.getContext("2d")?.drawImage(canvas, 0, 0, 1, 1);
+    const context = this.sink.getContext("2d");
+    context?.drawImage(canvas, 0, 0, 1, 1);
+    if (isWaiting) {
+      context?.getImageData(0, 0, 1, 1);
+    }
   }
 }
 

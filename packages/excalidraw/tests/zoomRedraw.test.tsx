@@ -16,6 +16,7 @@ import {
   createLoadedImage,
   FakeImageWorker,
   getJobNames,
+  mockTurnedPhoto,
 } from "./helpers/fakeImageWorker";
 import { Keyboard, Pointer } from "./helpers/ui";
 import {
@@ -31,7 +32,11 @@ import type { DataURL, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
-const browser = vi.hoisted(() => ({ isChrome: true }));
+const browser = vi.hoisted(() => ({
+  isChrome: true,
+  isWebKit: false,
+  isIPhone: false,
+}));
 
 vi.mock("@excalidraw/common", async (importOriginal) => {
   const module = await importOriginal<typeof import("@excalidraw/common")>();
@@ -41,6 +46,12 @@ vi.mock("@excalidraw/common", async (importOriginal) => {
     throttleRAF: mockThrottleRAF,
     get isChrome() {
       return browser.isChrome;
+    },
+    get isWebKit() {
+      return browser.isWebKit;
+    },
+    get isIPhone() {
+      return browser.isIPhone;
     },
   };
 });
@@ -131,7 +142,11 @@ const setupImages = async () => {
 
 describe("redraw after a zoom", () => {
   beforeEach(() => {
-    browser.isChrome = true;
+    Object.assign(browser, {
+      isChrome: true,
+      isWebKit: false,
+      isIPhone: false,
+    });
     FakeImageWorker.install();
   });
 
@@ -662,6 +677,57 @@ describe("redraw after a zoom", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("new images on WebKit", () => {
+    /** @param cost ms to draw one image */
+    const load = async (cost: number) => {
+      Object.assign(browser, { isChrome: false, isWebKit: true });
+      let now = performance.now();
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      // only the pixel that waits for the drawing takes time
+      const getImageData = mockTurnedPhoto({ isUpright: true });
+      const read = getImageData.getMockImplementation()!;
+      getImageData.mockImplementation(((...args: any) => {
+        now += cost;
+        return (read as any)(...args);
+      }) as any);
+      await setup();
+      const images = NAMES.map((name) => setImage(name));
+      API.setElements(
+        NAMES.map((name, index) => createImageElement(name, index * 200)),
+      );
+      return images;
+    };
+    const drawn = () => NAMES.filter((id) => zoomOf(id) === 1);
+
+    it("draws those that no worker has started, while a frame has time", async () => {
+      const images = await load(8);
+      // from the middle of the view: "e", "d" and "c" are in the workers
+      expect(getJobNames()).toEqual(["e", "d", "c"]);
+      expect(drawn()).toEqual(["a", "b"]);
+      expect(drawnFrom("a")).toEqual([images[0]]);
+      const copy = FakeImageWorker.busy[0].finish();
+      await waitFor(() => expect(zoomOf("e")).toBe(1));
+      expect(drawnFrom("e")).toEqual([copy]);
+    });
+
+    it("leaves the others to the workers after a slow one", async () => {
+      await load(50);
+      expect(drawn()).toEqual(["b"]);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(drawn()).toEqual(["b"]);
+      await drawNewImages();
+    });
+
+    it("leaves all to the workers on an iPhone", async () => {
+      browser.isIPhone = true;
+      await load(8);
+      expect(h.app.zoomRedraw).not.toBeNull();
+      expect(h.app.canvasLayers).not.toBeNull();
+      expect(drawn()).toEqual([]);
+      await drawNewImages();
+    });
   });
 
   it("MyOC regression: other browsers redraw everything at once after 300 ms", async () => {
