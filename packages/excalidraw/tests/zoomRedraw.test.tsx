@@ -679,54 +679,90 @@ describe("redraw after a zoom", () => {
     }
   });
 
-  describe("new images on WebKit", () => {
-    /** @param cost ms to draw one image */
-    const load = async (cost: number) => {
+  describe("on WebKit", () => {
+    /** ms that wait for the next read of a pixel, as in another process */
+    let queued = 0;
+
+    beforeEach(() => {
       Object.assign(browser, { isChrome: false, isWebKit: true });
+      queued = 0;
       let now = performance.now();
       vi.spyOn(performance, "now").mockImplementation(() => now);
-      // only the pixel that waits for the drawing takes time
       const getImageData = mockTurnedPhoto({ isUpright: true });
       const read = getImageData.getMockImplementation()!;
       getImageData.mockImplementation(((...args: any) => {
-        now += cost;
+        now += queued;
+        queued = 0;
         return (read as any)(...args);
       }) as any);
+    });
+
+    /** @param cost ms to draw one original image */
+    const load = async (cost: number) => {
       await setup();
       const images = NAMES.map((name) => setImage(name));
+      const { drawImage } = CanvasRenderingContext2D.prototype;
+      vi.spyOn(
+        CanvasRenderingContext2D.prototype,
+        "drawImage",
+      ).mockImplementation(function (this: any, ...args: any) {
+        queued += images.includes(args[0]) ? cost : 0;
+        return (drawImage as any).apply(this, args);
+      });
       API.setElements(
         NAMES.map((name, index) => createImageElement(name, index * 200)),
       );
       return images;
     };
-    const drawn = () => NAMES.filter((id) => zoomOf(id) === 1);
+    const drawn = (zoom = 1) => NAMES.filter((id) => zoomOf(id) === zoom);
 
-    it("draws those that no worker has started, while a frame has time", async () => {
+    it("draws new images without a worker while a frame has time, nearest first", async () => {
       const images = await load(8);
-      // from the middle of the view: "e", "d" and "c" are in the workers
-      expect(getJobNames()).toEqual(["e", "d", "c"]);
-      expect(drawn()).toEqual(["a", "b"]);
-      expect(drawnFrom("a")).toEqual([images[0]]);
+      expect(drawn()).toEqual(["d", "e"]);
+      expect(drawnFrom("e")).toEqual([images[4]]);
+      expect(getJobNames()).toEqual(["c", "b", "a"]);
       const copy = FakeImageWorker.busy[0].finish();
-      await waitFor(() => expect(zoomOf("e")).toBe(1));
-      expect(drawnFrom("e")).toEqual([copy]);
+      await waitFor(() => expect(zoomOf("c")).toBe(1));
+      expect(drawnFrom("c")).toEqual([copy]);
     });
 
     it("leaves the others to the workers after a slow one", async () => {
       await load(50);
-      expect(drawn()).toEqual(["b"]);
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      expect(drawn()).toEqual(["b"]);
+      expect(drawn()).toEqual(["e"]);
+      for (let index = 0; index < 3; index++) {
+        act(() => h.app.imagePlaceholderUpdateEmitter.trigger("frame"));
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      expect(drawn()).toEqual(["e"]);
       await drawNewImages();
+    });
+
+    it("does not take the time of earlier drawings for that of an image", async () => {
+      queued = 40;
+      await load(8);
+      expect(drawn()).toContain("e");
+      expect((h.app.zoomRedraw as any).isDirectDrawTooSlow).toBe(false);
     });
 
     it("leaves all to the workers on an iPhone", async () => {
       browser.isIPhone = true;
       await load(8);
-      expect(h.app.zoomRedraw).not.toBeNull();
       expect(h.app.canvasLayers).not.toBeNull();
       expect(drawn()).toEqual([]);
       await drawNewImages();
+    });
+
+    it("draws the originals over several frames when no worker can be used", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      await load(8);
+      await drawNewImages();
+      FakeImageWorker.failsToStart = true;
+      setZoom(0.5);
+      await waitFor(() => expect(drawn(0.5)).toEqual(NAMES));
+      setZoom(0.7);
+      // the time of an image counts, also when it has an old bitmap
+      expect(drawn(0.7)).toHaveLength(2);
+      await waitFor(() => expect(drawn(0.7)).toEqual(NAMES));
     });
   });
 

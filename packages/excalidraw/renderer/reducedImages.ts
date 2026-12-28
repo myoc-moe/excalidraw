@@ -1,5 +1,7 @@
 import { isAndroid, isIOS, isWebKit } from "@excalidraw/common";
 
+import { areTurned, createTurnedPhotoJobs } from "./turnedPhotoCheck";
+
 /**
  * MyOC: smaller copies of large images, decoded in workers.
  *
@@ -8,7 +10,7 @@ import { isAndroid, isIOS, isWebKit } from "@excalidraw/common";
  * anyway looks the same and draws in a few ms. WebKit gets the same copies.
  */
 
-type ResizeStep = Readonly<{
+export type ResizeStep = Readonly<{
   /** the size of the source when not set */
   size?: Readonly<{ width: number; height: number }>;
   quality?: "low" | "medium";
@@ -94,22 +96,7 @@ export const getReductionSteps = (
   ];
 };
 
-/**
- * WebKit had several bugs in which `createImageBitmap` ignores the EXIF
- * rotation, which most portrait photos of a phone have. So the first jobs there
- * also decode this JPEG: 16 x 8, the left half black and the right half white,
- * and EXIF turns it to 8 x 16 with black at the top.
- */
-const TURNED_JPEG =
-  "/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/wAALCAAIABABAREA/8QAFQABAQAAAAAAAAAAAAAAAAAABwj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AD9QD//Z";
-/** each way in which a job can decode */
-const TURNED_JPEG_STEPS: readonly (readonly ResizeStep[])[] = [
-  [{}],
-  [{ size: { width: 4, height: 8 }, quality: "medium" }],
-  [{}, { size: { width: 4, height: 8 }, quality: "low" }],
-];
-
-type DecodeJob = { blob: Blob; steps: readonly ResizeStep[] };
+export type DecodeJob = { blob: Blob; steps: readonly ResizeStep[] };
 type WorkerRequest = DecodeJob & { checks?: readonly DecodeJob[] };
 type WorkerResponse =
   | { bitmap: ImageBitmap; checks?: ImageBitmap[] }
@@ -144,7 +131,8 @@ self.onmessage = async ({ data }) => {
   try {
     const bitmap = await decode(data);
     if (data.checks) {
-      const checks = await Promise.all(data.checks.map(decode));
+      // not the fault of the file
+      const checks = await Promise.all(data.checks.map(decode)).catch(() => []);
       self.postMessage({ bitmap, checks }, [bitmap, ...checks]);
     } else {
       self.postMessage({ bitmap }, [bitmap]);
@@ -185,12 +173,7 @@ export class ReducedImages {
     },
   ) {
     if (isWebKit) {
-      const { window } = options;
-      const bytes = Uint8Array.from(window.atob(TURNED_JPEG), (char) =>
-        char.charCodeAt(0),
-      );
-      const blob = new window.Blob([bytes], { type: "image/jpeg" });
-      this.checks = TURNED_JPEG_STEPS.map((steps) => ({ blob, steps }));
+      this.checks = createTurnedPhotoJobs(options.window);
     }
   }
 
@@ -231,8 +214,6 @@ export class ReducedImages {
 
   setNeeded(keys: ReadonlySet<string>) {
     this.needed = keys;
-    // e.g. an image that was drawn without a worker
-    this.queue = this.queue.filter(({ key }) => keys.has(key));
     this.trim();
     this.startJobs();
   }
@@ -298,11 +279,7 @@ export class ReducedImages {
         }
         if ("bitmap" in data) {
           if (data.checks) {
-            const areUpright = data.checks.every((check) =>
-              this.isUpright(check),
-            );
-            data.checks.forEach((check) => check.close());
-            if (!areUpright) {
+            if (!areTurned(data.checks, this.options.window)) {
               data.bitmap.close();
               this.giveUpOnWorkers(
                 "this browser ignores the EXIF rotation of a photo in a worker",
@@ -324,18 +301,6 @@ export class ReducedImages {
       this.giveUpOnWorkers(NO_WORKER);
       return null;
     }
-  }
-
-  /** whether a copy of `TURNED_JPEG` has its black half at the top */
-  private isUpright(check: ImageBitmap) {
-    const canvas = this.options.window.document.createElement("canvas");
-    canvas.width = 4;
-    canvas.height = 8;
-    const context = canvas.getContext("2d", { willReadFrequently: true })!;
-    context.drawImage(check, 0, 0, 4, 8);
-    const { data } = context.getImageData(0, 0, 4, 8);
-    const getRed = (x: number, y: number) => data[(y * 4 + x) * 4];
-    return [0, 3].every((x) => getRed(x, 1) < 64 && getRed(x, 6) > 192);
   }
 
   private giveUpOnWorkers(reason: string) {

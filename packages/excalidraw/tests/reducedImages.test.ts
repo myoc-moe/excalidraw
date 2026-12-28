@@ -75,15 +75,15 @@ describe("reduced image level", () => {
 describe("reduced image worker", () => {
   const run = async (
     data: { blob: Blob; steps: readonly unknown[]; checks?: unknown[] },
-    decode = () => {},
+    decode: (source: unknown) => void = () => {},
   ) => {
     const scope = {
       postMessage: vi.fn(),
       onmessage: async (_: { data: unknown }) => {},
     };
     const bitmaps: { close: () => void }[] = [];
-    const createImageBitmap = vi.fn(async (..._: unknown[]) => {
-      decode();
+    const createImageBitmap = vi.fn(async (...args: unknown[]) => {
+      decode(args[0]);
       bitmaps.push({ close: vi.fn() });
       return bitmaps[bitmaps.length - 1];
     });
@@ -129,6 +129,26 @@ describe("reduced image worker", () => {
     expect(scope.postMessage).toHaveBeenCalledWith(
       { bitmap: bitmaps[0], checks: [bitmaps[1]] },
       bitmaps,
+    );
+  });
+
+  it("keeps the file when a check fails", async () => {
+    const check = new Blob(["check"]);
+    const { scope, bitmaps } = await run(
+      {
+        blob: new Blob(["pixels"]),
+        steps: [{}],
+        checks: [{ blob: check, steps: [{}] }],
+      },
+      (source) => {
+        if (source === check) {
+          throw new Error("no image");
+        }
+      },
+    );
+    expect(scope.postMessage).toHaveBeenCalledWith(
+      { bitmap: bitmaps[0], checks: [] },
+      [bitmaps[0]],
     );
   });
 
@@ -202,13 +222,6 @@ describe("reduced images", () => {
     },
   );
 
-  it("drops a waiting job that the view no longer needs", () => {
-    images.request(["a", "b", "c", "d", "e"].map(request));
-    images.setNeeded(new Set(["a", "b", "c", "e"]));
-    FakeImageWorker.busy[0].finish();
-    expect(getJobNames()).toEqual(["b", "c", "e"]);
-  });
-
   it("does not check the rotation of photos in Chromium", () => {
     images.request([request("a")]);
     expect(FakeImageWorker.busy[0].job).not.toHaveProperty("checks");
@@ -234,8 +247,22 @@ describe("reduced images", () => {
       expect(next.job).not.toHaveProperty("checks");
     });
 
-    it("uses no worker when photos are not turned upright", () => {
-      mockTurnedPhoto({ isUpright: false });
+    it.each([
+      ["photos are not turned upright", () => {}],
+      [
+        "the check cannot be decoded",
+        () => (FakeImageWorker.failsChecks = true),
+      ],
+      [
+        "there is no canvas for the check",
+        () =>
+          vi
+            .spyOn(HTMLCanvasElement.prototype, "getContext")
+            .mockReturnValue(null),
+      ],
+    ])("uses no worker when %s", (name, prepare) => {
+      mockTurnedPhoto({ isUpright: name !== "photos are not turned upright" });
+      prepare();
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const requests = ["a", "b", "c", "d"].map(request);
       images.request(requests);

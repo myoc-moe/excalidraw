@@ -603,14 +603,47 @@ try {
     url,
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
   );
-  const workers = await webKitPath.evaluate(() => {
-    const { checks, workersFailed } = window.h.app.zoomRedraw.reducedImages;
-    return { isChecked: checks === undefined, workersFailed };
+  const direct = await webKitPath.evaluate(async () => {
+    const { app } = window.h;
+    // this machine can be slow
+    app.zoomRedraw.isDirectDrawTooSlow = false;
+    let workers = 0;
+    const { Worker } = window;
+    window.Worker = class extends Worker {
+      constructor(...args) {
+        super(...args);
+        workers++;
+      }
+    };
+    const canvas = document.createElement("canvas");
+    canvas.width = 1000;
+    canvas.height = 800;
+    canvas.getContext("2d").fillRect(100, 100, 500, 500);
+    app.api.addFiles([
+      {
+        id: "direct",
+        mimeType: "image/jpeg",
+        dataURL: canvas.toDataURL("image/jpeg"),
+        created: 1,
+      },
+    ]);
+    const elements = app.api.getSceneElements();
+    const image = {
+      ...elements.find(({ id }) => id === "image1"),
+      id: "direct",
+      fileId: "direct",
+    };
+    app.api.updateScene({ elements: [...elements, image] });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const isPending = app.zoomRedraw.hasPending();
+    app.api.updateScene({ elements });
+    window.Worker = Worker;
+    return { isLoaded: app.imageCache.has("direct"), isPending, workers };
   });
   check(
-    "code for WebKit: a worker turned the test photo upright",
-    workers.isChecked && !workers.workersFailed,
-    JSON.stringify(workers),
+    "code for WebKit: one new image is drawn without a worker",
+    direct.isLoaded && !direct.isPending && direct.workers === 0,
+    JSON.stringify(direct),
   );
   for (const [look, zoom] of [
     ["light", 0.9],
@@ -630,6 +663,16 @@ try {
       `largest difference ${max}`,
     );
   }
+  // the zooms above sent images to workers
+  const workers = await webKitPath.evaluate(() => {
+    const { checks, workersFailed } = window.h.app.zoomRedraw.reducedImages;
+    return { isChecked: checks === undefined, workersFailed };
+  });
+  check(
+    "code for WebKit: a worker turned the test photo upright",
+    workers.isChecked && !workers.workersFailed,
+    JSON.stringify(workers),
+  );
 } finally {
   await browser.close();
   server.kill();

@@ -23,9 +23,27 @@ const IPHONE = { platform: "iPhone", touch: true, screen: [393, 852] };
 const DESKTOP = { platform: "MacIntel", touch: false, screen: [1512, 982] };
 
 describe("browser detection", () => {
+  const touch = Object.getOwnPropertyDescriptor(
+    Document.prototype,
+    "ontouchend",
+  )!;
+
   afterEach(() => {
     vi.unstubAllGlobals();
     delete (document as any).ontouchend;
+    Object.defineProperty(Document.prototype, "ontouchend", touch);
+  });
+
+  it("loads in a worker of an iPhone, which has no window", async () => {
+    vi.stubGlobal("navigator", {
+      userAgent: UA.iphoneSafari,
+      platform: "iPhone",
+    });
+    vi.stubGlobal("window", undefined);
+    vi.stubGlobal("document", undefined);
+    vi.resetModules();
+    const { isIPhone } = await import("../src/editorInterface");
+    expect(isIPhone).toBe(true);
   });
 
   it.each([
@@ -38,6 +56,12 @@ describe("browser detection", () => {
       "iPhone that asks for desktop websites",
       UA.ipadSafari,
       { ...IPHONE, platform: "MacIntel" },
+      [true, true, true],
+    ],
+    [
+      "iPhone with a large screen",
+      UA.iphoneSafari,
+      { ...IPHONE, screen: [700, 900] },
       [true, true, true],
     ],
     ["Chrome", UA.chrome, DESKTOP, [false, false, false]],

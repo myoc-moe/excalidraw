@@ -5,6 +5,7 @@ import { vi } from "vitest";
 export class FakeImageWorker {
   static instances: FakeImageWorker[] = [];
   static failsToStart = false;
+  static failsChecks = false;
 
   /** workers with a job, in the order in which the jobs started */
   static get busy() {
@@ -14,6 +15,7 @@ export class FakeImageWorker {
   static install() {
     this.instances = [];
     this.failsToStart = false;
+    this.failsChecks = false;
     vi.stubGlobal("Worker", FakeImageWorker);
     URL.createObjectURL = vi.fn(() => "blob:worker");
     URL.revokeObjectURL = vi.fn();
@@ -51,7 +53,9 @@ export class FakeImageWorker {
         { close: vi.fn() },
       );
     const bitmap = createBitmap(width, height);
-    const checks = this.job!.checks?.map(() => createBitmap(4, 8));
+    const checks = this.job!.checks?.filter(
+      () => !FakeImageWorker.failsChecks,
+    ).map(() => createBitmap(4, 8));
     this.reply({ bitmap, ...(checks && { checks }) });
     return bitmap;
   }
