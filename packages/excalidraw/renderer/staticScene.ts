@@ -368,12 +368,12 @@ const drawGrid = (
   renderConfig: StaticCanvasRenderConfig,
   [normalizedWidth, normalizedHeight]: [number, number],
 ) => {
-  const { renderGrid = true, isExporting } = renderConfig;
+  const { renderGrid = true } = renderConfig;
   const visibleBounds = getVisibleContextBounds(
     appState,
     normalizedWidth,
     normalizedHeight,
-    isExporting,
+    false,
   );
 
   if (renderGrid) {
@@ -389,12 +389,12 @@ const drawGrid = (
         GridLineColor[renderConfig.theme].regular,
       visibleBounds,
       scale,
-      isExporting || isRightAngleRads(appState.viewpointRotation),
+      isRightAngleRads(appState.viewpointRotation),
     );
   }
 
   // MyOC: canvas dots (never together with the line grid)
-  if (renderConfig.renderDotGrid && !renderGrid && !isExporting) {
+  if (renderConfig.renderDotGrid && !renderGrid) {
     strokeDotGrid(context, appState, scale, renderConfig, visibleBounds);
   }
 };
@@ -490,13 +490,6 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
       context.transform(...shrink);
     }
     applyViewTransform(context, appState);
-  }
-
-  if (!layers) {
-    drawGrid(context, appState, scale, renderConfig, [
-      normalizedWidth,
-      normalizedHeight,
-    ]);
   }
 
   if (renderConfig.clipToFrame) {

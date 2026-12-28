@@ -20,7 +20,7 @@ import type { ReducedImageRequest } from "../renderer/reducedImages";
 const device = vi.hoisted(() => ({
   isAndroid: false,
   isIOS: false,
-  isWebKit: false,
+  isChrome: true,
 }));
 
 vi.mock("@excalidraw/common", async (importOriginal) => ({
@@ -31,8 +31,8 @@ vi.mock("@excalidraw/common", async (importOriginal) => ({
   get isIOS() {
     return device.isIOS;
   },
-  get isWebKit() {
-    return device.isWebKit;
+  get isChrome() {
+    return device.isChrome;
   },
 }));
 
@@ -173,7 +173,7 @@ describe("reduced images", () => {
     steps: [{}],
   });
   beforeEach(() => {
-    Object.assign(device, { isAndroid: false, isIOS: false, isWebKit: false });
+    Object.assign(device, { isAndroid: false, isIOS: false, isChrome: true });
     FakeImageWorker.install();
     onSettled.mockClear();
     images = new ReducedImages({ window, onSettled });
@@ -227,9 +227,9 @@ describe("reduced images", () => {
     expect(FakeImageWorker.busy[0].job).not.toHaveProperty("checks");
   });
 
-  describe("on WebKit", () => {
+  describe("in other browsers", () => {
     beforeEach(() => {
-      device.isWebKit = true;
+      device.isChrome = false;
       images = new ReducedImages({ window, onSettled });
     });
 

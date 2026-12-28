@@ -33,17 +33,12 @@ import type { AppState, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
-const browser = vi.hoisted(() => ({ isChrome: true }));
-
 vi.mock("@excalidraw/common", async (importOriginal) => {
   const module = await importOriginal<typeof import("@excalidraw/common")>();
   const { mockThrottleRAF } = await import("./helpers/mocks");
   return {
     ...module,
     throttleRAF: mockThrottleRAF,
-    get isChrome() {
-      return browser.isChrome;
-    },
   };
 });
 
@@ -218,7 +213,6 @@ describe("canvas layers", () => {
   };
 
   beforeEach(() => {
-    browser.isChrome = true;
     FakeImageWorker.install();
   });
 
@@ -476,7 +470,7 @@ describe("canvas layers", () => {
       act(() => {
         h.app.viewport.panBy({ x: -10, y: 0 }, { isPanStep: true });
       });
-      const layers = h.app.canvasLayers!;
+      const layers = h.app.canvasLayers;
       expect(layers.isPanning()).toBe(true);
       unmountComponent();
       expect(layers.isPanning()).toBe(false);
@@ -1018,7 +1012,7 @@ describe("canvas layers", () => {
     await setup({ autoFocus: true, handleKeyboardGlobally: true });
     vi.useRealTimers();
     const getColorAt = vi
-      .spyOn(h.app.canvasLayers!, "getColorAt")
+      .spyOn(h.app.canvasLayers, "getColorAt")
       .mockReturnValue(new Uint8ClampedArray([255, 0, 0, 255]));
     Keyboard.keyPress(KEYS.I);
     const backdrop = await waitFor(() => {
@@ -1077,7 +1071,7 @@ describe("canvas layers", () => {
     makeOverview();
     zoomTo(2);
     const canvases = collectCanvases();
-    h.app.canvasLayers!.getColorAt(300, 200);
+    h.app.canvasLayers.getColorAt(300, 200);
     expect(contextOf(canvases[0]).drawImage.mock.calls).toEqual([
       [ground(), 300, 200, 1, 1, 0, 0, 1, 1],
       [overview(), expect.any(Number), expect.any(Number), 1, 1, 0, 0, 1, 1],
@@ -1097,15 +1091,5 @@ describe("canvas layers", () => {
     expect(vi.getTimerCount()).toBeLessThan(timers);
     act(() => vi.advanceTimersByTime(1000));
     expect(canvases.map(({ width }) => width)).toEqual([0, 0]);
-  });
-
-  it("MyOC regression: other browsers draw on each step, on one canvas", async () => {
-    browser.isChrome = false;
-    await setup();
-    expect(wrapper().children).toHaveLength(1);
-    contextOf(sceneCanvas()).fillRect.mockClear();
-    zoomTo(1.5);
-    expect(sceneCanvas().style.transform).toBe("");
-    expect(contextOf(sceneCanvas()).fillRect).toHaveBeenCalled();
   });
 });

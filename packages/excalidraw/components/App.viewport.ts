@@ -1059,7 +1059,7 @@ export class AppViewport {
       return false;
     }
     if (opts?.isPanStep) {
-      this.app.canvasLayers?.addPanStep();
+      this.app.canvasLayers.addPanStep();
     }
 
     // a user gesture interrupting an animated `setViewport` takes over from

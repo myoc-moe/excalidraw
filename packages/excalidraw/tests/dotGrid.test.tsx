@@ -6,6 +6,7 @@ import { newElement } from "@excalidraw/element";
 import type { NonDeletedSceneElementsMap } from "@excalidraw/element/types";
 import type { Radians } from "@excalidraw/math";
 
+import { snapScrollToDevicePixels } from "../renderer/helpers";
 import * as staticSceneModule from "../renderer/staticScene";
 import { exportScene } from "../scene/export";
 import { Excalidraw } from "../index";
@@ -30,7 +31,7 @@ vi.mock("../renderer/staticScene", async (importOriginal) => {
   return { ...actual, renderStaticScene: vi.fn(actual.renderStaticScene) };
 });
 
-const { renderStaticScene } = staticSceneModule;
+const { renderGround, renderStaticScene } = staticSceneModule;
 
 // MyOC: the canvas dot grid of the static scene. The tests use a mock
 // context. Each layer of dots (regular, then bold every 5th step) is one
@@ -93,30 +94,43 @@ const render2d = (
     viewpointRotation,
     ...renderConfigOverrides
   } = opts;
-  renderStaticScene({
+  // an export draws the scene on one canvas, with nothing below it
+  const draw = renderConfigOverrides.isExporting
+    ? renderStaticScene
+    : renderGround;
+  draw({
     canvas,
     rc: {} as any,
     scale,
     elementsMap: new Map() as unknown as RenderableElementsMap,
     allElementsMap: new Map() as unknown as NonDeletedSceneElementsMap,
     visibleElements: [],
-    appState: {
-      zoom: { value: zoom ?? 1 },
-      scrollX: scrollX ?? 0,
-      scrollY: scrollY ?? 0,
-      gridSize: 20,
-      gridStep: 5,
-      theme: THEME.LIGHT,
-      viewBackgroundColor: "#ffffff",
-      shouldCacheIgnoreZoom: false,
-      viewpointFlip: viewpointFlip ?? { horizontal: false, vertical: false },
-      viewpointRotation: viewpointRotation ?? 0,
-      frameRendering: { enabled: true, outline: true, name: true, clip: true },
-      selectedElementIds: {},
-      hoveredElementIds: {},
-      width: WIDTH,
-      height: HEIGHT,
-    } as unknown as StaticCanvasAppState,
+    // as the editor does for both canvases
+    appState: snapScrollToDevicePixels(
+      {
+        zoom: { value: zoom ?? 1 },
+        scrollX: scrollX ?? 0,
+        scrollY: scrollY ?? 0,
+        gridSize: 20,
+        gridStep: 5,
+        theme: THEME.LIGHT,
+        viewBackgroundColor: "#ffffff",
+        shouldCacheIgnoreZoom: false,
+        viewpointFlip: viewpointFlip ?? { horizontal: false, vertical: false },
+        viewpointRotation: viewpointRotation ?? 0,
+        frameRendering: {
+          enabled: true,
+          outline: true,
+          name: true,
+          clip: true,
+        },
+        selectedElementIds: {},
+        hoveredElementIds: {},
+        width: WIDTH,
+        height: HEIGHT,
+      } as unknown as StaticCanvasAppState,
+      scale,
+    ),
     renderConfig: {
       canvasBackgroundColor: "#ffffff",
       imageCache: new Map(),

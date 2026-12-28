@@ -385,9 +385,13 @@ describe("scroll pixel snap", () => {
 
 describe("grid pixel snap", () => {
   /** the static canvas's path starts, in device pixels */
+  /** the grid is on its own canvas, below the scene */
+  const getGridContext = () =>
+    (
+      GlobalTestState.canvas.parentElement!.children[0] as HTMLCanvasElement
+    ).getContext("2d") as any;
   const getPathStarts = () => {
-    const context = GlobalTestState.canvas.getContext("2d") as any;
-    return (context.__getEvents() as CanvasEvent[])
+    return (getGridContext().__getEvents() as CanvasEvent[])
       .filter((event) => event.type === "moveTo")
       .map(({ transform: [a, , , d, e, f], props }) => ({
         scale: a,
@@ -403,7 +407,7 @@ describe("grid pixel snap", () => {
     // zooms at which a grid line is at least a device pixel wide — 1.9
     // included, where `(1 / zoom) × zoom` evaluates just under 1
     for (const zoom of [1, 1.5, 1.9, 2.2]) {
-      (GlobalTestState.canvas.getContext("2d") as any).__clearEvents();
+      getGridContext().__clearEvents();
       API.setAppState({
         zoom: { value: zoom as NormalizedZoomValue },
         scrollX: 3.3,
