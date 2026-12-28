@@ -744,6 +744,17 @@ describe("redraw after a zoom", () => {
       expect((h.app.zoomRedraw as any).isDirectDrawTooSlow).toBe(false);
     });
 
+    it("draws on when an element made the canvas that it reads unreadable", async () => {
+      vi.spyOn(
+        CanvasRenderingContext2D.prototype,
+        "getImageData",
+      ).mockImplementation(() => {
+        throw new DOMException("tainted", "SecurityError");
+      });
+      await load(8);
+      expect(drawn()).toEqual(NAMES);
+    });
+
     it("leaves all to the workers on an iPhone", async () => {
       browser.isIPhone = true;
       await load(8);

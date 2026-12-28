@@ -540,8 +540,15 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   private waitForDrawing() {
     this.sink ??= this.window!.document.createElement("canvas");
     const context = this.sink.getContext("2d");
+    // a canvas with nothing new to draw could answer without waiting
     context?.fillRect(0, 0, 1, 1);
-    context?.getImageData(0, 0, 1, 1);
+    try {
+      context?.getImageData(0, 0, 1, 1);
+    } catch {
+      // An element, e.g. an SVG with foreign content, can make a canvas
+      // unreadable for good. Only this one time is lost.
+      this.sink = null;
+    }
   }
 }
 

@@ -282,7 +282,7 @@ export class ReducedImages {
             if (!areTurned(data.checks, this.options.window)) {
               data.bitmap.close();
               this.giveUpOnWorkers(
-                "this browser ignores the EXIF rotation of a photo in a worker",
+                "a worker did not show that it applies the EXIF rotation of a photo",
               );
               return;
             }
