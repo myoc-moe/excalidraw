@@ -7,6 +7,7 @@
  * - in the middle of a zoom, the moved drawing lines up with a full redraw at
  *   the same view
  * - a wheel zoom draws the scene canvas only when it ends
+ * - each step of a move without an overview shows all of the view
  * - the selection and the text editor stay on the scene during a pan
  * - after a zoom, the picture is the one of an editor without the layers: this
  *   build with a user agent that is not Chrome, or the build at `--base <url>`
@@ -195,13 +196,13 @@ const takePicture = async (page, name) => {
 
 /**
  * `max`: the largest difference of a pixel, 0-255. `blocks`: the share of
- * blocks of 8 x 8 pixels whose mean differs by more than 12, in percent. A
- * moved picture is softer, so its pixels differ but its blocks do not.
+ * blocks of `size` x `size` pixels whose mean differs by more than 12, in
+ * percent. A moved picture is softer, so its pixels differ but its blocks do
+ * not.
  */
-const compare = (page, a, b) =>
+const compare = (page, a, b, size = 8) =>
   page.evaluate(
-    async (sources) => {
-      const SIZE = 8;
+    async ([SIZE, ...sources]) => {
       const [first, second] = await Promise.all(
         sources.map(async (source) => {
           const image = new Image();
@@ -240,7 +241,7 @@ const compare = (page, a, b) =>
       }
       return { max, blocks: (different / blocks) * 100 };
     },
-    [a, b],
+    [size, a, b],
   );
 
 const openEditor = async (browser, url, userAgent) => {
@@ -472,8 +473,72 @@ try {
     await settle(page);
   }
 
+  // Moves with no overview at all. The scene is drawn now and then, with more
+  // than the view shows, so that no step has a blank edge.
+  await page.evaluate(() => {
+    const { overview } = window.h.app.canvasLayers.mounted;
+    overview.clear();
+    overview.build = () => {};
+  });
+  for (const look of ["light", "flipped", "turned"]) {
+    const settings = { ...DEFAULT_LOOK, ...LOOKS[look] };
+    for (const [name, isZoom, getView] of [
+      [
+        "zoom out",
+        true,
+        (step) => ({ zoom: 1.08 * 0.35 ** (step / 12), x: 1000, y: 700 }),
+      ],
+      [
+        "pan",
+        false,
+        (step) => ({ zoom: 0.8, x: 1000 + step * 25, y: 700 - step * 15 }),
+      ],
+    ]) {
+      await setView(page, { ...settings, ...getView(0) });
+      await settle(page);
+      let worst = 0;
+      let movedSteps = 0;
+      for (let step = 1; step <= 12; step++) {
+        const view = getView(step);
+        if (!isZoom) {
+          await page.evaluate(() => {
+            const { canvasLayers } = window.h.app;
+            canvasLayers.addPanStep();
+            // the pan must not end while the picture is taken
+            clearTimeout(canvasLayers.panEndTimer.id);
+          });
+        }
+        await setView(page, { ...view, shouldCacheIgnoreZoom: isZoom });
+        movedSteps += await page
+          .locator("canvas.static")
+          .evaluate((canvas) => (canvas.style.transform ? 1 : 0));
+        const picture = await takePicture(page, `${look} ${name} ${step}`);
+        await setView(reference, { ...settings, ...view });
+        await settle(reference);
+        const { blocks } = await compare(
+          page,
+          picture,
+          await takePicture(reference, `${look} ${name} ${step} reference`),
+          // a softer line changes small blocks, a blank edge also large ones
+          32,
+        );
+        worst = Math.max(worst, blocks);
+      }
+      check(
+        `${look}: ${name} without an overview has no blank edges`,
+        movedSteps === 12 && worst < 0.1,
+        `at most ${worst.toFixed(2)}% of the blocks differ`,
+      );
+      await page.evaluate(() => {
+        window.h.app.canvasLayers.clearPanEndTimer();
+      });
+    }
+  }
+  await page.evaluate(() => {
+    delete window.h.app.canvasLayers.mounted.overview.build;
+  });
+
   // Zooms out with an overview that is out of date, or too small for the view.
-  // The scene is drawn now and then, so only a narrow edge can be blank.
   for (const [name, from, to, change] of [
     ["straight after an edit", 1.2, 0.35, () => ({ x: 1110 })],
     ["on a very large board", 1, 0.1, () => ({ x: 30_000 })],
@@ -512,7 +577,7 @@ try {
     );
     check(
       `zoom out ${name}: no blank edges`,
-      blocks < 3,
+      blocks < 0.5,
       `${blocks.toFixed(2)}% of the blocks differ`,
     );
   }

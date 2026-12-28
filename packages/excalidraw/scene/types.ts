@@ -18,6 +18,7 @@ import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 import type { Radians } from "@excalidraw/math";
 
 import type { SelectionStyle } from "../renderer/helpers";
+import type { Matrix } from "../renderer/viewMatrix";
 import type {
   AppClassProperties,
   AppState,
@@ -84,6 +85,13 @@ export interface ZoomRedrawRenderConfig {
       isMissing: (element: NonDeletedExcalidrawElement) => boolean;
     },
   ) => void;
+  /** whether the scene shows only the placeholder of the image now, because it
+   was never drawn */
+  isNewImage: (
+    element: ExcalidrawElement,
+    renderConfig: StaticCanvasRenderConfig,
+    zoom: number,
+  ) => boolean;
   /** whether to draw the element from its bitmap of another zoom level, or
    the placeholder when it has none */
   isPending: (element: ExcalidrawElement) => boolean;
@@ -99,14 +107,23 @@ export interface ZoomRedrawRenderConfig {
 
 /** MyOC: see `CanvasLayers` */
 export interface CanvasLayersRenderConfig {
-  /** called before each draw of the scene, which is skipped on `false` */
-  update: (scene: LayeredSceneRenderConfig) => boolean;
+  /** Called before each draw of the scene. Gives what to draw, or null when
+   the scene needs no draw. */
+  update: (scene: LayeredSceneRenderConfig) => SceneDrawing | null;
   /** whether the user moves the view by hand now, without a zoom */
   isPanning: () => boolean;
   /** whether neither the last drawing nor the overview shows the element, or
    only a placeholder of it */
   isMissing: (element: NonDeletedExcalidrawElement) => boolean;
 }
+
+/** MyOC: a drawing on the scene canvas */
+export type SceneDrawing = Readonly<{
+  /** From the view to the canvas, when the canvas shows more than the view. It
+   keeps its size, so the drawing is softer then. */
+  shrink: Matrix | null;
+  visibleElements: readonly NonDeletedExcalidrawElement[];
+}>;
 
 export type StaticSceneLayers = {
   canvasLayers: CanvasLayersRenderConfig;

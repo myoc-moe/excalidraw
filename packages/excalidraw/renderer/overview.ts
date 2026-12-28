@@ -2,8 +2,8 @@ import rough from "roughjs/bin/rough";
 
 import {
   elementWithCanvasCache,
-  getCommonBounds,
-  isElementInViewBounds,
+  getElementBounds,
+  getElementRenderOffset,
   isImageElement,
 } from "@excalidraw/element";
 
@@ -14,6 +14,7 @@ import { renderSceneElements } from "./staticScene";
 import {
   getViewBounds,
   invertMatrix,
+  isBoxInside,
   matrixToCSS,
   multiplyMatrices,
 } from "./viewMatrix";
@@ -37,7 +38,7 @@ const DIRECT_DRAW_BUDGET = 30;
  * none, a thin line shows between them. */
 const CUT_OVERLAP = 1.5;
 
-/** The view that the static canvas shows. */
+/** What the static canvas shows. */
 export type DrawnView = Readonly<{
   matrix: Matrix;
   width: number;
@@ -58,6 +59,48 @@ export const contains = (outer: Bounds, inner: Bounds) =>
   outer[1] <= inner[1] &&
   outer[2] >= inner[2] &&
   outer[3] >= inner[3];
+
+/** the bounds of the element where it shows, which a host can shift */
+export const getShownBounds = (
+  element: NonDeletedExcalidrawElement,
+  {
+    elementsMap,
+    allElementsMap,
+    renderConfig,
+  }: Pick<
+    LayeredSceneRenderConfig,
+    "elementsMap" | "allElementsMap" | "renderConfig"
+  >,
+): Bounds => {
+  const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
+  const { x, y } = getElementRenderOffset(
+    element,
+    allElementsMap,
+    renderConfig.elementRenderOverrides,
+  ) ?? { x: 0, y: 0 };
+  return [x1 + x, y1 + y, x2 + x, y2 + y];
+};
+
+export const overlaps = (a: Bounds, b: Bounds) =>
+  a[0] <= b[2] && a[1] <= b[3] && a[2] >= b[0] && a[3] >= b[1];
+
+/** whether the drawing shows all of some bounds in the scene */
+const isInDrawing = (
+  [x1, y1, x2, y2]: Bounds,
+  { matrix, width, height }: DrawnView,
+) =>
+  isBoxInside(
+    // the bounds as a transform of the box of the drawing
+    multiplyMatrices(matrix, [
+      (x2 - x1) / width,
+      0,
+      0,
+      (y2 - y1) / height,
+      x1,
+      y1,
+    ]),
+    { width, height },
+  );
 
 const getLongestSide = ([x1, y1, x2, y2]: Bounds) => Math.max(x2 - x1, y2 - y1);
 
@@ -154,7 +197,14 @@ export class Overview {
     const { layers, elementsMap, appState, renderConfig } = scene;
     const start = performance.now();
     this.clear();
-    const [x1, y1, x2, y2] = getCommonBounds(elementsMap, elementsMap);
+    let [x1, y1, x2, y2] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const element of elementsMap.values()) {
+      const shown = getShownBounds(element, scene);
+      x1 = Math.min(x1, shown[0]);
+      y1 = Math.min(y1, shown[1]);
+      x2 = Math.max(x2, shown[2]);
+      y2 = Math.max(y2, shown[3]);
+    }
     const board: Bounds = [x1 - MARGIN, y1 - MARGIN, x2 + MARGIN, y2 + MARGIN];
     const area = elementsMap.size
       ? getOverviewArea(board, getViewBounds(appState))
@@ -168,7 +218,7 @@ export class Overview {
 
     const elements: NonDeletedExcalidrawElement[] = [];
     for (const element of elementsMap.values()) {
-      if (isElementInViewBounds(element, area, elementsMap)) {
+      if (overlaps(getShownBounds(element, scene), area)) {
         elements.push(element);
       }
     }
@@ -217,10 +267,11 @@ export class Overview {
     return !this.picture || this.picture.missing.has(element);
   }
 
-  /** Whether it can fill all that a view shows of the board. */
-  covers(view: Bounds, content: number) {
+  /** Whether it can fill all that a view shows of the board outside of the
+   * last drawing. */
+  covers(view: Bounds, drawn: DrawnView, scene: LayeredSceneRenderConfig) {
     const { picture } = this;
-    if (picture?.content !== content) {
+    if (picture?.content !== scene.layers.content) {
       return false;
     }
     const { area, board } = picture;
@@ -228,10 +279,30 @@ export class Overview {
     const y1 = Math.max(view[1], board[1]);
     const x2 = Math.min(view[2], board[2]);
     const y2 = Math.min(view[3], board[3]);
-    return (
+    if (x1 >= x2 || y1 >= y2) {
       // nothing of the board
-      x1 >= x2 || y1 >= y2 || (!!area && contains(area, [x1, y1, x2, y2]))
-    );
+      return true;
+    }
+    if (!area || !contains(area, [x1, y1, x2, y2])) {
+      return false;
+    }
+    const { appState, renderConfig } = scene;
+    for (const element of picture.missing) {
+      const bounds = getShownBounds(element, scene);
+      if (
+        overlaps(bounds, view) &&
+        !isInDrawing(bounds, drawn) &&
+        // the scene would show the same placeholder
+        !renderConfig.zoomRedraw?.isNewImage(
+          element,
+          renderConfig,
+          appState.zoom.value,
+        )
+      ) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Shows it around the scene, which was drawn at `drawn` and is moved to

@@ -9,7 +9,7 @@ import type { Radians } from "@excalidraw/math";
 import type { FileId } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
-import { getOverviewArea } from "../renderer/overview";
+import { getOverviewArea, Overview } from "../renderer/overview";
 import {
   getViewMatrix,
   invertMatrix,
@@ -350,6 +350,7 @@ describe("canvas layers", () => {
             });
           }
         }),
+        // the first step, and when the 120 px next to the view are used up
       ).toBe(2);
     });
 
@@ -538,10 +539,12 @@ describe("canvas layers", () => {
     await setup();
     zoomTo(1.1);
     expect(countDraws(change)).toBeGreaterThan(0);
-    expect(sceneCanvas().style.transform).toBe("");
+    // the drawing is 1.3 times as large as the view
+    const { transform } = sceneCanvas().style;
+    expect(transform).toMatch(/^matrix\(1\.3\d*, 0, 0, 1\.3\d*, -/);
     // and goes on from there
     expect(countDraws(() => zoomTo(1.2))).toBe(0);
-    expect(sceneCanvas().style.transform).not.toBe("");
+    expect(sceneCanvas().style.transform).not.toBe(transform);
   });
 
   it("draws during a zoom for a new image or GIF frame, not for sharper images", async () => {
@@ -665,15 +668,255 @@ describe("canvas layers", () => {
     await setup();
     makeOverview();
     API.updateElement(h.elements[0], { x: 120 });
-    expect(countDraws(() => zoomTo(0.95))).toBe(0);
-    expect(overview().style.visibility).toBe("hidden");
     // else the edges are blank until the end
+    expect(countDraws(() => zoomTo(0.95))).toBe(1);
+    expect(overview().style.visibility).toBe("hidden");
+    expect(countDraws(() => zoomTo(0.8))).toBe(0);
     expect(countDraws(() => zoomTo(0.6))).toBe(1);
-    expect(countDraws(() => zoomTo(0.55))).toBe(0);
-    expect(countDraws(() => zoomTo(0.3))).toBe(1);
     // the same when the view only moves
-    expect(countDraws(() => zoomTo(0.3, { scrollX: -100 }))).toBe(0);
-    expect(countDraws(() => zoomTo(0.3, { scrollX: -500 }))).toBe(1);
+    expect(countDraws(() => zoomTo(0.6, { scrollX: -100 }))).toBe(0);
+    expect(countDraws(() => zoomTo(0.6, { scrollX: -500 }))).toBe(1);
+  });
+
+  describe("MyOC regression: no picture is cut off at the edge of the old view", () => {
+    const canvas = () => GlobalTestState.interactiveCanvas;
+    const nextFrame = () => act(() => vi.advanceTimersByTime(16));
+    const finger = (pointerId: number, clientX: number) => ({
+      pointerType: "touch",
+      pointerId,
+      clientX,
+      clientY: 300,
+    });
+
+    afterEach(() => {
+      // else the fingers stay down in the next test
+      fireEvent.pointerUp(canvas(), finger(1, 100));
+      fireEvent.pointerUp(canvas(), finger(2, 700));
+    });
+
+    /** a board much larger than the view */
+    const setupBoard = async (view: Partial<AppState> = {}) => {
+      await setup();
+      API.setElements(
+        Array.from({ length: 400 }, (_, index) =>
+          API.createElement({
+            type: "rectangle",
+            id: `${index}`,
+            x: ((index % 20) - 8) * 200,
+            y: (Math.floor(index / 20) - 8) * 200,
+            width: 150,
+            height: 150,
+          }),
+        ),
+      );
+      API.setAppState(view as AppState);
+    };
+
+    /** Elements in the view that are not in the last drawing, and corners of
+     * the view that the canvas of the scene does not reach. */
+    const findBlanks = () => {
+      const view = getViewMatrix(h.state);
+      const { transform } = sceneCanvas().style;
+      const toCanvas = invertMatrix(
+        (transform
+          ? transform.match(/-?[\d.]+(e-?\d+)?/g)!.map(Number)
+          : [1, 0, 0, 1, 0, 0]) as unknown as Matrix,
+      );
+      const { width, height } = h.state;
+      const corners = [
+        [0, 0],
+        [width, 0],
+        [0, height],
+        [width, height],
+      ].filter(([x, y]) => {
+        const point = applyMatrix(toCanvas, x, y);
+        return (
+          Math.min(point.x, point.y) < -0.5 ||
+          point.x > width + 0.5 ||
+          point.y > height + 0.5
+        );
+      });
+
+      const { clearRect, drawImage } = contextOf(sceneCanvas());
+      const lastClear = clearRect.mock.invocationCallOrder.at(-1);
+      const drawn = new Set(
+        drawImage.mock.calls
+          .filter(
+            (_: unknown, index: number) =>
+              drawImage.mock.invocationCallOrder[index] > lastClear,
+          )
+          .map(([source]: unknown[]) => source),
+      );
+      const elements = h.elements.filter((element) => {
+        const center = applyMatrix(view, element.x + 75, element.y + 75);
+        return (
+          center.x > 0 &&
+          center.y > 0 &&
+          center.x < width &&
+          center.y < height &&
+          !drawn.has(elementWithCanvasCache.get(element)?.canvas)
+        );
+      });
+      return [...corners, ...elements.map(({ id }) => id)];
+    };
+
+    const animate = (target: Bounds) => {
+      act(() => {
+        h.app.viewport.setViewport({
+          target,
+          fit: "contain",
+          animation: { duration: 300 },
+        } as any);
+      });
+      return Array.from({ length: 25 }, () => nextFrame);
+    };
+
+    const moves: Record<string, () => (() => void)[]> = {
+      "a viewpoint animation that zooms out": () =>
+        animate([-400, -300, 1200, 900]),
+      "a viewpoint animation to the side": () => animate([500, 300, 1300, 900]),
+      "a zoom out with the wheel": () =>
+        Array.from({ length: 20 }, () => () => {
+          fireEvent.wheel(canvas(), {
+            deltaY: 5,
+            ctrlKey: true,
+            clientX: 100,
+            clientY: 500,
+          });
+          nextFrame();
+        }),
+      "a pinch": () => {
+        fireEvent.pointerDown(canvas(), finger(1, 100));
+        fireEvent.pointerDown(canvas(), finger(2, 700));
+        return Array.from({ length: 15 }, (_, step) => () => {
+          fireEvent.pointerMove(canvas(), finger(2, 700 - step * 30));
+          nextFrame();
+        });
+      },
+      "a fast pan": () =>
+        Array.from({ length: 12 }, () => () => {
+          act(() => {
+            h.app.viewport.panBy({ x: -50, y: 35 }, { isPanStep: true });
+          });
+          nextFrame();
+        }),
+    };
+    const views = {
+      upright: {},
+      turned: { viewpointRotation: 0.5 as Radians },
+      flipped: { viewpointFlip: { horizontal: true, vertical: false } },
+    };
+
+    it.each(
+      Object.keys(moves).flatMap((move) =>
+        Object.keys(views).map((view) => [move, view] as const),
+      ),
+    )("during %s, %s", async (move, view) => {
+      // the overview is never ready
+      vi.spyOn(Overview.prototype, "build").mockReturnValue();
+      await setupBoard(views[view as keyof typeof views]);
+      const { scrollX, scrollY, zoom } = h.state;
+      expect(findBlanks()).toEqual([]);
+      let movedFrames = 0;
+      for (const step of moves[move]()) {
+        step();
+        expect(findBlanks()).toEqual([]);
+        movedFrames += sceneCanvas().style.transform ? 1 : 0;
+      }
+      expect(movedFrames).toBeGreaterThan(5);
+      expect([h.state.scrollX, h.state.scrollY, h.state.zoom]).not.toEqual([
+        scrollX,
+        scrollY,
+        zoom,
+      ]);
+    });
+
+    it("draws an element that the host shows in the view with an offset", async () => {
+      vi.spyOn(Overview.prototype, "build").mockReturnValue();
+      await setup();
+      API.updateElement(h.elements[1], { x: 5000 });
+      act(() =>
+        h.app.api.setElementRenderOverrides(
+          new Map([["outside", { offset: { x: -4900, y: 0 } }]]),
+        ),
+      );
+      const { drawImage } = contextOf(sceneCanvas());
+      drawImage.mockClear();
+      expect(countDraws(() => zoomTo(0.9))).toBe(1);
+      expect(
+        drawImage.mock.calls.map(([source]: unknown[]) => source),
+      ).toContain(elementWithCanvasCache.get(h.elements[1])!.canvas);
+    });
+
+    it("has an element in the overview where the host shows it", async () => {
+      await setup();
+      act(() =>
+        h.app.api.setElementRenderOverrides(
+          new Map([["outside", { offset: { x: 0, y: 1400 } }]]),
+        ),
+      );
+      makeOverview();
+      // the board is from 50 to 1650, and now also to 1650 down
+      expect([overview().width, overview().height]).toEqual([1536, 1536]);
+      expect(countDraws(() => zoomTo(0.4))).toBe(0);
+    });
+
+    it("draws only the view, and so sharp, for a GIF frame when the overview is ready", async () => {
+      await setup();
+      makeOverview();
+      act(() => {
+        h.app.viewport.panBy({ x: -10, y: 0 }, { isPanStep: true });
+      });
+      expect(sceneCanvas().style.transform).not.toBe("");
+      expect(
+        countDraws(() =>
+          act(() => {
+            h.app.imagePlaceholderUpdateEmitter.trigger("frame");
+            vi.advanceTimersByTime(20);
+          }),
+        ),
+      ).toBe(1);
+      expect(sceneCanvas().style.transform).toBe("");
+    });
+
+    it.each([
+      ["draws a small image", 300, 1],
+      ["does not draw for a large image, a placeholder", 3000, 0],
+    ])("%s that was never shown", async (_, size, draws) => {
+      await setup();
+      h.app.imageCache.set("new" as FileId, {
+        image: createLoadedImage(size, size),
+        blob: new Blob(),
+        mimeType: "image/png",
+      });
+      API.setElements([
+        ...h.elements,
+        API.createElement({
+          type: "image",
+          id: "new",
+          fileId: "new" as FileId,
+          status: "saved",
+          x: 900,
+          y: 0,
+          width: 100,
+          height: 100,
+        }),
+      ]);
+      makeOverview();
+      expect(countDraws(() => zoomTo(0.7))).toBe(draws);
+    });
+
+    it("draws when the overview had no time for a shape at the edge", async () => {
+      await setup();
+      let time = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => (time += 100));
+      API.updateElement(h.elements[0], { x: 120 });
+      makeOverview();
+      expect(overview().width).toBe(1536);
+      // `outside` starts at 1500
+      expect(countDraws(() => zoomTo(0.6))).toBe(0);
+      expect(countDraws(() => zoomTo(0.5))).toBe(1);
+    });
   });
 
   it("makes an overview of a strip that is thinner than a pixel", async () => {

@@ -428,7 +428,6 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
     canvas,
     elementsMap,
     allElementsMap,
-    visibleElements,
     scale,
     appState: unsnappedAppState,
     renderConfig,
@@ -444,26 +443,28 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
     ? unsnappedAppState
     : snapScrollToDevicePixels(unsnappedAppState, scale);
 
-  const isDrawn =
-    !layers || layers.canvasLayers.update({ ...scene, appState, layers });
+  const drawing = layers
+    ? layers.canvasLayers.update({ ...scene, appState, layers })
+    : { shrink: null, visibleElements: scene.visibleElements };
   renderConfig.zoomRedraw?.prepare(
     {
-      visibleElements,
+      visibleElements: drawing?.visibleElements ?? scene.visibleElements,
       elementsMap,
       allElementsMap,
       renderConfig,
       appState,
     },
     {
-      isDrawn,
+      isDrawn: !!drawing,
       isPanning: !!layers?.canvasLayers.isPanning(),
       isMissing: (element) => !!layers?.canvasLayers.isMissing(element),
     },
   );
-  if (!isDrawn) {
+  if (!drawing) {
     return;
   }
 
+  const { shrink, visibleElements } = drawing;
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
     scale,
@@ -485,6 +486,9 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
   if (isExporting) {
     context.scale(appState.zoom.value, appState.zoom.value);
   } else {
+    if (shrink) {
+      context.transform(...shrink);
+    }
     applyViewTransform(context, appState);
   }
 
@@ -507,7 +511,14 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
     context.clip();
   }
 
-  renderSceneElements(context, { ...scene, appState });
+  renderSceneElements(context, {
+    ...scene,
+    visibleElements,
+    appState: shrink
+      ? // resamples the bitmaps, which do not fit on the pixels of the canvas
+        { ...appState, shouldCacheIgnoreZoom: true }
+      : appState,
+  });
 };
 
 /** Draws the elements on a context that has the transform of the view, without
