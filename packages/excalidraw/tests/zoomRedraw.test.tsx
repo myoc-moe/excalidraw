@@ -679,102 +679,20 @@ describe("redraw after a zoom", () => {
     }
   });
 
-  describe("on WebKit", () => {
-    /** ms that wait for the next read of a pixel, as in another process */
-    let queued = 0;
-
-    beforeEach(() => {
-      Object.assign(browser, { isChrome: false, isWebKit: true });
-      queued = 0;
-      let now = performance.now();
-      vi.spyOn(performance, "now").mockImplementation(() => now);
-      const getImageData = mockTurnedPhoto({ isUpright: true });
-      const read = getImageData.getMockImplementation()!;
-      getImageData.mockImplementation(((...args: any) => {
-        now += queued;
-        queued = 0;
-        return (read as any)(...args);
-      }) as any);
-    });
-
-    /** @param cost ms to draw one original image */
-    const load = async (cost: number) => {
-      await setup();
-      const images = NAMES.map((name) => setImage(name));
-      const { drawImage } = CanvasRenderingContext2D.prototype;
-      vi.spyOn(
-        CanvasRenderingContext2D.prototype,
-        "drawImage",
-      ).mockImplementation(function (this: any, ...args: any) {
-        queued += images.includes(args[0]) ? cost : 0;
-        return (drawImage as any).apply(this, args);
-      });
-      API.setElements(
-        NAMES.map((name, index) => createImageElement(name, index * 200)),
-      );
-      return images;
-    };
-    const drawn = (zoom = 1) => NAMES.filter((id) => zoomOf(id) === zoom);
-
-    it("draws new images without a worker while a frame has time, nearest first", async () => {
-      const images = await load(8);
-      expect(drawn()).toEqual(["d", "e"]);
-      expect(drawnFrom("e")).toEqual([images[4]]);
-      expect(getJobNames()).toEqual(["c", "b", "a"]);
-      const copy = FakeImageWorker.busy[0].finish();
-      await waitFor(() => expect(zoomOf("c")).toBe(1));
-      expect(drawnFrom("c")).toEqual([copy]);
-    });
-
-    it("leaves the others to the workers after a slow one", async () => {
-      await load(50);
-      expect(drawn()).toEqual(["e"]);
-      for (let index = 0; index < 3; index++) {
-        act(() => h.app.imagePlaceholderUpdateEmitter.trigger("frame"));
-        await new Promise((resolve) => setTimeout(resolve, 30));
-      }
-      expect(drawn()).toEqual(["e"]);
-      await drawNewImages();
-    });
-
-    it("does not take the time of earlier drawings for that of an image", async () => {
-      queued = 40;
-      await load(8);
-      expect(drawn()).toContain("e");
-      expect((h.app.zoomRedraw as any).isDirectDrawTooSlow).toBe(false);
-    });
-
-    it("draws on when an element made the canvas that it reads unreadable", async () => {
-      vi.spyOn(
-        CanvasRenderingContext2D.prototype,
-        "getImageData",
-      ).mockImplementation(() => {
-        throw new DOMException("tainted", "SecurityError");
-      });
-      await load(8);
-      expect(drawn()).toEqual(NAMES);
-    });
-
-    it("leaves all to the workers on an iPhone", async () => {
-      browser.isIPhone = true;
-      await load(8);
-      expect(h.app.canvasLayers).not.toBeNull();
-      expect(drawn()).toEqual([]);
-      await drawNewImages();
-    });
-
-    it("draws the originals over several frames when no worker can be used", async () => {
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      await load(8);
-      await drawNewImages();
-      FakeImageWorker.failsToStart = true;
-      setZoom(0.5);
-      await waitFor(() => expect(drawn(0.5)).toEqual(NAMES));
-      setZoom(0.7);
-      // the time of an image counts, also when it has an old bitmap
-      expect(drawn(0.7)).toHaveLength(2);
-      await waitFor(() => expect(drawn(0.7)).toEqual(NAMES));
-    });
+  it.each([
+    ["an iPad or a Mac", false],
+    ["an iPhone", true],
+  ])("is on in WebKit on %s", async (_, isIPhone) => {
+    Object.assign(browser, { isChrome: false, isWebKit: true, isIPhone });
+    mockTurnedPhoto({ isUpright: true });
+    await setupImages();
+    expect(h.app.canvasLayers).not.toBeNull();
+    setZoom(0.5);
+    expect(getJobNames()).toHaveLength(3);
+    const [name] = getJobNames();
+    const copy = FakeImageWorker.busy[0].finish();
+    await waitFor(() => expect(zoomOf(name)).toBe(0.5));
+    expect(drawnFrom(name)).toEqual([copy]);
   });
 
   it("MyOC regression: other browsers redraw everything at once after 300 ms", async () => {

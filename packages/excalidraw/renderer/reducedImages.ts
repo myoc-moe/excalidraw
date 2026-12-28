@@ -185,13 +185,6 @@ export class ReducedImages {
     return this.copies.get(key);
   }
 
-  /** whether a worker decodes it now */
-  isRunning(key: string) {
-    return Array.from(this.running.values()).some(
-      ({ request }) => request.key === key,
-    );
-  }
-
   /** whether only the original image can be drawn */
   hasFailed(image: HTMLImageElement) {
     return this.workersFailed || this.failedImages.has(image);

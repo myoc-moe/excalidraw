@@ -56,13 +56,6 @@ const IS_ON_FOR_IPHONE = true;
 export const isZoomRedrawSupported = () =>
   isChrome || (isWebKit && (IS_ON_FOR_IPHONE || !isIPhone));
 
-/**
- * Whether new images may be drawn without a worker while they fit in the frame
- * budget. An iPad decodes a photo in a few ms, and starting the workers takes
- * longer. Not on an iPhone: the page would hold the photos at full size.
- */
-const canTryDirectDraw = () => isWebKit && !isIPhone;
-
 type Point = Readonly<{ x: number; y: number }>;
 
 type Scene = Parameters<ZoomRedrawRenderConfig["prepare"]>[0];
@@ -76,8 +69,7 @@ type Scene = Parameters<ZoomRedrawRenderConfig["prepare"]>[0];
  * decoded on the main thread at once, the other images in workers.
  *
  * A large image that comes into view for the first time is decoded in a worker
- * too, also while the view only moves. It shows its placeholder until then. See
- * `canTryDirectDraw` for the exception.
+ * too, also while the view only moves. It shows its placeholder until then.
  */
 export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** elements that the scene draws from their old bitmap, or as a placeholder
@@ -109,9 +101,6 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** the elements that were pending when the scene was drawn last */
   private drawnPending: ReadonlySet<ExcalidrawElement> = new Set();
   private repaintTimer: number | null = null;
-  /** Set for good when a new image that was drawn without a worker took longer
-   * than a frame has: another try would be another freeze. */
-  private isDirectDrawTooSlow = false;
 
   constructor(
     private readonly options: {
@@ -212,20 +201,11 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
         this.leadImageId = nearestImage.id;
       }
     }
-    const requestCopies = () =>
-      reducedImages.request(
-        Array.from(requests)
-          .filter(
-            ([element]) =>
-              this.pending.has(element) && element.id !== this.leadImageId,
-          )
-          .map(([, request]) => request),
-      );
-    const isDirectDrawAllowed =
-      isDrawn && !isPanning && canTryDirectDraw() && !this.isDirectDrawTooSlow;
-    if (!isDirectDrawAllowed) {
-      requestCopies();
-    }
+    reducedImages.request(
+      Array.from(requests)
+        .filter(([element]) => element.id !== this.leadImageId)
+        .map(([, request]) => request),
+    );
     const isInWorker = (element: ExcalidrawElement) => {
       const request = requests.get(element);
       return (
@@ -256,18 +236,8 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     let isFirst = true;
     let isOverBudget = false;
     for (const element of elements) {
-      const isDirect =
-        isDirectDrawAllowed &&
-        !this.isDirectDrawTooSlow &&
-        isInWorker(element) &&
-        !elementWithCanvasCache.has(element) &&
-        !reducedImages.isRunning(requests.get(element)!.key);
-      if (isInWorker(element) && !isDirect) {
+      if (isInWorker(element)) {
         continue;
-      }
-      if (isDirect) {
-        // the time of what was drawn before is not the time of this image
-        this.waitForDrawing();
       }
       if (!isFirst && performance.now() - start > FRAME_BUDGET) {
         isOverBudget = true;
@@ -275,7 +245,6 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       }
       isFirst = false;
       this.pending.delete(element);
-      const drawStart = performance.now();
       try {
         const redrawn = generateElementWithCanvas(
           element,
@@ -285,18 +254,12 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
         );
         if (redrawn) {
           this.flush(redrawn.canvas);
-          if (isWebKit && requests.has(element)) {
-            this.waitForDrawing();
-          }
         } else {
           this.undrawable.add(element);
         }
       } catch {
         // the scene fails on it too, and logs it
         this.undrawable.add(element);
-      }
-      if (isDirect && performance.now() - drawStart > FRAME_BUDGET) {
-        this.isDirectDrawTooSlow = true;
       }
     }
 
@@ -305,10 +268,6 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     // This pass drew every image that was ready. Before `setNeeded`: that can
     // start a job, and a job that fails at once needs a new timer.
     this.clearRepaintTimer();
-    if (isDirectDrawAllowed) {
-      // only now, so that the nearest images do not wait for a worker
-      requestCopies();
-    }
     reducedImages.setNeeded(
       new Set(
         Array.from(requests)
@@ -332,7 +291,6 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     this.reducedImages?.destroy();
     this.reducedImages = null;
     this.sink = null;
-    this.isDirectDrawTooSlow = false;
     this.zoom = null;
   }
 
@@ -533,22 +491,6 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     this.sink.width = 1;
     this.sink.height = 1;
     this.sink.getContext("2d")?.drawImage(canvas, 0, 0, 1, 1);
-  }
-
-  /** WebKit can draw in another process, and only reading a pixel waits for
-   * that. Only for images: small shapes would take longer to read than to draw. */
-  private waitForDrawing() {
-    this.sink ??= this.window!.document.createElement("canvas");
-    const context = this.sink.getContext("2d");
-    // a canvas with nothing new to draw could answer without waiting
-    context?.fillRect(0, 0, 1, 1);
-    try {
-      context?.getImageData(0, 0, 1, 1);
-    } catch {
-      // An element, e.g. an SVG with foreign content, can make a canvas
-      // unreadable for good. Only this one time is lost.
-      this.sink = null;
-    }
   }
 }
 
