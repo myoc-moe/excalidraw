@@ -66,7 +66,8 @@ export type StaticCanvasSpoilerConfig = SpoilerRenderConfig & {
 
 /** MyOC: see `ZoomRedraw` */
 export interface ZoomRedrawRenderConfig {
-  /** called before each draw of the scene */
+  /** Called before each draw of the scene, and with `isDrawn` off when its
+   last drawing is only moved. */
   prepare: (
     scene: Pick<
       StaticSceneRenderConfig,
@@ -76,16 +77,49 @@ export interface ZoomRedrawRenderConfig {
       | "renderConfig"
       | "appState"
     >,
+    step: {
+      isDrawn: boolean;
+      isPanning: boolean;
+      /** see `CanvasLayersRenderConfig` */
+      isMissing: (element: NonDeletedExcalidrawElement) => boolean;
+    },
   ) => void;
-  /** whether to draw the element from its bitmap of another zoom level */
+  /** whether to draw the element from its bitmap of another zoom level, or
+   the placeholder when it has none */
   isPending: (element: ExcalidrawElement) => boolean;
-  /** a smaller copy of the image with enough pixels for the zoom level */
+  hasPending: () => boolean;
+  /** Called for each bitmap that is drawn. Gives a smaller copy of the image
+   with enough pixels for the zoom level, if there is one. */
   getReducedImage: (
     element: ExcalidrawElement,
     renderConfig: StaticCanvasRenderConfig,
     zoom: number,
   ) => ImageBitmap | undefined;
 }
+
+/** MyOC: see `CanvasLayers` */
+export interface CanvasLayersRenderConfig {
+  /** called before each draw of the scene, which is skipped on `false` */
+  update: (scene: LayeredSceneRenderConfig) => boolean;
+  /** whether the user moves the view by hand now, without a zoom */
+  isPanning: () => boolean;
+  /** whether neither the last drawing nor the overview shows the element, or
+   only a placeholder of it */
+  isMissing: (element: NonDeletedExcalidrawElement) => boolean;
+}
+
+export type StaticSceneLayers = {
+  canvasLayers: CanvasLayersRenderConfig;
+  /** changes with everything that changes the picture of an element */
+  content: number;
+  /** changes with everything but the view that the scene canvas shows: with
+   `content`, and also e.g. with each frame of a GIF or with the selection */
+  frame: number;
+};
+
+export type LayeredSceneRenderConfig = StaticSceneRenderConfig & {
+  layers: StaticSceneLayers;
+};
 
 export type StaticCanvasRenderConfig = {
   canvasBackgroundColor: AppState["viewBackgroundColor"];
@@ -143,6 +177,13 @@ export type StaticCanvasRenderConfig = {
   /** MyOC: spreads the redraw after a zoom over several frames. Only the
    static canvas of an editor sets it, an export never does. */
   zoomRedraw?: ZoomRedrawRenderConfig | null;
+  /** MyOC: when set, no element bitmap is made. Called once for each element
+   that has none:
+   - `direct`: draw it without a bitmap, as for an export
+   - `withhold`: leave it out, but show the placeholder of an image */
+  getMissingBitmapMode?: (
+    element: NonDeletedExcalidrawElement,
+  ) => "direct" | "withhold";
 };
 
 export type SVGRenderConfig = {
@@ -204,6 +245,9 @@ export type StaticSceneRenderConfig = {
   scale: number;
   appState: StaticCanvasAppState;
   renderConfig: StaticCanvasRenderConfig;
+  /** MyOC: null when the canvas also shows the background and the grid, as
+   for an export */
+  layers?: StaticSceneLayers | null;
 };
 
 export type InteractiveSceneRenderAnimationState = {

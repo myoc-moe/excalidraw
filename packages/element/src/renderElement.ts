@@ -560,6 +560,42 @@ const drawImagePlaceholder = (
   );
 };
 
+/** MyOC: the placeholder of an image whose bitmap is not made yet, drawn on the
+ * scene itself */
+const drawWithheldImage = (
+  element: ExcalidrawImageElement,
+  context: CanvasRenderingContext2D,
+  renderConfig: StaticCanvasRenderConfig,
+  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+  offset: RenderPositionOffset,
+) => {
+  const { x, y, width, height, scale } = element;
+  withSavedContext(context, () => {
+    context.translate(
+      x + width / 2 + offset.x + appState.scrollX,
+      y + height / 2 + offset.y + appState.scrollY,
+    );
+    context.rotate(element.angle);
+    context.scale(scale[0], scale[1]);
+    context.translate(-width / 2, -height / 2);
+    clipImageToRoundness(element, context);
+    const thumbnail =
+      element.fileId && !isImageSpoilerHidden(element, renderConfig.spoiler)
+        ? renderConfig.imageCache.get(element.fileId)?.placeholderImage
+        : undefined;
+    if (thumbnail) {
+      drawCroppedImage(element, context, thumbnail);
+    } else {
+      drawImagePlaceholder(
+        element,
+        context,
+        renderConfig.theme,
+        getRenderEnvironment(renderConfig.renderEnvironment),
+      );
+    }
+  });
+};
+
 const clipImageToRoundness = (
   element: ExcalidrawImageElement,
   context: CanvasRenderingContext2D,
@@ -993,6 +1029,12 @@ export const getElementCanvasStatus = (
   return cached.zoomValue === appState.zoom.value ? "fresh" : "oldZoom";
 };
 
+/** MyOC: whether to make no bitmap now for an element that has none. */
+const isBitmapWithheld = (
+  element: ExcalidrawElement,
+  { getMissingBitmapMode, zoomRedraw }: StaticCanvasRenderConfig,
+) => !!getMissingBitmapMode || !!zoomRedraw?.isPending(element);
+
 export const generateElementWithCanvas = (
   element: NonDeletedExcalidrawElement,
   elementsMap: NonDeletedSceneElementsMap,
@@ -1017,6 +1059,9 @@ export const generateElementWithCanvas = (
           renderConfig.zoomRedraw?.isPending(element))))
   ) {
     return prevElementWithCanvas;
+  }
+  if (isBitmapWithheld(element, renderConfig)) {
+    return null;
   }
 
   const elementWithCanvas = generateElementCanvas(
@@ -1323,6 +1368,18 @@ export const renderElement = (
     !appState.selectedElementIds[element.id] &&
     !appState.hoveredElementIds[element.id];
 
+  const isDrawnDirectly =
+    renderConfig.isExporting ||
+    (!!renderConfig.getMissingBitmapMode &&
+      !isFrameLikeElement(element) &&
+      getElementCanvasStatus(
+        element,
+        allElementsMap,
+        renderConfig,
+        appState,
+      ) === "outdated" &&
+      renderConfig.getMissingBitmapMode(element) === "direct");
+
   context.save();
   context.globalAlpha =
     renderState.opacity *
@@ -1330,7 +1387,7 @@ export const renderElement = (
   // Cached bitmaps apply the offset before pixel snapping. Moving it into
   // the canvas transform first loses precision at half-device-pixel ties.
   if (
-    (renderConfig.isExporting || isFrameLikeElement(element)) &&
+    (isDrawnDirectly || isFrameLikeElement(element)) &&
     (renderState.offset.x || renderState.offset.y)
   ) {
     context.translate(renderState.offset.x, renderState.offset.y);
@@ -1345,6 +1402,7 @@ export const renderElement = (
       renderConfig,
       appState,
       renderState,
+      isDrawnDirectly,
     );
   } finally {
     context.restore();
@@ -1360,6 +1418,8 @@ const drawElement = (
   renderConfig: StaticCanvasRenderConfig,
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
   renderState: ElementRenderState,
+  /** without a bitmap, as for an export */
+  isDrawnDirectly: boolean,
 ) => {
   switch (element.type) {
     case "frame": {
@@ -1396,7 +1456,7 @@ const drawElement = (
       break;
     }
     case "freedraw": {
-      if (renderConfig.isExporting) {
+      if (isDrawnDirectly) {
         const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
         const cx = (x1 + x2) / 2 + appState.scrollX;
         const cy = (y1 + y2) / 2 + appState.scrollY;
@@ -1441,7 +1501,7 @@ const drawElement = (
     case "text":
     case "iframe":
     case "embeddable": {
-      if (renderConfig.isExporting) {
+      if (isDrawnDirectly) {
         const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
         const centerX = (x1 + x2) / 2;
         const centerY = (y1 + y2) / 2;
@@ -1536,6 +1596,18 @@ const drawElement = (
         );
 
         if (!elementWithCanvas) {
+          if (
+            isImageElement(element) &&
+            isBitmapWithheld(element, renderConfig)
+          ) {
+            drawWithheldImage(
+              element,
+              context,
+              renderConfig,
+              appState,
+              renderState.offset,
+            );
+          }
           return;
         }
 

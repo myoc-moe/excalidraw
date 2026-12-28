@@ -37,7 +37,9 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
-- MyOC: after a zoom, the canvas no longer freezes while it redraws the large images that it has shown before. In Chromium browsers (also Electron and the Android WebView), it starts 80 ms after the last zoom step instead of 300 ms, redraws the elements over several frames from the zoom center outwards, and decodes images in `blob:` workers. A host with a Content-Security-Policy needs `worker-src blob:` for the workers. Without it, images are decoded on the main thread, still over several frames. An image that comes into view for the first time is still decoded and drawn at once.
+- MyOC: after a zoom, the canvas no longer freezes while it redraws the large images that it has shown before. In Chromium browsers (also Electron and the Android WebView), it starts 80 ms after the last zoom step instead of 300 ms, redraws the elements over several frames from the zoom center outwards, and decodes images in `blob:` workers. A host with a Content-Security-Policy needs `worker-src blob:` for the workers. Without it, images are decoded on the main thread, still over several frames. A large image that comes into view for the first time shows its placeholder until a worker has decoded it.
+
+- MyOC: a zoom and a pan are smooth on phones. In Chromium browsers (also Electron and the Android WebView), the canvas is no longer drawn on each step of a zoom gesture, a pan by hand or a viewport animation: its last drawing is moved and scaled with CSS, and it is drawn when the movement ends. The background color and the dots or the grid are on a canvas of their own below it, so the pixels of `canvas.static` have no background there. Exports do not change.
 
 - MyOC: the link icon of an element and "Go to link" in the context menu open the link with its address already set, so a desktop shell that denies new windows can open it elsewhere. "Go to link" and "Go to element" now call `onLinkOpen`, and `preventDefault` stops them. The `onSelect` of a custom context menu item now gets the click event.
 

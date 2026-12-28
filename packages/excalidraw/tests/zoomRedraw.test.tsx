@@ -103,6 +103,21 @@ const setup = async () => {
   API.setAppState({ width: 2000, height: 1000, scrollX: 0, scrollY: 0 });
 };
 
+/** Lets the workers decode the images that were not on the canvas before. */
+const drawNewImages = async () => {
+  await waitFor(() => {
+    while (FakeImageWorker.busy.length) {
+      FakeImageWorker.busy[0].finish();
+    }
+    for (const { id } of h.elements) {
+      expect(zoomOf(id)).toBe(h.state.zoom.value);
+    }
+  });
+  FakeImageWorker.instances = [];
+  // a small zoom would use the same copies again
+  h.app.zoomRedraw?.destroy();
+};
+
 /** a, b, c, d, e from left to right, drawn at 100% */
 const setupImages = async () => {
   await setup();
@@ -110,7 +125,7 @@ const setupImages = async () => {
   API.setElements(
     NAMES.map((name, index) => createImageElement(name, index * 200)),
   );
-  await waitFor(() => expect(zoomOf("e")).toBe(1));
+  await drawNewImages();
   return images;
 };
 
@@ -264,7 +279,7 @@ describe("redraw after a zoom", () => {
       ]),
     );
     await waitFor(() => expect(h.app.imageCache.size).toBe(3));
-    await waitFor(() => expect(zoomOf("text")).toBe(1));
+    await drawNewImages();
     setZoom(0.5);
     const blobs = FakeImageWorker.busy.map(({ job }) => job!.blob);
     expect(blobs).toHaveLength(2);
@@ -288,6 +303,59 @@ describe("redraw after a zoom", () => {
     FakeImageWorker.busy[0].finish();
     expect(FakeImageWorker.busy).toHaveLength(0);
     expect(NAMES.filter((id) => zoomOf(id) === 1)).toHaveLength(4);
+  });
+
+  it("does not draw during a pan for an image with a bitmap of another zoom level", async () => {
+    await setupImages();
+    // "a" is out of view then, with its bitmap of 100%
+    API.setAppState({ scrollX: -150 });
+    setZoom(0.9);
+    await waitFor(() => {
+      FakeImageWorker.busy.forEach((worker) => worker.finish());
+      expect(zoomOf("e")).toBe(0.9);
+      expect(h.app.zoomRedraw!.hasPending()).toBe(false);
+    });
+    // its overview is up to date
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const context = GlobalTestState.canvas.getContext("2d") as any;
+    vi.useFakeTimers();
+    try {
+      context.clearRect.mockClear();
+      for (let index = 0; index < 50; index++) {
+        act(() => {
+          h.app.viewport.panBy({ x: 2, y: 0 }, { isPanStep: true });
+          vi.advanceTimersByTime(16);
+        });
+        while (FakeImageWorker.busy.length) {
+          FakeImageWorker.busy[0].finish();
+        }
+      }
+      expect(context.clearRect).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(1000));
+      expect(zoomOf("a")).toBe(0.9);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes on during a pan that starts before all images are sharp", async () => {
+    await setupImages();
+    vi.useFakeTimers();
+    try {
+      setZoom(0.5);
+      for (let index = 0; index < 100; index++) {
+        while (FakeImageWorker.busy.length) {
+          FakeImageWorker.busy[0].finish();
+        }
+        act(() => {
+          h.app.viewport.panBy({ x: -1, y: 0 }, { isPanStep: true });
+          vi.advanceTimersByTime(16);
+        });
+      }
+      expect(NAMES.map(zoomOf)).toEqual(Array(5).fill(0.5));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("draws the original of an image that no worker can decode", async () => {
@@ -352,10 +420,10 @@ describe("redraw after a zoom", () => {
     API.setAppState({ scrollX: -10 });
     expect(FakeImageWorker.instances).toHaveLength(3);
 
-    // a new image has no bitmap yet, so it is drawn at once
+    // the other three run, so a new image waits too
     setImage("new");
     API.setElements([...h.elements, createImageElement("new", 1100)]);
-    expect(zoomOf("new")).toBe(0.5);
+    expect(zoomOf("new")).toBe(undefined);
     expect(zoomOf(waiting)).toBe(1);
 
     FakeImageWorker.busy[0].finish();
@@ -448,7 +516,7 @@ describe("redraw after a zoom", () => {
       createImageElement("gif", 800),
     ]);
     act(() => h.app.api.markFileSpoilered("hidden" as FileId, true));
-    await waitFor(() => expect(zoomOf("hidden")).toBe(1));
+    await drawNewImages();
     setZoom(0.5);
     await waitFor(() =>
       expect(["svg", "gif", "small", "hidden"].map(zoomOf)).toEqual(
@@ -473,13 +541,98 @@ describe("redraw after a zoom", () => {
         naturalHeight: 3000,
       }),
     ]);
-    await waitFor(() => expect(zoomOf("cropped")).toBe(1));
+    await drawNewImages();
     setZoom(2);
     // the whole image would be 2000 wide on screen
     expect(getJobNames()).toEqual(["cropped"]);
     expect(FakeImageWorker.busy[0].job!.steps).toEqual([
       { size: { width: 2000, height: 1500 }, quality: "medium" },
     ]);
+  });
+
+  describe("image that was not on the canvas before", () => {
+    const setupFarImage = async () => {
+      const images = await setupImages();
+      images.push(setImage("far"));
+      API.setElements([...h.elements, createImageElement("far", 5000)]);
+      return images;
+    };
+
+    it("shows a placeholder until a worker has decoded it, also after a pan", async () => {
+      await setupFarImage();
+      expect(FakeImageWorker.busy).toHaveLength(0);
+      const context = GlobalTestState.canvas.getContext("2d") as any;
+      context.fillRect.mockClear();
+      API.setAppState({ scrollX: -4900 });
+      expect(zoomOf("far")).toBe(undefined);
+      // the grey box
+      expect(context.fillRect).toHaveBeenCalledWith(0, 0, 100, 75);
+      expect(getJobNames()).toEqual(["far"]);
+
+      const copy = FakeImageWorker.busy[0].finish();
+      await waitFor(() => expect(zoomOf("far")).toBe(1));
+      expect(drawnFrom("far")).toEqual([copy]);
+    });
+
+    it("appears during a long pan that never stops", async () => {
+      await setupFarImage();
+      const context = GlobalTestState.canvas.getContext("2d") as any;
+      vi.useFakeTimers();
+      try {
+        const step = () =>
+          act(() => {
+            h.app.viewport.panBy({ x: -10, y: 0 }, { isPanStep: true });
+            vi.advanceTimersByTime(16);
+          });
+        API.setAppState({ scrollX: -3010 });
+        context.clearRect.mockClear();
+        step();
+        expect(getJobNames()).toEqual(["far"]);
+        FakeImageWorker.busy[0].finish();
+        for (let index = 0; index < 30; index++) {
+          step();
+        }
+        expect(zoomOf("far")).toBe(1);
+        expect(context.clearRect.mock.calls.length).toBeLessThanOrEqual(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("is not decoded during a zoom, even when the scene is drawn", async () => {
+      await setupFarImage();
+      API.setAppState({
+        zoom: { value: 0.1 as NormalizedZoomValue },
+        scrollX: 100,
+        shouldCacheIgnoreZoom: true,
+      });
+      // a real draw
+      API.updateElement(h.elements[0], { x: 10 });
+      expect(zoomOf("far")).toBe(undefined);
+      expect(FakeImageWorker.busy).toHaveLength(0);
+      API.setAppState({ shouldCacheIgnoreZoom: false });
+      expect(getJobNames()).toContain("far");
+    });
+
+    it("is drawn at once when the same file was on the canvas", async () => {
+      await setupImages();
+      API.setElements([
+        ...h.elements,
+        { ...createImageElement("copy", 1100), fileId: "a" as FileId },
+      ]);
+      expect(zoomOf("copy")).toBe(1);
+      API.updateElement(h.elements[0], { width: 120 });
+      expect(zoomOf("a")).toBe(1);
+      expect(FakeImageWorker.busy).toHaveLength(0);
+    });
+
+    it("is drawn at once while it fades in from its thumbnail", async () => {
+      await setupFarImage();
+      h.app.imageCache.get("far" as FileId)!.transitionStart =
+        performance.now() + 10_000;
+      API.setAppState({ scrollX: -4900 });
+      expect(zoomOf("far")).toBe(1);
+    });
   });
 
   it("stops everything on unmount", async () => {

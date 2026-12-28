@@ -183,7 +183,7 @@ export class AppGifPlayback {
     }
 
     if (didAdvanceFrame) {
-      this.app.imagePlaceholderUpdateEmitter.trigger();
+      this.app.imagePlaceholderUpdateEmitter.trigger("frame");
     }
 
     if (shouldContinue) {

@@ -10,6 +10,12 @@ import * as staticSceneModule from "../renderer/staticScene";
 import { exportScene } from "../scene/export";
 import { Excalidraw } from "../index";
 
+import {
+  clampDotGridStrength,
+  DEFAULT_DOT_GRID_COLORS,
+  resolveDotGridStyle,
+} from "../renderer/dotGrid";
+
 import { render, waitFor } from "./test-utils";
 
 import type { StaticCanvasAppState, ViewpointFlip } from "../types";
@@ -24,12 +30,7 @@ vi.mock("../renderer/staticScene", async (importOriginal) => {
   return { ...actual, renderStaticScene: vi.fn(actual.renderStaticScene) };
 });
 
-const {
-  clampDotGridStrength,
-  renderStaticScene,
-  resolveDotGridStyle,
-  DEFAULT_DOT_GRID_COLORS,
-} = staticSceneModule;
+const { renderStaticScene } = staticSceneModule;
 
 // MyOC: the canvas dot grid of the static scene. The tests use a mock
 // context. Each layer of dots (regular, then bold every 5th step) is one

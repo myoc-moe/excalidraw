@@ -107,11 +107,12 @@ export class AppWheel {
       const delta = deltaY || deltaX;
       this.app.viewport.panBy(
         hasZoomModifier ? { x: 0, y: -delta } : { x: -delta, y: 0 },
+        { isPanStep: true },
       );
       return;
     }
 
-    this.app.viewport.panBy({ x: -deltaX, y: -deltaY });
+    this.app.viewport.panBy({ x: -deltaX, y: -deltaY }, { isPanStep: true });
   });
 
   /**

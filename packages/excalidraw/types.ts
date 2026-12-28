@@ -1607,6 +1607,7 @@ export type AppClassProperties = {
   imageStatus: App["imageStatus"];
   imageStatusEmitter: App["imageStatusEmitter"];
   imagePlaceholderUpdateEmitter: App["imagePlaceholderUpdateEmitter"];
+  canvasLayers: App["canvasLayers"];
   spoilers: App["spoilers"];
   files: BinaryFiles;
   editorInterface: App["editorInterface"];

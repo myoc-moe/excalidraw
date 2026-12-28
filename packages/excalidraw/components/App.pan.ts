@@ -216,7 +216,7 @@ export class AppPan {
       // `panBy` reads the state in an updater, not a snapshot of `app.state`:
       // a wheel zoom queued in the same React flush would otherwise be
       // overwritten by a pan computed from the pre-zoom state
-      app.viewport.panBy({ x: -deltaX, y: -deltaY });
+      app.viewport.panBy({ x: -deltaX, y: -deltaY }, { isPanStep: true });
     }, app.ownerWindow);
     this.pendingMoveFlush = onPointerMove.flush;
     const teardown = withBatchedUpdates(
