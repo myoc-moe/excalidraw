@@ -138,6 +138,9 @@ export class ImageStore {
     uploadedMB: 0,
     uploadMs: 0,
     thumbnailMs: 0,
+    /** new textures, smaller copies, and mipmaps */
+    textureMs: 0,
+    decodeStartMs: 0,
     longestUpload: 0,
   };
 
@@ -461,7 +464,9 @@ export class ImageStore {
       }
     }
 
+    const start = performance.now();
     this.startDecodes(time, isMoving);
+    this.stats.decodeStartMs += performance.now() - start;
     return isNew;
   }
 
@@ -666,6 +671,7 @@ export class ImageStore {
   }
 
   private allocate(width: number, height: number): ImageTexture {
+    const start = performance.now();
     const { gl } = this;
     const bytes = getBytes(width, height);
     const size = Math.max(width, height);
@@ -687,6 +693,7 @@ export class ImageStore {
       gl.texParameteri(gl.TEXTURE_2D, name, value);
     }
     this.bytes += bytes;
+    this.stats.textureMs += performance.now() - start;
     return { texture, width, height, size, bytes };
   }
 
@@ -718,6 +725,7 @@ export class ImageStore {
     const height = Math.max(1, old.height >> level);
     // above the limit for a moment, by less than it gives back
     const target = this.allocate(width, height);
+    const start = performance.now();
     this.readBuffer ??= gl.createFramebuffer();
     this.drawBuffer ??= gl.createFramebuffer();
     for (const [buffer, framebuffer, texture, mipmap] of [
@@ -751,6 +759,7 @@ export class ImageStore {
     this.free(old);
     record.current = target;
     this.stats.shrunk++;
+    this.stats.textureMs += performance.now() - start;
   }
 
   /** Gives memory back until at most that many bytes are left. */

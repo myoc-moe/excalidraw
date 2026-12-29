@@ -437,6 +437,9 @@ class WebGLBackend implements SceneBackend {
       upload: this.images.stats.uploadMs,
       thumbnails: this.images.stats.thumbnailMs,
       cells: this.cells.ms,
+      textures: this.images.stats.textureMs,
+      decodes: this.images.stats.decodeStartMs,
+      draw: this.timers.draw.sum,
     };
     try {
       this.budget.begin(
@@ -474,7 +477,13 @@ class WebGLBackend implements SceneBackend {
             this.cells.ms - parts.cells
           ).toFixed(1)}), upload ${(stats.uploadMs - parts.upload).toFixed(
             1,
-          )}, thumbnails ${(stats.thumbnailMs - parts.thumbnails).toFixed(1)}${
+          )}, thumbnails ${(stats.thumbnailMs - parts.thumbnails).toFixed(
+            1,
+          )}, textures ${(stats.textureMs - parts.textures).toFixed(
+            1,
+          )}, decodes ${(stats.decodeStartMs - parts.decodes).toFixed(
+            1,
+          )}, draw ${(this.timers.draw.sum - parts.draw).toFixed(1)}${
             this.isMoving() ? ", moving" : ""
           }`,
         );
