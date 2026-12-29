@@ -131,6 +131,24 @@ body.excalidraw-cursor-resize * {
     position: absolute;
   }
 
+  // see renderer/ground.ts
+  &__ground {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    // the board keeps its colors, as the elements on it do
+    forced-color-adjust: none;
+    print-color-adjust: exact;
+  }
+
+  &__dots {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+  }
+
   // The text editor's box: the canvas area, clipped, and kept off a docked
   // sidebar (see textWysiwyg). A caret outside it is revealed by scrolling
   // this box, which the text editor turns into a canvas pan.

@@ -3,8 +3,8 @@ import { isShallowEqual } from "@excalidraw/common";
 import type { Bounds } from "@excalidraw/common";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
+import { Ground } from "./ground";
 import { getShownBounds, growBounds, overlaps, Overview } from "./overview";
-import { renderGround } from "./staticScene";
 import {
   getViewBounds,
   getViewMatrix,
@@ -77,15 +77,15 @@ const shareHalf = (a: Bounds, b: Bounds) => {
  * cannot fill the edges, the scene is drawn in between, with more than the view
  * shows.
  *
- * Three canvases lie on each other for that:
- * - the ground, with the background color and the dots or the grid. It is drawn
+ * Three layers lie on each other for that:
+ * - the ground, with the background color and the dots or the grid. It changes
  *   on each step, because dots that grow with the scene look wrong.
  * - the overview, which fills the edges that a zoom out uncovers
  * - the scene, which has no background here
  */
 export class CanvasLayers implements CanvasLayersRenderConfig {
   private mounted: {
-    ground: HTMLCanvasElement;
+    ground: Ground;
     overview: Overview;
     scene: HTMLCanvasElement;
   } | null = null;
@@ -122,16 +122,15 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     },
   ) {}
 
-  /** Puts the canvases of an editor into its wrapper. */
+  /** Puts the layers of an editor into its wrapper. */
   mount(wrapper: HTMLElement, scene: HTMLCanvasElement) {
     this.reset();
     const document = wrapper.ownerDocument;
-    const ground = document.createElement("canvas");
+    const ground = new Ground(document);
     const overview = new Overview(document);
-    ground.classList.add("excalidraw__canvas");
     overview.canvas.classList.add("excalidraw__canvas");
     scene.style.transformOrigin = "0 0";
-    wrapper.replaceChildren(ground, overview.canvas, scene);
+    wrapper.replaceChildren(ground.element, overview.canvas, scene);
     this.mounted = { ground, overview, scene };
   }
 
@@ -187,8 +186,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     if (this.mounted) {
       this.moveScene(null);
       this.mounted.overview.clear();
-      this.mounted.ground.width = 0;
-      this.mounted.ground.height = 0;
+      this.mounted.ground.removeGrid();
     }
   }
 
@@ -295,11 +293,10 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
   getColorAt(x: number, y: number): Uint8ClampedArray {
     const { ground, overview, scene } = this.mounted!;
     const layers: [HTMLCanvasElement, Matrix][] = [
-      [ground, IDENTITY],
       [scene, this.moved ?? IDENTITY],
     ];
     if (overview.moved) {
-      layers.splice(1, 0, [overview.canvas, overview.moved]);
+      layers.unshift([overview.canvas, overview.moved]);
     }
     if (!this.picker) {
       const canvas = scene.ownerDocument.createElement("canvas");
@@ -309,6 +306,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     }
     const context = this.picker;
     context.clearRect(0, 0, 1, 1);
+    ground.drawColorAt(context, x, y);
     for (const [layer, matrix] of layers) {
       const [a, b, c, d, e, f] = invertMatrix(matrix);
       // the overview has no size of its own: one canvas px is one CSS px
@@ -342,13 +340,12 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     scale,
     renderConfig,
   }: LayeredSceneRenderConfig) {
-    const { ground } = this.mounted!;
     const { width, height, theme, viewBackgroundColor } = appState;
-    const hasGrid = renderConfig.renderGrid || renderConfig.renderDotGrid;
-    // Dots at full resolution on each step are what makes a phone stutter.
-    // Softer dots are not noticed while they move.
-    const groundScale =
-      hasGrid && (appState.shouldCacheIgnoreZoom || this.isPanning())
+    const { renderGrid, renderDotGrid } = renderConfig;
+    // Lines at full resolution on each step are what makes a phone stutter.
+    // Softer lines are not noticed while they move.
+    const gridScale =
+      renderGrid && (appState.shouldCacheIgnoreZoom || this.isPanning())
         ? Math.min(scale, 1)
         : scale;
 
@@ -357,8 +354,9 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
       height,
       theme,
       viewBackgroundColor,
-      groundScale,
-      ...(hasGrid && {
+      scale,
+      gridScale,
+      ...((renderGrid || renderDotGrid) && {
         zoom: appState.zoom.value,
         scrollX: appState.scrollX,
         scrollY: appState.scrollY,
@@ -367,32 +365,16 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
         flippedY: appState.viewpointFlip.vertical,
         gridSize: appState.gridSize,
         gridStep: appState.gridStep,
-        ...Object.fromEntries(
-          GROUND_CONFIG_KEYS.map((key) => [key, renderConfig[key]]),
-        ),
       }),
+      ...Object.fromEntries(
+        GROUND_CONFIG_KEYS.map((key) => [key, renderConfig[key]]),
+      ),
     };
     if (this.drawnGround && isShallowEqual(this.drawnGround, next)) {
       return;
     }
-    if (
-      this.drawnGround?.width !== width ||
-      this.drawnGround.height !== height ||
-      this.drawnGround.groundScale !== groundScale
-    ) {
-      ground.width = width * groundScale;
-      ground.height = height * groundScale;
-      ground.style.width = `${width}px`;
-      ground.style.height = `${height}px`;
-      ground.style.imageRendering = groundScale === scale ? "" : "auto";
-    }
     this.drawnGround = next;
-    renderGround({
-      canvas: ground,
-      scale: groundScale,
-      appState,
-      renderConfig,
-    });
+    this.mounted!.ground.update({ appState, scale, renderConfig }, gridScale);
   }
 
   private clearOverviewTimer() {
