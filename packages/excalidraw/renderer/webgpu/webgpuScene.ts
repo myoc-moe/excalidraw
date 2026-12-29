@@ -100,6 +100,7 @@ export class WebGPUScene implements SceneBackend {
   private fonts: FontFaceSet | null = null;
 
   private view = 0;
+  private viewKey = "";
   private draws = 0;
   private drawTime = 0;
   private pendingRasters = 0;
@@ -458,7 +459,12 @@ export class WebGPUScene implements SceneBackend {
     this.pendingRasters = 0;
     this.missingRasters = 0;
 
-    images.startView(!!appState.shouldCacheIgnoreZoom);
+    const viewKey = [...viewBounds, px, appState.viewpointRotation].join();
+    images.startView(
+      !!appState.shouldCacheIgnoreZoom,
+      viewKey !== this.viewKey,
+    );
+    this.viewKey = viewKey;
     for (const quad of this.quads) {
       const { bounds, image, raster, gif } = quad;
       const isInView = overlaps(bounds, viewBounds);

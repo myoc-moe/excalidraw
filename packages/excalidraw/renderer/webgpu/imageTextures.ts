@@ -11,7 +11,7 @@ const LEVELS: readonly Level[] = [SMALLEST, MAX_SHARED_LEVEL, 1024, 2048];
 /** how many images share a texture */
 const SHARED_LAYERS: Record<number, number> = {
   [SMALLEST]: 128,
-  [MAX_SHARED_LEVEL]: 32,
+  [MAX_SHARED_LEVEL]: 16,
 };
 /** An image can be drawn this much larger than its texture. */
 const MAX_STRETCH = 1.15;
@@ -42,6 +42,9 @@ export type GpuImage = {
   isInView: boolean;
   isLoading: boolean;
   failed: boolean;
+  /** A size that found no space. It is not asked for again in the same view:
+   * that would decode the file forever. */
+  refused: Level | null;
 };
 
 type Upload = {
@@ -105,6 +108,7 @@ export class ImageTextures {
         isInView: false,
         isLoading: false,
         failed: false,
+        refused: null,
       };
       this.images.set(key, image);
     }
@@ -118,12 +122,15 @@ export class ImageTextures {
   }
 
   /** Call it with each new view, before `want`. */
-  startView(isZooming: boolean) {
+  startView(isZooming: boolean, isNewView: boolean) {
     this.view++;
     this.isZooming = isZooming;
     for (const image of this.images.values()) {
       image.wantedSize = 0;
       image.isInView = false;
+      if (isNewView) {
+        image.refused = null;
+      }
     }
   }
 
@@ -191,9 +198,10 @@ export class ImageTextures {
   }
 
   /** A larger one is as good, while there is space for it. */
-  private hasWanted({ levels, wanted, wantedSize }: GpuImage) {
+  private hasWanted({ levels, wanted, wantedSize, refused }: GpuImage) {
     return (
       levels.has(wanted) ||
+      refused === wanted ||
       (this.isZooming &&
         [...levels.keys()].some(
           (level) => getRank(level) >= wantedSize * ZOOM_TOLERANCE,
@@ -394,11 +402,9 @@ export class ImageTextures {
         this.core.upload(texture.slot, bitmap, { width, height });
         image.levels.set(level, texture);
         this.uploadCount++;
-      } else if (level === image.wanted) {
+      } else {
         // no space is left: what it has must do
-        image.wanted = image.levels.has(0)
-          ? 0
-          : Math.max(...image.levels.keys(), SMALLEST);
+        image.refused = level;
       }
     }
     bitmap.close();
@@ -501,12 +507,11 @@ export class ImageTextures {
     const layers = SHARED_LAYERS[level];
     if (
       free.filter((slot) => slot.texture === texture).length === layers &&
-      free.length > layers
+      (free.length > layers || this.bytes > this.maxBytes * 0.7)
     ) {
-      this.free.set(
-        level,
-        free.filter((slot) => slot.texture !== texture),
-      );
+      // in place: a caller can hold the list
+      const kept = free.filter((slot) => slot.texture !== texture);
+      free.splice(0, free.length, ...kept);
       this.core.destroyTexture({ texture } as TextureSlot);
       this.bytes -= getTextureBytes(level, level, layers, true);
     }
