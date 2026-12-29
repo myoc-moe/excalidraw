@@ -186,8 +186,53 @@ const setView = async (page, { zoom, x = 1000, y = 700, ...state }) => {
     },
     { zoom, x, y, state },
   );
+  // for a change of the look alone, which `waitForView` does not see
   await nextFrames(page);
+  if (!(await waitForView(page, { zoom, x, y }))) {
+    console.warn(`the canvas did not come to zoom ${zoom} at ${x}, ${y}`);
+  }
 };
+
+/**
+ * Until the scene canvas shows the view. The editor moves it in a frame after
+ * React's effects, which can be later than the two of `nextFrames`. Returns
+ * false when the view does not come within a second. The picture then shows
+ * whether that is a fault.
+ */
+const waitForView = (page, { zoom, x, y }) =>
+  page.evaluate(
+    async ({ zoom, x, y, limit }) => {
+      const { app, state } = window.h;
+      const { width, height } = state;
+      const isShown = () => {
+        // a build at `--base` can lack it
+        if (!app.canvasLayers) {
+          return true;
+        }
+        const { drawn } = app.canvasLayers;
+        if (!drawn) {
+          return false;
+        }
+        // where the last drawing has the scene, and where CSS moved it to
+        const shown = new DOMMatrix(app.canvas.style.transform).multiply(
+          new DOMMatrix([...drawn.matrix]),
+        );
+        const middle = shown.transformPoint({ x, y });
+        // the editor rounds the scroll to whole device pixels
+        return (
+          Math.abs(middle.x - width / 2) < 0.5 &&
+          Math.abs(middle.y - height / 2) < 0.5 &&
+          Math.abs(Math.hypot(shown.a, shown.b) / zoom - 1) < 0.001
+        );
+      };
+      const end = performance.now() + limit;
+      while (!isShown() && performance.now() < end) {
+        await new Promise(requestAnimationFrame);
+      }
+      return isShown();
+    },
+    { zoom, x, y, limit: 1000 },
+  );
 
 const nextFrames = (page) =>
   page.evaluate(
