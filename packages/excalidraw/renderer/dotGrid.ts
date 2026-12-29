@@ -1,4 +1,5 @@
 import { THEME } from "@excalidraw/common";
+import { isRightAngleRads } from "@excalidraw/math";
 
 import type { Theme } from "@excalidraw/element/types";
 
@@ -72,11 +73,16 @@ const positiveOr = (value: number | undefined, fallback: number) =>
  * of the tile would need a lot of memory for it. */
 const DOT_TILE_MAX_SIZE = 256;
 
+/** The element with the dots starts at a multiple of this many CSS px from a bold
+ * dot, in whole device pixels, else a browser would soften the dots. */
+const START_STEP = 64;
+
 /** The CSS of the element that shows the dots. */
 export type DotGridCSS = Readonly<{
   width: string;
   height: string;
   transform: string;
+  willChange: string;
   opacity: string;
   backgroundImage: string;
   backgroundSize: string;
@@ -90,9 +96,8 @@ export type DotGridCSS = Readonly<{
  * When zoomed far out only the bold dots stay. Null when no dots show.
  *
  * The browser repeats one tile with one dot, so the dots need no canvas of the
- * size of the view. The element starts at a bold dot before the view and has
- * the transform of the scene, so the dots keep to the scene in a view that is
- * turned or flipped, too.
+ * size of the view. The element covers the view and has the transform of the
+ * scene, so the dots keep to the scene in a view that is turned or flipped, too.
  */
 export const getDotGridCSS = (
   appState: StaticCanvasAppState,
@@ -125,9 +130,22 @@ export const getDotGridCSS = (
   const screenPixel = 1 / (unitsPerPixel * zoom);
 
   const [minX, minY, maxX, maxY] = getViewBounds(appState);
-  // one period more: a dot of a neighbour can reach into the view
-  const startX = (Math.floor(minX / period) - 1) * period;
-  const startY = (Math.floor(minY / period) - 1) * period;
+  // Not much larger than the view, or at a high zoom it would take a lot of
+  // memory. It starts at whole steps from a bold dot, so that most steps of a pan
+  // change only the transform.
+  const startStep = (Math.round(START_STEP * scale) / scale) * unitsPerPixel;
+  const getStart = (min: number) => {
+    const dot = Math.floor(min / period) * period;
+    // one px before the view, for its soft edge
+    return (
+      dot + Math.floor((min - unitsPerPixel - dot) / startStep) * startStep
+    );
+  };
+  const getLength = (min: number, max: number) =>
+    // a rounding error must not change the size on a step of a pan
+    Math.ceil((max - min + startStep) / unitsPerPixel - 1e-6) + 2;
+  const startX = getStart(minX);
+  const startY = getStart(minY);
 
   const images: {
     image: string;
@@ -146,13 +164,17 @@ export const getDotGridCSS = (
     const outer = (radius + 0.5 / scale) * screenPixel;
     const image = `radial-gradient(circle, ${color} ${inner}px, transparent ${outer}px)`;
     if (tile * every * scale <= DOT_TILE_MAX_SIZE) {
-      // puts the middle of a tile at the start
-      const offset = (-tile * every) / 2;
+      const size = tile * every;
+      // puts the middle of a tile at a dot
+      const getOffset = (start: number) => {
+        const dot = Math.floor(start / step) * step;
+        return (dot - start) / unitsPerPixel - size / 2;
+      };
       images.push({
         image,
-        size: tile * every,
-        x: offset,
-        y: offset,
+        size,
+        x: getOffset(startX),
+        y: getOffset(startY),
         repeat: "repeat",
       });
       return;
@@ -197,8 +219,8 @@ export const getDotGridCSS = (
   }
 
   return {
-    width: `${(maxX + period - startX) / unitsPerPixel}px`,
-    height: `${(maxY + period - startY) / unitsPerPixel}px`,
+    width: `${getLength(minX, maxX)}px`,
+    height: `${getLength(minY, maxY)}px`,
     transform: matrixToCSS(
       multiplyMatrices(getViewMatrix(appState), [
         unitsPerPixel,
@@ -209,6 +231,14 @@ export const getDotGridCSS = (
         startY,
       ]),
     ),
+    // Its own layer in a turned view: the graphics chip turns the picture of the
+    // dots. Safari on an iPad paints them at an angle else, on each step of a
+    // zoom, at 17 frames a second in place of 58.
+    willChange:
+      appState.viewpointRotation &&
+      !isRightAngleRads(appState.viewpointRotation)
+        ? "transform"
+        : "",
     opacity: `${strength}`,
     backgroundImage: images.map(({ image }) => image).join(", "),
     backgroundSize: images.map(({ size }) => `${size}px ${size}px`).join(", "),

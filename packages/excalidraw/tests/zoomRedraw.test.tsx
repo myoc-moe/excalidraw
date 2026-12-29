@@ -670,8 +670,9 @@ describe("redraw after a zoom", () => {
         height: 1,
       }),
     });
-    expect(original.width).toBe(0);
     expect(canvasOf("a").width).toBe(STAND_IN_SIZE);
+    // freed a moment later, see `FREE_DELAY`
+    await waitFor(() => expect(original.width).toBe(0));
 
     const context = GlobalTestState.canvas.getContext("2d") as any;
     context.drawImage.mockClear();

@@ -9,6 +9,7 @@ import type { Radians } from "@excalidraw/math";
 import type { FileId } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
+import { CanvasLayers } from "../renderer/canvasLayers";
 import { getOverviewArea, Overview } from "../renderer/overview";
 import {
   getViewMatrix,
@@ -520,6 +521,92 @@ describe("canvas layers", () => {
     expect(sceneCanvas().style.transform).toBe("");
   });
 
+  describe("MyOC regression: an image in a corner outside of a turned screen", () => {
+    /** at a point of the screen */
+    const addImage = async (x: number, y: number) => {
+      await setup();
+      API.setAppState({ viewpointRotation: 0.5 as Radians });
+      h.app.imageCache.set("small" as FileId, {
+        image: createLoadedImage(300, 200),
+        blob: new Blob(),
+        mimeType: "image/png",
+      });
+      const { offsetLeft, offsetTop } = h.state;
+      const middle = viewportCoordsToSceneCoords(
+        { clientX: x + offsetLeft, clientY: y + offsetTop },
+        h.state,
+      );
+      const image = API.createElement({
+        type: "image",
+        id: "small",
+        fileId: "small" as FileId,
+        status: "saved",
+        x: middle.x - 10,
+        y: middle.y - 10,
+        width: 20,
+        height: 20,
+      });
+      API.setElements([...h.elements, image]);
+      act(() => vi.advanceTimersByTime(1000));
+      return image;
+    };
+
+    it("is not drawn, and a move draws nothing for it", async () => {
+      const image = await addImage(400, -150);
+      expect(elementWithCanvasCache.has(image)).toBe(false);
+      for (const move of [
+        (step: number) => zoomTo(1 - step * 0.012),
+        (step: number) => {
+          act(() => h.app.viewport.panBy({ x: -5, y: 0 }, { isPanStep: true }));
+          act(() => vi.advanceTimersByTime(step && 16));
+        },
+      ]) {
+        expect(
+          countDraws(() => {
+            for (let step = 0; step < 30; step++) {
+              move(step);
+            }
+          }),
+        ).toBe(0);
+        zoomTo(1);
+        endZoom();
+        act(() => vi.advanceTimersByTime(1000));
+      }
+    });
+
+    it("is not in a drawing of more than the view", async () => {
+      const image = await addImage(400, 300);
+      // no overview: it draws more than the view
+      API.updateElement(h.elements[0], { width: 120 });
+      const update = vi.spyOn(CanvasLayers.prototype, "update");
+      const drawWith = (x: number, y: number) => {
+        API.updateElement(image, { x, y });
+        update.mockClear();
+        zoomTo(h.state.zoom.value - 0.1);
+        const drawing = update.mock.results
+          .map(({ value }) => value as ReturnType<CanvasLayers["update"]>)
+          .find((result) => result?.shrink)!;
+        const { shrink } = drawing;
+        return {
+          growth: 1 / shrink![0],
+          isDrawn: drawing.visibleElements.some(({ id }) => id === image.id),
+        };
+      };
+      const { x, y } = image;
+      const { growth, isDrawn } = drawWith(x, y);
+      expect(isDrawn).toBe(true);
+      // near the corner of the upright box around the turned drawing
+      const zoom = h.state.zoom.value - 0.1;
+      const [width, height] = [400, 300].map((side) => (side * growth) / zoom);
+      const [cos, sin] = [Math.cos(0.5), Math.sin(0.5)];
+      const corner = drawWith(
+        x + 0.9 * (width * cos + height * sin),
+        y + 0.9 * (width * sin + height * cos),
+      );
+      expect(corner).toEqual({ growth, isDrawn: false });
+    });
+  });
+
   it("moves the drawing with a twist", async () => {
     await setup();
     makeOverview();
@@ -630,9 +717,9 @@ describe("canvas layers", () => {
 
   it("moves the dots on each step of a zoom", async () => {
     await setup();
-    const { transform } = dots().style;
+    const { backgroundSize } = dots().style;
     expect(countDraws(() => zoomTo(1.1))).toBe(0);
-    expect(dots().style.transform).not.toBe(transform);
+    expect(dots().style.backgroundSize).not.toBe(backgroundSize);
   });
 
   it("draws the line grid at a lower resolution during a zoom", async () => {

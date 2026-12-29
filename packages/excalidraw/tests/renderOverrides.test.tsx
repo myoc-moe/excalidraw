@@ -1,6 +1,7 @@
 import React from "react";
 import rough from "roughjs/bin/rough";
 
+import * as Common from "@excalidraw/common";
 import * as Element from "@excalidraw/element";
 import {
   BOUND_TEXT_PADDING,
@@ -711,8 +712,7 @@ describe("render override geometry", () => {
       selectedElements: [],
     }).visibleElements;
     const inViewport = vi.spyOn(Element, "isElementInViewport");
-    // (the check of the whole scene)
-    const inViewBounds = vi.spyOn(Element, "isElementInViewBounds");
+    const checks = vi.spyOn(Common, "createViewportBoxTest");
 
     expect(visibleWith(new Map([[rects[3].id, { opacity: 50 }]]))).toBe(
       documentVisible,
@@ -735,7 +735,8 @@ describe("render override geometry", () => {
       ),
     ).toEqual(documentVisible.filter((element) => element !== rects[3]));
     expect(inViewport).toHaveBeenCalledTimes(2);
-    expect(inViewBounds).not.toHaveBeenCalled();
+    // those two, and none of the whole scene
+    expect(checks).toHaveBeenCalledTimes(2);
   });
 
   it("keeps frame-drag ordering responsive to selection and drag-state changes", () => {

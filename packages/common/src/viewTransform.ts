@@ -296,6 +296,60 @@ export const sceneBoundsToViewportBox = (
 };
 
 /**
+ * Tells which scene bounds are at least partly in a screen box, in client
+ * coords. The scene bounds of the box alone are not enough in a turned view:
+ * they are larger than what it shows.
+ */
+export const createViewportBoxTest = (
+  box: { left: number; top: number; right: number; bottom: number },
+  view: ViewportTransformState,
+) => {
+  const [minX, minY, maxX, maxY] = viewportBoxToSceneBounds(box, view);
+  const halfWidth = (box.right - box.left) / 2;
+  const halfHeight = (box.bottom - box.top) / 2;
+  const middle = {
+    clientX: box.left + halfWidth,
+    clientY: box.top + halfHeight,
+  };
+  const { x: middleX, y: middleY } = viewportCoordsToSceneCoords(middle, view);
+  // Where one unit of the scene goes on the screen. Only once: the test runs for
+  // each element of a scene, on each frame of a pan.
+  const getStep = (x: number, y: number) => {
+    const step = sceneCoordsToViewportCoords(
+      { sceneX: middleX + x, sceneY: middleY + y },
+      view,
+    );
+    return [step.x - middle.clientX, step.y - middle.clientY];
+  };
+  const [a, b] = getStep(1, 0);
+  const [c, d] = getStep(0, 1);
+  return ([x1, y1, x2, y2]: readonly [
+    minX: number,
+    minY: number,
+    maxX: number,
+    maxY: number,
+  ]) => {
+    if (minX > x2 || minY > y2 || maxX < x1 || maxY < y1) {
+      return false;
+    }
+    if (!view.viewpointRotation) {
+      return true;
+    }
+    // from the middle of the screen box to the middle of the bounds
+    const x = (x1 + x2) / 2 - middleX;
+    const y = (y1 + y2) / 2 - middleY;
+    const width = (x2 - x1) / 2;
+    const height = (y2 - y1) / 2;
+    return (
+      Math.abs(a * x + c * y) <=
+        halfWidth + Math.abs(a) * width + Math.abs(c) * height &&
+      Math.abs(b * x + d * y) <=
+        halfHeight + Math.abs(b) * width + Math.abs(d) * height
+    );
+  };
+};
+
+/**
  * The view with its rotation rounded to a quarter turn. The axes of the scene
  * are then axes of the screen, so each side of a scene box is one side of the
  * screen: the side that it is nearest to in the turned view.
