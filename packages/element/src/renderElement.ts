@@ -118,6 +118,26 @@ const isPendingImageElement = (
   isInitializedImageElement(element) &&
   !renderConfig.imageCache.has(element.fileId);
 
+/** MyOC: whether the image shows the thumbnail of a file that is not loaded. It
+ * needs no bitmap: that has many more pixels, and it takes longer to make than
+ * the thumbnail to draw. */
+const isThumbnail = (
+  element: ExcalidrawElement,
+  renderConfig: StaticCanvasRenderConfig,
+  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+) => {
+  if (
+    !isInitializedImageElement(element) ||
+    // it needs the bitmap
+    element.id === appState.croppingElementId ||
+    isImageSpoilerHidden(element, renderConfig.spoiler)
+  ) {
+    return false;
+  }
+  const entry = renderConfig.imageCache.get(element.fileId);
+  return !!entry?.isPlaceholder && !(entry.image instanceof Promise);
+};
+
 const getCanvasPadding = (element: ExcalidrawElement) => {
   switch (element.type) {
     case "freedraw":
@@ -1381,6 +1401,7 @@ export const renderElement = (
 
   const isDrawnDirectly =
     renderConfig.isExporting ||
+    isThumbnail(element, renderConfig, appState) ||
     (!!renderConfig.getMissingBitmapMode &&
       !isFrameLikeElement(element) &&
       getElementCanvasStatus(

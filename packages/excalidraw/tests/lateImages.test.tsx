@@ -2,6 +2,7 @@ import React from "react";
 import { vi } from "vitest";
 
 import { MIME_TYPES } from "@excalidraw/common";
+import { elementWithCanvasCache } from "@excalidraw/element";
 
 import type { IMAGE_MIME_TYPES } from "@excalidraw/common";
 import type { ValueOf } from "@excalidraw/common/utility-types";
@@ -11,7 +12,13 @@ import { Excalidraw, exportToCanvas } from "../index";
 
 import { API } from "./helpers/api";
 import { FakeImageWorker } from "./helpers/fakeImageWorker";
-import { act, render, unmountComponent, waitFor } from "./test-utils";
+import {
+  act,
+  GlobalTestState,
+  render,
+  unmountComponent,
+  waitFor,
+} from "./test-utils";
 
 import type { NormalizedZoomValue } from "../types";
 
@@ -125,6 +132,18 @@ describe("original of a photo that has a thumbnail", () => {
 
     API.setAppState({ zoom: { value: 2 as NormalizedZoomValue } });
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("draws the thumbnail on the scene, with no bitmap at the size on screen", async () => {
+    API.setElements([createImageElement("a", 0, 200)]);
+    await addFile("a");
+    const context = GlobalTestState.canvas.getContext("2d") as any;
+    context.drawImage.mockClear();
+    API.setAppState({ scrollX: 10 });
+    expect(context.drawImage.mock.calls.map(([image]: any) => image)).toEqual([
+      getEntry("a")!.image,
+    ]);
+    expect(elementWithCanvasCache.has(h.elements[0])).toBe(false);
   });
 
   it("counts the pixels of the whole photo for a crop", async () => {
