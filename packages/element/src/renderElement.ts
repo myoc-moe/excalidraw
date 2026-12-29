@@ -47,6 +47,8 @@ import type {
   InteractiveCanvasRenderConfig,
 } from "@excalidraw/excalidraw/scene/types";
 
+import { getLoadedThumbnail } from "./image";
+
 import { getCreatePath, getRenderEnvironment } from "./renderEnvironment";
 
 import { getElementAbsoluteCoords, getElementBounds } from "./bounds";
@@ -134,8 +136,7 @@ const isThumbnail = (
   ) {
     return false;
   }
-  const entry = renderConfig.imageCache.get(element.fileId);
-  return !!entry?.isPlaceholder && !(entry.image instanceof Promise);
+  return !!getLoadedThumbnail(renderConfig.imageCache.get(element.fileId));
 };
 
 const getCanvasPadding = (element: ExcalidrawElement) => {

@@ -161,6 +161,14 @@ const loadFileImage = async (
   }
 };
 
+/** MyOC: the thumbnail that shows in place of a file, once it has loaded */
+export const getLoadedThumbnail = (
+  entry: ReturnType<AppClassProperties["imageCache"]["get"]>,
+) =>
+  entry?.isPlaceholder && !(entry.image instanceof Promise)
+    ? entry.image
+    : undefined;
+
 /** `readFileOrReread`, but it fails when the bytes are gone. */
 const readImageFile = async <R extends {}>(
   file: BinaryFileData,
@@ -217,11 +225,7 @@ export const updateImageCache = async ({
               // MyOC: a placeholder (thumbnail) that has loaded stays in the
               // cache until the new image is ready, so the renderer keeps
               // drawing it instead of the blur or the GIF decode placeholder
-              const loadedPlaceholder =
-                previousCacheEntry?.isPlaceholder &&
-                !(previousCacheEntry.image instanceof Promise)
-                  ? previousCacheEntry.image
-                  : undefined;
+              const loadedPlaceholder = getLoadedThumbnail(previousCacheEntry);
               const isGif = fileData.mimeType === MIME_TYPES.gif;
               let blob: Blob | undefined;
               const imagePromise = readImageFile(

@@ -30,6 +30,7 @@ const FAR = 10_000;
 
 /** the size of the images that load now */
 let imageSize = ORIGINAL;
+let isOriginalBroken = false;
 /** how many originals were loaded */
 let originals = 0;
 
@@ -46,7 +47,12 @@ const mockImageLoads = () => {
           naturalWidth: { value: width },
           naturalHeight: { value: height },
         });
-        queueMicrotask(() => this.onload?.({} as Event));
+        const isBroken = isOriginalBroken && imageSize === ORIGINAL;
+        queueMicrotask(() =>
+          isBroken
+            ? this.onerror?.(new Event("error"))
+            : this.onload?.({} as Event),
+        );
       }
     },
   );
@@ -104,9 +110,15 @@ describe("original of a photo that has a thumbnail", () => {
   beforeEach(async () => {
     FakeImageWorker.install();
     mockImageLoads();
-    await render(<Excalidraw />);
+    await render(
+      <Excalidraw
+        generateIdForFile={() => "a"}
+        compressImageFile={async (file) => file}
+      />,
+    );
     // the editor loads the icons of links
     originals = 0;
+    isOriginalBroken = false;
     API.setAppState({ width: 1000, height: 800, scrollX: 0, scrollY: 0 });
   });
 
@@ -190,6 +202,64 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
+  it("loads for a height that is larger than the thumbnail's", async () => {
+    API.setElements([{ ...createImageElement("a", 0, 200), height: 240 }]);
+    await addFile("a");
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("loads for a photo that the host shows at another place", async () => {
+    API.setElements([createImageElement("a", FAR, 800)]);
+    await addFile("a");
+    await rest();
+    expect(hasOriginal("a")).toBe(false);
+    act(() =>
+      h.app.api.setElementRenderOverrides(
+        new Map([["a", { offset: { x: -FAR, y: 0 } }]]),
+      ),
+    );
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("keeps the thumbnail when the original does not load, and tries once", async () => {
+    isOriginalBroken = true;
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    const thumbnail = getEntry("a")!.image;
+    await waitFor(() => expect(originals).toBe(1));
+    await rest();
+    API.setAppState({ scrollX: 10 });
+    await rest();
+    expect(getEntry("a")!.image).toBe(thumbnail);
+    expect(originals).toBe(1);
+  });
+
+  it("gives a photo that is added again the size of the original", async () => {
+    API.setElements([createImageElement("a", 0, 100)]);
+    await addFile("a");
+    await rest();
+    expect(hasOriginal("a")).toBe(false);
+    await act(async () => {
+      await h.app.api.addImageElementsToScene(
+        [{ file: await API.loadFile("./fixtures/deer.png"), customData: {} }],
+        500,
+        300,
+      );
+    });
+    const added = h.elements.find(({ id }) => id !== "a")!;
+    expect(added).toEqual(expect.objectContaining({ fileId: "a" }));
+    // half of the view
+    expect(added.height).toBe(400);
+  });
+
+  it("has no cross-fade in the crop editor", async () => {
+    API.setElements([createImageElement("a", 0, 200)]);
+    await addFile("a");
+    API.setAppState({ croppingElementId: "a" });
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+    expect(getEntry("a")!.transitionStart).toBe(undefined);
+  });
+
   it("loads during a slow pan", async () => {
     API.setElements([createImageElement("a", FAR, 800)]);
     await addFile("a");
@@ -204,7 +274,7 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
-  it.each([MIME_TYPES.gif, MIME_TYPES.svg])(
+  it.each([MIME_TYPES.gif, MIME_TYPES.svg, MIME_TYPES.png, MIME_TYPES.webp])(
     "loads at once for %s, at any size and place",
     async (mimeType) => {
       API.setElements([createImageElement("a", FAR, 200)]);
