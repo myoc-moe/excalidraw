@@ -384,6 +384,28 @@ describe("line height of a Google font", () => {
     expect(texts()[0].originalText).toBe("Typed");
   });
 
+  it("is set during a drag of the text, which stays one undo step", async () => {
+    addSelectedText();
+    const { x, y, width, height } = texts()[0];
+    const [centerX, centerY] = [x + width / 2, y + height / 2];
+    await pick(family);
+    await setPickerOpen(false);
+
+    mouse.downAt(centerX, centerY);
+    mouse.moveTo(centerX + 50, centerY);
+    serveFontFile();
+    await settle();
+    expectText(family, fontLineHeight);
+    mouse.moveTo(centerX + 100, centerY);
+    mouse.upAt(centerX + 100, centerY);
+    await settle();
+    expect(texts()[0].x).toBeCloseTo(x + 100);
+
+    undo();
+    expect(texts()[0].x).toBeCloseTo(x);
+    expectText(FONT_FAMILY.Excalifont, FALLBACK_LINE_HEIGHT);
+  });
+
   it("does not hold up a pick for the text to come", async () => {
     Keyboard.keyPress(KEYS.T);
     await pick(family);

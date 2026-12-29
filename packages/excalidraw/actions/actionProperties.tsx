@@ -1240,6 +1240,7 @@ const useFontPick = (app: AppClassProperties) => {
     }
 
     const pick = {};
+    const previousFont = app.state.currentItemFontFamily;
     textIds.forEach((id) => pendingPicks.set(id, pick));
     await app.fonts.waitForMetrics(
       fontFamily,
@@ -1281,12 +1282,14 @@ const useFontPick = (app: AppClassProperties) => {
       },
       app,
     ) as Exclude<ActionResult, false>;
-    app.syncActionResult(
-      isGestureActive(app)
-        ? // captured with the gesture
-          { ...result, captureUpdate: CaptureUpdateAction.EVENTUALLY }
-        : result,
-    );
+    // a font that was picked for other text since stays the current one
+    if (result.appState && app.state.currentItemFontFamily !== previousFont) {
+      result.appState = {
+        ...result.appState,
+        currentItemFontFamily: app.state.currentItemFontFamily,
+      };
+    }
+    app.syncActionResult(result);
   };
 
   return { pickFont, isPickPending };
@@ -1361,7 +1364,16 @@ export const actionChangeFontFamily = register<{
 
     if (currentItemFontFamily) {
       nextFontFamily = currentItemFontFamily;
-      nextCaptureUpdateAction = CaptureUpdateAction.IMMEDIATELY;
+      const isOtherTextEdited =
+        !!targetElementIds &&
+        !!appState.editingTextElement &&
+        !targetElementIds[appState.editingTextElement.id];
+      // a pick that waited for its font may come during a gesture or an edit:
+      // it is captured with that then, not in the middle of it
+      nextCaptureUpdateAction =
+        isGestureActive(app) || isOtherTextEdited
+          ? CaptureUpdateAction.EVENTUALLY
+          : CaptureUpdateAction.IMMEDIATELY;
     } else if (currentHoveredFontFamily) {
       nextFontFamily = currentHoveredFontFamily;
       nextCaptureUpdateAction = CaptureUpdateAction.EVENTUALLY;
