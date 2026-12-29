@@ -1,5 +1,6 @@
 import { isAndroid, isChrome, isIOS } from "@excalidraw/common";
 
+import { imageWorkerLimit, watchFrames } from "./imageWorkerLimit";
 import { areTurned, createTurnedPhotoJobs } from "./turnedPhotoCheck";
 
 /**
@@ -27,28 +28,10 @@ export type ReducedImageRequest = Readonly<{
   steps: readonly ResizeStep[];
 }>;
 
-/** Phones and iPads have the least memory: four images of 12 megapixels fit, and
- * the copies that the view has not drawn yet. */
+/** What one editor decodes at the same time: each worker holds an image at full
+ * size for a moment. Phones and iPads have the least memory: four images of 12
+ * megapixels fit, and the copies that the view has not drawn yet. */
 const PHONE_MAX_BYTES = 240 * 1024 * 1024;
-
-/**
- * How much one editor decodes at the same time. Each worker holds an image at
- * full size for a moment. Only Chromium tells how much memory a device has.
- */
-const getDecodeLimits = (
-  {
-    deviceMemory = 0,
-    hardwareConcurrency,
-  }: Navigator & { deviceMemory?: number },
-  hasFailedJob: boolean,
-) => {
-  if (!isAndroid && !isIOS) {
-    return { workers: 3, bytes: Infinity };
-  }
-  const isStrong =
-    isAndroid && deviceMemory >= 8 && hardwareConcurrency >= 8 && !hasFailedJob;
-  return { workers: isStrong ? 4 : 2, bytes: PHONE_MAX_BYTES };
-};
 
 const NO_WORKER =
   "no worker could start. A Content-Security-Policy needs `worker-src blob:`";
@@ -185,15 +168,16 @@ export class ReducedImages {
 
   private failedImages = new WeakSet<HTMLImageElement>();
   private retriedImages = new WeakSet<HTMLImageElement>();
-  /** A failed job can mean that no memory is left. */
-  private hasFailedJob = false;
   private workersFailed = false;
   /** set while it is not known whether the workers turn photos upright */
   private checks: readonly DecodeJob[] | undefined;
+  private stopWatching: (() => void) | null = null;
 
   constructor(
     private readonly options: {
       window: Window & typeof globalThis;
+      /** whether the user wants the least work at the same time */
+      isOneByOne: () => boolean;
       /** a copy is ready, or will never be */
       onSettled: (key: string) => void;
     },
@@ -238,7 +222,39 @@ export class ReducedImages {
     this.startJobs();
   }
 
+  /** Call it for each step of a zoom. It only moves the last drawing, so frames
+   * that take long come from the workers. */
+  watchZoom() {
+    if (
+      this.stopWatching ||
+      imageWorkerLimit.isFixed() ||
+      this.options.isOneByOne() ||
+      // fewer workers do not show whether one more is too many
+      this.running.size !== imageWorkerLimit.get()
+    ) {
+      return;
+    }
+    this.stopWatching = watchFrames(
+      this.options.window,
+      () => this.running.size > 0,
+      (result) => {
+        this.stopWatching = null;
+        if (result) {
+          imageWorkerLimit.onZoom(result);
+        }
+      },
+    );
+  }
+
+  /** The redraw after a zoom takes long too, and says nothing about the
+   * workers. */
+  endZoom() {
+    this.stopWatching?.();
+    this.stopWatching = null;
+  }
+
   destroy() {
+    this.endZoom();
     this.queue = [];
     for (const [worker, { timeout }] of this.running) {
       this.options.window.clearTimeout(timeout);
@@ -260,15 +276,13 @@ export class ReducedImages {
     if (!this.running.size) {
       return true;
     }
-    const limits = getDecodeLimits(
-      this.options.window.navigator,
-      this.hasFailedJob,
-    );
+    const maxWorkers = this.options.isOneByOne() ? 1 : imageWorkerLimit.get();
+    const maxBytes = isAndroid || isIOS ? PHONE_MAX_BYTES : Infinity;
     let bytes = this.bytes + getDecodedByteLength(image);
     for (const { request } of this.running.values()) {
       bytes += getDecodedByteLength(request.image);
     }
-    return this.running.size < limits.workers && bytes <= limits.bytes;
+    return this.running.size < maxWorkers && bytes <= maxBytes;
   }
 
   private startJobs() {
@@ -357,13 +371,13 @@ export class ReducedImages {
       return false;
     }
     this.retriedImages.add(image);
-    this.hasFailedJob = true;
+    imageWorkerLimit.onFailedJob();
     return true;
   }
 
   private addFailure(image: HTMLImageElement) {
     this.failedImages.add(image);
-    this.hasFailedJob = true;
+    imageWorkerLimit.onFailedJob();
   }
 
   private giveUpOnWorkers(reason: string) {

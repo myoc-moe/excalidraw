@@ -291,6 +291,36 @@ describe("redraw after a zoom", () => {
     expect(blobs).toContain(h.app.files.text.blob);
   });
 
+  it("looks at the frames only while the view zooms", async () => {
+    await setupImages();
+    setZoom(0.5);
+    const { reducedImages } = h.app.zoomRedraw as any;
+    const watch = vi.spyOn(reducedImages, "watchZoom");
+    const end = vi.spyOn(reducedImages, "endZoom");
+    API.setAppState({
+      zoom: { value: 0.4 as NormalizedZoomValue },
+      shouldCacheIgnoreZoom: true,
+    });
+    expect(watch).toHaveBeenCalled();
+    expect(end).not.toHaveBeenCalled();
+    watch.mockClear();
+    setZoom(0.4);
+    expect(end).toHaveBeenCalled();
+    expect(watch).not.toHaveBeenCalled();
+  });
+
+  it("decodes one image at a time when the host asks for it", async () => {
+    await setupImages();
+    GlobalTestState.renderResult.rerender(
+      <Excalidraw
+        handleKeyboardGlobally
+        imageOptions={{ decodeOneByOne: true }}
+      />,
+    );
+    setZoom(0.5);
+    expect(FakeImageWorker.busy).toHaveLength(1);
+  });
+
   it("drops the waiting jobs when a new zoom starts", async () => {
     await setupImages();
     setZoom(0.5);
