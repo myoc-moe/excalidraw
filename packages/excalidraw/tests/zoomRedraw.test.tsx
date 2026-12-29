@@ -651,6 +651,45 @@ describe("redraw after a zoom", () => {
       expect(drawnFrom("far")).toEqual([copy]);
       expect(entry.transitionStart).toBe(undefined);
     });
+
+    it("keeps the thumbnail of a photo that is also there at another size", async () => {
+      await setupFarImage();
+      const small = {
+        ...createImageElement("small", 5200),
+        fileId: "far" as FileId,
+        width: 20,
+        height: 15,
+      };
+      API.setElements([...h.elements, small]);
+      const thumbnail = createLoadedImage(250, 188);
+      const entry = h.app.imageCache.get("far" as FileId)!;
+      entry.placeholderImage = thumbnail;
+      entry.transitionStart = performance.now();
+      API.setAppState({ scrollX: -4900 });
+      expect(getJobNames()).toEqual(["far", "far"]);
+      const context = GlobalTestState.canvas.getContext("2d") as any;
+      context.drawImage.mockClear();
+      context.fillRect.mockClear();
+
+      const copy = FakeImageWorker.busy[0].finish();
+      await waitFor(() => expect(context.drawImage).toHaveBeenCalled());
+      // one is sharp, and the other shows its thumbnail, not the grey box
+      expect(["far", "small"].map(zoomOf).sort()).toEqual([1, undefined]);
+      expect(context.drawImage.mock.calls.map(([image]: any) => image)).toEqual(
+        expect.arrayContaining([thumbnail]),
+      );
+      expect(context.fillRect).not.toHaveBeenCalledWith(0, 0, 20, 15);
+
+      // a draw for another reason does not decode the original
+      API.updateElement(h.elements[0], { x: 10 });
+      expect(["far", "small"].map(zoomOf).sort()).toEqual([1, undefined]);
+
+      const otherCopy = FakeImageWorker.busy[0].finish();
+      await waitFor(() => expect(["far", "small"].map(zoomOf)).toEqual([1, 1]));
+      expect([...drawnFrom("far"), ...drawnFrom("small")]).toEqual(
+        expect.arrayContaining([copy, otherCopy]),
+      );
+    });
   });
 
   it("shows a small copy of a photo that was dropped while it was off screen, until a worker has decoded it", async () => {
