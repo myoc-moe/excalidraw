@@ -37,6 +37,8 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
+- MyOC: a zoom in on large photos ends with a shorter freeze on Android phones. The editor no longer makes the browser finish each new picture at once.
+
 - MyOC: a board that is closed no longer stays in memory. Its canvases are freed at once, and nothing holds its elements for a minute any more.
 
 - MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. `isElementInViewBounds` is gone: use `createViewportBoxTest` with `getElementBounds`. A move over large photos no longer pauses for half a second in Safari.
