@@ -103,6 +103,9 @@ type Node = {
   text: NonDeletedExcalidrawElement | null;
   textVersion: number;
   epoch: number;
+  override: unknown;
+  isErased: boolean;
+  isSelected: boolean;
   kind: "image" | "cells" | "frame";
   /** in the scene, with its offset */
   bounds: Bounds;
@@ -477,6 +480,9 @@ class WebGLBackend implements SceneBackend {
         this.schedule();
       } else if (more) {
         this.scheduleRest(0);
+      } else if (this.images.refine()) {
+        // draws nothing until a sharper picture is there
+        this.schedule();
       } else if (!mayTrim) {
         this.scheduleRest(TRIM_DELAY);
       }
@@ -492,10 +498,17 @@ class WebGLBackend implements SceneBackend {
     const start = performance.now();
     this.mustSync = false;
     const { appState, elementsMap, allElementsMap, renderConfig } = scene;
+    const { elementRenderOverrides, elementsPendingErasure } = renderConfig;
+    // each of them can change what is in it
     const frames: unknown[] = [];
     for (const element of elementsMap.values()) {
       if (isFrameLikeElement(element)) {
-        frames.push(element, element.version);
+        frames.push(
+          element,
+          element.version,
+          elementRenderOverrides?.get(element.id),
+          elementsPendingErasure.has(element.id),
+        );
       }
     }
     const inputs: unknown[] = [
@@ -505,10 +518,8 @@ class WebGLBackend implements SceneBackend {
       appState.frameToHighlight?.version,
       appState.selectedElementsAreBeingDragged,
       appState.croppingElementId,
-      appState.selectedElementIds,
-      renderConfig.elementRenderOverrides,
-      renderConfig.elementsPendingErasure,
-      renderConfig.elementsPendingErasure.size,
+      // it moves whole groups into a frame
+      appState.frameToHighlight && appState.selectedElementIds,
       renderConfig.spoiler,
       renderConfig.embedsValidationStatus.size,
       renderConfig.renderLinks,
@@ -555,6 +566,10 @@ class WebGLBackend implements SceneBackend {
         known.element !== element ||
         known.version !== element.version ||
         known.epoch !== this.epoch ||
+        known.override !== elementRenderOverrides?.get(element.id) ||
+        known.isErased !== elementsPendingErasure.has(element.id) ||
+        (!!element.link &&
+          known.isSelected !== !!appState.selectedElementIds[element.id]) ||
         known.text !== text ||
         known.textVersion !== (text?.version ?? 0)
       ) {
@@ -627,6 +642,9 @@ class WebGLBackend implements SceneBackend {
       text,
       textVersion: text?.version ?? 0,
       epoch: this.epoch,
+      override: renderConfig.elementRenderOverrides?.get(element.id),
+      isErased: renderConfig.elementsPendingErasure.has(element.id),
+      isSelected: !!appState.selectedElementIds[element.id],
       kind: isFrame ? "frame" : isImage ? "image" : "cells",
       bounds: [x1 + x, y1 + y, x2 + x, y2 + y],
       state,
@@ -839,7 +857,7 @@ class WebGLBackend implements SceneBackend {
     const unready: List["unready"] = [];
     const gifs: InitializedImage[] = [];
     /** those in the view come first: the next list makes the others */
-    const canDraw = (isInView: boolean) => () => {
+    const canDraw = (isInView: boolean, ms: number) => () => {
       if (
         !isInView &&
         (this.cells.isFull || this.retries || this.coarse || this.missing)
@@ -850,7 +868,8 @@ class WebGLBackend implements SceneBackend {
       if (isCompacting && isInView) {
         return true;
       }
-      if (!this.budget.has(isInView ? 0.4 : 2)) {
+      // one that is only near the view leaves some time for those in it
+      if (!this.budget.has(isInView ? ms : ms + 1.5)) {
         hasMore = true;
         return false;
       }
@@ -925,7 +944,7 @@ class WebGLBackend implements SceneBackend {
       }
       near.push({ node, isInView: isIn, record });
     }
-    this.images.endList();
+    this.images.endList(isExact);
 
     for (const { node, isInView, record } of near) {
       const { element, state, clip, bounds } = node;
@@ -970,14 +989,25 @@ class WebGLBackend implements SceneBackend {
           uv: Node["uv"],
           opacity: number,
           radius: number,
-        ) =>
+        ) => {
+          let x1 = image.x + state.offset.x;
+          let y1 = image.y + state.offset.y;
+          let x2 = x1 + image.width;
+          let y2 = y1 + image.height;
+          if (snap && isExact && !image.angle) {
+            // edges on whole px are sharp
+            x1 = Math.round(x1 * scale) / scale;
+            y1 = Math.round(y1 * scale) / scale;
+            x2 = Math.max(x1 + 1 / scale, Math.round(x2 * scale) / scale);
+            y2 = Math.max(y1 + 1 / scale, Math.round(y2 * scale) / scale);
+          }
           push(
             texture ? QUAD.image : QUAD.solid,
             texture,
-            image.x + image.width / 2 + state.offset.x,
-            image.y + image.height / 2 + state.offset.y,
-            image.width / 2,
-            image.height / 2,
+            (x1 + x2) / 2,
+            (y1 + y2) / 2,
+            (x2 - x1) / 2,
+            (y2 - y1) / 2,
             image.angle,
             radius,
             opacity,
@@ -988,6 +1018,7 @@ class WebGLBackend implements SceneBackend {
             gif ? 0 : record?.fadeStart,
             gif ? null : record?.previous?.texture,
           );
+        };
         if (element.id === appState.croppingElementId && image.crop) {
           const [flipX, flipY] = image.scale;
           pushImage(
@@ -1004,7 +1035,11 @@ class WebGLBackend implements SceneBackend {
         }
         pushImage(image, node.uv, state.opacity, node.radius);
       } else {
-        if (!node.entry || (node.zoom !== null && node.zoom !== zoom)) {
+        if (
+          !node.entry ||
+          // during a zoom, the button grows with its image
+          (isExact && node.zoom !== null && node.zoom !== zoom)
+        ) {
           this.prepareCells(node, scene);
         }
         const picture = this.cells.get(node.entry!, element, scene, state, {
@@ -1012,7 +1047,7 @@ class WebGLBackend implements SceneBackend {
           isExact,
           isNear,
           isInView,
-          canDraw: canDraw(isInView),
+          canDraw: canDraw(isInView, node.entry!.ms),
           snap,
           now,
         });

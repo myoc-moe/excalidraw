@@ -106,6 +106,10 @@ export class ImageStore {
   private middleBytes = 0;
   /** below 1 when the view needs more than the limit */
   private share = 1;
+  /** false during a zoom, when the size on screen changes with each step */
+  private isExact = true;
+  /** the view is still, and wants its images as sharp as they can be */
+  private isRefining = false;
   private now = 0;
   /** the records of the last list, the most urgent first */
   private wanted: ImageRecord[] = [];
@@ -115,6 +119,8 @@ export class ImageStore {
   /** whether an `ImageBitmap` has to be premultiplied at its upload */
   private premultiply: boolean | null = null;
   private fadeEnd = 0;
+  /** how long the upload of one takes, learned on the way */
+  private thumbnailMs = 1;
   stats = {
     decodes: 0,
     middles: 0,
@@ -273,7 +279,9 @@ export class ImageStore {
   }
 
   /** Call it when the list has all images. */
-  endList() {
+  endList(isExact: boolean) {
+    this.isExact = isExact;
+    this.isRefining = false;
     this.wanted.sort((a, b) => a.priority - b.priority);
     const getNeeded = (record: ImageRecord) => {
       const { width, height } = record.info ?? { width: 4, height: 3 };
@@ -312,12 +320,38 @@ export class ImageStore {
     );
   }
 
+  /** At least as many px as the screen shows. Without it, the picture is up to
+   * a tenth larger than its texture. */
+  private isPerfect(record: ImageRecord) {
+    return (
+      this.isSharp(record) &&
+      (record.hasFailed ||
+        record.current!.size >= Math.min(MAX_SIZE, this.getPerfect(record)))
+    );
+  }
+
+  private getPerfect({ need, natural }: ImageRecord) {
+    return Math.floor(Math.min(need * this.share, natural, MAX_SIZE));
+  }
+
+  /** Call it when all is sharp and the view is still. Returns whether some
+   * images in the view can be a bit sharper. */
+  refine() {
+    if (this.isRefining || !this.isExact) {
+      return false;
+    }
+    this.isRefining = this.wanted.some(
+      (record) => record.isInView && !this.isPerfect(record),
+    );
+    return this.isRefining;
+  }
+
   isFading(time: number) {
     return time < this.fadeEnd;
   }
 
   hasWork() {
-    return this.uploads.length > 0;
+    return this.uploads.length > 0 && this.premultiply !== null;
   }
 
   /** Uploads what fits into the frame, and gives the workers new files. Returns
@@ -341,7 +375,7 @@ export class ImageStore {
       if (record.current || record.hasFailed) {
         continue;
       }
-      if (!budget.has(1)) {
+      if (!budget.has(this.thumbnailMs)) {
         this.options.onWork();
         break;
       }
@@ -419,17 +453,25 @@ export class ImageStore {
         !file ||
         record.isUploading ||
         record.retryAt > time ||
-        this.isSharp(record) ||
+        (this.isRefining && record.isInView
+          ? this.isPerfect(record)
+          : this.isSharp(record)) ||
         file.mimeType === MIME_TYPES.gif ||
         this.workers.isBusy(record.fileId) ||
         !record.hasRoom
       ) {
         continue;
       }
-      const size = Math.min(
-        roundUp(this.getMinimum(record)),
-        record.natural,
-        MAX_SIZE,
+      const size = Math.max(
+        1,
+        this.isExact && record.need
+          ? // the px of the texture are those of the screen
+            Math.ceil(this.getPerfect(record))
+          : Math.min(
+              roundUp(this.getMinimum(record), 2),
+              record.natural,
+              MAX_SIZE,
+            ),
       );
       if (file.mimeType === MIME_TYPES.svg) {
         this.uploadSVG(record, size, time);
@@ -512,7 +554,9 @@ export class ImageStore {
     }
     const start = performance.now();
     this.upload(target.texture, image, 0, true);
-    this.stats.thumbnailMs += performance.now() - start;
+    const ms = performance.now() - start;
+    this.stats.thumbnailMs += ms;
+    this.thumbnailMs = this.thumbnailMs * 0.9 + ms * 0.1;
     this.show(record, target, time);
     return true;
   }

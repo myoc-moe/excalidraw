@@ -111,14 +111,31 @@ const decodeSmall = async (blob, info, size) => {
   }
 };
 
-const resize = (bitmap, size) => {
-  const scale = size / Math.max(bitmap.width, bitmap.height);
-  return createImageBitmap(bitmap, {
+const scaleTo = (bitmap, width, height, resizeQuality) =>
+  createImageBitmap(bitmap, {
     ...options,
-    resizeWidth: Math.max(1, Math.round(bitmap.width * scale)),
-    resizeHeight: Math.max(1, Math.round(bitmap.height * scale)),
-    resizeQuality: "medium",
+    resizeWidth: Math.max(1, Math.round(width)),
+    resizeHeight: Math.max(1, Math.round(height)),
+    resizeQuality,
   });
+
+/** Halves first and then goes to the size. In one step, a browser mixes two
+ * halved pictures, which is softer. */
+const resize = async (bitmap, size) => {
+  const { width, height } = bitmap;
+  const longest = Math.max(width, height);
+  const half = 2 ** Math.floor(Math.log2(longest / size) + 0.001);
+  const scale = size / longest;
+  if (half < 2) {
+    return scaleTo(bitmap, width * scale, height * scale, "low");
+  }
+  const halved = await scaleTo(bitmap, width / half, height / half, "medium");
+  if (Math.max(halved.width, halved.height) <= size * 1.01) {
+    return halved;
+  }
+  const result = await scaleTo(halved, width * scale, height * scale, "low");
+  halved.close();
+  return result;
 };
 
 const forgetLeft = () => {

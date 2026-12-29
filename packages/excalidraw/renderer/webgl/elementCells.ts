@@ -52,6 +52,8 @@ export type Entry = {
   /** of the picture in the scene, without an offset */
   bounds: Bounds;
   rasters: Raster[];
+  /** how long one part of it took the last time */
+  ms: number;
 };
 
 export type CellQuad = {
@@ -162,7 +164,12 @@ export class ElementCells {
     let entry = this.entries.get(element.id);
     if (entry?.key !== key) {
       // the old picture shows until there is a new one
-      entry = { key, rasters: [], bounds: [0, 0, 0, 0] };
+      entry = {
+        key,
+        rasters: [],
+        bounds: [0, 0, 0, 0],
+        ms: entry?.ms ?? 0.5,
+      };
       this.entries.set(element.id, entry);
     }
     entry.bounds = this.getBounds(element, scene);
@@ -256,6 +263,7 @@ export class ElementCells {
             continue;
           }
           if (!cell?.isAlive) {
+            const before = this.ms;
             const drawn = canDraw()
               ? this.draw(element, scene, state, raster, {
                   x: x1 + left / raster.scale,
@@ -266,6 +274,9 @@ export class ElementCells {
                   isInView,
                 })
               : undefined;
+            if (this.ms > before) {
+              entry.ms = this.ms - before;
+            }
             if (drawn === null) {
               raster.tiles.set(index, null);
               continue;
