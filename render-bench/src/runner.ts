@@ -444,7 +444,12 @@ export const runRenderer = async ({
       restGif,
       peak,
       end,
-      extra: { ...backend?.getStats().extra },
+      extra: {
+        ...backend?.getStats().extra,
+        "GIFs unpacked": [...app.imageCache.values()].filter(
+          ({ gif }) => gif?.frames.length,
+        ).length,
+      },
       shots,
       errors,
     };

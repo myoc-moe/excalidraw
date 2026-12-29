@@ -53,8 +53,9 @@ export const getRows = (results: RendererResult[]): [string, ...string[]][] => {
           )} ms`,
       ),
       row(`${step}: draws of the scene`, (r) => String(r.steps[step].draws)),
-      row(`${step}: frames with soft or missing images`, (r) =>
-        percent(r.steps[step].waiting),
+      row(
+        `${step}: frames with images that wait (each renderer counts its own way)`,
+        (r) => percent(r.steps[step].waiting),
       ),
     ]),
     row("At rest: draws", (r) => `${r.rest.draws} in ${r.rest.seconds} s`),

@@ -143,6 +143,7 @@ main button.large {
 }
 .chip button {
   margin: 0 6px 0 0;
+  color: #0e0e0e;
 }
 .chip button[aria-pressed="true"] {
   background: #e4002b;

@@ -1,3 +1,8 @@
+import {
+  hasWebGL2,
+  registerWebGLBackend,
+} from "@excalidraw/excalidraw/renderer/webgl/webglBackend";
+
 /**
  * The renderers that the page can test, besides Canvas 2D. The branch of each
  * spike registers its own here with `registerSceneBackend`.
@@ -15,4 +20,8 @@ export const CANVAS_2D: Backend = {
   isAvailable: () => true,
 };
 
-export const NEW_BACKENDS: Backend[] = [];
+registerWebGLBackend();
+
+export const NEW_BACKENDS: Backend[] = [
+  { id: "webgl", label: "WebGL (new)", isAvailable: hasWebGL2 },
+];

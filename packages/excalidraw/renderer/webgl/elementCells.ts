@@ -1,0 +1,428 @@
+import {
+  createPlaceholderEmbeddableLabel,
+  elementWithCanvasCache,
+  getBoundTextElement,
+  getCanvasPadding,
+  getElementAbsoluteCoords,
+  getElementBounds,
+  getSpoilerOverlay,
+  getSpoilerOverlayKey,
+  isEmbeddableElement,
+  isIframeLikeElement,
+  isImageElement,
+  renderElement,
+} from "@excalidraw/element";
+import { drawSpoilerOverlay } from "@excalidraw/element/spoilerOverlay";
+import rough from "roughjs/bin/rough";
+
+import type { Bounds } from "@excalidraw/common";
+import type { ElementRenderState } from "@excalidraw/element";
+import type {
+  ExcalidrawElement,
+  NonDeletedExcalidrawElement,
+} from "@excalidraw/element/types";
+
+import type { LayeredSceneRenderConfig } from "../../scene/types";
+import type { NormalizedZoomValue } from "../../types";
+import type { Atlas, Cell } from "./atlas";
+import type { RoughCanvas } from "roughjs/bin/canvas";
+
+/** A larger picture is cut into parts of this many px, and only those near the
+ * view are drawn. So a stroke across the board is sharp at each zoom. */
+const TILE = 1022;
+/** px around each part, so that a scaled picture does not take in its neighbour
+ * in the atlas */
+export const GUTTER = 1;
+
+/** the picture of an element at one resolution */
+type Raster = {
+  /** device px for each unit of the scene */
+  scale: number;
+  columns: number;
+  rows: number;
+  /** size of all in px */
+  width: number;
+  height: number;
+  tiles: Map<number, Cell>;
+};
+
+type Entry = {
+  key: string;
+  rasters: Raster[];
+};
+
+export type CellQuad = {
+  cell: Cell;
+  /** in the scene */
+  bounds: Bounds;
+};
+
+export type CellPicture = {
+  quads: CellQuad[];
+  /** false: something is missing in the view */
+  isComplete: boolean;
+  /** at the resolution of the view */
+  isSharp: boolean;
+};
+
+/** the fields that change nothing in the picture */
+const IGNORED = new Set([
+  "x",
+  "y",
+  "version",
+  "versionNonce",
+  "updated",
+  "index",
+  "frameId",
+  "groupIds",
+  "boundElements",
+  "opacity",
+  "locked",
+  "customData",
+]);
+
+const looks = new WeakMap<
+  ExcalidrawElement,
+  { version: number; key: string }
+>();
+
+const getLook = (element: ExcalidrawElement) => {
+  const known = looks.get(element);
+  if (known?.version === element.version) {
+    return known.key;
+  }
+  const key = JSON.stringify(element, (name, value) =>
+    IGNORED.has(name) ? undefined : value,
+  );
+  looks.set(element, { version: element.version, key });
+  return key;
+};
+
+/** `Math.round`, but a tie goes the same way in each frame */
+const roundPx = (value: number) => Math.round(value + 1e-6);
+
+/**
+ * The pictures in the atlas of all elements that are not images. The code that
+ * draws them is the one of Canvas 2D: each picture is drawn once, on a small
+ * canvas in normal memory, and goes to the atlas.
+ *
+ * Real geometry would need, for each kind: triangles for the outline of a
+ * freehand stroke, curves of rough.js as strips with round joins, hachures as
+ * lines, and a distance field for each letter.
+ */
+export class ElementCells {
+  private entries = new Map<string, Entry>();
+  private canvas: HTMLCanvasElement;
+  private rc: RoughCanvas;
+  /** changes when all pictures are out of date, e.g. with a new font */
+  private epoch = 0;
+  rasters = 0;
+
+  constructor(private readonly atlas: Atlas, document: Document) {
+    this.canvas = document.createElement("canvas");
+    this.canvas.getContext("2d", { willReadFrequently: true });
+    this.rc = rough.canvas(this.canvas);
+  }
+
+  invalidate() {
+    this.epoch++;
+  }
+
+  private getEntry(
+    element: NonDeletedExcalidrawElement,
+    scene: LayeredSceneRenderConfig,
+    { opacity }: ElementRenderState,
+  ) {
+    const text = getBoundTextElement(element, scene.allElementsMap);
+    const overlay = getSpoilerOverlay(element, scene.renderConfig);
+    const key = [
+      this.epoch,
+      scene.appState.theme,
+      opacity,
+      getLook(element),
+      text && getLook(text),
+      // it is not always in the middle
+      text && [text.x - element.x, text.y - element.y, text.opacity],
+      overlay && getSpoilerOverlayKey(overlay),
+      // the button keeps its size on screen
+      overlay && scene.appState.zoom.value,
+      isIframeLikeElement(element) &&
+        scene.renderConfig.embedsValidationStatus.get(element.id),
+    ].join("|");
+    let entry = this.entries.get(element.id);
+    if (entry?.key !== key) {
+      // the old picture shows until there is a new one
+      entry = { key, rasters: [] };
+      this.entries.set(element.id, entry);
+    }
+    return entry;
+  }
+
+  /** What to draw for an element now. `draw`: may make what lacks. */
+  get(
+    element: NonDeletedExcalidrawElement,
+    scene: LayeredSceneRenderConfig,
+    state: ElementRenderState,
+    {
+      scale,
+      isExact,
+      isNear,
+      canDraw,
+      snap,
+      now,
+    }: {
+      scale: number;
+      /** false: up to twice the resolution, or half of it, is good enough */
+      isExact: boolean;
+      isNear: (bounds: Bounds) => boolean;
+      canDraw: () => boolean;
+      /** puts the picture on whole px */
+      snap: boolean;
+      now: number;
+    },
+  ): CellPicture {
+    const entry = this.getEntry(element, scene, state);
+    const [x1, y1, x2, y2] = this.getBounds(element, scene);
+    const target = isExact ? scale : 2 ** Math.ceil(Math.log2(scale));
+
+    let raster = entry.rasters.find((raster) => raster.scale === target);
+    const isGoodEnough = (raster: Raster) =>
+      raster.scale >= scale / 2.01 && raster.scale <= scale * 2.01;
+    if (!raster && !isExact) {
+      raster = entry.rasters.find(isGoodEnough);
+    }
+    if (!raster) {
+      const width = Math.max(1, Math.ceil((x2 - x1) * target));
+      const height = Math.max(1, Math.ceil((y2 - y1) * target));
+      raster = {
+        scale: target,
+        width,
+        height,
+        columns: Math.ceil(width / TILE),
+        rows: Math.ceil(height / TILE),
+        tiles: new Map(),
+      };
+      entry.rasters.push(raster);
+    }
+
+    const { offset } = state;
+    const place = (raster: Raster, isSnapped: boolean) => {
+      const { scale } = raster;
+      const x = x1 + offset.x;
+      const y = y1 + offset.y;
+      return isSnapped
+        ? { x: roundPx(x * scale) / scale, y: roundPx(y * scale) / scale }
+        : { x, y };
+    };
+    const collect = (raster: Raster, canDraw: () => boolean) => {
+      const origin = place(raster, snap && raster.scale === scale);
+      const quads: CellQuad[] = [];
+      let isComplete = true;
+      for (let row = 0; row < raster.rows; row++) {
+        for (let column = 0; column < raster.columns; column++) {
+          const left = column * TILE;
+          const top = row * TILE;
+          const right = Math.min(raster.width, left + TILE);
+          const bottom = Math.min(raster.height, top + TILE);
+          const bounds: Bounds = [
+            origin.x + left / raster.scale,
+            origin.y + top / raster.scale,
+            origin.x + right / raster.scale,
+            origin.y + bottom / raster.scale,
+          ];
+          if (raster.columns * raster.rows > 1 && !isNear(bounds)) {
+            continue;
+          }
+          const index = row * raster.columns + column;
+          let cell = raster.tiles.get(index);
+          if (!cell?.isAlive) {
+            const drawn = canDraw()
+              ? this.draw(element, scene, state, raster, {
+                  x: x1 + left / raster.scale,
+                  y: y1 + top / raster.scale,
+                  width: right - left,
+                  height: bottom - top,
+                  now,
+                })
+              : null;
+            if (!drawn) {
+              raster.tiles.delete(index);
+              isComplete = false;
+              continue;
+            }
+            cell = drawn;
+            raster.tiles.set(index, cell);
+          }
+          cell.page.lastUse = now;
+          quads.push({ cell, bounds });
+        }
+      }
+      return { quads, isComplete };
+    };
+
+    const result = collect(raster, canDraw);
+    if (result.isComplete) {
+      if (isExact && entry.rasters.length > 2) {
+        // the one before it is of use for the next zoom
+        entry.rasters = entry.rasters.slice(-2);
+      }
+      return {
+        ...result,
+        isSharp: raster.scale === scale || (!isExact && isGoodEnough(raster)),
+      };
+    }
+    // another resolution, which shows stretched
+    for (const other of [...entry.rasters].reverse()) {
+      if (other !== raster) {
+        const stretched = collect(other, () => false);
+        if (stretched.isComplete) {
+          return { ...stretched, isSharp: false };
+        }
+      }
+    }
+    return { ...result, isSharp: false };
+  }
+
+  /** Of the picture in the scene, with the room around the element that the
+   * canvas of an element has. */
+  private getBounds(
+    element: NonDeletedExcalidrawElement,
+    { allElementsMap, renderConfig }: LayeredSceneRenderConfig,
+  ): Bounds {
+    const padding = getCanvasPadding(element) / renderConfig.scale;
+    let [x1, y1, x2, y2] = element.angle
+      ? getElementBounds(element, allElementsMap)
+      : getElementAbsoluteCoords(element, allElementsMap);
+    const text = getBoundTextElement(element, allElementsMap);
+    if (text) {
+      const bounds = getElementBounds(text, allElementsMap);
+      x1 = Math.min(x1, bounds[0]);
+      y1 = Math.min(y1, bounds[1]);
+      x2 = Math.max(x2, bounds[2]);
+      y2 = Math.max(y2, bounds[3]);
+    }
+    return [x1 - padding, y1 - padding, x2 + padding, y2 + padding];
+  }
+
+  private draw(
+    element: NonDeletedExcalidrawElement,
+    scene: LayeredSceneRenderConfig,
+    state: ElementRenderState,
+    { scale }: Raster,
+    {
+      x,
+      y,
+      width,
+      height,
+      now,
+    }: { x: number; y: number; width: number; height: number; now: number },
+  ) {
+    const { canvas } = this;
+    // clears it too
+    canvas.width = width + 2 * GUTTER;
+    canvas.height = height + 2 * GUTTER;
+    const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    context.setTransform(
+      scale,
+      0,
+      0,
+      scale,
+      GUTTER - x * scale,
+      GUTTER - y * scale,
+    );
+    const { elementsMap, allElementsMap } = scene;
+    const appState = {
+      ...scene.appState,
+      scrollX: 0,
+      scrollY: 0,
+      zoom: { value: (scale / scene.scale) as NormalizedZoomValue },
+      shouldCacheIgnoreZoom: false,
+    };
+    const renderConfig: typeof scene.renderConfig = {
+      ...scene.renderConfig,
+      // an image comes here only for its cover or its placeholder
+      imageCache: new Map(),
+      zoomRedraw: null,
+      getMissingBitmapMode: () => "direct",
+    };
+    const paint = (
+      element: NonDeletedExcalidrawElement,
+      state?: ElementRenderState,
+    ) => {
+      // that of the canvas for new elements, which would be drawn in its place
+      elementWithCanvasCache.remove(element);
+      renderElement(
+        element,
+        elementsMap,
+        allElementsMap,
+        this.rc,
+        context,
+        renderConfig,
+        appState,
+        state,
+      );
+    };
+    const here = { ...state, offset: { x: 0, y: 0 } };
+    paint(element, here);
+    const text = getBoundTextElement(element, elementsMap);
+    if (text) {
+      paint(text);
+    }
+    if (
+      isEmbeddableElement(element) &&
+      renderConfig.embedsValidationStatus.get(element.id) !== true
+    ) {
+      paint(
+        {
+          ...createPlaceholderEmbeddableLabel(
+            element,
+            renderConfig.renderEnvironment,
+          ),
+          id: element.id,
+          frameId: element.frameId,
+        },
+        here,
+      );
+    }
+    const overlay = getSpoilerOverlay(element, scene.renderConfig);
+    if (overlay && isImageElement(element)) {
+      context.save();
+      context.translate(
+        element.x + element.width / 2,
+        element.y + element.height / 2,
+      );
+      context.rotate(element.angle);
+      if (overlay.flipped) {
+        context.scale(element.scale[0], element.scale[1]);
+      }
+      context.translate(-element.width / 2, -element.height / 2);
+      context.globalAlpha = state.opacity;
+      drawSpoilerOverlay(element, context, {
+        zoom: appState.zoom.value,
+        label: overlay.label,
+        hovered: overlay.hovered,
+        flipped: overlay.flipped,
+        view: overlay.view,
+      });
+      context.restore();
+    }
+    this.rasters++;
+    return this.atlas.add(canvas, now);
+  }
+
+  /** forgets the elements that are gone */
+  keep(ids: ReadonlyMap<string, unknown>) {
+    if (this.entries.size > ids.size * 1.5 + 100) {
+      for (const id of this.entries.keys()) {
+        if (!ids.has(id)) {
+          this.entries.delete(id);
+        }
+      }
+    }
+  }
+
+  destroy() {
+    this.entries.clear();
+    this.canvas.width = 0;
+  }
+}
