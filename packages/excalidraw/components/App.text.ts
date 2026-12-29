@@ -70,6 +70,8 @@ import type {
 } from "@excalidraw/element/types";
 
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
+import { Fonts } from "../fonts";
+import { redrawTextOnFontLoad } from "../fonts/redrawTextOnFontLoad";
 import { withBatchedUpdates } from "../reactUtils";
 import { SnapCache, snapResizingElements } from "../snapping";
 import {
@@ -1189,6 +1191,12 @@ export class AppText {
         element,
         arrowEndpointBinding.fixedPoint,
       );
+    }
+
+    if (!existingTextElement && !Fonts.hasMetrics(fontFamily)) {
+      void redrawTextOnFontLoad(this.app, fontFamily, [element], {
+        capture: true,
+      });
     }
 
     // A nearby container only skips drag sizing when the text binds to it.

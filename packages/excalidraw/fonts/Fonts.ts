@@ -146,6 +146,16 @@ export class Fonts {
     return Fonts.registered;
   }
 
+  /**
+   * Whether `getLineHeight` gives the font's own line height. A Google font's
+   * is known only once its file is read, some time after its faces load.
+   */
+  public static hasMetrics(fontFamily: FontFamilyValues) {
+    return (
+      !isGoogleFontFamily(fontFamily) || Fonts.googleFontMetrics.has(fontFamily)
+    );
+  }
+
   private readonly scene: Scene;
   private readonly ownerDocument: Document;
   private readonly loadedFonts = new Set<string>();
@@ -403,7 +413,11 @@ export class Fonts {
       // instead, we are always checking chars used in the family, so that no required font faces remain unloaded
       const text = Fonts.getCharacters(charsPerFamily, fontFamily);
 
-      if (!fontFaceSet.check(font, text)) {
+      // faces that something else loaded still need their metrics read
+      const needsMetrics =
+        Fonts.registered.has(fontFamily) && !Fonts.hasMetrics(fontFamily);
+
+      if (needsMetrics || !fontFaceSet.check(font, text)) {
         yield promiseTry(async () => {
           try {
             return await Fonts.loadFontFacesForFamily(

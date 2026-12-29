@@ -124,6 +124,8 @@ describe("Google Fonts weights and sources", () => {
     const check = vi.spyOn(fonts, "check").mockReturnValue(false);
     const load = vi
       .spyOn(fonts, "load")
+      // the spy is the shared mock: drop the calls of the tests before
+      .mockClear()
       .mockRejectedValueOnce(new Error("face failed"))
       .mockResolvedValue([]);
     const consoleError = vi

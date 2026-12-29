@@ -17,7 +17,6 @@ import {
   arrayToMap,
   getFontFamilyString,
   getLineHeight,
-  isGoogleFontFamily,
   isTransparent,
   getStrokeWidthByKey,
   reduceToCommonValue,
@@ -114,6 +113,7 @@ import {
   mapPickedFontFamily,
 } from "../components/FontPicker/FontWeightPicker";
 import { formatGoogleFontId, parseGoogleFontId } from "../fonts/googleFonts";
+import { redrawTextOnFontLoad } from "../fonts/redrawTextOnFontLoad";
 import { IconPicker } from "../components/IconPicker";
 import { Range } from "../components/Range";
 import {
@@ -1235,7 +1235,11 @@ export const actionChangeFontFamily = register<{
 
     if (currentItemFontFamily) {
       nextFontFamily = currentItemFontFamily;
-      nextCaptureUpdateAction = CaptureUpdateAction.IMMEDIATELY;
+      // without metrics, the line height follows once the font is loaded: both
+      // are one undo step, captured then
+      nextCaptureUpdateAction = Fonts.hasMetrics(currentItemFontFamily)
+        ? CaptureUpdateAction.IMMEDIATELY
+        : CaptureUpdateAction.EVENTUALLY;
     } else if (currentHoveredFontFamily) {
       nextFontFamily = currentHoveredFontFamily;
       nextCaptureUpdateAction = CaptureUpdateAction.EVENTUALLY;
@@ -1351,7 +1355,13 @@ export const actionChangeFontFamily = register<{
       const chars = Array.from(uniqueChars.values()).join();
       const ownerDocument = app.props.ownerDocument ?? document;
 
-      if (skipFontFaceCheck || ownerDocument.fonts.check(fontString, chars)) {
+      if (
+        skipFontFaceCheck ||
+        // `check` is also true for a font that has no faces yet, and for one
+        // whose metrics (thus line height) aren't read yet
+        (Fonts.hasMetrics(nextFontFamily) &&
+          ownerDocument.fonts.check(fontString, chars))
+      ) {
         // we either skip the check (have at least one font face loaded) or do the check and find out all the font faces have loaded
         for (const [element, container] of elementContainerMapping) {
           // trigger synchronous redraw
@@ -1364,42 +1374,16 @@ export const actionChangeFontFamily = register<{
         }
       } else {
         // otherwise try to load all font faces for the given chars and redraw elements once our font faces loaded
-        app.fonts
-          .loadFontFamily(nextFontFamily, chars)
-          .then(() => {
-            for (const [element, container] of elementContainerMapping) {
-              // use latest element state to ensure we don't have closure over an old instance in order to avoid possible race conditions (i.e. font faces load out-of-order while rapidly switching fonts)
-              let latestElement = app.scene.getElement(element.id);
-              const latestContainer = container
-                ? app.scene.getElement(container.id)
-                : null;
-
-              if (latestElement) {
-                if (
-                  isGoogleFontFamily(nextFontFamily!) &&
-                  isTextElement(latestElement) &&
-                  latestElement.fontFamily === nextFontFamily
-                ) {
-                  app.scene.mutateElement(latestElement, {
-                    lineHeight: getLineHeight(nextFontFamily!),
-                  });
-                  latestElement =
-                    app.scene.getElement(element.id) ?? latestElement;
-                }
-
-                // trigger async redraw
-                redrawTextBoundingBox(
-                  latestElement as ExcalidrawTextElement,
-                  latestContainer,
-                  app.scene,
-                  app.renderEnvironment,
-                );
-              }
-            }
-          })
-          .catch((error) => {
-            console.error("Failed to load selected font", error);
-          });
+        void redrawTextOnFontLoad(
+          app,
+          nextFontFamily,
+          Array.from(elementContainerMapping.keys()),
+          {
+            capture:
+              !!currentItemFontFamily &&
+              nextCaptureUpdateAction === CaptureUpdateAction.EVENTUALLY,
+          },
+        );
       }
     }
 

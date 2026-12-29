@@ -55,6 +55,8 @@ import {
   isSupportedImageFile,
   SVGStringToFile,
 } from "../data/blob";
+import { Fonts } from "../fonts";
+import { redrawTextOnFontLoad } from "../fonts/redrawTextOnFontLoad";
 import { t } from "../i18n";
 import { withBatchedUpdates } from "../reactUtils";
 import { scrollBoundsIntoView } from "../viewport";
@@ -715,7 +717,17 @@ export class AppClipboard {
       );
 
     this.app.insertNewElements(textElements);
-    this.app.store.scheduleCapture();
+    if (Fonts.hasMetrics(textElementProps.fontFamily)) {
+      this.app.store.scheduleCapture();
+    } else {
+      // the font's line height follows once it is loaded: one undo step
+      void redrawTextOnFontLoad(
+        this.app,
+        textElementProps.fontFamily,
+        textElements,
+        { capture: true },
+      );
+    }
     this.app.setState({ selectedElementIds: getSelectedElementIds() });
 
     if (isPlainPaste || isPhone) {
@@ -872,8 +884,22 @@ export class AppClipboard {
   private replaceTextLines(
     lineIds: readonly ExcalidrawTextElement["id"][],
     /** the text as one element, as laid out when pasted */
-    single: ExcalidrawTextElement,
+    pasted: ExcalidrawTextElement,
   ) {
+    // its font may have loaded since then
+    const lineHeight = getLineHeight(pasted.fontFamily);
+    const metrics = measureText(
+      pasted.text,
+      getFontString(pasted),
+      lineHeight,
+      this.app.renderEnvironment,
+    );
+    const single = newElementWith(pasted, {
+      lineHeight,
+      width: pasted.autoResize ? metrics.width : pasted.width,
+      height: metrics.height,
+    });
+
     const lines: ExcalidrawTextElement[] = [];
     for (const id of lineIds) {
       const line = this.app.scene.getElement(id);
