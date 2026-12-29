@@ -18,7 +18,6 @@ import {
   isElementLink,
   isFrameLikeElement,
   isIframeLikeElement,
-  isImageElement,
   isImageSpoilerHidden,
   isInitializedImageElement,
   isTextElement,
@@ -127,6 +126,14 @@ class WebGLBackend implements SceneBackend {
   private isDestroyed = false;
 
   private draws = 0;
+  /** how many times the resolution in the atlas is halved, so that what is in
+   * the view has room */
+  private coarse = 0;
+  private coarseZoom = 0;
+  private retries = 0;
+  /** Pages can be full of cells that nothing uses, between some that are in
+   * use. Then all go at once, and one frame draws the view again. */
+  private compaction: "no" | "next" | "done" = "no";
   private lists = 0;
   private losses = 0;
   private listMs = 0;
@@ -350,6 +357,21 @@ class WebGLBackend implements SceneBackend {
     const zoom = appState.zoom.value;
     const scale = zoom * scene.scale;
     const now = ++this.now;
+    if (this.coarseZoom !== zoom) {
+      this.coarseZoom = zoom;
+      this.coarse = 0;
+      this.retries = 0;
+      this.compaction = "no";
+    }
+    const isCompacting = this.compaction === "next";
+    if (isCompacting) {
+      this.atlas.clear();
+      this.compaction = "done";
+    }
+    const cellScale = scale / 2 ** this.coarse;
+    this.cells.refused = 0;
+    this.cells.isFull = false;
+    const rastersBefore = this.cells.rasters;
     this.lists++;
     const isInView = createGrownViewTest(appState, 1);
     const isNear = createGrownViewTest(appState, LIST_GROWTH);
@@ -483,8 +505,13 @@ class WebGLBackend implements SceneBackend {
     const unready: { bounds: Bounds; isMissing: boolean }[] = [];
     /** those in the view come first: a second round makes the others */
     const canDraw = (isInView: boolean) => () => {
+      if (!isInView && (this.cells.isFull || this.retries || this.coarse)) {
+        return false;
+      }
       if (
-        (hasDrawn && performance.now() - start > CELL_BUDGET) ||
+        (hasDrawn &&
+          performance.now() - start > CELL_BUDGET &&
+          !(isCompacting && isInView)) ||
         (!isInView && this.missing > 0)
       ) {
         hasMore = true;
@@ -643,11 +670,12 @@ class WebGLBackend implements SceneBackend {
           );
         } else {
           const picture = this.cells.get(element, scene, state, {
-            scale,
+            scale: cellScale,
             isExact,
             isNear,
+            isInView,
             canDraw: canDraw(isInView),
-            snap,
+            snap: snap && !this.coarse,
             now,
           });
           if (!picture.isSharp) {
@@ -697,7 +725,7 @@ class WebGLBackend implements SceneBackend {
             scene,
           );
           if (cell) {
-            cell.page.lastUse = now;
+            this.atlas.use(cell, now, true);
             push(
               QUAD.cell,
               cell.page.texture,
@@ -729,11 +757,12 @@ class WebGLBackend implements SceneBackend {
         allElementsMap,
       );
       const { quads } = this.cells.get(element, scene, state, {
-        scale,
+        scale: cellScale,
         isExact,
         isNear,
+        isInView: true,
         canDraw: canDraw(true),
-        snap,
+        snap: snap && !this.coarse,
         now,
       });
       for (const { cell, bounds } of quads) {
@@ -753,6 +782,19 @@ class WebGLBackend implements SceneBackend {
         );
       }
     });
+    if (this.cells.refused && this.coarse < 4) {
+      // pages with pictures of another zoom are free after two more lists
+      hasMore = true;
+      this.retries = this.cells.rasters > rastersBefore ? 1 : this.retries + 1;
+      if (this.retries > 4) {
+        if (this.compaction === "no") {
+          this.compaction = "next";
+        } else {
+          this.coarse++;
+        }
+        this.retries = 0;
+      }
+    }
     batches.push(batch);
     this.program.setQuads(this.quads.subarray(0, count * FLOATS_PER_QUAD));
     this.list = {
@@ -864,8 +906,13 @@ class WebGLBackend implements SceneBackend {
     context.fillStyle = color;
     context.fillRect(0, 0, iconCanvas.width, iconCanvas.height);
     context.drawImage(img, GUTTER, GUTTER, size, size);
-    const cell = this.atlas.add(iconCanvas, this.now);
+    const cell = this.atlas.reserve(
+      iconCanvas.width,
+      iconCanvas.height,
+      this.now,
+    );
     if (cell) {
+      this.atlas.fill(cell, iconCanvas);
       this.icons.set(key, cell);
     }
     return cell;
@@ -959,6 +1006,7 @@ class WebGLBackend implements SceneBackend {
         "files decoded": this.images.decodes,
         "textures given up": this.images.evictions,
         "elements drawn to the atlas": this.cells.rasters,
+        "resolution of the atlas halved, times": this.coarse,
         "lost contexts": this.losses,
       },
     };
