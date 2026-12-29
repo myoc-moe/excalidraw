@@ -172,7 +172,10 @@ class ElementCanvasCache {
         offScreen.push(record);
       }
     }
-    offScreen.sort((a, b) => a.lastDraw - b.lastDraw);
+    offScreen.sort(
+      (a, b) =>
+        Number(b.isOutdated) - Number(a.isOutdated) || a.lastDraw - b.lastDraw,
+    );
     for (const record of offScreen) {
       if (this.bytes <= ELEMENT_CANVASES_MAX_BYTES - TRIM_STEP) {
         break;

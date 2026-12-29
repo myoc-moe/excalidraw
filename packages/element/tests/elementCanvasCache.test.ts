@@ -79,6 +79,20 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     expect(width).toBe(128);
   });
 
+  it("frees an outdated canvas before it shrinks a good one", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const [good, outdated, next] = Array.from({ length: 3 }, createElement);
+    for (const element of [good, outdated, next]) {
+      cache.startDraw([element]);
+      if (element === next) {
+        cache.invalidate(outdated);
+      }
+      cache.set(element, createEntry(element));
+    }
+    expect(cache.get(good)!.canvas.width).toBe(4096);
+    expect(cache.has(outdated)).toBe(false);
+  });
+
   it("keeps the proportions of a thin element", async () => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const [line, large] = [createElement(), createElement()];
