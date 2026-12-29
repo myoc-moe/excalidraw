@@ -3,9 +3,14 @@ import { createRequire } from "node:module";
 
 import { decodeAnimated, init } from "@discourse/gif/decode.js";
 
-import { getGifDelays, GifDecoder, readGifIndex } from "../src/gifDecoder";
+import {
+  getGifDelays,
+  GifDecoder,
+  GifFormatError,
+  readGifIndex,
+} from "../src/gifDecoder";
 
-import { createRandomGif, encodeGif } from "./encodeGif";
+import { createRandom, createRandomGif, encodeGif } from "./encodeGif";
 
 /** the decoder that made all frames at once, until 2026 */
 const decodeAll = async (file: Uint8Array<ArrayBuffer>) => {
@@ -180,6 +185,56 @@ it("shows what a broken file still has", async () => {
   ]) {
     await expect(open(broken)).rejects.toThrow(/GIF/);
   }
+});
+
+it("ends with a picture or an error for 1,500 broken files", async () => {
+  const random = createRandom(7);
+  const pick = (max: number) => Math.floor(random() * max);
+  const files = [1, 7, 12, 30, 44].map((seed) => createRandomGif(seed, 6));
+  let opened = 0;
+  let refused = 0;
+  for (let round = 0; round < 1500; round++) {
+    let file = files[round % files.length].slice();
+    // half of the changes hit the header and the lengths at the start
+    for (let count = 1 + pick(6); count > 0; count--) {
+      file[pick(round % 2 ? file.length : 60)] = pick(256);
+    }
+    if (round % 3 === 0) {
+      file = file.slice(0, pick(file.length));
+    }
+    if (round % 7 === 0) {
+      // no end mark, and zeros or anything else in its place
+      file.fill(round % 2 ? 0 : 255, -1 - pick(40));
+    }
+    const blob = new Blob([file]);
+    const index = await readGifIndex(blob).catch((error) => {
+      expect(error).toBeInstanceOf(GifFormatError);
+      return null;
+    });
+    if (!index) {
+      refused++;
+      continue;
+    }
+    opened++;
+    // the store never loads a GIF that is this large
+    if (index.width * index.height > 1_000_000) {
+      continue;
+    }
+    const decoder = new GifDecoder(blob, index);
+    for (let frame = 0; frame < Math.min(index.frameCount, 12); frame++) {
+      const pixels = await decoder.decode(frame, { moving: 1, kept: 1 });
+      expect(pixels.length).toBe(index.width * index.height * 4);
+    }
+    decoder.free();
+  }
+  expect(opened).toBeGreaterThan(200);
+  expect(refused).toBeGreaterThan(200);
+}, 60_000);
+
+it("refuses a GIF without a size", async () => {
+  const file = createRandomGif(3);
+  file.set([0, 0], 6);
+  await expect(open(file)).rejects.toThrow(GifFormatError);
 });
 
 it("does not give a broken frame the memory that it asks for", async () => {
