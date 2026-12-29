@@ -260,6 +260,51 @@ describe("original of a photo that has a thumbnail", () => {
     expect(getEntry("a")!.transitionStart).toBe(undefined);
   });
 
+  it("does not load between two steps of a fast pan on a slow device", async () => {
+    API.setElements([createImageElement("a", FAR, 800)]);
+    await addFile("a");
+    API.setAppState({ scrollX: -FAR + 5000 });
+    await rest();
+    // a frame takes longer than two looks at the view are apart
+    for (let step = 0; step < 6; step++) {
+      act(() => {
+        h.app.viewport.panBy(
+          { x: step ? -210 : -5000, y: 0 },
+          { isPanStep: true },
+        );
+      });
+      h.app.canvasLayers.addPanStep();
+      await act(() => new Promise<void>((done) => setTimeout(done, 60)));
+      h.app.canvasLayers.addPanStep();
+      await act(() => new Promise<void>((done) => setTimeout(done, 70)));
+    }
+    expect(hasOriginal("a")).toBe(false);
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("loads only some at one time, those in the view first", async () => {
+    const names = Array.from({ length: 12 }, (_, index) => `p${index}`);
+    // the last ones are in the view
+    API.setElements(
+      names.map((name, index) =>
+        createImageElement(name, index < 8 ? 1100 + index : 0, 300),
+      ),
+    );
+    const order: string[] = [];
+    const set = h.app.imageCache.set.bind(h.app.imageCache);
+    vi.spyOn(h.app.imageCache, "set").mockImplementation((id, entry) => {
+      if (!entry.isPlaceholder && !order.includes(id)) {
+        order.push(id);
+      }
+      return set(id, entry);
+    });
+    for (const name of names) {
+      await addFile(name);
+    }
+    await waitFor(() => expect(order).toHaveLength(12));
+    expect(order.slice(0, 4).sort()).toEqual(["p10", "p11", "p8", "p9"]);
+  });
+
   it("loads during a slow pan", async () => {
     API.setElements([createImageElement("a", FAR, 800)]);
     await addFile("a");

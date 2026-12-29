@@ -16,10 +16,11 @@ import type { BinaryFileData } from "../types";
 
 /** ms between two looks at the view */
 const CHECK_INTERVAL = 100;
-/** Originals load when the view moved less than this many px on screen since the
- * last look. In a faster pan they would make it stutter, and the photos are gone
- * before they are sharp. */
-const MAX_MOVE = 50;
+/** px on screen for each ms. In a faster pan, originals that load would make it
+ * stutter, and the photos are gone before they are sharp. */
+const MAX_SPEED = 0.5;
+/** More at one time keep the main thread busy: it receives their bytes. */
+const MAX_LOADS = 6;
 
 /**
  * MyOC: loads the original of a photo only when its thumbnail has too few pixels
@@ -36,6 +37,14 @@ export class AppLateImages {
   /** they keep their thumbnail */
   private failed = new Set<FileId>();
   private timer: { id: number; window: Window } | null = null;
+  /** the last view, and how fast it moved to there */
+  private view: Readonly<{
+    zoom: number;
+    scrollX: number;
+    scrollY: number;
+    time: number;
+    speed: number;
+  }> | null = null;
 
   constructor(private app: App) {}
 
@@ -48,6 +57,7 @@ export class AppLateImages {
   /** Call it when the view or an element may have changed. */
   schedule = () => {
     const { ownerWindow } = this.app;
+    this.updateView();
     if (this.timer?.window === ownerWindow) {
       return;
     }
@@ -55,16 +65,18 @@ export class AppLateImages {
       // that window can be closed, and then nothing in it ends
       this.stop();
     }
-    const { zoom, scrollX, scrollY } = this.app.state;
+    const { view } = this;
     this.timer = {
       window: ownerWindow,
       id: ownerWindow.setTimeout(() => {
         this.timer = null;
-        const { state } = this.app;
-        const move =
-          Math.hypot(state.scrollX - scrollX, state.scrollY - scrollY) *
-          zoom.value;
-        if (state.zoom.value === zoom.value && move < MAX_MOVE) {
+        // On a slow device, the steps of a pan are further apart than two looks.
+        const isStill =
+          this.view === view && !this.app.canvasLayers.isPanning();
+        if (
+          !this.app.state.shouldCacheIgnoreZoom &&
+          (isStill || (this.view && this.view.speed < MAX_SPEED))
+        ) {
           this.loadNeeded();
         } else {
           this.schedule();
@@ -73,9 +85,36 @@ export class AppLateImages {
     };
   };
 
+  private updateView() {
+    const { scrollX, scrollY, zoom } = this.app.state;
+    const last = this.view;
+    if (
+      last?.zoom === zoom.value &&
+      last.scrollX === scrollX &&
+      last.scrollY === scrollY
+    ) {
+      return;
+    }
+    const time = performance.now();
+    this.view = {
+      zoom: zoom.value,
+      scrollX,
+      scrollY,
+      time,
+      speed:
+        last?.zoom === zoom.value
+          ? (Math.hypot(scrollX - last.scrollX, scrollY - last.scrollY) *
+              zoom.value) /
+            // the first step after a rest
+            Math.min(time - last.time, CHECK_INTERVAL)
+          : Infinity,
+    };
+  }
+
   stop = () => {
     this.timer?.window.clearTimeout(this.timer.id);
     this.timer = null;
+    this.view = null;
     this.loading.clear();
     this.failed.clear();
   };
@@ -84,16 +123,21 @@ export class AppLateImages {
     const { state, scene, ownerWindow, files, imageCache } = this.app;
     const { width, height, offsetLeft, offsetTop, zoom } = state;
     const elementsMap = scene.getNonDeletedElementsMap();
-    // with half a view more on each side
-    const isNear = createViewportBoxTest(
-      {
-        left: offsetLeft - width / 2,
-        top: offsetTop - height / 2,
-        right: offsetLeft + width * 1.5,
-        bottom: offsetTop + height * 1.5,
-      },
-      state,
-    );
+    /** with a part of the view more on each side */
+    const createTest = (margin: number) =>
+      createViewportBoxTest(
+        {
+          left: offsetLeft - width * margin,
+          top: offsetTop - height * margin,
+          right: offsetLeft + width * (1 + margin),
+          bottom: offsetTop + height * (1 + margin),
+        },
+        state,
+      );
+    const isInView = createTest(0);
+    const isNear = createTest(0.5);
+    const inView = new Set<FileId>();
+    const near = new Set<FileId>();
     for (const element of getInitializedImageElements(
       scene.getNonDeletedElements(),
     )) {
@@ -114,16 +158,24 @@ export class AppLateImages {
       );
       const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
       const { x, y } = this.app.elementRenderOffsets.get(id) ?? { x: 0, y: 0 };
-      if (
-        // the crop editor draws the image at its full size
-        id === state.croppingElementId ||
+      const bounds = [x1 + x, y1 + y, x2 + x, y2 + y] as const;
+      // the crop editor draws the image at its full size
+      if (id === state.croppingElementId) {
+        inView.add(fileId);
+      } else if (
         // the sides of a thumbnail are rounded
-        ((target.width > thumbnail.naturalWidth + 1 ||
+        (target.width > thumbnail.naturalWidth + 1 ||
           target.height > thumbnail.naturalHeight + 1) &&
-          isNear([x1 + x, y1 + y, x2 + x, y2 + y]))
+        isNear(bounds)
       ) {
-        this.load(fileId);
+        (isInView(bounds) ? inView : near).add(fileId);
       }
+    }
+    for (const fileId of new Set([...inView, ...near])) {
+      if (this.loading.size >= MAX_LOADS) {
+        break;
+      }
+      this.load(fileId);
     }
   }
 
@@ -160,5 +212,9 @@ export class AppLateImages {
     }
     // the same picture with more detail
     app.imagePlaceholderUpdateEmitter.trigger("sharpness");
+    if (!this.timer) {
+      // the next ones
+      this.schedule();
+    }
   }
 }
