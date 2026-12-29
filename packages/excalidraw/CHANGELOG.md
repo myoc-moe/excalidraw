@@ -45,6 +45,8 @@ Please add the latest change on the top under the correct section.
 
 - MyOC: a board that is closed no longer stays in memory. Its canvases are freed at once, and nothing holds its elements for a minute any more.
 
+- MyOC: a click on a font in the font list is no longer lost when the list updates between the press and the release of the mouse. The list stayed open then, with the font only as a preview.
+
 - MyOC: a text that gets a Google font has the line height of that font. A text that got the font before its file was read (picked, typed or pasted) kept the line height of the default font (1.25). The picker now stays open until the font is loaded and a paste waits for it, both for at most 2 seconds, so the font and its line height are one undo step. Texts that were saved with the wrong line height keep it until the font is picked again.
 
 - MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. `isElementInViewBounds` is gone: use `createViewportBoxTest` with `getElementBounds`. A move over large photos no longer pauses for half a second in Safari.
