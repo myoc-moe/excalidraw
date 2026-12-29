@@ -394,11 +394,7 @@ export const useTopPicksDnD = <T,>({
       }
     };
 
-    const suppressNextClick = () => {
-      if (!session) {
-        return;
-      }
-      const { ownerWindow } = session;
+    const suppressNextClick = (ownerWindow: Window) => {
       const suppress = (event: MouseEvent) => {
         event.preventDefault();
         event.stopPropagation();
@@ -410,6 +406,28 @@ export const useTopPicksDnD = <T,>({
       ownerWindow.setTimeout(() => {
         ownerWindow.removeEventListener("click", suppress, { capture: true });
       }, 100);
+    };
+
+    /** The pointer is still down after Escape. Its release, on the source, is
+     * not a click. */
+    const suppressClickOfRelease = ({
+      ownerWindow,
+      pointerId,
+    }: Pick<DragSession<T>, "ownerWindow" | "pointerId">) => {
+      // a new press means that the release was missed
+      const events = ["pointerup", "pointercancel", "pointerdown"] as const;
+      const onEnd = (event: PointerEvent) => {
+        if (event.pointerId !== pointerId) {
+          return;
+        }
+        events.forEach((name) =>
+          ownerWindow.removeEventListener(name, onEnd, true),
+        );
+        if (event.type === "pointerup") {
+          suppressNextClick(ownerWindow);
+        }
+      };
+      events.forEach((name) => ownerWindow.addEventListener(name, onEnd, true));
     };
 
     const removeListeners = () => {
@@ -533,7 +551,7 @@ export const useTopPicksDnD = <T,>({
       }
       event.preventDefault();
       event.stopPropagation();
-      suppressNextClick();
+      suppressNextClick(session.ownerWindow);
 
       const { overIndex, origin, value, slotRects } = session;
       const { picks, onPicksChange, isSamePick } = latestRef.current;
@@ -570,6 +588,7 @@ export const useTopPicksDnD = <T,>({
       if (session?.activated && event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
+        suppressClickOfRelease(session);
         cancelDrag(true);
       }
     };
@@ -599,7 +618,7 @@ export const useTopPicksDnD = <T,>({
       }
       // build & measure the ghost now, while the source is guaranteed to be
       // mounted — it may be re-rendered (detached) before the drag activates
-      // (e.g. the font list re-renders on hover), and a detached source
+      // (e.g. a search in the font list changes its rows), and a detached source
       // measures as a zero rect, flying a cancelled ghost to the viewport's
       // top-left
       const { content: ghostContent, rect: homeRect } =
