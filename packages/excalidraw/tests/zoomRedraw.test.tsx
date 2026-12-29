@@ -285,13 +285,13 @@ describe("redraw after a zoom", () => {
     expect(smoothing).not.toContain(false);
   });
 
-  it("gives the workers the files that the editor loaded", async () => {
+  /** jsdom loads no images */
+  const mockImageLoads = () =>
     vi.stubGlobal(
       "Image",
       class extends Image {
         constructor() {
           super();
-          // jsdom loads no images
           Object.defineProperties(this, {
             naturalWidth: { value: 4000 },
             naturalHeight: { value: 3000 },
@@ -302,6 +302,34 @@ describe("redraw after a zoom", () => {
         }
       },
     );
+
+  it("decodes an image in a worker also when its placeholder was drawn first", async () => {
+    mockImageLoads();
+    await setup();
+    API.setElements([createImageElement("late", 0)]);
+    // the placeholder has a bitmap
+    expect(zoomOf("late")).toBe(1);
+    act(() =>
+      h.app.api.addFiles([
+        {
+          id: "late" as FileId,
+          mimeType: MIME_TYPES.jpg,
+          fileName: "late",
+          created: 1,
+          blob: new File(["late"], "late", { type: MIME_TYPES.jpg }),
+        },
+      ]),
+    );
+    await waitFor(() => expect(getJobNames()).toEqual(["late"]));
+    expect(zoomOf("late")).toBe(undefined);
+
+    const copy = FakeImageWorker.busy[0].finish();
+    await waitFor(() => expect(zoomOf("late")).toBe(1));
+    expect(drawnFrom("late")).toEqual([copy]);
+  });
+
+  it("gives the workers the files that the editor loaded", async () => {
+    mockImageLoads();
     await setup();
     const metadata = { mimeType: MIME_TYPES.jpg, fileName: "", created: 1 };
     API.setElements([

@@ -67,9 +67,6 @@ const MIN_BYTES = 100_000;
 
 type Load = {
   start: number;
-  /** ends with `null` when the load is dropped */
-  done: Promise<HTMLImageElement | null>;
-  drop: () => void;
   isDropped: boolean;
 };
 
@@ -470,58 +467,23 @@ export class AppLateImages {
     app.imagePlaceholderUpdateEmitter.trigger("panEnd");
   }
 
-  /** Loads the original of a file that still shows its thumbnail. Resolves to
-   * `null` for a file that does not load late. The cache can have the thumbnail
-   * again by then, when the originals take too much. */
-  loadNow = async (fileId: FileId): Promise<HTMLImageElement | null> => {
-    const file = this.app.files[fileId];
-    if (!this.loading.has(fileId) && (!file || !this.canWait(file))) {
-      return null;
-    }
-    let load: Load;
-    let image: HTMLImageElement | null;
-    do {
-      load = this.startLoad(fileId);
-      image = await load.done;
-    } while (load.isDropped && !this.app.unmounted);
-    if (!image && !this.app.unmounted) {
-      throw new Error("The original of the image could not be loaded.");
-    }
-    return image;
-  };
-
   private startLoad(fileId: FileId) {
-    let load = this.loading.get(fileId);
-    if (!load) {
-      let drop = () => {};
-      const dropped = new Promise<null>((resolve) => {
-        drop = () => resolve(null);
-      });
-      load = {
-        start: performance.now(),
-        done: dropped,
-        drop,
-        isDropped: false,
-      };
+    if (!this.loading.has(fileId)) {
+      const load = { start: performance.now(), isDropped: false };
       this.loading.set(fileId, load);
-      load.done = Promise.race([this.load(fileId, load), dropped]);
+      this.load(fileId, load);
     }
-    return load;
   }
 
   /** They can go on, but change nothing any more. */
   private dropLoads() {
     for (const load of this.loading.values()) {
       load.isDropped = true;
-      load.drop();
     }
     this.loading.clear();
   }
 
-  private async load(
-    fileId: FileId,
-    load: Load,
-  ): Promise<HTMLImageElement | null> {
+  private async load(fileId: FileId, load: Load) {
     const { app } = this;
     const thumbnailEntry = app.imageCache.get(fileId)!;
     // not the cache of the editor: this load can be dropped meanwhile
@@ -541,7 +503,7 @@ export class AppLateImages {
         ? null
         : entry.image;
     if (app.unmounted || load.isDropped) {
-      return original;
+      return;
     }
     this.loading.delete(fileId);
     if (!original) {
@@ -584,6 +546,5 @@ export class AppLateImages {
     if (!this.isMoving()) {
       this.loadNeeded();
     }
-    return original;
   }
 }

@@ -10,6 +10,7 @@ import {
 import { gifFrames, hasActiveGifDecode } from "@excalidraw/element";
 
 import type {
+  ExcalidrawImageElement,
   FileId,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
@@ -27,7 +28,7 @@ import { encodeGif } from "../../element/tests/encodeGif";
 
 import { API } from "./helpers/api";
 import { mockMultipleHTMLImageElements } from "./helpers/mocks";
-import { UI } from "./helpers/ui";
+import { Keyboard, Pointer, UI } from "./helpers/ui";
 import {
   act,
   fireEvent,
@@ -1031,7 +1032,6 @@ describe("image insertion", () => {
     });
 
     it("MyOC regression: still writes the error entry when the full image fails to load after a placeholder thumbnail", async () => {
-      // one size only: the full image `new Image()` throws, so its load fails
       await setupImageTest([{ width: 32, height: 32 }]);
       const fileId = "progressive-failed-file" as FileId;
       const { file, thumbnail } = await addLoadedPlaceholder(
@@ -1041,6 +1041,8 @@ describe("image insertion", () => {
       );
 
       spyOnImageCache();
+      // the full image `new Image()` throws, so its load fails
+      mockMultipleHTMLImageElements([]);
       await addFullImage(fileId, file, MIME_TYPES.png);
 
       await waitFor(() => {
@@ -1690,6 +1692,122 @@ describe("image insertion", () => {
       expect(image.x + image.width / 2).toBeCloseTo(sceneX);
       expect(image.y + image.height / 2).toBeCloseTo(sceneY);
       expect(API.getUndoStack()).toHaveLength(1);
+    });
+
+    describe("several images", () => {
+      const gif = new File([GIF_BYTES], "animated.gif", {
+        type: MIME_TYPES.gif,
+      });
+      const places = () =>
+        h.elements.map(({ x, y, width, height }) => [x, y, width, height]);
+      const thumbHashes = () =>
+        h.elements.map((el) => (el as ExcalidrawImageElement).thumbHash);
+      const areDeleted = () => h.elements.map(({ isDeleted }) => isDeleted);
+
+      /** Holds the last step of the insert, after which nothing changes. */
+      const holdLoads = () => {
+        let release = () => {};
+        const held = new Promise<void>((resolve) => (release = resolve));
+        const app = h.app as any;
+        const updateImageCache = app.updateImageCache;
+        app.updateImageCache = async (...args: unknown[]) => {
+          await held;
+          return updateImageCache(...args);
+        };
+        return () => act(async () => release());
+      };
+
+      it("inserts them with their files in their final places, as one undo step, before they load", async () => {
+        const { files } = await setupHook();
+        const release = holdLoads();
+        await insertBy.drop([gif, ...files]);
+        await waitFor(() => expect(h.elements).toHaveLength(3));
+
+        expect(API.getUndoStack()).toHaveLength(1);
+        expect(Object.keys(h.app.api.getFiles())).toHaveLength(3);
+        expect(h.elements).toEqual(
+          ["animated.gif", "deer.png", "smiley.png"].map((fileName) =>
+            expect.objectContaining({
+              ...INITIALIZED_IMAGE_PROPS,
+              fileId: `id-${fileName}`,
+              fileName,
+              status: "saved",
+            }),
+          ),
+        );
+        const before = places();
+
+        await release();
+        await waitFor(() =>
+          expect(thumbHashes()).toEqual(Array(3).fill(expect.any(String))),
+        );
+        expect(places()).toEqual(before);
+        expect(API.getUndoStack()).toHaveLength(1);
+        // each file was loaded once, so no original is its own placeholder
+        for (const entry of h.app.imageCache.values()) {
+          expect(entry.placeholderImage).toBe(undefined);
+        }
+      });
+
+      it("an undo during the load takes back all of them, and a redo shows them", async () => {
+        const { files } = await setupHook();
+        const release = holdLoads();
+        await insertBy.drop([...files, gif]);
+        await waitFor(() => expect(h.elements).toHaveLength(3));
+        const before = places();
+
+        Keyboard.undo();
+        expect(areDeleted()).toEqual([true, true, true]);
+        await release();
+        await waitFor(() => expect(thumbHashes()).not.toContain(null));
+        expect(areDeleted()).toEqual([true, true, true]);
+
+        Keyboard.redo();
+        expect(areDeleted()).toEqual([false, false, false]);
+        expect(places()).toEqual(before);
+        expect(API.getUndoStack()).toHaveLength(1);
+      });
+
+      it("keeps a drag during the load, and an undo of it", async () => {
+        const { files } = await setupHook();
+        const release = holdLoads();
+        await insertBy.drop(files);
+        await waitFor(() => expect(h.elements).toHaveLength(2));
+        const before = places();
+        // the load ends in the middle of the drag
+        const mouse = new Pointer("mouse");
+        const [x, y, width, height] = before[0];
+        const { x: clientX, y: clientY } = sceneCoordsToViewportCoords(
+          { sceneX: x + width / 2, sceneY: y + height / 2 },
+          h.state,
+        );
+        mouse.downAt(clientX, clientY);
+        mouse.moveTo(clientX + 40, clientY + 30);
+        await release();
+        await flush();
+        mouse.moveTo(clientX + 100, clientY + 50);
+        mouse.upAt(clientX + 100, clientY + 50);
+        await waitFor(() => expect(thumbHashes()).not.toContain(null));
+        expect(places()[0]).toEqual([x + 100, y + 50, width, height]);
+        Keyboard.undo();
+        expect(places()).toEqual(before);
+      });
+
+      it("removes an image that does not load, and reports it", async () => {
+        const { files } = await setupHook();
+        const app = h.app as any;
+        const updateImageCache = app.updateImageCache;
+        app.updateImageCache = async (...args: unknown[]) => ({
+          ...(await updateImageCache(...args)),
+          erroredFiles: new Map([["id-deer.png", true]]),
+        });
+        await insertBy.drop(files);
+        await waitFor(() => expect(areDeleted()).toEqual([true, false]));
+        expect(h.state.errorMessage).toBeTruthy();
+        // the undo step still takes back the other one
+        Keyboard.undo();
+        expect(areDeleted()).toEqual([true, true]);
+      });
     });
 
     it("with no hook, inserts as before with the generated ids", async () => {
