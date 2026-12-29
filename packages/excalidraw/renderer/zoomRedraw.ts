@@ -148,7 +148,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       }
       return;
     }
-    this.reducedImages?.endZoom();
+    this.reducedImages?.ignoreFrames();
 
     const isNewZoom = this.zoom !== zoom;
     if (isNewZoom || this.nextZoomCenter) {

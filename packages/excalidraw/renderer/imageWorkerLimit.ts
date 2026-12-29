@@ -1,14 +1,13 @@
 import { isAndroid, isIOS } from "@excalidraw/common";
 
 const MB = 1024 * 1024;
-const MIN_WORKERS = 2;
 
-/** `maxBytes` is for all images that are decoded at the same time: each takes its
+/** The number never goes below `start`. `maxBytes` is for all images that are decoded at the same time: each takes its
  * full size for a moment, 48 MB for a photo of 12 megapixels. */
 const getDeviceLimits = () =>
   isAndroid || isIOS
-    ? { start: MIN_WORKERS, max: 4, maxBytes: 240 * MB }
-    : { start: 3, max: 8, maxBytes: 512 * MB };
+    ? { start: 2, max: 4, maxBytes: 240 * MB }
+    : { start: 3, max: 8, maxBytes: 768 * MB };
 
 /** ms from one frame to the next, above which a zoom feels jerky: more than two
  * frames of a 60 Hz screen */
@@ -16,6 +15,8 @@ const JERKY_FRAME = 35;
 /** ms of smooth zoom before one more. The jobs that run end soon after a zoom
  * starts, so on a fast device it takes a few zooms. */
 const SMOOTH_TIME = 80;
+/** ms from one change to the next: a wheel makes many short zooms */
+const CHANGE_INTERVAL = 1000;
 /** ms: the page was hidden */
 const HIDDEN_FRAME = 1000;
 
@@ -33,6 +34,7 @@ export class ImageWorkerLimit {
   private workers: number;
   private max: number;
   private smoothTime = 0;
+  private lastChange = -Infinity;
 
   constructor({ start, max, maxBytes } = getDeviceLimits()) {
     this.start = this.workers = start;
@@ -44,33 +46,35 @@ export class ImageWorkerLimit {
     return this.workers;
   }
 
-  /** a frame of a zoom while images were decoded, `isLast` when that is done.
-   * Returns whether the number changed. */
-  addFrame(duration: number, { isLast }: { isLast: boolean }) {
-    if (duration > HIDDEN_FRAME) {
-      return false;
+  /** a frame of a zoom while images were decoded, `isLast` when that is done */
+  addFrame({
+    now,
+    duration,
+    isLast,
+  }: {
+    now: number;
+    duration: number;
+    isLast: boolean;
+  }) {
+    if (duration > HIDDEN_FRAME || now - this.lastChange < CHANGE_INTERVAL) {
+      return;
     }
     if (duration > JERKY_FRAME) {
-      this.setMax(Math.max(this.workers - 1, MIN_WORKERS));
-      return true;
+      this.workers = this.max = Math.max(this.workers - 1, this.start);
+      this.lastChange = now;
+      return;
     }
     this.smoothTime += duration;
-    if (!isLast || this.smoothTime < SMOOTH_TIME || this.workers === this.max) {
-      return false;
+    if (isLast && this.smoothTime >= SMOOTH_TIME && this.workers < this.max) {
+      this.workers++;
+      this.smoothTime = 0;
+      this.lastChange = now;
     }
-    this.workers++;
-    this.smoothTime = 0;
-    return true;
   }
 
   /** A job that fails can mean that no memory is left. */
   onFailedJob() {
-    this.setMax(Math.min(this.workers, this.start));
-  }
-
-  private setMax(max: number) {
-    this.workers = this.max = max;
-    this.smoothTime = 0;
+    this.workers = this.max = this.start;
   }
 }
 
@@ -78,15 +82,15 @@ export class ImageWorkerLimit {
  * another canvas, does not start again. Never stored. */
 export const imageWorkerLimit = new ImageWorkerLimit();
 
-/** Calls `onFrame` with the time from each frame to the next, until it returns
- * false. Returns a function that stops it. */
+/** Calls `onFrame` for each frame after the first, until it returns false.
+ * Returns a function that stops it. */
 export const watchFrames = (
   window: Window,
-  onFrame: (duration: number) => boolean,
+  onFrame: (frame: { now: number; duration: number }) => boolean,
 ) => {
   let last: number | null = null;
   const run = (now: number) => {
-    if (last === null || onFrame(now - last)) {
+    if (last === null || onFrame({ now, duration: now - last })) {
       last = now;
       handle = window.requestAnimationFrame(run);
     }

@@ -267,7 +267,8 @@ describe("reduced images", () => {
     };
 
     /** a zoom while the workers decode, which are done before its last frame */
-    const zoom = (frames: number[]) => {
+    const zoom = (frames: number[], pause = 1000) => {
+      now += pause;
       images.request([]);
       images.watchZoom();
       runFrame();
@@ -279,7 +280,7 @@ describe("reduced images", () => {
         images.watchZoom();
         runFrame();
       });
-      images.endZoom();
+      images.ignoreFrames();
     };
     const SMOOTH = Array(8).fill(17);
     const JERKY = [17, 17, 50, 17, 17, 17, 17, 17];
@@ -324,13 +325,11 @@ describe("reduced images", () => {
       expect(counts).toEqual([3, 4, 5, 6, 7, 8, 8]);
     });
 
-    it("goes down to two on a slow computer", () => {
+    it("never goes below three on a computer", () => {
       open(null);
       getWorkerCount();
       zoom(JERKY);
-      expect(getWorkerCount()).toBe(2);
-      zoom(JERKY);
-      expect(getWorkerCount()).toBe(2);
+      expect(getWorkerCount()).toBe(3);
     });
 
     it("limits the memory of very large photos on a computer", () => {
@@ -340,6 +339,11 @@ describe("reduced images", () => {
         ["a", "b"].map((name) => request(name, size(12_000, 9_000))),
       );
       expect(getJobNames()).toEqual(["a"]);
+
+      images.destroy();
+      // 60 megapixels, 230 MB each
+      images.request(NAMES.map((name) => request(name, size(9000, 6700))));
+      expect(getJobNames()).toEqual(["a", "b", "c"]);
     });
 
     it("goes back after a jerky zoom, and does not try that number again", () => {
@@ -370,19 +374,31 @@ describe("reduced images", () => {
       expect(getWorkerCount()).toBe(count);
     });
 
+    it("goes one back for several jerky zooms of a wheel", () => {
+      learnFour();
+      const counts = [];
+      for (const pause of [1000, 100, 100, 1000]) {
+        requestAll();
+        zoom(JERKY, pause);
+        counts.push(getWorkerCount());
+        images.destroy();
+      }
+      expect(counts).toEqual([3, 3, 3, 2]);
+    });
+
     it("goes one back for a zoom with several jerky frames", () => {
       learnFour();
       requestAll();
-      images.request([]);
+      zoom([17, 50, 17, 50, 50, 17]);
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("learns from the next zoom after one that ended early", () => {
+      getWorkerCount();
       images.watchZoom();
       runFrame();
-      now += 50;
-      runFrame();
-      // as many as the new number still run
-      FakeImageWorker.busy[0].finish();
-      images.watchZoom();
-      expect(nextFrame).toBeNull();
-      images.endZoom();
+      images.ignoreFrames();
+      zoom(SMOOTH);
       expect(getWorkerCount()).toBe(3);
     });
 
@@ -425,7 +441,7 @@ describe("reduced images", () => {
       expect(getWorkerCount()).toBe(3);
       images.watchZoom();
       nextFrame!();
-      images.endZoom();
+      images.ignoreFrames();
       expect(nextFrame).toBeNull();
       expect(getWorkerCount()).toBe(3);
     });
@@ -493,6 +509,15 @@ describe("reduced images", () => {
         expect(getWorkerCount()).toBe(2);
       },
     );
+
+    it("goes back to two when workers never answer", () => {
+      learnFour();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      requestAll();
+      expect(FakeImageWorker.busy).toHaveLength(4);
+      vi.advanceTimersByTime(10_000);
+      expect(FakeImageWorker.busy).toHaveLength(2);
+    });
 
     it("goes back to three on a computer after a job that failed", () => {
       open(null);

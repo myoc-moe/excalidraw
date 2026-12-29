@@ -39,7 +39,7 @@ Please add the latest change on the top under the correct section.
 
 - MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. `isElementInViewBounds` is gone: use `createViewportBoxTest` with `getElementBounds`. A move over large photos no longer pauses for half a second in Safari.
 
-- MyOC: the editor finds out how many large images the device can decode at the same time: from two to four on phones and iPads, from two to eight on computers (three before). One more after a zoom that stayed smooth, one less after a jerky one. The number is kept until the page closes. New option `imageOptions.decodeOneByOne` (default false) decodes one at a time. Computers hold at most 512 MB of decoded images at the same time in one editor, or one image.
+- MyOC: the editor finds out how many large images the device can decode at the same time: from two to four on phones and iPads, from three to eight on computers (three before). One more after a zoom that stayed smooth, one less after a jerky one. The number is kept until the page closes. New option `imageOptions.decodeOneByOne` (default false) decodes one at a time. Computers hold at most 768 MB of decoded images at the same time in one editor, or one image.
 
 - MyOC: phones and iPads hold at most 240 MB of decoded images at the same time in one editor, or one image. An image whose worker fails while others run is tried once more. The image nearest to the zoom center is decoded in a worker too, so a zoom out ends with a shorter freeze.
 

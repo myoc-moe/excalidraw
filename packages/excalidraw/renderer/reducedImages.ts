@@ -167,8 +167,6 @@ export class ReducedImages {
   /** set while it is not known whether the workers turn photos upright */
   private checks: readonly DecodeJob[] | undefined;
   private stopWatching: (() => void) | null = null;
-  /** a zoom changes the number of workers once */
-  private hasLearned = false;
 
   constructor(
     private readonly options: {
@@ -224,21 +222,18 @@ export class ReducedImages {
   watchZoom() {
     if (
       this.stopWatching ||
-      this.hasLearned ||
-      this.options.isOneByOne() ||
       // fewer workers do not show whether one more is too many
       this.running.size !== imageWorkerLimit.get()
     ) {
       return;
     }
-    this.stopWatching = watchFrames(this.options.window, (duration) => {
+    this.stopWatching = watchFrames(this.options.window, (frame) => {
       const isLast = !this.running.size;
-      this.hasLearned = imageWorkerLimit.addFrame(duration, { isLast });
-      const goesOn = !this.hasLearned && !isLast;
-      if (!goesOn) {
+      imageWorkerLimit.addFrame({ ...frame, isLast });
+      if (isLast) {
         this.stopWatching = null;
       }
-      return goesOn;
+      return !isLast;
     });
   }
 
@@ -249,13 +244,8 @@ export class ReducedImages {
     this.stopWatching = null;
   }
 
-  endZoom() {
-    this.ignoreFrames();
-    this.hasLearned = false;
-  }
-
   destroy() {
-    this.endZoom();
+    this.ignoreFrames();
     this.queue = [];
     for (const [worker, { timeout }] of this.running) {
       this.options.window.clearTimeout(timeout);
@@ -272,8 +262,8 @@ export class ReducedImages {
     this.needed = new Set();
   }
 
-  /** One image can always start, however large it is. The copies that the view
-   * has not drawn yet count too. */
+  /** One image can always start, however large it is. The copies that are kept
+   * count too. */
   private canStart({ image }: ReducedImageRequest) {
     if (!this.running.size) {
       return true;
@@ -302,6 +292,9 @@ export class ReducedImages {
       this.running.set(worker, {
         request,
         timeout: this.options.window.setTimeout(() => {
+          if (this.running.size > 1) {
+            imageWorkerLimit.onFailedJob();
+          }
           this.addFailure(request.image);
           this.settle(worker);
         }, WORKER_TIMEOUT),

@@ -297,30 +297,25 @@ describe("redraw after a zoom", () => {
     expect(blobs).toContain(h.app.files.text.blob);
   });
 
-  it("looks at the frames only while the view zooms", async () => {
+  it("looks at the frames only while a zoom moves the last drawing", async () => {
     await setupImages();
     setZoom(0.5);
     const { reducedImages } = h.app.zoomRedraw as any;
     const watch = vi.spyOn(reducedImages, "watchZoom");
-    const end = vi.spyOn(reducedImages, "endZoom");
-    API.setAppState({
-      zoom: { value: 0.55 as NormalizedZoomValue },
-      shouldCacheIgnoreZoom: true,
-    });
-    expect(watch).toHaveBeenCalled();
-    expect(end).not.toHaveBeenCalled();
-    watch.mockClear();
-    // so far out that the scene is drawn again
     const ignore = vi.spyOn(reducedImages, "ignoreFrames");
-    API.setAppState({
-      zoom: { value: 0.1 as NormalizedZoomValue },
-      shouldCacheIgnoreZoom: true,
-    });
-    expect(ignore).toHaveBeenCalled();
-    expect(watch).not.toHaveBeenCalled();
-    setZoom(0.4);
-    expect(end).toHaveBeenCalled();
-    expect(watch).not.toHaveBeenCalled();
+    const zoomTo = (zoom: number, isMoving: boolean) => {
+      watch.mockClear();
+      ignore.mockClear();
+      API.setAppState({
+        zoom: { value: zoom as NormalizedZoomValue },
+        shouldCacheIgnoreZoom: isMoving,
+      });
+      return [watch, ignore].map((spy) => spy.mock.calls.length > 0);
+    };
+    expect(zoomTo(0.55, true)).toEqual([true, false]);
+    // so far out that the scene is drawn again
+    expect(zoomTo(0.1, true)).toEqual([false, true]);
+    expect(zoomTo(0.1, false)).toEqual([false, true]);
   });
 
   it("decodes one image at a time when the host asks for it", async () => {
