@@ -41,6 +41,8 @@ Please add the latest change on the top under the correct section.
 
 - MyOC: a large photo shows its thumbnail until a worker has decoded it, with no cross-fade. The cross-fade decoded it on the main thread, so a board with large photos froze when it opened. `placeholderTransitionDuration` applies only to images that no worker decodes.
 
+- MyOC: a board that is closed no longer stays in memory. Its canvases are freed at once, and nothing holds its elements for a minute any more.
+
 - MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. `isElementInViewBounds` is gone: use `createViewportBoxTest` with `getElementBounds`. A move over large photos no longer pauses for half a second in Safari.
 
 - MyOC: the editor finds out how many large images the device can decode at the same time: from two to four on phones and iPads, from three to eight on computers (three before). One more after a zoom that stayed smooth, one less after a jerky one. The number is kept until the page closes. New option `imageOptions.decodeOneByOne` (default false) decodes one at a time. Computers hold at most 768 MB of decoded images at the same time in one editor, or one image.

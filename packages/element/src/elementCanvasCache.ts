@@ -1,6 +1,7 @@
 import { isAndroid, isIOS } from "@excalidraw/common";
 
 import type { ExcalidrawElementWithCanvas } from "./renderElement";
+import type { RenderEnvironment } from "./renderEnvironment";
 import type { ExcalidrawElement } from "./types";
 
 /**
@@ -146,6 +147,18 @@ class ElementCanvasCache {
       this.forget(record);
       this.freeLater(record.entry.canvas);
     }
+  }
+
+  /** Call it when an editor closes. Its canvases would else stay until the
+   * garbage collector runs, which does not know how large they are. */
+  release(environment: RenderEnvironment) {
+    for (const ref of this.large) {
+      const record = ref.deref();
+      if (record && record.entry.environment === environment) {
+        this.drop(record);
+      }
+    }
+    this.freeWaiting();
   }
 
   private drop(record: CacheRecord) {
