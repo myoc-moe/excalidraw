@@ -178,7 +178,7 @@ export class AppLostPictures {
         canvas.width = canvas.width;
       }
     }
-    app.lateImages.reload();
+    app.lateImages.reload(delay);
     app.scene.triggerUpdate();
     app.imagePlaceholderUpdateEmitter.trigger("content");
   };

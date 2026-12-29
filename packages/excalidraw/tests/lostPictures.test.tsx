@@ -339,6 +339,16 @@ describe("MyOC regression: pictures that the browser has emptied", () => {
     expect(isSharp()).toBe(true);
   });
 
+  it("lets the originals of the thumbnails wait as long as the sharp pictures", async () => {
+    await setup();
+    const reload = vi.spyOn(h.app.lateImages, "reload");
+    for (let loss = 0; loss < 3; loss++) {
+      loseAll();
+      wait(2200);
+    }
+    expect(reload.mock.calls).toEqual([[0], [2000], [4000]]);
+  });
+
   it("decodes an image without a preview at once, also after many losses", async () => {
     await setup();
     for (let time = 0; time < 5; time++) {
