@@ -49,6 +49,10 @@ const GROWTH = 1.3;
 /** The same for a zoom out, which makes the drawing sharper with each step. */
 const ZOOM_OUT_GROWTH = 1.5;
 
+/** A draw that fails is tried again, but not when the last failure is less than
+ * this long ago, in ms: it would go on forever. */
+const RETRY_INTERVAL = 1000;
+
 /** ms after the last step of a pan until the scene is drawn */
 const PAN_END_DELAY = 80;
 /** How many of these delays a pan lasts while the pointer is still down. On a
@@ -105,6 +109,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
   /** where CSS moved the drawing of the scene to */
   private moved: Matrix | null = null;
   private drawnGround: Record<string, unknown> | null = null;
+  private lastFailure = -Infinity;
 
   /** the last scene that was drawn, for the overview */
   private lastScene: LayeredSceneRenderConfig | null = null;
@@ -188,6 +193,15 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
       this.mounted.overview.clear();
       this.mounted.ground.removeGrid();
     }
+  }
+
+  recover() {
+    this.reset();
+    const now = performance.now();
+    if (now - this.lastFailure > RETRY_INTERVAL) {
+      this.options.requestRepaint();
+    }
+    this.lastFailure = now;
   }
 
   /**

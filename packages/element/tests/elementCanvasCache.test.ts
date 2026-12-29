@@ -25,7 +25,7 @@ const createElement = () =>
 const createCanvas = (width: number, height: number) =>
   Object.assign(document.createElement("canvas"), { width, height });
 
-const createEntry = (element: ExcalidrawElement, width = 4096, height = 4096) =>
+const createEntry = (element: ExcalidrawElement, width = 4096, height = 3584) =>
   ({
     element,
     canvas: createCanvas(width, height),
@@ -53,7 +53,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
   });
 
   it("shrinks what is off screen, least recently drawn first", async () => {
-    // room for two canvases of 64 MB
+    // room for two canvases of 56 MB
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const [a, b, c] = [createElement(), createElement(), createElement()];
     const canvases = [a, b].map((element) => {
@@ -69,7 +69,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
 
     expect(canvases.map(({ width }) => width)).toEqual([4096, 0]);
     const standIn = cache.get(b)!;
-    expect([standIn.canvas.width, standIn.canvas.height]).toEqual([128, 128]);
+    expect([standIn.canvas.width, standIn.canvas.height]).toEqual([128, 112]);
     // the same size on the board, and never sharp
     expect(standIn.canvas.width / standIn.scale).toBe(4096 / 2);
     expect(standIn.zoomValue).toBe(0);
@@ -104,7 +104,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     expect(widths()).toEqual([128, 128, 4096, 4096]);
   });
 
-  it("frees a canvas that is replaced or deleted, and counts it no more", async () => {
+  it("frees a canvas that is replaced, and counts it no more", async () => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const [a, b] = [createElement(), createElement()];
     cache.set(b, createEntry(b));
@@ -114,21 +114,45 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
       cache.set(a, createEntry(a, 4096, 2048));
       expect(previous?.width ?? 0).toBe(0);
     }
-    const { canvas } = cache.get(a)!;
-    cache.delete(a);
-    expect(canvas.width).toBe(0);
-    expect(cache.has(a)).toBe(false);
     expect(cache.get(b)!.canvas.width).toBe(4096);
   });
 
-  it("forgets a canvas when there is no memory for the small one", async () => {
+  it("keeps an outdated canvas for the draw that uses it, then frees it", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const [a, b, c] = [createElement(), createElement(), createElement()];
+    const canvases = [a, b].map((element) => {
+      const entry = createEntry(element);
+      cache.set(element, entry);
+      cache.invalidate(element);
+      expect(cache.has(element)).toBe(false);
+      expect(entry.canvas.width).toBe(4096);
+      return entry.canvas;
+    });
+    cache.set(a, createEntry(a));
+    expect(canvases.map(({ width }) => width)).toEqual([0, 4096]);
+    // above the limit, with no small copy: it would show the old look
+    cache.startDraw([c]);
+    cache.set(c, createEntry(c, 8192, 4096));
+    expect(canvases.map(({ width }) => width)).toEqual([0, 0]);
+    expect(cache.has(b)).toBe(false);
+  });
+
+  it.each([
+    ["gives no context", () => null],
+    [
+      "throws",
+      () => {
+        throw new DOMException("no memory", "InvalidStateError");
+      },
+    ],
+  ])("forgets a canvas when the small one %s", async (_, getContext) => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const [a, b] = [createElement(), createElement()];
     const entry = createEntry(a);
     const { canvas } = entry;
     entry.environment.createCanvas = () =>
       Object.assign(document.createElement("canvas"), {
-        getContext: () => null,
+        getContext,
       });
     cache.set(a, entry);
     cache.startDraw([b]);

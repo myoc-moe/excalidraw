@@ -862,47 +862,50 @@ const drawElementOnCanvas = (
             tempCanvas.height = element.height * devicePixelRatio;
             const tempContext = tempCanvas.getContext("2d");
 
-            if (tempContext) {
-              tempContext.scale(devicePixelRatio, devicePixelRatio);
-              tempContext.drawImage(
-                imageForRender,
-                x,
-                y,
-                width,
-                height,
-                0,
-                0,
-                element.width,
-                element.height,
-              );
+            try {
+              if (tempContext) {
+                tempContext.scale(devicePixelRatio, devicePixelRatio);
+                tempContext.drawImage(
+                  imageForRender,
+                  x,
+                  y,
+                  width,
+                  height,
+                  0,
+                  0,
+                  element.width,
+                  element.height,
+                );
 
-              const imageData = tempContext.getImageData(
-                0,
-                0,
-                tempCanvas.width,
-                tempCanvas.height,
-              );
+                const imageData = tempContext.getImageData(
+                  0,
+                  0,
+                  tempCanvas.width,
+                  tempCanvas.height,
+                );
 
-              const data = imageData.data;
+                const data = imageData.data;
 
-              for (let i = 0; i < data.length; i += 4) {
-                data[i] = 255 - data[i];
-                data[i + 1] = 255 - data[i + 1];
-                data[i + 2] = 255 - data[i + 2];
+                for (let i = 0; i < data.length; i += 4) {
+                  data[i] = 255 - data[i];
+                  data[i + 1] = 255 - data[i + 1];
+                  data[i + 2] = 255 - data[i + 2];
+                }
+
+                tempContext.putImageData(imageData, 0, 0);
+                context.drawImage(
+                  tempCanvas,
+                  0,
+                  0,
+                  tempCanvas.width,
+                  tempCanvas.height,
+                  0,
+                  0,
+                  element.width,
+                  element.height,
+                );
               }
-
-              tempContext.putImageData(imageData, 0, 0);
-              context.drawImage(
-                tempCanvas,
-                0,
-                0,
-                tempCanvas.width,
-                tempCanvas.height,
-                0,
-                0,
-                element.width,
-                element.height,
-              );
+            } finally {
               freeCanvas(tempCanvas);
             }
           } else {
@@ -1089,8 +1092,8 @@ export const generateElementWithCanvas = (
  * a pixel-exact copy, and rounding its origin keeps it off the half-pixel
  * boundary where it tears — and every eligible blit is snapped. It is
  * eligibility, not a guarantee of a 1:1 copy: freedraw is blitted with
- * smoothing on, and a size-capped cache is rescaled; snapping is harmless
- * for both.
+ * smoothing on, and a size-capped cache (of a shape or a text) is rescaled;
+ * snapping is harmless for both.
  *
  * Not during a zoom gesture: the bitmaps stay at the old scale and are
  * resampled, and blurry shapes look better on low resolution (while still
@@ -1650,49 +1653,52 @@ const drawElement = (
             : null;
 
         if (uncroppedElementCanvas) {
-          // the crop editor shows the uncropped image, faded outside the
-          // crop: one bitmap, so cropping moves only the crop's edges over it
-          // (the cropped image's own bitmap snaps to whole pixels by its own
-          // corner, shifting the image by a pixel as that corner moves)
-          withSavedContext(context, () => {
-            context.globalAlpha = 0.1;
-            drawElementFromCanvas(
-              uncroppedElementCanvas,
-              context,
-              renderConfig,
-              appState,
-              allElementsMap,
-              // The crop editor's uncropped preview stays at document coordinates.
-              ZERO_RENDER_OFFSET,
-            );
-          });
+          try {
+            // the crop editor shows the uncropped image, faded outside the
+            // crop: one bitmap, so cropping moves only the crop's edges over it
+            // (the cropped image's own bitmap snaps to whole pixels by its own
+            // corner, shifting the image by a pixel as that corner moves)
+            withSavedContext(context, () => {
+              context.globalAlpha = 0.1;
+              drawElementFromCanvas(
+                uncroppedElementCanvas,
+                context,
+                renderConfig,
+                appState,
+                allElementsMap,
+                // The crop editor's uncropped preview stays at document coordinates.
+                ZERO_RENDER_OFFSET,
+              );
+            });
 
-          const [x1, y1, x2, y2] = getElementAbsoluteCoords(
-            elementWithCanvas.element,
-            allElementsMap,
-          );
-          withSavedContext(context, () => {
-            // (built in the element's rotated box: save/restore leaves the path)
-            context.save();
-            context.translate(
-              (x1 + x2) / 2 + renderState.offset.x + appState.scrollX,
-              (y1 + y2) / 2 + renderState.offset.y + appState.scrollY,
-            );
-            context.rotate(elementWithCanvas.element.angle);
-            context.beginPath();
-            context.rect((x1 - x2) / 2, (y1 - y2) / 2, x2 - x1, y2 - y1);
-            context.restore();
-            context.clip();
-            drawElementFromCanvas(
-              uncroppedElementCanvas,
-              context,
-              renderConfig,
-              appState,
+            const [x1, y1, x2, y2] = getElementAbsoluteCoords(
+              elementWithCanvas.element,
               allElementsMap,
-              renderState.offset,
             );
-          });
-          freeCanvas(uncroppedElementCanvas.canvas);
+            withSavedContext(context, () => {
+              // (built in the element's rotated box: save/restore leaves the path)
+              context.save();
+              context.translate(
+                (x1 + x2) / 2 + renderState.offset.x + appState.scrollX,
+                (y1 + y2) / 2 + renderState.offset.y + appState.scrollY,
+              );
+              context.rotate(elementWithCanvas.element.angle);
+              context.beginPath();
+              context.rect((x1 - x2) / 2, (y1 - y2) / 2, x2 - x1, y2 - y1);
+              context.restore();
+              context.clip();
+              drawElementFromCanvas(
+                uncroppedElementCanvas,
+                context,
+                renderConfig,
+                appState,
+                allElementsMap,
+                renderState.offset,
+              );
+            });
+          } finally {
+            freeCanvas(uncroppedElementCanvas.canvas);
+          }
         } else {
           drawElementFromCanvas(
             elementWithCanvas,

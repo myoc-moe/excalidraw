@@ -19,6 +19,9 @@ export const ELEMENT_CANVASES_MAX_BYTES =
 export const IMAGE_CANVAS_MAX_PIXELS =
   isIOS || isAndroid ? 8 * 1024 * 1024 : undefined;
 
+/** A trim looks at all canvases, so it makes room for this many more bytes. */
+const TRIM_STEP = ELEMENT_CANVASES_MAX_BYTES / 16;
+
 /** longest side of what stays of a dropped canvas, in px (at most 64 KB) */
 export const STAND_IN_SIZE = 128;
 
@@ -31,20 +34,47 @@ export const freeCanvas = (canvas: HTMLCanvasElement) => {
   canvas.height = 0;
 };
 
+/** Throws when no memory is left. */
+const createStandIn = ({
+  canvas,
+  scale,
+  environment,
+}: ExcalidrawElementWithCanvas): Pick<
+  ExcalidrawElementWithCanvas,
+  "canvas" | "scale" | "zoomValue"
+> => {
+  const { width, height } = canvas;
+  const ratio = STAND_IN_SIZE / Math.max(width, height);
+  const standIn = environment.createCanvas();
+  standIn.width = Math.ceil(width * ratio);
+  standIn.height = Math.ceil(height * ratio);
+  const context = standIn.getContext("2d")!;
+  context.imageSmoothingQuality = "medium";
+  context.drawImage(canvas, 0, 0, width * ratio, height * ratio);
+  return {
+    canvas: standIn,
+    scale: scale * ratio,
+    // of no zoom level
+    zoomValue: 0 as ExcalidrawElementWithCanvas["zoomValue"],
+  };
+};
+
 type CacheRecord = {
   entry: ExcalidrawElementWithCanvas;
   /** number of the last draw that had the element on screen */
   lastDraw: number;
+  /** the element looks different now */
+  isOutdated: boolean;
   /** null for a canvas that is too small to shrink */
   ref: WeakRef<CacheRecord> | null;
 };
 
 /**
  * MyOC: the canvas of each element, with a limit on their total size. Above it,
- * the canvases that are off screen shrink to a small stand-in, the least
- * recently drawn first. A stand-in counts as a canvas of another zoom level, so
- * it is drawn stretched until the element has a sharp canvas again, as after a
- * zoom.
+ * the canvases that the last draw did not use shrink to a small stand-in, the
+ * least recently drawn first. A stand-in counts as a canvas of another zoom
+ * level, so it is drawn stretched until the element has a sharp canvas again, as
+ * after a zoom.
  */
 class ElementCanvasCache {
   private records = new WeakMap<ExcalidrawElement, CacheRecord>();
@@ -59,16 +89,25 @@ class ElementCanvasCache {
   private draw = 0;
 
   get(element: ExcalidrawElement) {
-    return this.records.get(element)?.entry;
+    const record = this.records.get(element);
+    return record?.isOutdated ? undefined : record?.entry;
   }
 
   has(element: ExcalidrawElement) {
-    return this.records.has(element);
+    return !!this.get(element);
   }
 
   set(element: ExcalidrawElement, entry: ExcalidrawElementWithCanvas) {
-    this.delete(element);
-    const record: CacheRecord = { entry, lastDraw: this.draw, ref: null };
+    const previous = this.records.get(element);
+    if (previous) {
+      this.drop(previous);
+    }
+    const record: CacheRecord = {
+      entry,
+      lastDraw: this.draw,
+      isOutdated: false,
+      ref: null,
+    };
     this.records.set(element, record);
     if (Math.max(entry.canvas.width, entry.canvas.height) > STAND_IN_SIZE) {
       record.ref = new WeakRef(record);
@@ -80,13 +119,19 @@ class ElementCanvasCache {
     }
   }
 
-  delete(element: ExcalidrawElement) {
+  /** Call it when the element looks different. A draw can still use the canvas,
+   * so it is freed when a new one replaces it, or above the limit. */
+  invalidate(element: ExcalidrawElement) {
     const record = this.records.get(element);
     if (record) {
-      this.records.delete(element);
-      this.forget(record);
-      freeCanvas(record.entry.canvas);
+      record.isOutdated = true;
     }
+  }
+
+  private drop(record: CacheRecord) {
+    this.records.delete(record.entry.element);
+    this.forget(record);
+    freeCanvas(record.entry.canvas);
   }
 
   /** stops counting a large canvas */
@@ -99,7 +144,7 @@ class ElementCanvasCache {
   }
 
   /** Call it before each draw of a scene. The canvases of these elements stay
-   * until the next draw. */
+   * until the next draw of a scene, which can be that of another editor. */
   startDraw(visibleElements: readonly ExcalidrawElement[]) {
     this.draw++;
     for (const element of visibleElements) {
@@ -129,42 +174,28 @@ class ElementCanvasCache {
     }
     offScreen.sort((a, b) => a.lastDraw - b.lastDraw);
     for (const record of offScreen) {
-      if (this.bytes <= ELEMENT_CANVASES_MAX_BYTES) {
+      if (this.bytes <= ELEMENT_CANVASES_MAX_BYTES - TRIM_STEP) {
         break;
       }
-      this.forget(record);
-      this.shrink(record.entry);
+      if (record.isOutdated) {
+        this.drop(record);
+        continue;
+      }
+      try {
+        const standIn = createStandIn(record.entry);
+        this.forget(record);
+        freeCanvas(record.entry.canvas);
+        Object.assign(record.entry, standIn);
+      } catch {
+        // no memory is left for a canvas
+        this.drop(record);
+      }
     }
-    // When what is on screen is above the limit, a trim for each new canvas
-    // would be slow.
+    // what is on screen can be above the limit
     this.trimAbove = Math.max(
       ELEMENT_CANVASES_MAX_BYTES,
-      this.bytes + ELEMENT_CANVASES_MAX_BYTES / 16,
+      this.bytes + TRIM_STEP,
     );
-  }
-
-  private shrink(entry: ExcalidrawElementWithCanvas) {
-    const { canvas, environment } = entry;
-    const ratio = STAND_IN_SIZE / Math.max(canvas.width, canvas.height);
-    const width = canvas.width * ratio;
-    const height = canvas.height * ratio;
-    const standIn = environment.createCanvas();
-    standIn.width = Math.ceil(width);
-    standIn.height = Math.ceil(height);
-    const context = standIn.getContext("2d");
-    if (!context) {
-      // no memory is left for a canvas
-      this.records.delete(entry.element);
-      freeCanvas(canvas);
-      return;
-    }
-    context.imageSmoothingQuality = "medium";
-    context.drawImage(canvas, 0, 0, width, height);
-    freeCanvas(canvas);
-    entry.canvas = standIn;
-    entry.scale *= ratio;
-    // of no zoom level
-    entry.zoomValue = 0 as ExcalidrawElementWithCanvas["zoomValue"];
   }
 }
 

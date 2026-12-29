@@ -274,10 +274,14 @@ export class ReducedImages {
         if (!job) {
           return;
         }
-        if ("bitmap" in data && data.bitmap && !data.checks?.includes(null)) {
-          if (data.checks) {
-            if (!areTurned(data.checks as ImageBitmap[], this.options.window)) {
-              data.bitmap.close();
+        const results =
+          "bitmap" in data ? [data.bitmap, ...(data.checks ?? [])] : [];
+        const bitmaps = results.filter((result) => result !== null);
+        if (bitmaps.length && bitmaps.length === results.length) {
+          const [bitmap, ...checks] = bitmaps;
+          if ("checks" in data) {
+            if (!areTurned(checks, this.options.window)) {
+              bitmap.close();
               this.giveUpOnWorkers(
                 "a worker did not show that it applies the EXIF rotation of a photo",
               );
@@ -285,13 +289,9 @@ export class ReducedImages {
             }
             this.checks = undefined;
           }
-          this.store(job.request.key, data.bitmap);
+          this.store(job.request.key, bitmap);
         } else {
-          if ("bitmap" in data) {
-            [data.bitmap, ...(data.checks ?? [])].forEach((bitmap) =>
-              bitmap?.close(),
-            );
-          }
+          bitmaps.forEach((bitmap) => bitmap.close());
           this.failedImages.add(job.request.image);
         }
         this.settle(worker);

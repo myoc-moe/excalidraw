@@ -1095,18 +1095,26 @@ describe("canvas layers", () => {
       throw new DOMException("no memory", "InvalidStateError");
     };
 
-    it("keeps the editor, and draws again with the next change", async () => {
+    it.each([
+      ["draws again", 1],
+      ["stops when that fails too", 100],
+    ])("keeps the editor, and %s", async (_, failures) => {
       await setup();
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
-      vi.spyOn(contextOf(sceneCanvas()), "clearRect").mockImplementationOnce(
-        throwError,
-      );
-      API.updateElement(h.elements[0], { x: 120 });
+      const { clearRect } = contextOf(sceneCanvas());
+      for (let index = 0; index < failures; index++) {
+        clearRect.mockImplementationOnce(throwError);
+      }
+      clearRect.mockClear();
+      act(() => {
+        h.app.imagePlaceholderUpdateEmitter.trigger("content");
+        vi.advanceTimersByTime(5000);
+      });
+      expect(clearRect).toHaveBeenCalledTimes(2);
+      expect(error).toHaveBeenCalledTimes(Math.min(failures, 2));
       expect(error).toHaveBeenCalledWith(expect.any(DOMException));
       expect(sceneCanvas().isConnected).toBe(true);
-      expect(
-        countDraws(() => API.setAppState({ scrollX: 10 })),
-      ).toBeGreaterThan(0);
+      clearRect.mockReset();
     });
 
     it("works without an overview", async () => {

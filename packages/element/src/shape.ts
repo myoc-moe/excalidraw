@@ -110,7 +110,7 @@ export class ShapeCache {
 
   public static delete = (element: ExcalidrawElement) => {
     ShapeCache.cache.delete(element);
-    elementWithCanvasCache.delete(element);
+    elementWithCanvasCache.invalidate(element);
   };
 
   public static destroy = () => {
@@ -143,7 +143,7 @@ export class ShapeCache {
       return cachedShape;
     }
 
-    elementWithCanvasCache.delete(element);
+    elementWithCanvasCache.invalidate(element);
 
     const shape = _generateElementShape(
       element,

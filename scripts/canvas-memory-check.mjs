@@ -37,8 +37,8 @@ const COLUMNS = 20;
 const ROWS = 10;
 const STEP = { x: 850, y: 650 };
 const MB = 1024 * 1024;
-/** the limit on iPads and phones, and room for the canvases of the view */
-const MAX_BYTES = 256 * MB;
+/** the limit on iPads and phones, and the small copies of all photos */
+const MAX_ELEMENT_BYTES = (128 + (COLUMNS * ROWS) / 16) * MB;
 /** more than any iPad gives a page. The check stops there, before the machine
  * has no memory left. */
 const STOP_ABOVE = 2048 * MB;
@@ -236,7 +236,7 @@ try {
   boards: for (const zoom of [1, 2, 4]) {
     const start = performance.now();
     let largest = 0;
-    let last = 0;
+    let largestOfElements = 0;
     // the middle of each corner where four photos meet, so that the view shows
     // as many as it can
     // (at a higher zoom, two of the rows are far above any limit already)
@@ -244,11 +244,19 @@ try {
       for (let step = 1; step < COLUMNS; step += 2) {
         const column = row % 4 === 1 ? step : COLUMNS - step;
         await moveTo(zoom, column, row);
-        last = await page.evaluate(() => {
+        const [all, ofElements] = await page.evaluate(() => {
           window.gc();
-          return window.getCanvasBytes();
+          let bytes = 0;
+          for (const element of window.h.elements) {
+            const cached = window.elementWithCanvasCache.get(element);
+            if (cached) {
+              bytes += cached.canvas.width * cached.canvas.height * 4;
+            }
+          }
+          return [window.getCanvasBytes(), bytes];
         });
-        largest = Math.max(largest, last);
+        largest = Math.max(largest, all);
+        largestOfElements = Math.max(largestOfElements, ofElements);
         if (largest > STOP_ABOVE) {
           failures++;
           console.error(
@@ -260,15 +268,16 @@ try {
         }
       }
     }
-    if (largest > MAX_BYTES) {
+    const isOk = largestOfElements <= MAX_ELEMENT_BYTES;
+    if (!isOk) {
       failures++;
     }
     console.info(
-      `${largest > MAX_BYTES ? "FAIL" : "ok  "} zoom ${zoom * 100}%: largest ${Math.round(
+      `${isOk ? "ok  " : "FAIL"} zoom ${zoom * 100}%: all canvases ${Math.round(
         largest / MB,
-      )} MB, at the end ${Math.round(last / MB)} MB (${Math.round(
-        (performance.now() - start) / 1000,
-      )} s)`,
+      )} MB, of which photos ${Math.round(
+        largestOfElements / MB,
+      )} MB (${Math.round((performance.now() - start) / 1000)} s)`,
     );
   }
 

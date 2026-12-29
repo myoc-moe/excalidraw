@@ -400,7 +400,7 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
       throw error;
     }
     console.error(error);
-    scene.layers?.canvasLayers.reset();
+    scene.layers?.canvasLayers.recover();
   }
 };
 

@@ -5,6 +5,7 @@ import {
   isInvisiblySmallElement,
   renderElement,
   shouldApplyFrameClip,
+  withSavedContext,
 } from "@excalidraw/element";
 
 import {
@@ -52,53 +53,51 @@ const drawNewElementScene = ({
       normalizedHeight,
     });
 
-    context.save();
+    withSavedContext(context, () => {
+      // Apply zoom and the non-persisted viewpoint transform.
+      applyViewTransform(context, appState);
 
-    // Apply zoom and the non-persisted viewpoint transform.
-    applyViewTransform(context, appState);
+      if (newElement && newElement.type !== "selection") {
+        // e.g. when creating arrows and we're still below the arrow drag distance
+        // threshold
+        // (for now we skip render only with elements while we're creating to be
+        // safe)
+        if (isInvisiblySmallElement(newElement)) {
+          return;
+        }
 
-    if (newElement && newElement.type !== "selection") {
-      // e.g. when creating arrows and we're still below the arrow drag distance
-      // threshold
-      // (for now we skip render only with elements while we're creating to be
-      // safe)
-      if (isInvisiblySmallElement(newElement)) {
-        return;
-      }
-
-      const frameId = newElement.frameId || appState.frameToHighlight?.id;
-
-      if (
-        frameId &&
-        appState.frameRendering.enabled &&
-        appState.frameRendering.clip
-      ) {
-        const frame = getTargetFrame(newElement, elementsMap, appState);
+        const frameId = newElement.frameId || appState.frameToHighlight?.id;
 
         if (
-          frame &&
-          shouldApplyFrameClip(newElement, frame, appState, elementsMap)
+          frameId &&
+          appState.frameRendering.enabled &&
+          appState.frameRendering.clip
         ) {
-          frameClip(frame, context, renderConfig, appState);
+          const frame = getTargetFrame(newElement, elementsMap, appState);
+
+          if (
+            frame &&
+            shouldApplyFrameClip(newElement, frame, appState, elementsMap)
+          ) {
+            frameClip(frame, context, renderConfig, appState);
+          }
         }
+
+        const renderTargetElement = newElement;
+
+        renderElement(
+          renderTargetElement,
+          elementsMap,
+          allElementsMap,
+          rc,
+          context,
+          renderConfig,
+          appState,
+        );
+      } else {
+        context.clearRect(0, 0, normalizedWidth, normalizedHeight);
       }
-
-      const renderTargetElement = newElement;
-
-      renderElement(
-        renderTargetElement,
-        elementsMap,
-        allElementsMap,
-        rc,
-        context,
-        renderConfig,
-        appState,
-      );
-    } else {
-      context.clearRect(0, 0, normalizedWidth, normalizedHeight);
-    }
-
-    context.restore();
+    });
   }
 };
 
