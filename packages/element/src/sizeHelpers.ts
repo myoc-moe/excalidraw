@@ -1,7 +1,4 @@
-import {
-  SHIFT_LOCKING_ANGLE,
-  viewportBoxToSceneBounds,
-} from "@excalidraw/common";
+import { createViewportBoxTest, SHIFT_LOCKING_ANGLE } from "@excalidraw/common";
 import {
   normalizeRadians,
   radiansBetweenAngles,
@@ -11,7 +8,7 @@ import {
 
 import { pointsEqual } from "@excalidraw/math";
 
-import type { Bounds, ViewportTransformState } from "@excalidraw/common";
+import type { ViewportTransformState } from "@excalidraw/common";
 
 import type { AppState, Offsets } from "@excalidraw/excalidraw/types";
 
@@ -83,24 +80,15 @@ export const isInvisiblySmallElement = (
   return element.width === 0 && element.height === 0;
 };
 
-/** Whether the element is at least partly in the scene bounds of a view. */
-export const isElementInViewBounds = (
-  element: ExcalidrawElement,
-  [minX, minY, maxX, maxY]: Bounds,
-  elementsMap: ElementsMap,
-) => {
-  const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates
-  return minX <= x2 && minY <= y2 && maxX >= x1 && maxY >= y1;
-};
-
+/** Whether the element is at least partly in the view. */
 export const isElementInViewport = (
   element: ExcalidrawElement,
   width: number,
   height: number,
   viewTransformations: Required<ViewportTransformState>,
   elementsMap: ElementsMap,
-) => {
-  const viewBounds = viewportBoxToSceneBounds(
+) =>
+  createViewportBoxTest(
     {
       left: viewTransformations.offsetLeft,
       top: viewTransformations.offsetTop,
@@ -108,10 +96,7 @@ export const isElementInViewport = (
       bottom: viewTransformations.offsetTop + height,
     },
     viewTransformations,
-  );
-
-  return isElementInViewBounds(element, viewBounds, elementsMap);
-};
+  )(getElementBounds(element, elementsMap));
 
 /**
  * In screen px. A fit can end exactly at the edges of the view, and its zoom

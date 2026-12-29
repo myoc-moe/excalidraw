@@ -35,7 +35,12 @@ const createEntry = (element: ExcalidrawElement, width = 4096, height = 3584) =>
   } as unknown as ExcalidrawElementWithCanvas);
 
 describe("MyOC regression: limit on the canvases of the elements", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.doUnmock("@excalidraw/common");
     vi.resetModules();
   });
@@ -54,7 +59,9 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
 
   it("shrinks what is off screen, least recently drawn first", async () => {
     // room for two canvases of 56 MB
-    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const { elementWithCanvasCache: cache, FREE_DELAY } = await loadCache({
+      isIOS: true,
+    });
     const [a, b, c] = [createElement(), createElement(), createElement()];
     const canvases = [a, b].map((element) => {
       cache.startDraw([element]);
@@ -67,6 +74,9 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     cache.startDraw([c]);
     cache.set(c, createEntry(c));
 
+    // Safari stops for half a second when it is freed right after the copy
+    expect(canvases.map(({ width }) => width)).toEqual([4096, 4096]);
+    vi.advanceTimersByTime(FREE_DELAY);
     expect(canvases.map(({ width }) => width)).toEqual([4096, 0]);
     const standIn = cache.get(b)!;
     expect([standIn.canvas.width, standIn.canvas.height]).toEqual([128, 112]);

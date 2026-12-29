@@ -25,6 +25,12 @@ const TRIM_STEP = ELEMENT_CANVASES_MAX_BYTES / 16;
 /** longest side of what stays of a dropped canvas, in px (at most 64 KB) */
 export const STAND_IN_SIZE = 128;
 
+/**
+ * Time between the draw of a stand-in and the free of its source, in ms. Safari
+ * stops for half a second when the source of a new draw is freed at once.
+ */
+export const FREE_DELAY = 100;
+
 const getByteLength = ({ width, height }: HTMLCanvasElement) =>
   width * height * 4;
 
@@ -185,9 +191,10 @@ class ElementCanvasCache {
         continue;
       }
       try {
+        const { canvas } = record.entry;
         const standIn = createStandIn(record.entry);
         this.forget(record);
-        freeCanvas(record.entry.canvas);
+        setTimeout(() => freeCanvas(canvas), FREE_DELAY);
         Object.assign(record.entry, standIn);
       } catch {
         // no memory is left for a canvas

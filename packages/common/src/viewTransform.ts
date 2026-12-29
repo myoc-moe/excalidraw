@@ -296,6 +296,36 @@ export const sceneBoundsToViewportBox = (
 };
 
 /**
+ * Tells which scene bounds are at least partly in a screen box, in client
+ * coords. The scene bounds of the box alone are not enough in a turned view:
+ * they are larger than what it shows.
+ */
+export const createViewportBoxTest = (
+  box: { left: number; top: number; right: number; bottom: number },
+  view: ViewportTransformState,
+) => {
+  const [minX, minY, maxX, maxY] = viewportBoxToSceneBounds(box, view);
+  return (
+    bounds: readonly [minX: number, minY: number, maxX: number, maxY: number],
+  ) => {
+    const [x1, y1, x2, y2] = bounds;
+    if (minX > x2 || minY > y2 || maxX < x1 || maxY < y1) {
+      return false;
+    }
+    if (!view.viewpointRotation) {
+      return true;
+    }
+    const { left, top, right, bottom } = sceneBoundsToViewportBox(bounds, view);
+    return (
+      left <= box.right &&
+      top <= box.bottom &&
+      right >= box.left &&
+      bottom >= box.top
+    );
+  };
+};
+
+/**
  * The view with its rotation rounded to a quarter turn. The axes of the scene
  * are then axes of the screen, so each side of a scene box is one side of the
  * screen: the side that it is nearest to in the turned view.

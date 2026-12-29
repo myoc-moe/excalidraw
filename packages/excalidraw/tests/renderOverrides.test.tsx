@@ -712,7 +712,7 @@ describe("render override geometry", () => {
     }).visibleElements;
     const inViewport = vi.spyOn(Element, "isElementInViewport");
     // (the check of the whole scene)
-    const inViewBounds = vi.spyOn(Element, "isElementInViewBounds");
+    const checkScene = vi.spyOn(renderer as any, "getVisibleCanvasElements");
 
     expect(visibleWith(new Map([[rects[3].id, { opacity: 50 }]]))).toBe(
       documentVisible,
@@ -735,7 +735,7 @@ describe("render override geometry", () => {
       ),
     ).toEqual(documentVisible.filter((element) => element !== rects[3]));
     expect(inViewport).toHaveBeenCalledTimes(2);
-    expect(inViewBounds).not.toHaveBeenCalled();
+    expect(checkScene).not.toHaveBeenCalled();
   });
 
   it("keeps frame-drag ordering responsive to selection and drag-state changes", () => {

@@ -630,9 +630,9 @@ describe("canvas layers", () => {
 
   it("moves the dots on each step of a zoom", async () => {
     await setup();
-    const { transform } = dots().style;
+    const { backgroundSize } = dots().style;
     expect(countDraws(() => zoomTo(1.1))).toBe(0);
-    expect(dots().style.transform).not.toBe(transform);
+    expect(dots().style.backgroundSize).not.toBe(backgroundSize);
   });
 
   it("draws the line grid at a lower resolution during a zoom", async () => {

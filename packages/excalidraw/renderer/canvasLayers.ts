@@ -4,8 +4,9 @@ import type { Bounds } from "@excalidraw/common";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { Ground } from "./ground";
-import { getShownBounds, growBounds, overlaps, Overview } from "./overview";
+import { getShownBounds, growBounds, Overview } from "./overview";
 import {
+  createGrownViewTest,
   getViewBounds,
   getViewMatrix,
   invertMatrix,
@@ -255,11 +256,13 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
             (height * (1 - 1 / growth)) / 2,
           ]
         : null;
-    const visibleElements = shrink
-      ? Array.from(scene.elementsMap.values()).filter((element) =>
-          overlaps(getShownBounds(element, scene), bounds),
-        )
-      : scene.visibleElements;
+    let { visibleElements } = scene;
+    if (shrink) {
+      const isInDrawing = createGrownViewTest(appState, growth);
+      visibleElements = Array.from(scene.elementsMap.values()).filter(
+        (element) => isInDrawing(getShownBounds(element, scene)),
+      );
+    }
     this.moveScene(shrink && invertMatrix(shrink));
     overview.hide();
     this.drawn = {

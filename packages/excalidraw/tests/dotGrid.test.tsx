@@ -12,6 +12,7 @@ import type { Radians } from "@excalidraw/math";
 
 import { snapScrollToDevicePixels } from "../renderer/helpers";
 import { Ground } from "../renderer/ground";
+import { getViewBounds } from "../renderer/viewMatrix";
 import * as staticSceneModule from "../renderer/staticScene";
 import { Excalidraw } from "../index";
 
@@ -159,10 +160,17 @@ describe("canvas dot grid", () => {
       }
     });
 
-    it("covers the whole view", () => {
+    it("covers the whole view, and not much more", () => {
       const css = getCSS(options)!;
-      const start = toScene(getLayers(options)[0].dotAt(0, 0));
-      const [a, b] = numbers(css.transform);
+      const [a, b, , , e, f] = numbers(css.transform);
+      const start = toScene({ x: e, y: f });
+      const [minX, minY, maxX, maxY] = getViewBounds(appState);
+      expect(parseFloat(css.width)).toBeLessThan(
+        ((maxX - minX) * appState.zoom.value) / Math.hypot(a, b) + 68,
+      );
+      expect(parseFloat(css.height)).toBeLessThan(
+        ((maxY - minY) * appState.zoom.value) / Math.hypot(a, b) + 68,
+      );
       const unitsPerPixel = Math.hypot(a, b) / appState.zoom.value;
       for (const [x, y] of [
         [0, 0],
@@ -249,6 +257,45 @@ describe("canvas dot grid", () => {
       [105, 93],
       [205, 93],
     ]);
+  });
+
+  it("starts at whole device pixels, which no browser softens", () => {
+    for (const scale of [1, 1.25, 2, 3]) {
+      for (const zoom of [0.31, 1.37, 2.6]) {
+        const css = getCSS({ scale, zoom, scrollX: 12.3, scrollY: -45.6 })!;
+        const sizes = css.backgroundSize.split(", ").map(parseFloat);
+        css.backgroundPosition.split(", ").forEach((position, i) => {
+          if (css.backgroundRepeat.split(", ")[i] === "repeat") {
+            for (const offset of numbers(position)) {
+              const dot = (offset + sizes[i] / 2) * scale;
+              expect(dot).toBeCloseTo(Math.round(dot), 5);
+            }
+          }
+        });
+      }
+    }
+  });
+
+  it("changes only the transform on most steps of a pan", () => {
+    for (const viewpointRotation of [0, 0.35] as Radians[]) {
+      const steps = Array.from({ length: 128 }, (_, i) =>
+        getCSS({ zoom: 1.3, scale: 2, scrollX: i / 1.3, viewpointRotation }),
+      );
+      const paints = steps.filter((css, i) => {
+        const { transform: _, ...rest } = css!;
+        const { transform: __, ...previous } = steps[Math.max(0, i - 1)]!;
+        return JSON.stringify(rest) !== JSON.stringify(previous);
+      });
+      expect(paints.length).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it("MyOC regression: has its own layer only in a view that is turned by no right angle", () => {
+    const layerAt = (degrees: number) =>
+      getCSS({ viewpointRotation: ((degrees * Math.PI) / 180) as Radians })!
+        .willChange;
+    expect([0, 90, 180].map(layerAt)).toEqual(["", "", ""]);
+    expect([5, 20, -45].map(layerAt)).toEqual(Array(3).fill("transform"));
   });
 
   it("never repeats a tile of more than 256 device px", () => {
