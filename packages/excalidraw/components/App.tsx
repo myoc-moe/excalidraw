@@ -98,6 +98,7 @@ import {
 } from "@excalidraw/common";
 
 import {
+  elementWithCanvasCache,
   getObservedAppState,
   getCommonBounds,
   getCommonBoundsInView,
@@ -3881,6 +3882,7 @@ class App extends React.Component<AppProps, AppState> {
     (this.ownerWindow as any).launchQueue?.setConsumer(() => {});
 
     this.rotate.destroy();
+    elementWithCanvasCache.release(this.host.renderEnvironment);
     this.host.destroy();
 
     this.renderer.destroy(this.canvas);

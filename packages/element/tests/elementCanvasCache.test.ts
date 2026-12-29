@@ -108,6 +108,28 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     ]);
   });
 
+  it("frees the canvases of an editor that closes, also those that wait", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const add = (environment?: ExcalidrawElementWithCanvas["environment"]) => {
+      const element = createElement();
+      const entry = createEntry(element);
+      entry.environment = environment ?? entry.environment;
+      cache.startDraw([element]);
+      cache.set(element, entry);
+      return { element, canvas: entry.canvas, entry };
+    };
+    const first = add();
+    const { environment } = first.entry;
+    const closed = [first, add(environment)];
+    const other = add();
+    expect(first.canvas.width).toBe(4096);
+    cache.release(environment);
+    expect(closed.map(({ canvas }) => canvas.width)).toEqual([0, 0]);
+    expect(cache.has(closed[1].element)).toBe(false);
+    expect(other.canvas.width).toBe(4096);
+    expect(cache.has(other.element)).toBe(true);
+  });
+
   it("frees an outdated canvas before it shrinks a good one", async () => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const [good, outdated, next] = Array.from({ length: 3 }, createElement);

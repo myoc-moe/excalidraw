@@ -71,6 +71,9 @@ describe("MyOC regression: memory of photos on an iPad", () => {
       expect(scale).toBe(zoom);
     }
     expect(smoothing[smoothing.length - 1]).toBe(isSmooth);
+    // not when the garbage collector runs
+    unmountComponent();
+    expect(canvas.width).toBe(0);
   });
 
   it("a new element that cannot be drawn does not throw, and leaves no clip", () => {
