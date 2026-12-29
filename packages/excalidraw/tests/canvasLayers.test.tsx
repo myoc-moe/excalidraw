@@ -1177,6 +1177,47 @@ describe("canvas layers", () => {
     expect(FakeImageWorker.instances).toHaveLength(0);
   });
 
+  it("draws thumbnails in the overview for a limited time", async () => {
+    await setup();
+    const thumbnails = ["a", "b", "c", "d"].map((name) => {
+      const image = createLoadedImage(250, 188);
+      h.app.imageCache.set(name as FileId, {
+        image,
+        mimeType: "image/jpeg",
+        isPlaceholder: true,
+      });
+      return image;
+    });
+    API.setElements([
+      ...h.elements,
+      ...["a", "b", "c", "d"].map((name, index) =>
+        API.createElement({
+          type: "image",
+          id: name,
+          fileId: name as FileId,
+          status: "saved",
+          x: 3000 + index * 200,
+          width: 100,
+          height: 75,
+        }),
+      ),
+    ]);
+    // each look at the clock takes 10 ms, and there are 30
+    let time = performance.now();
+    vi.spyOn(performance, "now").mockImplementation(() => (time += 10));
+    const drawImage = contextOf(
+      // the picture that the overview keeps
+      (h.app.canvasLayers as any).mounted.overview.master,
+    ).drawImage;
+    drawImage.mockClear();
+    makeOverview();
+    const drawn = thumbnails.filter((thumbnail) =>
+      drawImage.mock.calls.some(([source]: unknown[]) => source === thumbnail),
+    );
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.length).toBeLessThan(thumbnails.length);
+  });
+
   describe("when no memory is left for a canvas", () => {
     const throwError = () => {
       throw new DOMException("no memory", "InvalidStateError");

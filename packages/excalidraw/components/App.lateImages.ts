@@ -36,10 +36,14 @@ const MAX_LOADS = 6;
 const SLOW_LOAD = 3000;
 /** Above this size of their files, originals that are far from the view give way
  * to their thumbnails. */
-export const MAX_ORIGINAL_BYTES = (isIOS || isAndroid ? 150 : 500) * 1000 * 1000;
+export const MAX_ORIGINAL_BYTES =
+  (isIOS || isAndroid ? 150 : 500) * 1000 * 1000;
 /** They go until the size is this part of the limit. Else each new photo at the
  * limit would push out another one. */
 const TRIM_TO = 0.75;
+/** ms until an original that did not load is tried again, if it is still needed.
+ * Its file can be back then, e.g. after a time offline. */
+const RETRY_AFTER = 10_000;
 
 /**
  * MyOC: loads the original of a photo only when its thumbnail has too few pixels
@@ -62,18 +66,19 @@ export class AppLateImages {
   >();
   /** files that were near the screen at the last look, or are in use */
   private kept = new Set<FileId>();
-  /** they keep their thumbnail */
-  private failed = new Set<FileId>();
+  /** when they failed. They keep their thumbnail. */
+  private failed = new Map<FileId, number>();
   private timer: number | null = null;
   /** whether more originals wait for a load to end */
   private isFull = false;
   /** the window of the timer and the loads */
-  private window: Window | null = null;
+  private ownerWindow: Window | null = null;
   /** the last view, and how fast it moved to there */
   private view: Readonly<{
     zoom: number;
     scrollX: number;
     scrollY: number;
+    rotation: number;
     time: number;
     speed: number;
   }> | null = null;
@@ -89,22 +94,21 @@ export class AppLateImages {
   /** Call it when the view or an element may have changed. */
   schedule = () => {
     const { ownerWindow } = this.app;
-    if (this.window !== ownerWindow) {
+    if (this.ownerWindow !== ownerWindow) {
       // the last one can be closed, and then nothing in it ends
       this.stop();
-      this.window = ownerWindow;
+      this.ownerWindow = ownerWindow;
     }
     this.updateView();
     if (this.timer !== null) {
       return;
     }
-    const { view } = this;
     this.timer = ownerWindow.setTimeout(() => {
       this.timer = null;
-      if (this.view === view ? !this.isMoving() : this.isSlow()) {
-        this.loadNeeded();
-      } else {
+      if (this.isMoving()) {
         this.schedule();
+      } else {
+        this.loadNeeded();
       }
     }, CHECK_INTERVAL);
   };
@@ -116,8 +120,10 @@ export class AppLateImages {
       !this.isSlow() &&
       (this.app.state.shouldCacheIgnoreZoom ||
         this.app.canvasLayers.isPanning() ||
-        // e.g. a pinch in Safari on a Mac, which sets neither
-        (!!this.view && performance.now() - this.view.time < CHECK_INTERVAL))
+        // e.g. a pinch in Safari on a Mac, which sets neither. A timer can be a
+        // bit early.
+        (!!this.view &&
+          performance.now() - this.view.time < CHECK_INTERVAL - 5))
     );
   }
 
@@ -130,12 +136,13 @@ export class AppLateImages {
   }
 
   private updateView() {
-    const { scrollX, scrollY, zoom } = this.app.state;
+    const { scrollX, scrollY, zoom, viewpointRotation } = this.app.state;
     const last = this.view;
     if (
       last?.zoom === zoom.value &&
       last.scrollX === scrollX &&
-      last.scrollY === scrollY
+      last.scrollY === scrollY &&
+      last.rotation === viewpointRotation
     ) {
       return;
     }
@@ -144,9 +151,10 @@ export class AppLateImages {
       zoom: zoom.value,
       scrollX,
       scrollY,
+      rotation: viewpointRotation,
       time,
       speed:
-        last?.zoom === zoom.value
+        last?.zoom === zoom.value && last.rotation === viewpointRotation
           ? (Math.hypot(scrollX - last.scrollX, scrollY - last.scrollY) *
               zoom.value) /
             // the first step after a rest
@@ -157,10 +165,10 @@ export class AppLateImages {
 
   stop = () => {
     if (this.timer !== null) {
-      this.window?.clearTimeout(this.timer);
+      this.ownerWindow?.clearTimeout(this.timer);
       this.timer = null;
     }
-    this.window = null;
+    this.ownerWindow = null;
     this.isFull = false;
     this.view = null;
     this.loading.clear();
@@ -186,6 +194,7 @@ export class AppLateImages {
       );
     const isInView = createTest(0);
     const isNear = createTest(0.5);
+    const now = performance.now();
     const inView = new Set<FileId>();
     const near = new Set<FileId>();
     this.kept.clear();
@@ -209,7 +218,7 @@ export class AppLateImages {
         !files[fileId] ||
         !this.canWait(files[fileId]) ||
         this.loading.has(fileId) ||
-        this.failed.has(fileId)
+        now - (this.failed.get(fileId) ?? -Infinity) < RETRY_AFTER
       ) {
         continue;
       }
@@ -231,18 +240,18 @@ export class AppLateImages {
     }
     this.trim();
     this.isFull = false;
+    let loads = Array.from(this.loading.values()).filter(
+      ({ start }) => now - start < SLOW_LOAD,
+    ).length;
     for (const fileId of new Set([...inView, ...near])) {
-      const now = performance.now();
-      const loads = Array.from(this.loading.values()).filter(
-        ({ start }) => now - start < SLOW_LOAD,
-      );
-      if (loads.length >= MAX_LOADS) {
+      if (loads >= MAX_LOADS) {
         this.isFull = true;
         // for loads that take too long
         this.schedule();
         break;
       }
       this.loading.set(fileId, { start: now, done: this.load(fileId) });
+      loads++;
     }
   }
 
@@ -292,7 +301,7 @@ export class AppLateImages {
   }
 
   /** resolves when no load of the file runs */
-  waitFor = async (fileId: FileId) => this.loading.get(fileId)?.done;
+  waitFor = (fileId: FileId) => this.loading.get(fileId)?.done;
 
   private async load(fileId: FileId) {
     const { app } = this;
@@ -313,16 +322,18 @@ export class AppLateImages {
       // else it was added again meanwhile, and that load worked
       app.imageCache.get(fileId)?.image instanceof Promise
     ) {
-      this.failed.add(fileId);
+      this.failed.set(fileId, performance.now());
       app.imageCache.set(fileId, thumbnailEntry);
-    }
-    const image = app.imageCache.get(fileId)?.image;
-    if (image && !(image instanceof Promise) && !this.failed.has(fileId)) {
-      this.originals.set(fileId, {
-        bytes: getBinaryFileBlob(app.files[fileId]).size,
-        thumbnailEntry,
-        image,
-      });
+    } else {
+      this.failed.delete(fileId);
+      const image = app.imageCache.get(fileId)?.image;
+      if (image && !(image instanceof Promise)) {
+        this.originals.set(fileId, {
+          bytes: getBinaryFileBlob(app.files[fileId]).size,
+          thumbnailEntry,
+          image,
+        });
+      }
     }
     for (const element of app.scene.getNonDeletedElements()) {
       if (element.type === "image" && element.fileId === fileId) {
@@ -336,8 +347,8 @@ export class AppLateImages {
     if (app.spoilers.isFileHidden(fileId)) {
       app.spoilers.endCrossFade(fileId);
     }
-    // the same picture with more detail
-    app.imagePlaceholderUpdateEmitter.trigger("sharpness");
+    // A pan goes on with its last drawing: this only sends the photo to a worker.
+    app.imagePlaceholderUpdateEmitter.trigger("panEnd");
     // while the view moves, `kept` is out of date
     if (!this.isMoving()) {
       if (this.isFull) {
