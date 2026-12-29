@@ -1201,7 +1201,16 @@ export const actionChangeFontFamily = register<{
         appState,
         (element) => {
           const cachedElement = cachedElements?.get(element.id);
-          if (cachedElement) {
+          if (
+            cachedElement &&
+            // nothing to reset if the font is the same; the cached text may be
+            // from before the font loaded, with another line height
+            !(
+              isTextElement(cachedElement) &&
+              isTextElement(element) &&
+              cachedElement.fontFamily === element.fontFamily
+            )
+          ) {
             const newElement = newElementWith(element, {
               ...cachedElement,
             } as ElementUpdate<NonDeletedExcalidrawElement>);
@@ -1235,11 +1244,7 @@ export const actionChangeFontFamily = register<{
 
     if (currentItemFontFamily) {
       nextFontFamily = currentItemFontFamily;
-      // without metrics, the line height follows once the font is loaded: both
-      // are one undo step, captured then
-      nextCaptureUpdateAction = Fonts.hasMetrics(currentItemFontFamily)
-        ? CaptureUpdateAction.IMMEDIATELY
-        : CaptureUpdateAction.EVENTUALLY;
+      nextCaptureUpdateAction = CaptureUpdateAction.IMMEDIATELY;
     } else if (currentHoveredFontFamily) {
       nextFontFamily = currentHoveredFontFamily;
       nextCaptureUpdateAction = CaptureUpdateAction.EVENTUALLY;
@@ -1378,11 +1383,6 @@ export const actionChangeFontFamily = register<{
           app,
           nextFontFamily,
           Array.from(elementContainerMapping.keys()),
-          {
-            capture:
-              !!currentItemFontFamily &&
-              nextCaptureUpdateAction === CaptureUpdateAction.EVENTUALLY,
-          },
         );
       }
     }

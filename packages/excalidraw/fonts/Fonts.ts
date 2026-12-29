@@ -744,9 +744,12 @@ export class Fonts {
     }
 
     const registered = Fonts.registered.get(fontFamily);
-    const loadedFace = registered?.fontFaces.find((candidate) =>
-      loadedFaces.includes(candidate.fontFace),
-    );
+    // a text with only characters that the font lacks loads no face; the
+    // metrics are the same in each face
+    const loadedFace =
+      registered?.fontFaces.find((candidate) =>
+        loadedFaces.includes(candidate.fontFace),
+      ) ?? registered?.fontFaces[0];
     const url = loadedFace?.urls.find((candidate) => candidate instanceof URL);
     if (!registered || !loadedFace || !(url instanceof URL)) {
       return;

@@ -37,7 +37,7 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
-- MyOC: a text that gets a Google font has the line height of that font. A text that got the font before its file was read (picked, typed or pasted) kept the line height of the default font (1.25). The font and its line height are one undo step. Texts that were saved with the wrong line height keep it until the font is picked again.
+- MyOC: a text that gets a Google font has the line height of that font. A text that got the font before its file was read (picked, typed or pasted) kept the line height of the default font (1.25). The late line height is part of the undo step of the pick, the text or the paste. Texts that were saved with the wrong line height keep it until the font is picked again.
 
 - MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. `isElementInViewBounds` is gone: use `createViewportBoxTest` with `getElementBounds`. A move over large photos no longer pauses for half a second in Safari.
 

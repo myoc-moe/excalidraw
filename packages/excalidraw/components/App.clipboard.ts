@@ -717,15 +717,12 @@ export class AppClipboard {
       );
 
     this.app.insertNewElements(textElements);
-    if (Fonts.hasMetrics(textElementProps.fontFamily)) {
-      this.app.store.scheduleCapture();
-    } else {
-      // the font's line height follows once it is loaded: one undo step
+    this.app.store.scheduleCapture();
+    if (!Fonts.hasMetrics(textElementProps.fontFamily)) {
       void redrawTextOnFontLoad(
         this.app,
         textElementProps.fontFamily,
         textElements,
-        { capture: true },
       );
     }
     this.app.setState({ selectedElementIds: getSelectedElementIds() });
@@ -884,22 +881,8 @@ export class AppClipboard {
   private replaceTextLines(
     lineIds: readonly ExcalidrawTextElement["id"][],
     /** the text as one element, as laid out when pasted */
-    pasted: ExcalidrawTextElement,
+    single: ExcalidrawTextElement,
   ) {
-    // its font may have loaded since then
-    const lineHeight = getLineHeight(pasted.fontFamily);
-    const metrics = measureText(
-      pasted.text,
-      getFontString(pasted),
-      lineHeight,
-      this.app.renderEnvironment,
-    );
-    const single = newElementWith(pasted, {
-      lineHeight,
-      width: pasted.autoResize ? metrics.width : pasted.width,
-      height: metrics.height,
-    });
-
     const lines: ExcalidrawTextElement[] = [];
     for (const id of lineIds) {
       const line = this.app.scene.getElement(id);
@@ -965,6 +948,14 @@ export class AppClipboard {
     );
     this.app.insertNewElements(inOtherFrame);
     this.app.store.scheduleCapture();
+    // laid out as pasted: maybe before the font loaded
+    const { fontFamily } = next[0];
+    if (
+      !Fonts.hasMetrics(fontFamily) ||
+      next[0].lineHeight !== getLineHeight(fontFamily)
+    ) {
+      void redrawTextOnFontLoad(this.app, fontFamily, next);
+    }
     this.app.setState({
       selectedElementIds: makeNextSelectedElementIds(
         Object.fromEntries(next.map((element) => [element.id, true])),

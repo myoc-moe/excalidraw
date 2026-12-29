@@ -1194,9 +1194,7 @@ export class AppText {
     }
 
     if (!existingTextElement && !Fonts.hasMetrics(fontFamily)) {
-      void redrawTextOnFontLoad(this.app, fontFamily, [element], {
-        capture: true,
-      });
+      void redrawTextOnFontLoad(this.app, fontFamily, [element]);
     }
 
     // A nearby container only skips drag sizing when the text binds to it.

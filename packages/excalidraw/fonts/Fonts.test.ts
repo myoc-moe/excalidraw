@@ -8,6 +8,12 @@ import {
 
 import { Fonts, fontFaceCoversWeight } from "./Fonts";
 
+/** the CSS requests, without those of font files (read for the metrics) */
+const getCssRequests = (fetchMock: { mock: { calls: unknown[][] } }) =>
+  fetchMock.mock.calls
+    .map(([url]) => new URL(String(url)))
+    .filter(({ pathname }) => pathname === "/css2");
+
 describe("Google Fonts registration retry", () => {
   it("keeps the scene family and retries after the CSS request fails", async () => {
     const fontFamily = toGoogleFontFamily("Retry Font");
@@ -32,7 +38,8 @@ describe("Google Fonts registration retry", () => {
       .mockResolvedValueOnce({
         ok: true,
         text: async () => css,
-      } as Response);
+      } as Response)
+      .mockRejectedValue(new Error("no font file"));
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
@@ -46,7 +53,7 @@ describe("Google Fonts registration retry", () => {
 
     expect(Fonts.registered.has(fontFamily)).toBe(true);
     expect(element.fontFamily).toBe(fontFamily);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(getCssRequests(fetchMock)).toHaveLength(2);
 
     fetchMock.mockRestore();
     consoleError.mockRestore();
@@ -137,9 +144,10 @@ describe("Google Fonts weights and sources", () => {
     await Fonts.loadElementsFonts([element]);
 
     expect(load).toHaveBeenCalledTimes(2);
-    expect(
-      fetchMock.mock.calls.map(([url]) => new URL(String(url)).origin),
-    ).toEqual(["https://relay.example.com", "https://fonts.googleapis.com"]);
+    expect(getCssRequests(fetchMock).map(({ origin }) => origin)).toEqual([
+      "https://relay.example.com",
+      "https://fonts.googleapis.com",
+    ]);
     expect(Fonts.registered.has(fontFamily)).toBe(true);
 
     fetchMock.mockRestore();
