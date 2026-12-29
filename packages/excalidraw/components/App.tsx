@@ -787,7 +787,7 @@ class App extends React.Component<AppProps, AppState> {
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
   private gifPlayback: AppGifPlayback = new AppGifPlayback(this);
-  private lateImages: AppLateImages = new AppLateImages(this);
+  lateImages: AppLateImages = new AppLateImages(this);
   /** MyOC: the view state of spoilered files and the "Show spoiler" button */
   public spoilers: AppSpoilers = new AppSpoilers(this, {
     onChange: (changedFileIds) => {

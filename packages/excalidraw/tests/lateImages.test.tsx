@@ -266,6 +266,29 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
+  it("tries at once when the page asks for it, also when a load never ended", async () => {
+    heldLoads = [];
+    API.setElements([
+      createImageElement("a", 0, 400),
+      createImageElement("b", 500, 400),
+    ]);
+    await addFile("a");
+    await waitFor(() => expect(originals).toBe(1));
+    // "a" never ends, and "b" fails
+    heldLoads = null;
+    isOriginalBroken = true;
+    await addFile("b");
+    await waitFor(() => expect(originals).toBe(2));
+    isOriginalBroken = false;
+    await rest();
+    expect(hasOriginal("a") || hasOriginal("b")).toBe(false);
+
+    act(() => h.app.lateImages.retryNow());
+    await waitFor(() =>
+      expect(hasOriginal("a") && hasOriginal("b")).toBe(true),
+    );
+  });
+
   it("does not draw the scene again for each original that loads during a pan", async () => {
     const names = Array.from({ length: 6 }, (_, index) => `p${index}`);
     API.setElements(names.map((name) => createImageElement(name, 0, 800)));

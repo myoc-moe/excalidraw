@@ -55,7 +55,10 @@ const MAX_RETRY_DELAY = 5 * 60_000;
  * always have the originals.
  */
 export class AppLateImages {
-  private loading = new Map<FileId, { start: number; done: Promise<HTMLImageElement | null> }>();
+  private loading = new Map<
+    FileId,
+    { start: number; done: Promise<HTMLImageElement | null> }
+  >();
   /** The originals that took the place of a thumbnail. The one that was near the
    * screen last is at the end. */
   private originals = new Map<
@@ -162,6 +165,13 @@ export class AppLateImages {
     this.leaveWindow();
     this.failed.clear();
     this.originals.clear();
+  };
+
+  /** For a page that was hidden. Loads can fail there, or never end. */
+  retryNow = () => {
+    this.failed.clear();
+    this.loading.clear();
+    this.schedule();
   };
 
   private leaveWindow() {
