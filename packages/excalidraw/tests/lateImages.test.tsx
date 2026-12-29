@@ -293,11 +293,9 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(names.every(hasOriginal)).toBe(true));
   });
 
-  it("gives a photo that is added again the size of the original", async () => {
-    API.setElements([createImageElement("a", 0, 100)]);
-    await addFile("a");
-    await rest();
-    expect(hasOriginal("a")).toBe(false);
+  /** adds a file that gets the id "a" */
+  const addAgain = async () => {
+    const known = new Set(h.elements.map(({ id }) => id));
     await act(async () => {
       await h.app.api.addImageElementsToScene(
         [{ file: await API.loadFile("./fixtures/deer.png"), customData: {} }],
@@ -305,13 +303,34 @@ describe("original of a photo that has a thumbnail", () => {
         300,
       );
     });
-    const added = h.elements.find(({ id }) => id !== "a")!;
+    return h.elements.find(({ id }) => !known.has(id))!;
+  };
+
+  it("gives a photo that is added again the size of the original", async () => {
+    API.setElements([createImageElement("a", 0, 100)]);
+    await addFile("a");
+    await rest();
+    expect(hasOriginal("a")).toBe(false);
+    const added = await addAgain();
     expect(added).toEqual(expect.objectContaining({ fileId: "a" }));
     // half of the view
     expect(added.height).toBe(400);
     // from the file that the editor has: the user can change the other one
     expect(getEntry("a")!.blob).toBe(h.app.api.getFiles().a.blob);
     expect(originals).toBe(1);
+  });
+
+  it("loads a file that is added while the board has only its thumbnail", async () => {
+    API.setElements([createImageElement("a", 0, 100)]);
+    imageSize = THUMBNAIL;
+    await h.app.api.addImagePlaceholder(
+      "a" as FileId,
+      new File(["thumbnail"], "a", { type: MIME_TYPES.jpg }),
+    );
+    imageSize = ORIGINAL;
+    // a PNG, which does not wait
+    expect((await addAgain()).height).toBe(400);
+    expect(hasOriginal("a")).toBe(true);
   });
 
   it("has no cross-fade in the crop editor", async () => {
@@ -586,6 +605,20 @@ describe("original of a photo that has a thumbnail", () => {
       API.setAppState({ scrollX: 5 });
       await rest();
       expect(loaded()).toEqual(NAMES);
+    });
+
+    it("gives a photo that is added again its size, also when it goes back at once", async () => {
+      await goTo("b");
+      await goTo("c");
+      await goTo("d");
+      // all but "a" are near the view now, and "a" is on no element
+      API.setElements(
+        ["b", "c", "d"].map((name) => createImageElement(name, 0, 800)),
+      );
+      API.setAppState({ scrollX: 0 });
+      await rest();
+      expect(loaded()).toEqual(["b", "c", "d"]);
+      expect((await addAgain()).height).toBe(400);
     });
 
     it("frees the bitmap of the photo", async () => {

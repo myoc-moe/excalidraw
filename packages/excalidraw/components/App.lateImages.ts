@@ -55,7 +55,7 @@ const MAX_RETRY_DELAY = 5 * 60_000;
  * always have the originals.
  */
 export class AppLateImages {
-  private loading = new Map<FileId, { start: number; done: Promise<void> }>();
+  private loading = new Map<FileId, { start: number; done: Promise<HTMLImageElement | null> }>();
   /** The originals that took the place of a thumbnail. The one that was near the
    * screen last is at the end. */
   private originals = new Map<
@@ -321,8 +321,9 @@ export class AppLateImages {
   }
 
   /** Loads the original of a file that still shows its thumbnail. Resolves to
-   * whether it is there, or to `null` for a file that does not load late. */
-  loadNow = async (fileId: FileId): Promise<boolean | null> => {
+   * `null` for a file that does not load late. The cache can have the thumbnail
+   * again by then, when the originals take too much. */
+  loadNow = async (fileId: FileId): Promise<HTMLImageElement | null> => {
     const file = this.app.files[fileId];
     if (!this.loading.has(fileId)) {
       if (!file || !this.canWait(file)) {
@@ -330,8 +331,11 @@ export class AppLateImages {
       }
       this.startLoad(fileId);
     }
-    await this.loading.get(fileId)!.done;
-    return !getLoadedThumbnail(this.app.imageCache.get(fileId));
+    const image = await this.loading.get(fileId)!.done;
+    if (!image) {
+      throw new Error("The original of the image could not be loaded.");
+    }
+    return image;
   };
 
   private startLoad(fileId: FileId) {
@@ -341,7 +345,7 @@ export class AppLateImages {
     });
   }
 
-  private async load(fileId: FileId) {
+  private async load(fileId: FileId): Promise<HTMLImageElement | null> {
     const { app } = this;
     const thumbnailEntry = app.imageCache.get(fileId)!;
     const { erroredFiles } = await updateImageCache({
@@ -352,9 +356,10 @@ export class AppLateImages {
       rereadFile: app.props.rereadFile,
     });
     if (app.unmounted) {
-      return;
+      return null;
     }
     this.loading.delete(fileId);
+    let original: HTMLImageElement | null = null;
     if (
       erroredFiles.has(fileId) &&
       // else it was added again meanwhile, and that load worked
@@ -370,6 +375,7 @@ export class AppLateImages {
       this.failed.delete(fileId);
       const image = app.imageCache.get(fileId)?.image;
       if (image && !(image instanceof Promise)) {
+        original = image;
         this.originals.set(fileId, {
           bytes: getBinaryFileBlob(app.files[fileId]).size,
           thumbnailEntry,
@@ -395,5 +401,6 @@ export class AppLateImages {
     if (!this.isMoving()) {
       this.loadNeeded();
     }
+    return original;
   }
 }

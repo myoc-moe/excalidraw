@@ -11489,11 +11489,10 @@ class App extends React.Component<AppProps, AppState> {
           }
 
           // MyOC: the size of the element comes from the original
-          if ((await this.lateImages.loadNow(fileId)) === false) {
-            throw new Error("The original of the image could not be loaded.");
-          }
+          const lateImage = await this.lateImages.loadNow(fileId);
+          const cacheEntry = this.imageCache.get(fileId);
 
-          if (!this.imageCache.get(fileId)) {
+          if (!lateImage && (!cacheEntry || cacheEntry.isPlaceholder)) {
             if (!isGif) {
               this.addNewImagesToImageCache();
             }
@@ -11507,7 +11506,8 @@ class App extends React.Component<AppProps, AppState> {
             }
           }
 
-          const imageHTML = await this.imageCache.get(fileId)?.image;
+          const imageHTML =
+            lateImage ?? (await this.imageCache.get(fileId)?.image);
           const thumbHash = imageHTML ? generateThumbHash(imageHTML) : null;
 
           if (
