@@ -411,6 +411,35 @@ describe("FontPicker (upstream)", () => {
       expect(h.state.currentItemFontFamily).not.toBe(FONT_FAMILY["Lilita One"]);
     });
 
+    it("does not pick a font whose drag was cancelled with Escape", async () => {
+      await openFontPicker();
+      const before = h.state.currentItemFontFamily;
+      const row = document.querySelector<HTMLElement>(
+        '.dropdown-menu.fonts [title="Lilita One"]',
+      )!;
+      const pointer = { pointerId: 1, button: 0, clientX: 16, clientY: 316 };
+      fireEvent.pointerDown(row, pointer);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      fireEvent.pointerMove(window, { ...pointer, clientX: 40 });
+      expect(document.body.classList).toContain(
+        "excalidraw-top-picks-dnd-active",
+      );
+      fireEvent.keyDown(window, { key: KEYS.ESCAPE });
+
+      // released on the same row
+      fireEvent.pointerUp(row, pointer);
+      fireEvent.click(row);
+      expect(h.state.currentItemFontFamily).toBe(before);
+      expect(h.state.openPopup).toBe("fontFamily");
+
+      // the next click counts again
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      fireEvent.pointerDown(row, pointer);
+      fireEvent.pointerUp(row, pointer);
+      fireEvent.click(row);
+      expect(h.state.currentItemFontFamily).toBe(FONT_FAMILY["Lilita One"]);
+    });
+
     it("refuses pinning an already pinned font", async () => {
       await openFontPicker();
 
