@@ -31,6 +31,8 @@ const FAR = 10_000;
 /** the size of the images that load now */
 let imageSize = ORIGINAL;
 let isOriginalBroken = false;
+/** when set, originals load only when the test calls these */
+let heldLoads: (() => void)[] | null = null;
 /** how many originals were loaded */
 let originals = 0;
 
@@ -48,11 +50,15 @@ const mockImageLoads = () => {
           naturalHeight: { value: height },
         });
         const isBroken = isOriginalBroken && imageSize === ORIGINAL;
-        queueMicrotask(() =>
+        const load = () =>
           isBroken
             ? this.onerror?.(new Event("error"))
-            : this.onload?.({} as Event),
-        );
+            : this.onload?.({} as Event);
+        if (heldLoads && imageSize === ORIGINAL) {
+          heldLoads.push(load);
+        } else {
+          queueMicrotask(load);
+        }
       }
     },
   );
@@ -119,6 +125,7 @@ describe("original of a photo that has a thumbnail", () => {
     // the editor loads the icons of links
     originals = 0;
     isOriginalBroken = false;
+    heldLoads = null;
     API.setAppState({ width: 1000, height: 800, scrollX: 0, scrollY: 0 });
   });
 
@@ -282,7 +289,7 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
-  it("loads only some at one time, those in the view first", async () => {
+  it("loads 6 at one time, those in the view first", async () => {
     const names = Array.from({ length: 12 }, (_, index) => `p${index}`);
     // the last ones are in the view
     API.setElements(
@@ -290,19 +297,55 @@ describe("original of a photo that has a thumbnail", () => {
         createImageElement(name, index < 8 ? 1100 + index : 0, 300),
       ),
     );
-    const order: string[] = [];
-    const set = h.app.imageCache.set.bind(h.app.imageCache);
-    vi.spyOn(h.app.imageCache, "set").mockImplementation((id, entry) => {
-      if (!entry.isPlaceholder && !order.includes(id)) {
-        order.push(id);
-      }
-      return set(id, entry);
-    });
+    imageSize = THUMBNAIL;
     for (const name of names) {
-      await addFile(name);
+      await h.app.api.addImagePlaceholder(
+        name as FileId,
+        new File(["thumbnail"], name, { type: MIME_TYPES.jpg }),
+      );
     }
-    await waitFor(() => expect(order).toHaveLength(12));
-    expect(order.slice(0, 4).sort()).toEqual(["p10", "p11", "p8", "p9"]);
+    imageSize = ORIGINAL;
+    const held: (() => void)[] = [];
+    heldLoads = held;
+    act(() =>
+      h.app.api.addFiles(
+        names.map((name) => ({
+          id: name as FileId,
+          fileName: name,
+          mimeType: MIME_TYPES.jpg,
+          blob: new Blob([name], { type: MIME_TYPES.jpg }),
+          created: 1,
+        })),
+      ),
+    );
+    await waitFor(() => expect(held).toHaveLength(6));
+    await rest();
+    expect(held).toHaveLength(6);
+
+    await act(async () => held.splice(0).forEach((load) => load()));
+    await waitFor(() => expect(names.filter(hasOriginal)).toHaveLength(6));
+    expect(names.filter(hasOriginal)).toEqual(
+      expect.arrayContaining(["p8", "p9", "p10", "p11"]),
+    );
+    await waitFor(() => expect(held).toHaveLength(6));
+    held.forEach((load) => load());
+    await waitFor(() => expect(names.every(hasOriginal)).toBe(true));
+  });
+
+  it("goes on in a new owner window when loads of the last one never end", async () => {
+    heldLoads = [];
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(originals).toBe(1));
+    heldLoads = null;
+    const popOut = Object.create(window, {
+      setTimeout: { value: window.setTimeout.bind(window) },
+      clearTimeout: { value: window.clearTimeout.bind(window) },
+      devicePixelRatio: { value: 1 },
+    });
+    vi.spyOn(h.app, "ownerWindow", "get").mockReturnValue(popOut);
+    API.setAppState({ scrollX: 10 });
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
   it("loads during a slow pan", async () => {

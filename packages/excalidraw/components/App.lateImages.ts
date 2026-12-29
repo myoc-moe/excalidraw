@@ -21,6 +21,9 @@ const CHECK_INTERVAL = 100;
 const MAX_SPEED = 0.5;
 /** More at one time keep the main thread busy: it receives their bytes. */
 const MAX_LOADS = 6;
+/** ms after which a load no longer counts for that: the host can have to download
+ * the file again */
+const SLOW_LOAD = 3000;
 
 /**
  * MyOC: loads the original of a photo only when its thumbnail has too few pixels
@@ -33,10 +36,12 @@ const MAX_LOADS = 6;
  * originals.
  */
 export class AppLateImages {
-  private loading = new Set<FileId>();
+  private loading = new Map<FileId, { start: number; done: Promise<void> }>();
   /** they keep their thumbnail */
   private failed = new Set<FileId>();
-  private timer: { id: number; window: Window } | null = null;
+  private timer: number | null = null;
+  /** the window of the timer and the loads */
+  private window: Window | null = null;
   /** the last view, and how fast it moved to there */
   private view: Readonly<{
     zoom: number;
@@ -57,32 +62,29 @@ export class AppLateImages {
   /** Call it when the view or an element may have changed. */
   schedule = () => {
     const { ownerWindow } = this.app;
+    if (this.window !== ownerWindow) {
+      // the last one can be closed, and then nothing in it ends
+      this.stop();
+      this.window = ownerWindow;
+    }
     this.updateView();
-    if (this.timer?.window === ownerWindow) {
+    if (this.timer !== null) {
       return;
     }
-    if (this.timer) {
-      // that window can be closed, and then nothing in it ends
-      this.stop();
-    }
     const { view } = this;
-    this.timer = {
-      window: ownerWindow,
-      id: ownerWindow.setTimeout(() => {
-        this.timer = null;
-        // On a slow device, the steps of a pan are further apart than two looks.
-        const isStill =
-          this.view === view && !this.app.canvasLayers.isPanning();
-        if (
-          !this.app.state.shouldCacheIgnoreZoom &&
-          (isStill || (this.view && this.view.speed < MAX_SPEED))
-        ) {
-          this.loadNeeded();
-        } else {
-          this.schedule();
-        }
-      }, CHECK_INTERVAL),
-    };
+    this.timer = ownerWindow.setTimeout(() => {
+      this.timer = null;
+      // On a slow device, the steps of a pan are further apart than two looks.
+      const isStill = this.view === view && !this.app.canvasLayers.isPanning();
+      if (
+        !this.app.state.shouldCacheIgnoreZoom &&
+        (isStill || (this.view && this.view.speed < MAX_SPEED))
+      ) {
+        this.loadNeeded();
+      } else {
+        this.schedule();
+      }
+    }, CHECK_INTERVAL);
   };
 
   private updateView() {
@@ -112,8 +114,11 @@ export class AppLateImages {
   }
 
   stop = () => {
-    this.timer?.window.clearTimeout(this.timer.id);
-    this.timer = null;
+    if (this.timer !== null) {
+      this.window?.clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.window = null;
     this.view = null;
     this.loading.clear();
     this.failed.clear();
@@ -172,17 +177,24 @@ export class AppLateImages {
       }
     }
     for (const fileId of new Set([...inView, ...near])) {
-      if (this.loading.size >= MAX_LOADS) {
+      const now = performance.now();
+      const loads = Array.from(this.loading.values()).filter(
+        ({ start }) => now - start < SLOW_LOAD,
+      );
+      if (loads.length >= MAX_LOADS) {
+        this.schedule();
         break;
       }
-      this.load(fileId);
+      this.loading.set(fileId, { start: now, done: this.load(fileId) });
     }
   }
+
+  /** resolves when no load of the file runs */
+  waitFor = async (fileId: FileId) => this.loading.get(fileId)?.done;
 
   private async load(fileId: FileId) {
     const { app } = this;
     const thumbnailEntry = app.imageCache.get(fileId)!;
-    this.loading.add(fileId);
     const { erroredFiles } = await updateImageCache({
       fileIds: [fileId],
       files: app.files,
@@ -194,7 +206,11 @@ export class AppLateImages {
       return;
     }
     this.loading.delete(fileId);
-    if (erroredFiles.has(fileId)) {
+    if (
+      erroredFiles.has(fileId) &&
+      // else it was added again meanwhile, and that load worked
+      app.imageCache.get(fileId)?.image instanceof Promise
+    ) {
       this.failed.add(fileId);
       app.imageCache.set(fileId, thumbnailEntry);
     }
@@ -203,7 +219,7 @@ export class AppLateImages {
         ShapeCache.delete(element);
         if (element.id === app.state.croppingElementId) {
           // each frame would draw the original
-          app.spoilers.endCrossFade(fileId);
+          delete app.imageCache.get(fileId)?.transitionStart;
         }
       }
     }
@@ -212,9 +228,5 @@ export class AppLateImages {
     }
     // the same picture with more detail
     app.imagePlaceholderUpdateEmitter.trigger("sharpness");
-    if (!this.timer) {
-      // the next ones
-      this.schedule();
-    }
   }
 }

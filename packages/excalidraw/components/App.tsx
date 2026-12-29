@@ -11485,6 +11485,7 @@ class App extends React.Component<AppProps, AppState> {
             this.imagePlaceholderUpdateEmitter.trigger();
           }
 
+          await this.lateImages.waitFor(fileId);
           const cacheEntry = this.imageCache.get(fileId);
           // MyOC: the size of the element comes from the original
           if (!cacheEntry || cacheEntry.isPlaceholder) {
