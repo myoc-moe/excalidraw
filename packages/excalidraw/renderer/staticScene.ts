@@ -105,15 +105,12 @@ const getVisibleContextBounds = (
   appState: StaticCanvasAppState,
   width: number,
   height: number,
-  isExporting: boolean,
 ): Bounds =>
-  isExporting
-    ? [0, 0, width / appState.zoom.value, height / appState.zoom.value]
-    : viewportBoxToSceneBounds(
-        { left: 0, top: 0, right: width, bottom: height },
-        // the context has its origin at the scroll
-        { ...appState, scrollX: 0, scrollY: 0, offsetLeft: 0, offsetTop: 0 },
-      );
+  viewportBoxToSceneBounds(
+    { left: 0, top: 0, right: width, bottom: height },
+    // the context has its origin at the scroll
+    { ...appState, scrollX: 0, scrollY: 0, offsetLeft: 0, offsetTop: 0 },
+  );
 
 const strokeGrid = (
   context: CanvasRenderingContext2D,
@@ -373,7 +370,6 @@ const drawGrid = (
     appState,
     normalizedWidth,
     normalizedHeight,
-    false,
   );
 
   if (renderGrid) {

@@ -174,7 +174,7 @@ export class ReducedImages {
       onSettled: (key: string) => void;
     },
   ) {
-    // Chromium has no such fault
+    // Chromium applies the EXIF rotation of a photo in a worker
     if (!isChrome) {
       this.checks = createTurnedPhotoJobs(options.window);
     }

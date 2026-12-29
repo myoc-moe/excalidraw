@@ -191,6 +191,7 @@ describe("canvas dot grid", () => {
   });
 
   it("draws no dots when exporting, even with the dot grid on", () => {
+    // `renderStaticScene` has no grid at all: this keeps it out
     expect(
       render2d({ renderDotGrid: true, isExporting: true }).createPattern,
     ).not.toHaveBeenCalled();

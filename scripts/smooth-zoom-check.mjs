@@ -11,7 +11,8 @@
  * - the selection and the text editor stay on the scene during a pan
  * - after a zoom, the picture is the one of an editor that never moved a
  *   drawing and has no workers, so that it draws the original images: this
- *   build, or the build at `--base <url>`
+ *   build, or the build at `--base <url>`. A fault of the layers at rest is in
+ *   both, and only shows against a build from before them (`--base`).
  * - workers turn a photo upright that has an EXIF rotation. Chromium also runs
  *   with the user agent of Safari, for the check that other browsers make
  *   first. That says nothing about WebKit itself.
@@ -38,6 +39,9 @@ const { values: args } = parseArgs({
   },
 });
 
+if (!["chromium", "firefox"].includes(args.browser)) {
+  throw new Error(`--browser ${args.browser}: use chromium or firefox`);
+}
 const isFirefox = args.browser === "firefox";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VIEW = { width: 800, height: 600 };
@@ -417,12 +421,22 @@ try {
         await takePicture(reference, `${name} reference`),
       );
       check(
-        `${name}: settled like without layers`,
+        `${name}: settled like an editor that never moved`,
         isSettled(settled),
         describeSettled(settled),
       );
     }
   }
+
+  const hasNoWorkers = (editor) =>
+    editor.evaluate(
+      () => window.h.app.zoomRedraw?.reducedImages?.workersFailed !== false,
+    );
+  check(
+    "only the reference draws the original images",
+    (await hasNoWorkers(reference)) && !(await hasNoWorkers(page)),
+    "",
+  );
 
   await page.evaluate(() => {
     window.draws = [];
@@ -485,7 +499,7 @@ try {
     await setView(page, { zoom: 1, y, ...DEFAULT_LOOK, ...look });
     await prepare();
     await settle(page);
-    const panDraws = await page.evaluate(() => {
+    await page.evaluate(() => {
       window.draws = [];
       const { app } = window.h;
       for (let step = 0; step < 10; step++) {
@@ -494,9 +508,7 @@ try {
       // the pan must not end while the pictures are taken
       clearTimeout(app.canvasLayers.panEndTimer.id);
       return new Promise((resolve) =>
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => resolve(window.draws.length)),
-        ),
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
       );
     });
     // a slow frame can take longer than the two above
@@ -507,6 +519,7 @@ try {
         { timeout: 2000 },
       )
       .catch(() => {});
+    const panDraws = await page.evaluate(() => window.draws.length);
     const isMoved = await page
       .locator("canvas.static")
       .evaluate((canvas) => canvas.style.transform !== "");
@@ -660,7 +673,7 @@ try {
       await takePicture(reference, `other ${look} reference`),
     );
     check(
-      `other browsers, ${look}: settled like without layers`,
+      `other browsers, ${look}: settled like an editor that never moved`,
       isSettled(settled),
       describeSettled(settled),
     );
