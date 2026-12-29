@@ -726,14 +726,14 @@ describe("original of a photo that has a thumbnail", () => {
       heldLoads = held;
       API.setAppState({ scrollX: -3 * 3000 });
       await waitFor(() => expect(held).toHaveLength(1));
-      // "a" was near the view the longest ago. The last step is a slow one.
-      API.setAppState({ scrollX: -10 });
-      API.setAppState({ scrollX: 0 });
+      // The others went before the load of "d". The last step is a slow one.
+      expect(loaded()).toEqual(["c"]);
+      API.setAppState({ scrollX: -2 * 3000 - 10 });
+      API.setAppState({ scrollX: -2 * 3000 });
       await act(async () => held[0]());
-      expect(hasOriginal("d")).toBe(true);
-      expect(hasOriginal("a")).toBe(true);
+      expect(loaded()).toEqual(["c", "d"]);
       await rest();
-      expect(loaded()).toContain("a");
+      expect(loaded()).toContain("c");
     });
 
     it("still counts them after a change of the owner window", async () => {
@@ -750,15 +750,55 @@ describe("original of a photo that has a thumbnail", () => {
       expect(loaded()).toEqual(["c", "d"]);
     });
 
-    it("keeps all that are near the view", async () => {
-      API.setAppState({
-        zoom: { value: 0.33 as NormalizedZoomValue },
-        width: 4000,
+    describe("and all are in the view", () => {
+      const setWidths = (...widths: number[]) =>
+        API.setElements(
+          widths.map((width, index) =>
+            createImageElement(NAMES[index], index * 3000, width),
+          ),
+        );
+
+      beforeEach(async () => {
+        setWidths(800, 900, 1000, 1600);
+        API.setAppState({
+          zoom: { value: 0.33 as NormalizedZoomValue },
+          width: 4000,
+        });
+        await waitFor(() => expect(loaded()).toEqual(["b", "c", "d"]));
       });
-      await waitFor(() => expect(loaded()).toEqual(NAMES));
-      API.setAppState({ scrollX: 5 });
-      await rest();
-      expect(loaded()).toEqual(NAMES);
+
+      it("loads only those that fit, the least sharp first", async () => {
+        API.setAppState({ scrollX: 5 });
+        await rest();
+        expect(loaded()).toEqual(["b", "c", "d"]);
+        // "a" was never loaded, also not for a moment
+        expect(originals).toBe(3);
+      });
+
+      it("swaps them only for a photo that is much less sharp", async () => {
+        setWidths(950, 900, 1000, 1600);
+        await rest();
+        expect(loaded()).toEqual(["b", "c", "d"]);
+        setWidths(2800, 900, 1000, 1600);
+        await waitFor(() => expect(loaded()).toContain("a"));
+        await rest();
+        expect(loaded()).toContain("d");
+        expect(loaded()).not.toContain("b");
+      });
+
+      it("draws those again that go back to their thumbnail in the view", async () => {
+        setWidths(2800, 900, 1000, 1600);
+        const element = h.elements[1];
+        elementWithCanvasCache.set(element, {
+          element,
+          canvas: document.createElement("canvas"),
+        } as any);
+        const onUpdate = vi.fn();
+        h.app.imagePlaceholderUpdateEmitter.on(onUpdate);
+        await waitFor(() => expect(hasOriginal("b")).toBe(false));
+        expect(onUpdate).toHaveBeenCalled();
+        expect(elementWithCanvasCache.has(element)).toBe(false);
+      });
     });
 
     it("gives a photo that is added again its size, also when it goes back at once", async () => {
@@ -783,7 +823,8 @@ describe("original of a photo that has a thumbnail", () => {
       await goTo("b");
       await goTo("c");
       await goTo("d");
-      expect(loaded()).toEqual(["c", "d"]);
+      // the size of "d" was not known before its load
+      expect(loaded()).toEqual(["b", "c", "d"]);
     });
 
     it("frees the bitmap of the photo", async () => {

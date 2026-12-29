@@ -30,13 +30,22 @@ const MAX_LOADS = 6;
 /** ms after which a load no longer counts for that: the host can have to download
  * the file again */
 const SLOW_LOAD = 3000;
-/** Above this size of their files, originals that are far from the view give way
- * to their thumbnails. Chromium cleans up many of them in one frame, which can
+/** The size of the files of all originals together. When a zoom needs more, the
+ * photos that would be the least sharp get theirs, and the rest keep their
+ * thumbnails: at the size where a thumbnail just gets too small, hundreds of
+ * photos can be in the view. Above it, originals that are not needed give way to
+ * their thumbnails. Chromium cleans up many of them in one frame, which can
  * take half a second, so it must not happen often there. */
 export const MAX_ORIGINAL_BYTES = (isIOS ? 150 : 300) * 1000 * 1000;
 /** They go until the size is this part of the limit. Else each new photo at the
  * limit would push out another one. */
 const TRIM_TO = 0.75;
+/** For a file whose size is not known: Safari gives 0 for a Blob that it has
+ * lost. */
+const UNKNOWN_BYTES = 5_000_000;
+/** An original gives way to that of another photo in the view only when that one
+ * is this much less sharp. Else a small zoom could swap them again and again. */
+const KEEP_FACTOR = 1.25;
 /** ms until an original that did not load is tried again, while it is needed. Its
  * file can be back then, e.g. after a time offline. Twice as long after each
  * failure, up to `MAX_RETRY_DELAY`. */
@@ -64,6 +73,15 @@ type Load = {
   isDropped: boolean;
 };
 
+/** a photo near the view that is drawn larger than its thumbnail */
+type NeededPhoto = {
+  fileId: FileId;
+  bytes: number;
+  isInView: boolean;
+  /** how many times larger it is drawn */
+  scale: number;
+};
+
 /**
  * MyOC: loads the original of a photo only when its thumbnail has too few pixels
  * for the view.
@@ -71,8 +89,9 @@ type Load = {
  * The browser keeps the bytes of each `<img>` in memory, for as long as it
  * exists. So a photo whose file is there keeps the `<img>` of its thumbnail,
  * until it is on or near the screen and drawn larger than that. When all
- * originals take too much, those that were not near the screen for the longest
- * time go back to their thumbnail. Exports and copies read the files, so they
+ * originals would take too much, only those load that the view needs most, and
+ * those that it did not need for the longest time go back to their thumbnail.
+ * Exports and copies read the files, so they
  * always have the originals.
  */
 export class AppLateImages {
@@ -215,7 +234,6 @@ export class AppLateImages {
   reload = (delay = 0) => {
     this.heldUntil = performance.now() + delay;
     this.trim(new Set(), 0);
-    this.app.imagePlaceholderUpdateEmitter.trigger();
     this.retryNow();
   };
 
@@ -250,10 +268,7 @@ export class AppLateImages {
     const isInView = createTest(0);
     const isNear = createTest(0.5);
     const now = performance.now();
-    const inView = new Set<FileId>();
-    const near = new Set<FileId>();
-    /** originals that must stay */
-    const kept = new Set<FileId>();
+    const needed = new Map<FileId, NeededPhoto>();
     let retryAt = Infinity;
     for (const element of getInitializedImageElements(
       scene.getNonDeletedElements(),
@@ -262,43 +277,56 @@ export class AppLateImages {
       const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
       const { x, y } = this.app.elementRenderOffsets.get(id) ?? { x: 0, y: 0 };
       const bounds = [x1 + x, y1 + y, x2 + x, y2 + y] as const;
-      if (isNear(bounds) || id === state.croppingElementId) {
-        kept.add(fileId);
+      // the crop editor draws the image at its full size
+      const isCropped = id === state.croppingElementId;
+      if (!isCropped && !isNear(bounds)) {
+        continue;
       }
-      const thumbnail = getLoadedThumbnail(imageCache.get(fileId));
-      if (
-        !thumbnail ||
-        !files[fileId] ||
-        !this.canWait(files[fileId]) ||
-        this.loading.has(fileId)
-      ) {
+      const original = this.originals.get(fileId);
+      const file = files[fileId];
+      const thumbnail = getLoadedThumbnail(
+        original?.thumbnailEntry ?? imageCache.get(fileId),
+      );
+      if (!thumbnail || !file || (!original && !this.canWait(file))) {
         continue;
       }
       const target = getImageTargetSize(
         element,
         zoom.value * ownerWindow.devicePixelRatio,
       );
-      const isNeeded =
-        // the crop editor draws the image at its full size
-        id === state.croppingElementId ||
+      if (
+        !isCropped &&
         // the sides of a thumbnail are rounded
-        ((target.width > thumbnail.naturalWidth + 1 ||
-          target.height > thumbnail.naturalHeight + 1) &&
-          isNear(bounds));
-      if (!isNeeded) {
+        target.width <= thumbnail.naturalWidth + 1 &&
+        target.height <= thumbnail.naturalHeight + 1
+      ) {
         continue;
       }
       const failure = this.failed.get(fileId);
       if (failure && failure.retryAt > now) {
         retryAt = Math.min(retryAt, failure.retryAt);
-      } else {
-        (isInView(bounds) || id === state.croppingElementId
-          ? inView
-          : near
-        ).add(fileId);
+        continue;
       }
+      const other = needed.get(fileId);
+      const scale = isCropped
+        ? Infinity
+        : Math.max(
+            target.width / thumbnail.naturalWidth,
+            target.height / thumbnail.naturalHeight,
+          );
+      needed.set(fileId, {
+        fileId,
+        bytes: original?.bytes || getBinaryFileBlob(file).size || UNKNOWN_BYTES,
+        isInView: !!other?.isInView || isCropped || isInView(bounds),
+        scale: Math.max(other?.scale ?? 0, scale),
+      });
     }
-    this.trim(kept);
+    const chosen = this.choose([...needed.values()]);
+    const missing = chosen.filter(({ fileId }) => !this.originals.has(fileId));
+    this.trim(
+      new Set(chosen.map(({ fileId }) => fileId)),
+      MAX_ORIGINAL_BYTES - missing.reduce((sum, { bytes }) => sum + bytes, 0),
+    );
     if (now < this.heldUntil) {
       this.scheduleRetry(this.heldUntil - now);
       return;
@@ -307,7 +335,10 @@ export class AppLateImages {
     let loads = Array.from(this.loading.values()).filter(
       ({ start }) => now - start < SLOW_LOAD,
     ).length;
-    for (const fileId of new Set([...inView, ...near])) {
+    for (const { fileId } of missing) {
+      if (this.loading.has(fileId)) {
+        continue;
+      }
       if (loads >= MAX_LOADS) {
         // the end of a load looks again too, but a load can take too long
         this.schedule();
@@ -316,6 +347,26 @@ export class AppLateImages {
       this.startLoad(fileId);
       loads++;
     }
+  }
+
+  /** The photos whose originals fit into the limit, the most needed first: those
+   * in the view, and of these the ones that would be the least sharp. */
+  private choose(needed: NeededPhoto[]) {
+    const weigh = ({ fileId, scale }: NeededPhoto) =>
+      scale * (this.originals.has(fileId) ? KEEP_FACTOR : 1);
+    // no `-` for the scale: it is infinite in the crop editor
+    needed.sort(
+      (a, b) =>
+        Number(b.isInView) - Number(a.isInView) ||
+        Number(weigh(b) > weigh(a)) - Number(weigh(b) < weigh(a)),
+    );
+    let bytes = 0;
+    return needed.filter((photo, index) => {
+      // one photo always loads, also when it is larger than the limit
+      const isChosen = index === 0 || bytes + photo.bytes <= MAX_ORIGINAL_BYTES;
+      bytes += isChosen ? photo.bytes : 0;
+      return isChosen;
+    });
   }
 
   /** A user who only looks at the board gives no other reason to look again. */
@@ -332,7 +383,7 @@ export class AppLateImages {
     }
   }
 
-  /** Puts thumbnails back for originals that are far from the view. */
+  /** Puts thumbnails back for originals that the view does not need. */
   private trim(kept: ReadonlySet<FileId>, maxBytes = MAX_ORIGINAL_BYTES) {
     const { app, originals } = this;
     for (const fileId of kept) {
@@ -366,8 +417,10 @@ export class AppLateImages {
         dropped.add(fileId);
       }
     }
-    // A thumbnail is drawn with no bitmap. No repaint: in a look at the view,
-    // nothing of them is on the screen.
+    if (dropped.size === 0) {
+      return;
+    }
+    // A thumbnail is drawn with no bitmap.
     for (const element of app.scene.getNonDeletedElements()) {
       if (
         element.type === "image" &&
@@ -379,6 +432,8 @@ export class AppLateImages {
         elementWithCanvasCache.delete(element);
       }
     }
+    // some can be on the screen, e.g. after a zoom out
+    app.imagePlaceholderUpdateEmitter.trigger();
   }
 
   /** Loads the original of a file that still shows its thumbnail. Resolves to
