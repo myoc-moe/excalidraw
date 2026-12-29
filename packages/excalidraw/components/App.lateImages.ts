@@ -5,6 +5,7 @@ import {
   MIME_TYPES,
 } from "@excalidraw/common";
 import {
+  elementWithCanvasCache,
   getBinaryFileBlob,
   getElementBounds,
   getInitializedImageElements,
@@ -288,14 +289,15 @@ export class AppLateImages {
         dropped.add(fileId);
       }
     }
-    // Their bitmaps can go. No repaint: nothing of them is on the screen.
+    // A thumbnail is drawn with no bitmap. No repaint: nothing of them is on the
+    // screen.
     for (const element of app.scene.getNonDeletedElements()) {
       if (
         element.type === "image" &&
         element.fileId &&
         dropped.has(element.fileId)
       ) {
-        ShapeCache.delete(element);
+        elementWithCanvasCache.delete(element);
       }
     }
   }
