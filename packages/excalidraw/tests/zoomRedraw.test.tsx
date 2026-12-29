@@ -168,6 +168,8 @@ describe("redraw after a zoom", () => {
     await waitFor(() => expect(zoomOf("d")).toBe(0.5));
     expect(drawnFrom("d")).toEqual([copy]);
 
+    // on a slow machine, the frame budget would spread the draw over two frames
+    vi.spyOn(performance, "now").mockReturnValue(performance.now());
     // nothing else triggers a render
     const repaint = vi.spyOn(h.app.imagePlaceholderUpdateEmitter, "trigger");
     while (FakeImageWorker.busy.length) {
