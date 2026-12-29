@@ -47,8 +47,10 @@ type Raster = {
   tiles: Map<number, Cell | null>;
 };
 
-type Entry = {
+export type Entry = {
   key: string;
+  /** of the picture in the scene, without an offset */
+  bounds: Bounds;
   rasters: Raster[];
 };
 
@@ -118,6 +120,8 @@ export class ElementCells {
   /** changes when all pictures are out of date, e.g. with a new font */
   private epoch = 0;
   rasters = 0;
+  /** spent on them */
+  ms = 0;
   /** pictures in the view that found no room since the last reset */
   refused = 0;
   /** no room is left for what is only near the view */
@@ -133,7 +137,8 @@ export class ElementCells {
     this.epoch++;
   }
 
-  private getEntry(
+  /** Call it when the element or anything around it changed. */
+  prepare(
     element: NonDeletedExcalidrawElement,
     scene: LayeredSceneRenderConfig,
     { opacity }: ElementRenderState,
@@ -157,14 +162,16 @@ export class ElementCells {
     let entry = this.entries.get(element.id);
     if (entry?.key !== key) {
       // the old picture shows until there is a new one
-      entry = { key, rasters: [] };
+      entry = { key, rasters: [], bounds: [0, 0, 0, 0] };
       this.entries.set(element.id, entry);
     }
+    entry.bounds = this.getBounds(element, scene);
     return entry;
   }
 
   /** What to draw for an element now. `draw`: may make what lacks. */
   get(
+    entry: Entry,
     element: NonDeletedExcalidrawElement,
     scene: LayeredSceneRenderConfig,
     state: ElementRenderState,
@@ -188,8 +195,7 @@ export class ElementCells {
       now: number;
     },
   ): CellPicture {
-    const entry = this.getEntry(element, scene, state);
-    const [x1, y1, x2, y2] = this.getBounds(element, scene);
+    const [x1, y1, x2, y2] = entry.bounds;
     const target = isExact ? scale : 2 ** Math.ceil(Math.log2(scale));
 
     let raster = entry.rasters.find((raster) => raster.scale === target);
@@ -282,8 +288,15 @@ export class ElementCells {
     const result = collect(raster, canDraw, isInView);
     if (result.isComplete) {
       if (isExact && entry.rasters.length > 2) {
-        // the one before it is of use for the next zoom
-        entry.rasters = entry.rasters.slice(-2);
+        // the one before it is of use for the next zoom, and the smallest one
+        // shows all of an element that is much larger than the view
+        const smallest = entry.rasters.reduce((a, b) =>
+          a.scale <= b.scale ? a : b,
+        );
+        entry.rasters = entry.rasters.filter(
+          (other, index) =>
+            other === smallest || index >= entry.rasters.length - 2,
+        );
       }
       return {
         ...result,
@@ -291,15 +304,19 @@ export class ElementCells {
       };
     }
     // another resolution, which shows stretched
+    let best = result;
     for (const other of [...entry.rasters].reverse()) {
       if (other !== raster) {
         const stretched = collect(other, () => false, false);
         if (stretched.isComplete) {
           return { ...stretched, isSharp: false };
         }
+        if (stretched.quads.length > best.quads.length) {
+          best = stretched;
+        }
       }
     }
-    return { ...result, isSharp: false };
+    return { ...best, isSharp: false };
   }
 
   /** Of the picture in the scene, with the room around the element that the
@@ -356,6 +373,7 @@ export class ElementCells {
       this.refused += isInView ? 1 : 0;
       return undefined;
     }
+    const start = performance.now();
     const { canvas } = this;
     // clears it too
     canvas.width = width + 2 * GUTTER;
@@ -450,10 +468,12 @@ export class ElementCells {
       const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
       if (!new Uint32Array(data.buffer).some((pixel) => pixel !== 0)) {
         this.atlas.release(cell);
+        this.ms += performance.now() - start;
         return null;
       }
     }
     this.atlas.fill(cell, canvas);
+    this.ms += performance.now() - start;
     return cell;
   }
 

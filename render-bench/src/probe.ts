@@ -101,18 +101,31 @@ export const getWaiting = () => {
  * renderer. Canvas 2D can also move an older drawing, where a part of the view is
  * empty. That is not counted.
  */
-export const hasBlurryImage = ({ sizes, spoilerIds }: Board) => {
+export const hasBlurryImage = (board: Board) =>
+  getSharpness(board).some((sharpness) => sharpness < 0.5);
+
+/** How much of the detail is missing in the view: 0 when each image has all the
+ * px that it needs, 1 when none has any. */
+export const getBlur = (board: Board) => {
+  const all = getSharpness(board);
+  return all.length
+    ? all.reduce((sum, sharpness) => sum + 1 - sharpness, 0) / all.length
+    : 0;
+};
+
+/** for each image in the view, the share of the px that it needs, up to 1 */
+const getSharpness = ({ sizes, spoilerIds }: Board) => {
   const app = getApp();
   const { backend } = app.canvasLayers;
   const zoom = app.state.zoom.value * devicePixelRatio;
-  return app.visibleElements.some((element) => {
+  return app.visibleElements.flatMap((element) => {
     if (
       element.type !== "image" ||
       !element.fileId ||
       element.gifPlayback ||
       spoilerIds.includes(element.fileId)
     ) {
-      return false;
+      return [];
     }
     const { crop, fileId } = element;
     const inScene = Math.max(
@@ -134,7 +147,8 @@ export const hasBlurryImage = ({ sizes, spoilerIds }: Board) => {
         size = Math.min(size, inScene * bitmap.scale * bitmap.deviceScale);
       }
     }
-    return size < needed / 2;
+    // up to a tenth larger still looks sharp
+    return [Math.min(1, (size * 1.1) / needed)];
   });
 };
 

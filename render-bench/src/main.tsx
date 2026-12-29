@@ -8,9 +8,9 @@ import { configureGifWorkerUrl } from "@excalidraw/element";
 import "./style.css";
 
 import { CANVAS_2D, NEW_BACKENDS, type Backend } from "./backends";
-import { createBoard, type BoardName } from "./board";
+import { createBoard, type Board, type BoardName } from "./board";
 import { createPictures } from "./pictures";
-import { getApp, watchCanvases, watchDraws } from "./probe";
+import { getApp, getBlur, watchCanvases, watchDraws } from "./probe";
 import { getMachine, getRows, toText, type TestResult } from "./report";
 import {
   compareShots,
@@ -56,6 +56,7 @@ const speed = Number(params.get("speed")) || 1;
 
 let pictures: ReturnType<typeof createPictures> | null = null;
 let editorRoot: Root | null = null;
+let handBoard: Board | null = null;
 
 const mountEditor = async (host: HTMLElement, backend: Backend) => {
   setSceneBackend(backend.id);
@@ -176,6 +177,7 @@ const Page = () => {
   const openByHand = async (name: BoardName, backend: Backend) => {
     unmountEditor();
     const board = await getBoard(name);
+    handBoard = board;
     setStatus({ type: "hand", backend, board: name });
     await mountEditor(host.current!, backend);
     watchDraws();
@@ -190,7 +192,14 @@ const Page = () => {
 
   useEffect(() => {
     // for the script that runs the page
-    (window as any).bench = { run, openByHand, backends, report, getApp };
+    (window as any).bench = {
+      run,
+      openByHand,
+      backends,
+      report,
+      getApp,
+      getBlur: () => getBlur(handBoard!),
+    };
   });
 
   const copy = async () => {

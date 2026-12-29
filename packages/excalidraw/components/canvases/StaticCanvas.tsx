@@ -46,6 +46,22 @@ type StaticCanvasProps = {
   renderConfig: StaticCanvasRenderConfig;
 };
 
+const readGroundColors = (
+  wrapper: HTMLElement,
+  renderConfig: StaticCanvasRenderConfig,
+) => {
+  const style = getComputedStyle(wrapper);
+  const read = (name: string) => style.getPropertyValue(name).trim();
+  return {
+    gridColorBold: read("--color-grid-bold"),
+    gridColorRegular: read("--color-grid-regular"),
+    // MyOC: a color from `dotGrid.style` wins over the CSS vars
+    dotGridColor: renderConfig.dotGridColor || read("--color-dot-grid"),
+    dotGridBoldColor:
+      renderConfig.dotGridBoldColor || read("--color-dot-grid-bold"),
+  };
+};
+
 const StaticCanvas = (props: StaticCanvasProps) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const isComponentMounted = useRef(false);
@@ -57,6 +73,9 @@ const StaticCanvas = (props: StaticCanvasProps) => {
   /** MyOC: see `StaticSceneLayers` */
   const versionRef = useRef({ content: 0, frame: 0 });
   const versionPropsRef = useRef(props);
+  const colorsRef = useRef<
+    ({ frame: number } & ReturnType<typeof readGroundColors>) | null
+  >(null);
 
   const renderCanvas = React.useCallback(() => {
     const currentProps = propsRef.current;
@@ -73,22 +92,20 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       return;
     }
 
-    const gridColorBold = getComputedStyle(wrapper)
-      .getPropertyValue("--color-grid-bold")
-      .trim();
-    const gridColorRegular = getComputedStyle(wrapper)
-      .getPropertyValue("--color-grid-regular")
-      .trim();
-
-    // MyOC: a color from `dotGrid.style` wins over the CSS vars
-    const dotGridColor =
-      currentProps.renderConfig.dotGridColor ||
-      getComputedStyle(wrapper).getPropertyValue("--color-dot-grid").trim();
-    const dotGridBoldColor =
-      currentProps.renderConfig.dotGridBoldColor ||
-      getComputedStyle(wrapper)
-        .getPropertyValue("--color-dot-grid-bold")
-        .trim();
+    // SPIKE: they only change with the theme or the host, and reading them on
+    // each step of a pan makes the browser compute the styles again
+    const canReuseColors =
+      !!currentProps.app.canvasLayers.backend &&
+      colorsRef.current?.frame === versionRef.current.frame &&
+      currentProps.appState.theme === versionProps.appState.theme;
+    if (!canReuseColors) {
+      colorsRef.current = {
+        frame: versionRef.current.frame,
+        ...readGroundColors(wrapper, currentProps.renderConfig),
+      };
+    }
+    const { gridColorBold, gridColorRegular, dotGridColor, dotGridBoldColor } =
+      colorsRef.current!;
 
     const scene: LayeredSceneRenderConfig = {
       canvas: currentProps.canvas,

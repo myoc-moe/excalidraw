@@ -173,6 +173,7 @@ export const bootstrapCanvas = ({
   theme,
   isExporting,
   viewBackgroundColor,
+  isEmpty,
 }: {
   canvas: HTMLCanvasElement;
   scale: number;
@@ -181,6 +182,8 @@ export const bootstrapCanvas = ({
   theme?: AppState["theme"];
   isExporting?: StaticCanvasRenderConfig["isExporting"];
   viewBackgroundColor?: StaticCanvasAppState["viewBackgroundColor"];
+  /** nothing was drawn since the last clear */
+  isEmpty?: boolean;
 }): CanvasRenderingContext2D => {
   const context = canvas.getContext("2d")!;
 
@@ -214,7 +217,7 @@ export const bootstrapCanvas = ({
       context.fillRect(0, 0, normalizedWidth, normalizedHeight);
       context.restore();
     }
-  } else {
+  } else if (!isEmpty) {
     context.clearRect(0, 0, normalizedWidth, normalizedHeight);
   }
 
