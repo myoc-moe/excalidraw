@@ -9,11 +9,13 @@ const MARKER_SIZE = 256;
 const SAMPLE_SIZE = 4;
 /** pictures to look at in one go */
 export const MAX_SAMPLES = 64;
-/** ms from one repair to the next. Twice as long each time, up to
- * `MAX_REPAIR_DELAY`: when the browser empties the new pictures too, more of them
- * do not help. */
-const REPAIR_DELAY = 2_000;
-const MAX_REPAIR_DELAY = 60_000;
+/** ms that the sharp pictures wait after a loss that follows another one. Twice as
+ * long each time, up to `MAX_SHARP_DELAY`: when the browser empties the new
+ * pictures too, more large ones do not help. */
+const SHARP_DELAY = 2_000;
+const MAX_SHARP_DELAY = 15_000;
+/** ms without a loss until all is as it was before the first one */
+const CALM_TIME = 60_000;
 
 /** Whether each of the samples, next to each other in one row, is transparent. */
 export const getEmptySamples = (data: Uint8ClampedArray, count: number) =>
@@ -65,13 +67,13 @@ const areEmpty = (
  */
 export class PictureLoss {
   private marker: HTMLCanvasElement | null = null;
-  /** draw everything again */
-  private editors = new Set<() => void>();
-  private nextRepair = -Infinity;
-  private repairDelay = REPAIR_DELAY;
+  /** draw everything again, the sharp pictures after `delay` ms */
+  private editors = new Set<(delay: number) => void>();
+  private lastLoss = -Infinity;
+  private sharpDelay = 0;
 
   /** Returns the function to call when the editor closes. */
-  addEditor(drawAgain: () => void, document: Document) {
+  addEditor(drawAgain: (delay: number) => void, document: Document) {
     this.editors.add(drawAgain);
     if (!this.marker) {
       this.mark(document);
@@ -79,6 +81,11 @@ export class PictureLoss {
     return () => {
       this.editors.delete(drawAgain);
     };
+  }
+
+  /** whether another loss is likely */
+  isRecent() {
+    return performance.now() - this.lastLoss < CALM_TIME;
   }
 
   private mark(document: Document) {
@@ -97,8 +104,8 @@ export class PictureLoss {
   }
 
   /**
-   * Looks at the marker and at `pictures`. Repairs a loss of all pictures: each
-   * editor draws again. Returns null when it could not look.
+   * Looks at the marker and at `pictures`. Repairs a loss of all pictures at
+   * once: each editor draws again. Returns null when it could not look.
    */
   check(
     pictures: readonly HTMLCanvasElement[],
@@ -106,10 +113,9 @@ export class PictureLoss {
     /** the page comes back: the reason of a loss is not a lack of memory then */
     isReturn: boolean,
   ): {
+    isAll: boolean;
     /** which of `pictures` are empty */
     empty: readonly boolean[];
-    /** "wait": the last repair was a short time ago */
-    loss: "none" | "repaired" | "wait";
   } | null {
     if (!this.marker) {
       this.mark(document);
@@ -123,26 +129,25 @@ export class PictureLoss {
       // no memory is left for a canvas, and a draw reports that
       return null;
     }
-    const now = performance.now();
-    if (!isAll) {
-      if (now > this.nextRepair + MAX_REPAIR_DELAY) {
-        this.repairDelay = REPAIR_DELAY;
-      }
-      return { empty, loss: "none" };
+    if (isAll) {
+      this.repair(document, isReturn);
     }
-    if (now < this.nextRepair && !isReturn) {
-      return { empty, loss: "wait" };
-    }
-    this.nextRepair = now + this.repairDelay;
-    this.repairDelay = Math.min(2 * this.repairDelay, MAX_REPAIR_DELAY);
+    return { isAll, empty };
+  }
+
+  private repair(document: Document, isReturn: boolean) {
     elementWithCanvasCache.clear();
     if (!isReturn) {
+      this.sharpDelay = this.isRecent()
+        ? Math.min(Math.max(SHARP_DELAY, 2 * this.sharpDelay), MAX_SHARP_DELAY)
+        : 0;
+      this.lastLoss = performance.now();
       elementWithCanvasCache.lowerLimit();
       imageWorkerLimit.onLostPictures();
     }
     this.mark(document);
-    this.editors.forEach((drawAgain) => drawAgain());
-    return { empty, loss: "repaired" };
+    const delay = isReturn ? 0 : this.sharpDelay;
+    this.editors.forEach((drawAgain) => drawAgain(delay));
   }
 }
 
