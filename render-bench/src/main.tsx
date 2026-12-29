@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
-import { Excalidraw } from "@excalidraw/excalidraw";
+import { Excalidraw, restoreElements } from "@excalidraw/excalidraw";
 import { setSceneBackend } from "@excalidraw/excalidraw/renderer/sceneBackend";
 import { configureGifWorkerUrl } from "@excalidraw/element";
 
@@ -235,6 +235,12 @@ const Page = () => {
       report,
       getApp,
       prepare: getBoard,
+      openEmpty: async (backend: Backend) => {
+        setStatus({ type: "hand", backend, board: "350" });
+        await sleep(50);
+        await mountEditor(host.current!, backend);
+      },
+      restoreElements,
       getBlur: () => (handBoard ? getBlur(handBoard) : 0),
     };
   });

@@ -6,7 +6,7 @@ export const MIDDLE_SIZE = 1280;
  * Runs from a `blob:` URL, so that no bundler or host has to know a file.
  *
  * - `probe`: the size and the kind of each file, from its first bytes
- * - `decode`: a picture with at most `size` px on its longest side, in strips
+ * - `decode`: a picture with at most `size` px on its longest side, as bytes
  *
  * After a decode of an original, with nothing else to do, it makes the middle
  * copy of it from the pixels that are there already.
@@ -119,36 +119,65 @@ const scaleTo = (bitmap, width, height, resizeQuality) =>
     resizeQuality,
   });
 
-/** Halves first and then goes to the size. In one step, a browser mixes two
- * halved pictures, which is softer. */
-const resize = async (bitmap, size, isStepwise) => {
+/** Half the size, again and again, while it is still at least \`size\`. In one
+ * step, a browser mixes two halved pictures, which is softer. The rest of the way
+ * is a plain scale. */
+const halve = async (bitmap, size, isStepwise) => {
   const { width, height } = bitmap;
-  const longest = Math.max(width, height);
-  const half = 2 ** Math.floor(Math.log2(longest / size) + 0.001);
-  const scale = size / longest;
+  const half = 2 ** Math.floor(Math.log2(Math.max(width, height) / size) + 0.001);
   if (half < 2) {
-    return scaleTo(bitmap, width * scale, height * scale, "low");
+    return bitmap;
   }
-  let halved;
-  if (isStepwise) {
-    // WebKit and Firefox leave out most px of a large picture when they make it
-    // much smaller at once: thin lines turn into dots. Half the size takes in
-    // each of them.
-    halved = bitmap;
-    for (let part = 2; part <= half; part *= 2) {
-      const next = await scaleTo(halved, width / part, height / part, "low");
-      if (halved !== bitmap) { halved.close(); }
-      halved = next;
+  if (!isStepwise) {
+    return scaleTo(bitmap, width / half, height / half, "medium");
+  }
+  // WebKit and Firefox leave out most px of a large picture when they make it
+  // much smaller at once: thin lines turn into dots. Half the size takes in
+  // each of them.
+  let halved = bitmap;
+  for (let part = 2; part <= half; part *= 2) {
+    const next = await scaleTo(halved, width / part, height / part, "low");
+    if (halved !== bitmap) { halved.close(); }
+    halved = next;
+  }
+  return halved;
+};
+
+let canvas = null;
+
+/** Draws the picture on the canvas of this worker, at most \`size\` px long. Two
+ * jobs can take turns here, so \`use\` has to read it at once. */
+const draw = async (bitmap, size, isStepwise, use) => {
+  const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const source = await halve(bitmap, size, isStepwise);
+  canvas ??= new OffscreenCanvas(1, 1);
+  // clears it too
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.imageSmoothingQuality = "low";
+  context.drawImage(source, 0, 0, width, height);
+  if (source !== bitmap) { source.close(); }
+  return use(context, width, height);
+};
+
+/** With the colors multiplied by the alpha, as the graphics chip wants them. */
+const premultiply = (data) => {
+  const pixels = new Uint32Array(data.buffer);
+  for (let i = 0; i < pixels.length; i++) {
+    const pixel = pixels[i];
+    const alpha = pixel >>> 24;
+    if (alpha === 0) {
+      pixels[i] = 0;
+    } else if (alpha !== 255) {
+      const j = i * 4;
+      data[j] = (data[j] * alpha + 127) / 255;
+      data[j + 1] = (data[j + 1] * alpha + 127) / 255;
+      data[j + 2] = (data[j + 2] * alpha + 127) / 255;
     }
-  } else {
-    halved = await scaleTo(bitmap, width / half, height / half, "medium");
   }
-  if (Math.max(halved.width, halved.height) <= size * 1.01) {
-    return halved;
-  }
-  const result = await scaleTo(halved, width * scale, height * scale, "low");
-  halved.close();
-  return result;
 };
 
 const forgetLeft = () => {
@@ -162,48 +191,38 @@ const forgetLeft = () => {
 const makeMiddle = async () => {
   const { id, bitmap, isOpaque, isStepwise } = left;
   left = null;
-  let small;
   try {
-    small = await resize(bitmap, MIDDLE, isStepwise);
-    const canvas = new OffscreenCanvas(small.width, small.height);
-    canvas.getContext("2d").drawImage(small, 0, 0);
-    const blob = await canvas.convertToBlob(
-      isOpaque ? { type: "image/jpeg", quality: 0.92 } : { type: "image/png" },
+    const blob = await draw(bitmap, MIDDLE, isStepwise, () =>
+      canvas.convertToBlob(
+        isOpaque ? { type: "image/jpeg", quality: 0.92 } : { type: "image/png" },
+      ),
     );
-    canvas.width = 0;
     self.postMessage({ type: "middle", id, blob });
   } catch {
     // it is only faster with it
   } finally {
-    small?.close();
     bitmap.close();
   }
 };
 
-const decode = async ({ id, blob, info, size, stripPixels, wantsMiddle, isStepwise }) => {
+const decode = async ({ id, blob, info, size, wantsMiddle, isStepwise }) => {
   let bitmap = await decodeSmall(blob, info, size);
   const isFull = !bitmap;
   bitmap ??= await createImageBitmap(blob, options);
   const natural = isFull ? { width: bitmap.width, height: bitmap.height } : null;
   const longest = Math.max(bitmap.width, bitmap.height);
-  const source = longest > size * 1.02 ? await resize(bitmap, size, isStepwise) : bitmap;
-  const { width, height } = source;
-  const rows = Math.max(1, Math.floor(stripPixels / width));
-  const strips = [];
-  for (let y = 0; y < height; y += rows) {
-    strips.push({
-      y,
-      bitmap: await createImageBitmap(source, 0, y, width, Math.min(rows, height - y), options),
-    });
-  }
-  if (source !== bitmap) { source.close(); }
+  const { data, width, height } = await draw(
+    bitmap, size, isStepwise,
+    (context, width, height) => context.getImageData(0, 0, width, height),
+  );
+  if (info?.type !== "image/jpeg") { premultiply(data); }
   const makesMiddle = isFull && wantsMiddle !== "no" && longest > MIDDLE * 1.5;
   if (makesMiddle) {
     left = { id, bitmap, isStepwise, isOpaque: info?.type === "image/jpeg", timer: wantsMiddle === "now" ? 0 : setTimeout(makeMiddle, 40) };
   } else {
     bitmap.close();
   }
-  self.postMessage({ type: "decoded", id, natural, width, height, strips }, strips.map(({ bitmap }) => bitmap));
+  self.postMessage({ type: "decoded", id, natural, width, height, pixels: data.buffer }, [data.buffer]);
   if (makesMiddle && wantsMiddle === "now") {
     await makeMiddle();
   }
@@ -240,7 +259,6 @@ export type DecodeJob = {
   info: ImageInfo | null;
   /** longest side in px */
   size: number;
-  stripPixels: number;
   /** `idle`: when the worker has nothing else to do after it */
   wantsMiddle: "no" | "idle" | "now";
   /** not in Chromium, which makes a small picture from all px at once */
@@ -253,7 +271,9 @@ export type DecodedImage = {
   natural: { width: number; height: number } | null;
   width: number;
   height: number;
-  strips: { y: number; bitmap: ImageBitmap }[];
+  /** RGBA, premultiplied. The page uploads any number of rows at a time. An
+   * `ImageBitmap` takes about five times as long there. */
+  pixels: ArrayBuffer;
 };
 
 type Message =

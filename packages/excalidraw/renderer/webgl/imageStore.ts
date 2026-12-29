@@ -18,9 +18,8 @@ export const IMAGE_TEXTURES_MAX_BYTES = (isSmallDevice ? 112 : 256) * MB;
 const MAX_WAITING_BYTES = (isSmallDevice ? 24 : 64) * MB;
 /** The middle copies are files, which a browser can keep on the disk. */
 const MAX_MIDDLE_BYTES = (isSmallDevice ? 48 : 192) * MB;
-/** One strip is one upload, about 1 MB. Larger ones block the page for longer
- * than a frame has time. */
-const STRIP_PIXELS = 256 * 1024;
+/** The smallest upload in MB, unless less is left. */
+const MIN_UPLOAD = 0.25;
 const MAX_SIZE = 4096;
 /** the size of the texture of an image that was out of view for long. It shows
  * until a better one is there, so that no place is empty. */
@@ -78,7 +77,8 @@ export type ImageRecord = {
 type Upload = {
   record: ImageRecord;
   image: DecodedImage;
-  next: number;
+  /** the first row that is not uploaded yet */
+  row: number;
   target: ImageTexture | null;
 };
 
@@ -125,8 +125,6 @@ export class ImageStore {
   private scratch: HTMLCanvasElement;
   private readBuffer: WebGLFramebuffer | null = null;
   private drawBuffer: WebGLFramebuffer | null = null;
-  /** whether an `ImageBitmap` has to be premultiplied at its upload */
-  private premultiply: boolean | null = null;
   private fadeEnd = 0;
   /** how long the upload of one takes, learned on the way */
   private thumbnailMs = 1;
@@ -196,7 +194,6 @@ export class ImageStore {
       },
     );
     this.scratch = ownerDocument.createElement("canvas");
-    void this.checkAlpha();
   }
 
   getBytes() {
@@ -363,7 +360,7 @@ export class ImageStore {
   }
 
   hasWork() {
-    return this.uploads.length > 0 && this.premultiply !== null;
+    return this.uploads.length > 0;
   }
 
   /** Uploads what fits into the frame, and gives the workers new files. Returns
@@ -394,7 +391,8 @@ export class ImageStore {
       isNew = this.uploadThumbnail(record, time) || isNew;
     }
 
-    if (this.premultiply !== null) {
+    {
+      const { gl } = this;
       this.uploads.sort((a, b) => a.record.priority - b.record.priority);
       while (this.uploads.length) {
         const upload = this.uploads[0];
@@ -407,36 +405,54 @@ export class ImageStore {
           this.dropUpload(upload);
           continue;
         }
-        const strip = image.strips[upload.next];
-        const megabytes = (strip.bitmap.width * strip.bitmap.height * 4) / 1e6;
-        if (!budget.has(megabytes * budget.msPerMB)) {
+        const { width, height, pixels } = image;
+        const rowMB = (width * 4) / 1e6;
+        const left = (height - upload.row) * rowMB;
+        const least = Math.min(left, MIN_UPLOAD);
+        if (!budget.has(least * budget.msPerMB)) {
           break;
         }
         if (!upload.target) {
-          upload.target = this.create(image.width, image.height, record);
+          upload.target = this.create(width, height, record);
           if (!upload.target) {
             record.retryAt = time + 1500;
             this.dropUpload(upload);
             continue;
           }
         }
+        // as many rows as the frame has time for
+        const megabytes = Math.min(
+          left,
+          Math.max(least, budget.getRest() / budget.msPerMB),
+        );
+        const rows = Math.min(
+          height - upload.row,
+          Math.max(1, Math.ceil(megabytes / rowMB)),
+        );
         const start = performance.now();
-        this.upload(
-          upload.target.texture,
-          strip.bitmap,
-          strip.y,
-          this.premultiply,
+        gl.bindTexture(gl.TEXTURE_2D, upload.target.texture);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texSubImage2D(
+          gl.TEXTURE_2D,
+          0,
+          0,
+          upload.row,
+          width,
+          rows,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          new Uint8Array(pixels, upload.row * width * 4, rows * width * 4),
         );
         const ms = performance.now() - start;
-        budget.addUpload(megabytes, ms);
+        const uploaded = rows * rowMB;
+        budget.addUpload(uploaded, ms);
         this.stats.uploads++;
-        this.stats.uploadedMB += megabytes;
+        this.stats.uploadedMB += uploaded;
         this.stats.uploadMs += ms;
         this.stats.longestUpload = Math.max(this.stats.longestUpload, ms);
-        this.waitingBytes -= strip.bitmap.width * strip.bitmap.height * 4;
-        strip.bitmap.close();
-        upload.next++;
-        if (upload.next === image.strips.length) {
+        this.waitingBytes -= rows * width * 4;
+        upload.row += rows;
+        if (upload.row === height) {
           this.uploads.shift();
           record.isUploading = false;
           this.show(record, upload.target, time);
@@ -450,9 +466,6 @@ export class ImageStore {
   }
 
   private startDecodes(time: number, isMoving: boolean) {
-    if (this.premultiply === null) {
-      return;
-    }
     for (const record of this.wanted) {
       if (
         !this.workers.hasFreeWorker(isMoving) ||
@@ -509,7 +522,6 @@ export class ImageStore {
           blob: isFromMiddle ? record.middle! : getBinaryFileBlob(file),
           info: isFromMiddle ? null : record.info,
           size,
-          stripPixels: STRIP_PIXELS,
           isStepwise: !isChrome,
           wantsMiddle:
             isFromMiddle ||
@@ -528,7 +540,6 @@ export class ImageStore {
   private onDecoded = (image: DecodedImage) => {
     const record = this.records.get(image.id as FileId);
     if (!record) {
-      image.strips.forEach(({ bitmap }) => bitmap.close());
       return;
     }
     if (image.natural && !record.info) {
@@ -540,17 +551,15 @@ export class ImageStore {
     }
     record.isUploading = true;
     this.waitingBytes += image.width * image.height * 4;
-    this.uploads.push({ record, image, next: 0, target: null });
+    this.uploads.push({ record, image, row: 0, target: null });
     this.options.onWork();
   };
 
   private dropUpload(upload: Upload) {
     this.uploads.splice(this.uploads.indexOf(upload), 1);
     upload.record.isUploading = false;
-    for (const { bitmap } of upload.image.strips.slice(upload.next)) {
-      this.waitingBytes -= bitmap.width * bitmap.height * 4;
-      bitmap.close();
-    }
+    const { width, height } = upload.image;
+    this.waitingBytes -= (height - upload.row) * width * 4;
     if (upload.target) {
       this.free(upload.target);
     }
@@ -587,7 +596,7 @@ export class ImageStore {
       return false;
     }
     const start = performance.now();
-    this.upload(target.texture, image, 0, true);
+    this.upload(target.texture, image);
     const ms = performance.now() - start;
     this.stats.thumbnailMs += ms;
     this.thumbnailMs = this.thumbnailMs * 0.9 + ms * 0.1;
@@ -610,7 +619,7 @@ export class ImageStore {
       scratch
         .getContext("2d", { willReadFrequently: true })!
         .drawImage(image, 0, 0, scratch.width, scratch.height);
-      this.upload(target.texture, scratch, 0, true);
+      this.upload(target.texture, scratch);
       if (size > 2048) {
         record.natural = 2048;
       }
@@ -686,16 +695,11 @@ export class ImageStore {
     this.bytes -= bytes;
   }
 
-  private upload(
-    texture: WebGLTexture,
-    source: TexImageSource,
-    y: number,
-    premultiply: boolean,
-  ) {
+  private upload(texture: WebGLTexture, source: TexImageSource) {
     const { gl } = this;
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiply);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
   }
 
   /** Makes the texture smaller, but not below `atLeast` px: copies a mipmap on
@@ -840,53 +844,6 @@ export class ImageStore {
       }
       this.shrink(record, SMALL_SIZE);
     }
-  }
-
-  /** Not every browser premultiplies an `ImageBitmap` when it is asked to. */
-  private async checkAlpha() {
-    const { gl, app } = this;
-    try {
-      const canvas = app.ownerDocument.createElement("canvas");
-      canvas.width = 1;
-      canvas.height = 1;
-      const context = canvas.getContext("2d")!;
-      context.fillStyle = "rgba(255, 0, 0, 0.5)";
-      context.fillRect(0, 0, 1, 1);
-      const bitmap = await app.ownerWindow.createImageBitmap(canvas, {
-        premultiplyAlpha: "premultiply",
-      });
-      canvas.width = 0;
-      const texture = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        bitmap,
-      );
-      const framebuffer = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-      gl.framebufferTexture2D(
-        gl.FRAMEBUFFER,
-        gl.COLOR_ATTACHMENT0,
-        gl.TEXTURE_2D,
-        texture,
-        0,
-      );
-      const pixel = new Uint8Array(4);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.deleteFramebuffer(framebuffer);
-      gl.deleteTexture(texture);
-      bitmap.close();
-      this.premultiply = pixel[0] > 200;
-    } catch {
-      this.premultiply = false;
-    }
-    this.options.onWork();
   }
 
   /** Forgets all textures, but not the middle copies: the context is lost. */

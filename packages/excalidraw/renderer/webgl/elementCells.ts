@@ -196,7 +196,8 @@ export class ElementCells {
       isExact: boolean;
       isNear: (bounds: Bounds) => boolean;
       isInView: boolean;
-      canDraw: () => boolean;
+      /** `isNew`: the element has no other picture to show */
+      canDraw: (isNew: boolean) => boolean;
       /** puts the picture on whole px */
       snap: boolean;
       now: number;
@@ -236,7 +237,7 @@ export class ElementCells {
     };
     const collect = (
       raster: Raster,
-      canDraw: () => boolean,
+      canDraw: (isNew: boolean) => boolean,
       isWanted: boolean,
     ) => {
       const origin = place(raster, snap && raster.scale === scale);
@@ -264,7 +265,7 @@ export class ElementCells {
           }
           if (!cell?.isAlive) {
             const before = this.ms;
-            const drawn = canDraw()
+            const drawn = canDraw(entry.rasters.length === 1)
               ? this.draw(element, scene, state, raster, {
                   x: x1 + left / raster.scale,
                   y: y1 + top / raster.scale,
