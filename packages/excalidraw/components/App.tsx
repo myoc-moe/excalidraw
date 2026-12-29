@@ -5096,13 +5096,13 @@ class App extends React.Component<AppProps, AppState> {
         const fileId = file.id as FileId;
         const cacheEntry = this.imageCache.get(fileId);
         if (cacheEntry && !this.files[fileId]) {
-          placeholderFileIds.add(fileId);
           if (getLoadedThumbnail(cacheEntry)) {
             loadedPlaceholderFileIds.add(fileId);
           }
           if (this.lateImages.canWait(file)) {
-            placeholderFileIds.delete(fileId);
             this.clearImageLoadingProgress(fileId);
+          } else {
+            placeholderFileIds.add(fileId);
           }
         }
       }
@@ -11494,9 +11494,19 @@ class App extends React.Component<AppProps, AppState> {
               this.addNewImagesToImageCache();
             }
 
-            const { erroredFiles } = await this.updateImageCache([
-              initializedImageElement,
-            ]);
+            const { erroredFiles } = await this.updateImageCache(
+              [initializedImageElement],
+              cacheEntry
+                ? // the file that the editor has can be gone from the disk
+                  {
+                    [fileId]: {
+                      ...this.files[fileId],
+                      blob: imageFile,
+                      dataURL: undefined,
+                    },
+                  }
+                : this.files,
+            );
 
             if (erroredFiles.size) {
               throw new Error("Image cache update resulted with an error.");

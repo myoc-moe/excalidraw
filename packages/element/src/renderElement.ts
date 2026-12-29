@@ -1405,7 +1405,8 @@ export const renderElement = (
 
   const isDrawnDirectly =
     renderConfig.isExporting ||
-    isThumbnail(element, renderConfig, appState) ||
+    (isThumbnail(element, renderConfig, appState) &&
+      renderConfig.getMissingBitmapMode?.(element) !== "withhold") ||
     (!!renderConfig.getMissingBitmapMode &&
       !isFrameLikeElement(element) &&
       getElementCanvasStatus(

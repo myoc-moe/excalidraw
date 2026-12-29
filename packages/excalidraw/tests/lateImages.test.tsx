@@ -228,7 +228,7 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
-  it("keeps the thumbnail when the original does not load, and tries once", async () => {
+  it("keeps the thumbnail when the original does not load, and tries again later", async () => {
     isOriginalBroken = true;
     API.setElements([createImageElement("a", 0, 800)]);
     await addFile("a");
@@ -239,6 +239,41 @@ describe("original of a photo that has a thumbnail", () => {
     await rest();
     expect(getEntry("a")!.image).toBe(thumbnail);
     expect(originals).toBe(1);
+
+    // e.g. the device is online again
+    isOriginalBroken = false;
+    const now = performance.now();
+    vi.spyOn(performance, "now").mockReturnValue(now + 11_000);
+    API.setAppState({ scrollX: 20 });
+    vi.mocked(performance.now).mockReturnValue(now + 11_200);
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("does not draw the scene again for each original that loads during a pan", async () => {
+    const names = Array.from({ length: 6 }, (_, index) => `p${index}`);
+    API.setElements(names.map((name) => createImageElement(name, 0, 800)));
+    const held: (() => void)[] = [];
+    heldLoads = held;
+    for (const name of names) {
+      await addFile(name);
+    }
+    await waitFor(() => expect(held).toHaveLength(6));
+    // makes the small picture of the board that fills the edges
+    await rest();
+    await rest();
+    const step = () =>
+      act(() => {
+        h.app.viewport.panBy({ x: -2, y: 0 }, { isPanStep: true });
+      });
+    step();
+    const context = GlobalTestState.canvas.getContext("2d") as any;
+    context.clearRect.mockClear();
+    for (const load of held) {
+      await act(async () => load());
+      step();
+    }
+    expect(context.clearRect).not.toHaveBeenCalled();
+    await waitFor(() => expect(names.every(hasOriginal)).toBe(true));
   });
 
   it("gives a photo that is added again the size of the original", async () => {
@@ -253,6 +288,7 @@ describe("original of a photo that has a thumbnail", () => {
         300,
       );
     });
+    // the user gives the file again, so the stored one is not needed
     const added = h.elements.find(({ id }) => id !== "a")!;
     expect(added).toEqual(expect.objectContaining({ fileId: "a" }));
     // half of the view

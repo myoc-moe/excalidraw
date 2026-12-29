@@ -4,6 +4,7 @@ import {
   elementWithCanvasCache,
   getElementBounds,
   getElementRenderOffset,
+  getLoadedThumbnail,
   isImageElement,
 } from "@excalidraw/element";
 
@@ -127,7 +128,8 @@ export const getOverviewArea = (
  * before the scene is drawn again.
  *
  * It takes the bitmaps that the elements have already. An image without one is
- * a placeholder, so no image is ever decoded for it.
+ * a placeholder, so no large image is ever decoded for it. Thumbnails are drawn
+ * for a limited time, as shapes are: the browser can have to decode them.
  */
 export class Overview {
   readonly canvas: HTMLCanvasElement;
@@ -250,7 +252,11 @@ export class Overview {
         ...renderConfig,
         getMissingBitmapMode: (element) => {
           if (
-            !isImageElement(element) &&
+            (!isImageElement(element) ||
+              (element.fileId &&
+                getLoadedThumbnail(
+                  renderConfig.imageCache.get(element.fileId),
+                ))) &&
             performance.now() - start < DIRECT_DRAW_BUDGET
           ) {
             return "direct";
