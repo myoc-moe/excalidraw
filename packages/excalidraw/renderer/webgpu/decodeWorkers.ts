@@ -162,54 +162,66 @@ export class PartWorker {
 
 /** A few workers that stay. */
 export class DecodeWorkers {
-  private readonly idle: Worker[] = [];
-  private readonly all: Worker[] = [];
-  private readonly running = new Map<Worker, DecodeJob>();
+  private readonly workers: { worker: Worker; jobs: Map<number, DecodeJob> }[] =
+    [];
   private readonly url: string;
+  private nextId = 1;
 
   constructor(
     ownerWindow: Window & typeof globalThis,
     count: number,
     private readonly maxSize: number,
+    /** Jobs that a worker has at once. More than one for small files: it would
+     * wait for the page after each of them. */
+    private readonly depth = 1,
   ) {
     this.url = ownerWindow.URL.createObjectURL(
       new ownerWindow.Blob([SOURCE], { type: "text/javascript" }),
     );
     for (let index = 0; index < count; index++) {
       const worker = new ownerWindow.Worker(this.url);
-      worker.onmessage = ({ data }) => this.finish(worker, data.result ?? null);
-      worker.onerror = () => this.finish(worker, null);
-      this.idle.push(worker);
-      this.all.push(worker);
+      const jobs = new Map<number, DecodeJob>();
+      worker.onmessage = ({ data }) => {
+        const job = jobs.get(data.id);
+        jobs.delete(data.id);
+        job?.onDone(data.result ?? null);
+      };
+      worker.onerror = () => {
+        const failed = [...jobs.values()];
+        jobs.clear();
+        failed.forEach(({ onDone }) => onDone(null));
+      };
+      this.workers.push({ worker, jobs });
     }
   }
 
-  get idleCount() {
-    return this.idle.length;
+  /** how many more jobs can start */
+  get freeCount() {
+    return this.workers.reduce(
+      (sum, { jobs }) => sum + this.depth - jobs.size,
+      0,
+    );
   }
 
   run(job: DecodeJob) {
-    const worker = this.idle.pop()!;
-    this.running.set(worker, job);
+    const { worker, jobs } = this.workers.reduce((a, b) =>
+      b.jobs.size < a.jobs.size ? b : a,
+    );
+    const id = this.nextId++;
+    jobs.set(id, job);
     worker.postMessage({
+      id,
       blob: job.blob,
       levels: job.levels,
       maxSize: this.maxSize,
     });
   }
 
-  private finish(worker: Worker, result: Decoded | null) {
-    const job = this.running.get(worker);
-    if (job) {
-      this.running.delete(worker);
-      this.idle.push(worker);
-      job.onDone(result);
-    }
-  }
-
   destroy() {
-    this.running.clear();
-    this.all.forEach((worker) => worker.terminate());
+    for (const { worker, jobs } of this.workers) {
+      jobs.clear();
+      worker.terminate();
+    }
     URL.revokeObjectURL(this.url);
   }
 }

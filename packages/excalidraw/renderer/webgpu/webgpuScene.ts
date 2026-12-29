@@ -50,7 +50,7 @@ const LARGE_TOLERANCE = 0.75;
 const HOVER_ZOOM = 3;
 const HOVER_DELAY = 150;
 /** Thumbnails are ready for this many views on each side. */
-const FAR_VIEWS = 2.5;
+const FAR_VIEWS = 1.5;
 /** ms of the frames that all these limits are for */
 const FAST_FRAME = 8;
 const MAX_SLOWNESS = 10;
@@ -217,7 +217,7 @@ export class WebGPUScene implements SceneBackend {
             ),
         Math.min(device.limits.maxTextureDimension2D, 8192),
       );
-      const thumbnailWorkers = new DecodeWorkers(ownerWindow, 2, 256);
+      const thumbnailWorkers = new DecodeWorkers(ownerWindow, 2, 512, 8);
       const partWorker = new PartWorker(ownerWindow);
       const { vendor, architecture, description } = adapter.info;
       this.parts = {
