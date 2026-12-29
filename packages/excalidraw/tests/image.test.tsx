@@ -865,10 +865,13 @@ describe("image insertion", () => {
       ]);
     };
 
-    const addLoadedPlaceholder = async (fileId: FileId) => {
+    const addLoadedPlaceholder = async (
+      fileId: FileId,
+      thumbnailFile?: File,
+    ) => {
       createImageElement(fileId);
       const file = await API.loadFile("./fixtures/deer.png");
-      await h.app.api.addImagePlaceholder(fileId, file);
+      await h.app.api.addImagePlaceholder(fileId, thumbnailFile ?? file);
       const thumbnail = h.app.imageCache.get(fileId)?.image;
       expect(thumbnail).toBeInstanceOf(HTMLImageElement);
       return { file, thumbnail };
@@ -1065,7 +1068,11 @@ describe("image insertion", () => {
       // one size only: the full image `new Image()` throws, so its load fails
       await setupImageTest([{ width: 32, height: 32 }]);
       const fileId = "progressive-failed-file" as FileId;
-      const { file, thumbnail } = await addLoadedPlaceholder(fileId);
+      const { file, thumbnail } = await addLoadedPlaceholder(
+        fileId,
+        // a PNG does not load late with a JPEG thumbnail
+        new File(["thumbnail"], "thumbnail.jpg", { type: MIME_TYPES.jpg }),
+      );
 
       spyOnImageCache();
       await addFullImage(fileId, file, MIME_TYPES.png);

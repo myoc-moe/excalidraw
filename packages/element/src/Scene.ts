@@ -66,13 +66,11 @@ const getNonDeletedElements = <T extends ExcalidrawElement>(
 
 const validateIndicesThrottled = throttle(
   (elements: readonly ExcalidrawElement[]) => {
-    if (isDevEnv() || isTestEnv() || window?.DEBUG_FRACTIONAL_INDICES) {
-      validateFractionalIndices(elements, {
-        // throw only in dev & test, to remain functional on `DEBUG_FRACTIONAL_INDICES`
-        shouldThrow: isDevEnv() || isTestEnv(),
-        includeBoundTextValidation: true,
-      });
-    }
+    validateFractionalIndices(elements, {
+      // throw only in dev & test, to remain functional on `DEBUG_FRACTIONAL_INDICES`
+      shouldThrow: isDevEnv() || isTestEnv(),
+      includeBoundTextValidation: true,
+    });
   },
   1000 * 60,
   { leading: true, trailing: false },
@@ -279,7 +277,11 @@ export class Scene {
     const nextFrameLikes: ExcalidrawFrameLikeElement[] = [];
 
     if (!options?.skipValidation) {
-      validateIndicesThrottled(_nextElements);
+      // MyOC: checked before the call. The throttle keeps the elements of the last
+      // call for a minute, and with them a board that is closed.
+      if (isDevEnv() || isTestEnv() || window?.DEBUG_FRACTIONAL_INDICES) {
+        validateIndicesThrottled(_nextElements);
+      }
     }
 
     this.elements = syncInvalidIndices(_nextElements);

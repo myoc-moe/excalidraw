@@ -98,6 +98,7 @@ import {
 } from "@excalidraw/common";
 
 import {
+  elementWithCanvasCache,
   getObservedAppState,
   getCommonBounds,
   getCommonBoundsInView,
@@ -155,6 +156,7 @@ import {
   embeddableURLValidator,
   getEmbedLink,
   getInitializedImageElements,
+  getLoadedThumbnail,
   normalizeSVG,
   updateImageCache as _updateImageCache,
   getContainerCenter,
@@ -405,6 +407,8 @@ import { AppDrawShape } from "./App.drawshape";
 import { AppDuplicate } from "./App.duplicate";
 import { AppFlowchart } from "./App.flowchart";
 import { AppGifPlayback } from "./App.gif";
+import { AppLateImages } from "./App.lateImages";
+import { AppLostPictures } from "./App.lostPictures";
 import { AppSpoilers } from "./App.spoiler";
 import { AppModifiers } from "./App.modifiers";
 import { AppPan } from "./App.pan";
@@ -784,6 +788,8 @@ class App extends React.Component<AppProps, AppState> {
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
   private gifPlayback: AppGifPlayback = new AppGifPlayback(this);
+  lateImages: AppLateImages = new AppLateImages(this);
+  private lostPictures: AppLostPictures = new AppLostPictures(this);
   /** MyOC: the view state of spoilered files and the "Show spoiler" button */
   public spoilers: AppSpoilers = new AppSpoilers(this, {
     onChange: (changedFileIds) => {
@@ -921,7 +927,7 @@ class App extends React.Component<AppProps, AppState> {
   api: ExcalidrawImperativeAPI;
   private elementRenderOverrides: ElementRenderOverrides = new Map();
   /** offsets of `elementRenderOverrides`; keeps its identity while they don't change */
-  private elementRenderOffsets: ElementRenderOffsets = new Map();
+  public elementRenderOffsets: ElementRenderOffsets = new Map();
   private renderOverridesUpdatePending = false;
 
   private getRenderOverrideConfig = () => ({
@@ -3894,6 +3900,7 @@ class App extends React.Component<AppProps, AppState> {
     (this.ownerWindow as any).launchQueue?.setConsumer(() => {});
 
     this.rotate.destroy();
+    elementWithCanvasCache.release(this.host.renderEnvironment);
     this.host.destroy();
 
     this.renderer.destroy(this.canvas);
@@ -3903,6 +3910,7 @@ class App extends React.Component<AppProps, AppState> {
     this.renderer = new Renderer(this.scene);
     this.files = {};
     this.imageCache.clear();
+    this.lateImages.stop();
     this.zoomRedraw.destroy();
     this.canvasLayers.reset();
     this.resizeObserver?.disconnect();
@@ -3956,6 +3964,7 @@ class App extends React.Component<AppProps, AppState> {
   private addEventListeners() {
     // remove first as we can add event listeners multiple times
     this.removeEventListeners();
+    this.onRemoveEventListenersEmitter.once(this.lostPictures.start());
 
     // -------------------------------------------------------------------------
     //          listeners active even when the editor is non-interactive
@@ -4491,6 +4500,7 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.scheduleImageRefresh();
+    this.lateImages.schedule();
   };
 
   private onScroll = debounce(() => {
@@ -5105,12 +5115,13 @@ class App extends React.Component<AppProps, AppState> {
         const fileId = file.id as FileId;
         const cacheEntry = this.imageCache.get(fileId);
         if (cacheEntry && !this.files[fileId]) {
-          placeholderFileIds.add(fileId);
-          if (
-            cacheEntry.isPlaceholder &&
-            !(cacheEntry.image instanceof Promise)
-          ) {
+          if (getLoadedThumbnail(cacheEntry)) {
             loadedPlaceholderFileIds.add(fileId);
+          }
+          if (this.lateImages.canWait(file)) {
+            this.clearImageLoadingProgress(fileId);
+          } else {
+            placeholderFileIds.add(fileId);
           }
         }
       }
@@ -5149,6 +5160,7 @@ class App extends React.Component<AppProps, AppState> {
       if (!placeholderFileIds.size) {
         this.addNewImagesToImageCache();
       }
+      this.lateImages.schedule();
     },
   );
 
@@ -5465,6 +5477,7 @@ class App extends React.Component<AppProps, AppState> {
     this.renderOverridesUpdatePending = true;
     // Preserve AppState identity and explicitly request a visual-only commit.
     this.forceUpdate();
+    this.lateImages.schedule();
   };
 
   public applyDeltas = (
@@ -11575,7 +11588,11 @@ class App extends React.Component<AppProps, AppState> {
             this.imagePlaceholderUpdateEmitter.trigger();
           }
 
-          if (!this.imageCache.get(fileId)) {
+          // MyOC: the size of the element comes from the original
+          const lateImage = await this.lateImages.loadNow(fileId);
+          const cacheEntry = this.imageCache.get(fileId);
+
+          if (!lateImage && (!cacheEntry || cacheEntry.isPlaceholder)) {
             if (!isGif) {
               this.addNewImagesToImageCache();
             }
@@ -11589,7 +11606,8 @@ class App extends React.Component<AppProps, AppState> {
             }
           }
 
-          const imageHTML = await this.imageCache.get(fileId)?.image;
+          const imageHTML =
+            lateImage ?? (await this.imageCache.get(fileId)?.image);
           const thumbHash = imageHTML ? generateThumbHash(imageHTML) : null;
 
           if (
@@ -11770,7 +11788,7 @@ class App extends React.Component<AppProps, AppState> {
 
   /** updates image cache, refreshing updated elements and/or setting status
       to error for images that fail during <img> element creation */
-  private handleImageCacheUpdate = (fileId: FileId) => {
+  public handleImageCacheUpdate = (fileId: FileId) => {
     for (const element of this.scene.getNonDeletedElements()) {
       if (isInitializedImageElement(element) && element.fileId === fileId) {
         ShapeCache.delete(element);

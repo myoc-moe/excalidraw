@@ -1260,6 +1260,22 @@ export interface ExcalidrawProps {
   /** MyOC: see {@link RereadFile}. A copy and a GIF that is decoded later use it. */
   rereadFile?: RereadFile;
   /**
+   * MyOC: called when the browser has emptied pictures of the canvas and the
+   * editor draws them again, so that the host can count it. Only on iPad and
+   * iPhone.
+   */
+  onPicturesLost?: (lost: {
+    /** images on screen, or those that were empty and came back when not all
+     * pictures were lost */
+    images: number;
+    /** Whether the browser emptied all pictures. Several of these losses that
+     * follow each other count as one. */
+    isAll: boolean;
+    /** Whether it showed when the page came back from the background. The
+     * browser can do it then without a lack of memory. */
+    isReturn: boolean;
+  }) => void;
+  /**
    * MyOC: called for each error the editor would show to the user (error
    * dialog or error toast), with a stable code. When it is set, the editor
    * shows no error UI of its own for these errors: the host shows them.
@@ -1539,7 +1555,8 @@ export type ImageOptions = Partial<{
   maxFileSizeBytes: number;
   /** GIF files larger than this are inserted as static images until manually loaded */
   gifAutoDecodeMaxFileSizeBytes: number;
-  /** duration of the placeholder-to-full-image crossfade in milliseconds */
+  /** duration of the placeholder-to-full-image crossfade in milliseconds. A
+   * large image that a worker decodes has none. */
   placeholderTransitionDuration: number;
   /**
    * MyOC: decode one large image at a time. Default false: then the editor finds

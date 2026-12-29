@@ -102,7 +102,7 @@ export interface ZoomRedrawRenderConfig {
     element: ExcalidrawElement,
     renderConfig: StaticCanvasRenderConfig,
     zoom: number,
-  ) => ImageBitmap | undefined;
+  ) => ImageBitmap | HTMLCanvasElement | undefined;
 }
 
 /** MyOC: see `CanvasLayers` */

@@ -47,6 +47,8 @@ import type {
   InteractiveCanvasRenderConfig,
 } from "@excalidraw/excalidraw/scene/types";
 
+import { getLoadedThumbnail } from "./image";
+
 import { getCreatePath, getRenderEnvironment } from "./renderEnvironment";
 
 import { getElementAbsoluteCoords, getElementBounds } from "./bounds";
@@ -73,11 +75,7 @@ import {
   isFrameLikeElement,
   isImageElement,
 } from "./typeChecks";
-import {
-  elementWithCanvasCache,
-  freeCanvas,
-  IMAGE_CANVAS_MAX_PIXELS,
-} from "./elementCanvasCache";
+import { elementWithCanvasCache, freeCanvas } from "./elementCanvasCache";
 import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
 
@@ -117,6 +115,25 @@ const isPendingImageElement = (
 ) =>
   isInitializedImageElement(element) &&
   !renderConfig.imageCache.has(element.fileId);
+
+/** MyOC: whether the image shows the thumbnail of a file that is not loaded. It
+ * needs no bitmap: that has many more pixels, and it takes longer to make than
+ * the thumbnail to draw. */
+const isThumbnail = (
+  element: ExcalidrawElement,
+  renderConfig: StaticCanvasRenderConfig,
+  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+) => {
+  if (
+    !isInitializedImageElement(element) ||
+    // it needs the bitmap
+    element.id === appState.croppingElementId ||
+    isImageSpoilerHidden(element, renderConfig.spoiler)
+  ) {
+    return false;
+  }
+  return !!getLoadedThumbnail(renderConfig.imageCache.get(element.fileId));
+};
 
 const getCanvasPadding = (element: ExcalidrawElement) => {
   switch (element.type) {
@@ -313,7 +330,8 @@ const cappedElementCanvasSize = (
   //
   // ~ safari mobile canvas area limit
   const AREA_LIMIT =
-    (isImageElement(element) && IMAGE_CANVAS_MAX_PIXELS) || 16777216;
+    (isImageElement(element) && elementWithCanvasCache.getMaxImagePixels()) ||
+    16777216;
   // ~ safari width/height limit based on developer.mozilla.org.
   const WIDTH_HEIGHT_LIMIT = 32767;
 
@@ -687,7 +705,7 @@ const drawElementOnCanvas = (
   renderConfig: StaticCanvasRenderConfig,
   /** MyOC: a smaller copy of the image, with enough pixels for the element
    * canvas. An export passes none, so it always draws the original. */
-  reducedImage?: ImageBitmap,
+  reducedImage?: ImageBitmap | HTMLCanvasElement,
 ) => {
   switch (element.type) {
     case "stickynote": {
@@ -807,7 +825,11 @@ const drawElementOnCanvas = (
             !renderConfig.isExporting &&
             cacheEntry?.transitionStart !== undefined
           ) {
-            if (transitionDuration > 0) {
+            if (reducedImage) {
+              // No cross-fade: the copy can be gone in its next frame. Another
+              // element with this file can still need the thumbnail.
+              delete cacheEntry.transitionStart;
+            } else if (transitionDuration > 0) {
               const transitionProgress = Math.min(
                 1,
                 (performance.now() - cacheEntry.transitionStart) /
@@ -1380,15 +1402,17 @@ export const renderElement = (
 
   const isDrawnDirectly =
     renderConfig.isExporting ||
-    (!!renderConfig.getMissingBitmapMode &&
-      !isFrameLikeElement(element) &&
-      getElementCanvasStatus(
-        element,
-        allElementsMap,
-        renderConfig,
-        appState,
-      ) === "outdated" &&
-      renderConfig.getMissingBitmapMode(element) === "direct");
+    (!renderConfig.getMissingBitmapMode
+      ? isThumbnail(element, renderConfig, appState)
+      : !isFrameLikeElement(element) &&
+        (isThumbnail(element, renderConfig, appState) ||
+          getElementCanvasStatus(
+            element,
+            allElementsMap,
+            renderConfig,
+            appState,
+          ) === "outdated") &&
+        renderConfig.getMissingBitmapMode(element) === "direct");
 
   context.save();
   context.globalAlpha =

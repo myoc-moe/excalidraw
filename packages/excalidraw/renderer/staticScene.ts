@@ -239,10 +239,14 @@ export const frameClip = (
 
 type LinkIconCanvasCacheType = "regularLink" | "elementLink";
 
-const linkIconCanvasCache = new WeakMap<
+let linkIconCanvasCache = new WeakMap<
   RenderEnvironment,
   Map<string, HTMLCanvasElement>
 >();
+/** Call it when the browser has emptied the canvases. */
+export const clearLinkIcons = () => {
+  linkIconCanvasCache = new WeakMap();
+};
 const LINK_ICON_CACHE_MAX_ENTRIES = 8;
 
 const getLinkIconCacheKey = (
@@ -428,7 +432,10 @@ const drawStaticScene = (scene: StaticSceneRenderConfig) => {
     ? layers.canvasLayers.update({ ...scene, appState, layers })
     : { shrink: null, visibleElements: scene.visibleElements };
   if (drawing && !isExporting) {
-    elementWithCanvasCache.startDraw(drawing.visibleElements);
+    elementWithCanvasCache.startDraw(
+      drawing.visibleElements,
+      scale * appState.zoom.value,
+    );
   }
   renderConfig.zoomRedraw?.prepare(
     {

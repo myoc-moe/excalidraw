@@ -100,10 +100,18 @@ export const getReductionSteps = (
 };
 
 export type DecodeJob = { blob: Blob; steps: readonly ResizeStep[] };
-type WorkerRequest = DecodeJob & { checks?: readonly DecodeJob[] };
+type WorkerRequest = DecodeJob & {
+  checks?: readonly DecodeJob[];
+  /** longest side of a preview, when it needs one */
+  previewSize?: number;
+};
 /** WebKit gives back null instead of a bitmap when it has no memory left. */
 type WorkerResponse =
-  | { bitmap: ImageBitmap | null; checks?: (ImageBitmap | null)[] }
+  | {
+      bitmap: ImageBitmap | null;
+      checks?: (ImageBitmap | null)[];
+      preview?: ImageData | null;
+    }
   | { error: string };
 
 /**
@@ -131,15 +139,34 @@ const decode = async ({ blob, steps }) => {
   }
   return bitmap;
 };
+const getPreview = (bitmap, size) => {
+  try {
+    const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = new OffscreenCanvas(width, height).getContext("2d", {
+      willReadFrequently: true,
+    });
+    context.imageSmoothingQuality = "high";
+    context.drawImage(bitmap, 0, 0, width, height);
+    return context.getImageData(0, 0, width, height);
+  } catch {
+    return null;
+  }
+};
 self.onmessage = async ({ data }) => {
   try {
     const bitmap = await decode(data);
+    const preview =
+      data.previewSize && bitmap
+        ? { preview: getPreview(bitmap, data.previewSize) }
+        : {};
     if (data.checks) {
       // not the fault of the file
       const checks = await Promise.all(data.checks.map(decode)).catch(() => []);
-      self.postMessage({ bitmap, checks }, [bitmap, ...checks]);
+      self.postMessage({ bitmap, checks, ...preview }, [bitmap, ...checks]);
     } else {
-      self.postMessage({ bitmap }, [bitmap]);
+      self.postMessage({ bitmap, ...preview }, [bitmap]);
     }
   } catch (error) {
     self.postMessage({ error: String(error) });
@@ -184,6 +211,9 @@ export class ReducedImages {
       isOneByOne: () => boolean;
       /** a copy is ready, or will never be */
       onSettled: (key: string) => void;
+      /** the longest side of the preview that this image needs, if any */
+      getPreviewSize?: (image: HTMLImageElement) => number | undefined;
+      onPreview?: (image: HTMLImageElement, preview: ImageData) => void;
     },
   ) {
     // Chromium applies the EXIF rotation of a photo in a worker
@@ -256,6 +286,17 @@ export class ReducedImages {
     this.stopWatching = null;
   }
 
+  /** drops the copies whose key starts with this */
+  forget(prefix: string) {
+    for (const [key, copy] of this.copies) {
+      if (key.startsWith(prefix)) {
+        this.copies.delete(key);
+        this.bytes -= getByteLength(copy);
+        copy.close();
+      }
+    }
+  }
+
   destroy() {
     this.ignoreFrames();
     this.queue = [];
@@ -272,6 +313,15 @@ export class ReducedImages {
     this.copies.clear();
     this.bytes = 0;
     this.needed = new Set();
+  }
+
+  /** Forgets which images failed, but not that the workers turn photos. */
+  reset() {
+    this.destroy();
+    this.failedImages = new WeakSet();
+    this.retriedImages = new WeakSet();
+    this.workersFailed = false;
+    this.failedChecks = 0;
   }
 
   /** One image can always start, however large it is. The copies that are kept
@@ -312,10 +362,12 @@ export class ReducedImages {
           this.settle(worker);
         }, WORKER_TIMEOUT),
       });
+      const previewSize = this.options.getPreviewSize?.(request.image);
       const message: WorkerRequest = {
         blob: request.blob,
         steps: request.steps,
         ...(this.checks && { checks: this.checks }),
+        ...(previewSize && { previewSize }),
       };
       worker.postMessage(message);
     }
@@ -337,10 +389,14 @@ export class ReducedImages {
         const results =
           "bitmap" in data ? [data.bitmap, ...(data.checks ?? [])] : [];
         const bitmaps = results.filter((result) => result !== null);
-        if (bitmaps.length && bitmaps.length === results.length) {
-          const [bitmap, ...checks] = bitmaps;
+        const [bitmap, ...checks] = bitmaps;
+        const isComplete =
+          bitmaps.length > 0 && bitmaps.length === results.length;
+        const isTurned =
+          isComplete &&
+          (!("checks" in data) || areTurned(checks, this.options.window));
+        if (isComplete && isTurned !== null) {
           if ("checks" in data) {
-            const isTurned = areTurned(checks, this.options.window);
             // unless another worker has shown it
             if (!isTurned && this.checks) {
               bitmap.close();
@@ -359,9 +415,13 @@ export class ReducedImages {
             }
             this.checks = undefined;
           }
+          if ("preview" in data && data.preview) {
+            this.options.onPreview?.(job.request.image, data.preview);
+          }
           this.store(job.request.key, bitmap);
         } else {
-          bitmaps.forEach((bitmap) => bitmap.close());
+          // no memory is left
+          (isComplete ? [bitmap] : bitmaps).forEach((left) => left.close());
           if (this.canRetry(job.request.image)) {
             this.restart(worker);
             return;

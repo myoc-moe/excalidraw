@@ -1177,6 +1177,53 @@ describe("canvas layers", () => {
     expect(FakeImageWorker.instances).toHaveLength(0);
   });
 
+  it("draws many thumbnails in the overview in more than one go", async () => {
+    await setup();
+    const names = Array.from({ length: 60 }, (_, index) => `t${index}`);
+    const thumbnails = names.map((name) => {
+      const image = createLoadedImage(250, 188);
+      h.app.imageCache.set(name as FileId, {
+        image,
+        mimeType: "image/jpeg",
+        isPlaceholder: true,
+      });
+      return image;
+    });
+    API.setElements([
+      ...h.elements,
+      ...names.map((name, index) =>
+        API.createElement({
+          type: "image",
+          id: name,
+          fileId: name as FileId,
+          status: "saved",
+          x: 3000 + index * 20,
+          width: 100,
+          height: 75,
+        }),
+      ),
+    ]);
+    const { overview } = (h.app.canvasLayers as any).mounted;
+    const { drawImage } = contextOf(overview.master);
+    const countDrawn = () => {
+      const sources = new Set(
+        drawImage.mock.calls.map(([source]: unknown[]) => source),
+      );
+      drawImage.mockClear();
+      return thumbnails.filter((thumbnail) => sources.has(thumbnail)).length;
+    };
+    countDrawn();
+    makeOverview();
+    expect(countDrawn()).toBe(40);
+    expect(overview.isPartial).toBe(true);
+    makeOverview();
+    expect(countDrawn()).toBe(60);
+    // and then it is ready
+    expect(overview.isPartial).toBe(false);
+    makeOverview();
+    expect(countDrawn()).toBe(0);
+  });
+
   describe("when no memory is left for a canvas", () => {
     const throwError = () => {
       throw new DOMException("no memory", "InvalidStateError");

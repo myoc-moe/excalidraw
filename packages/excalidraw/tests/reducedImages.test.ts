@@ -238,7 +238,7 @@ describe("reduced images", () => {
     let nextFrame: (() => void) | null = null;
 
     beforeEach(() => {
-      open("isIOS");
+      open("isAndroid");
       now = 0;
       nextFrame = null;
       vi.spyOn(window, "requestAnimationFrame").mockImplementation(
@@ -507,6 +507,18 @@ describe("reduced images", () => {
       expect(getWorkerCount()).toBe(3);
     });
 
+    it("decodes less at a time on an iPad than on Android", () => {
+      const countLarge = (os: "isAndroid" | "isIOS") => {
+        open(os);
+        // 92 MB each
+        images.request(["a", "b"].map((id) => request(id, size(6000, 4000))));
+        return FakeImageWorker.busy.length;
+      };
+      expect(countLarge("isAndroid")).toBe(2);
+      images.destroy();
+      expect(countLarge("isIOS")).toBe(1);
+    });
+
     it("decodes a very large photo alone", () => {
       images.request([
         request("a"),
@@ -637,6 +649,55 @@ describe("reduced images", () => {
       images.request(requests);
       expect(FakeImageWorker.busy).toHaveLength(0);
     });
+  });
+
+  it("does not blame the workers when the browser has emptied the check", () => {
+    device.isChrome = false;
+    images = new ReducedImages({ window, isOneByOne, onSettled });
+    vi.spyOn(
+      CanvasRenderingContext2D.prototype,
+      "getImageData",
+    ).mockImplementation(((_x: number, _y: number, w: number, h: number) => ({
+      data: new Uint8ClampedArray(w * h * 4),
+    })) as any);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const requests = ["a", "b", "c", "d"].map((name) => request(name));
+    images.request(requests);
+    while (FakeImageWorker.busy.length) {
+      const copy = FakeImageWorker.busy[0].finish();
+      expect(copy.close).toHaveBeenCalledTimes(1);
+    }
+    expect(warn).not.toHaveBeenCalled();
+
+    // all images can be tried again after it
+    images.reset();
+    mockTurnedPhoto({ isUpright: true });
+    images.request(requests);
+    expect(FakeImageWorker.busy[0].job).toHaveProperty("checks");
+    FakeImageWorker.busy[0].finish();
+    expect(images.has("a")).toBe(true);
+    // the workers did not change
+    images.reset();
+    images.request(requests);
+    expect(FakeImageWorker.busy[0].job).not.toHaveProperty("checks");
+  });
+
+  it("asks for a preview only when the image needs one", () => {
+    const onPreview = vi.fn();
+    images = new ReducedImages({
+      window,
+      isOneByOne,
+      onSettled,
+      getPreviewSize: (image) => (image === a.image ? 128 : undefined),
+      onPreview,
+    });
+    const [a, b] = [request("a"), request("b")];
+    images.request([a, b]);
+    expect(FakeImageWorker.busy[0].job!.previewSize).toBe(128);
+    expect(FakeImageWorker.busy[1].job).not.toHaveProperty("previewSize");
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.busy[0].finish();
+    expect(onPreview.mock.calls).toEqual([[a.image, expect.any(ImageData)]]);
   });
 
   it("still uses workers when the check of the rotation fails once", () => {

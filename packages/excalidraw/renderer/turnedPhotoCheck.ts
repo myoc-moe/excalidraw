@@ -30,11 +30,13 @@ export const createTurnedPhotoJobs = (
   return STEPS.map((steps) => ({ blob, steps }));
 };
 
-/** Whether the results of these jobs have black at the top. Closes them. */
+/** Whether the results of these jobs have black at the top, or null when the
+ * browser has emptied one, which says nothing. Closes them. */
 export const areTurned = (
   bitmaps: readonly ImageBitmap[],
   window: Window & typeof globalThis,
 ) => {
+  let isLost = false;
   const isTurned = (bitmap: ImageBitmap) => {
     const canvas = window.document.createElement("canvas");
     canvas.width = WIDTH;
@@ -46,6 +48,7 @@ export const areTurned = (
     }
     context.drawImage(bitmap, 0, 0, WIDTH, HEIGHT);
     const { data } = context.getImageData(0, 0, WIDTH, HEIGHT);
+    isLost ||= !data[3];
     const getRed = (x: number, y: number) => data[(y * WIDTH + x) * 4];
     return [0, WIDTH - 1].every(
       (x) => getRed(x, 1) < 64 && getRed(x, HEIGHT - 2) > 192,
@@ -54,5 +57,5 @@ export const areTurned = (
   // a job that failed has no result
   const result = bitmaps.length === STEPS.length && bitmaps.every(isTurned);
   bitmaps.forEach((bitmap) => bitmap.close());
-  return result;
+  return isLost ? null : result;
 };

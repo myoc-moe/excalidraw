@@ -4,6 +4,7 @@ import {
   elementWithCanvasCache,
   getElementBounds,
   getElementRenderOffset,
+  getLoadedThumbnail,
   isImageElement,
 } from "@excalidraw/element";
 
@@ -35,6 +36,10 @@ const MARGIN = 50;
 /** Shapes and texts without a bitmap are drawn directly during this time, in
  * ms. The rest is left out. */
 const DIRECT_DRAW_BUDGET = 30;
+/** How many thumbnails it draws that it did not draw before. The browser can have
+ * to decode them, after the call that draws them, so a time limit does not hold.
+ * The others follow when it is made again. */
+const MAX_NEW_THUMBNAILS = 40;
 /** The drawn view and the overview overlap by this many overview px. With
  * none, a thin line shows between them. */
 const CUT_OVERLAP = 1.5;
@@ -127,7 +132,8 @@ export const getOverviewArea = (
  * before the scene is drawn again.
  *
  * It takes the bitmaps that the elements have already. An image without one is
- * a placeholder, so no image is ever decoded for it.
+ * a placeholder, so no large image is ever decoded for it. A board with many
+ * thumbnails takes more than one go.
  */
 export class Overview {
   readonly canvas: HTMLCanvasElement;
@@ -143,6 +149,9 @@ export class Overview {
     /** elements that had no bitmap and are not in it, or as a placeholder */
     missing: ReadonlySet<NonDeletedExcalidrawElement>;
   } | null = null;
+  /** whether thumbnails are left for the next go */
+  isPartial = false;
+  private drawnThumbnails = new WeakSet<HTMLImageElement>();
   private cutView: DrawnView | null = null;
   /** where CSS moved it to, or null while it is hidden */
   moved: Matrix | null = null;
@@ -157,6 +166,7 @@ export class Overview {
 
   clear() {
     this.picture = null;
+    this.isPartial = false;
     this.cutView = null;
     this.hide();
     for (const canvas of [this.canvas, this.master]) {
@@ -168,7 +178,7 @@ export class Overview {
 
   isStale({ layers, visibleElements, appState }: LayeredSceneRenderConfig) {
     const { picture } = this;
-    if (!picture || picture.content !== layers.content) {
+    if (!picture || picture.content !== layers.content || this.isPartial) {
       return true;
     }
     if (
@@ -217,6 +227,7 @@ export class Overview {
       return;
     }
 
+    let newThumbnails = 0;
     const elements: NonDeletedExcalidrawElement[] = [];
     for (const element of elementsMap.values()) {
       if (overlaps(getShownBounds(element, scene), area)) {
@@ -249,10 +260,20 @@ export class Overview {
       renderConfig: {
         ...renderConfig,
         getMissingBitmapMode: (element) => {
-          if (
-            !isImageElement(element) &&
-            performance.now() - start < DIRECT_DRAW_BUDGET
-          ) {
+          if (isImageElement(element)) {
+            const thumbnail = getLoadedThumbnail(
+              renderConfig.imageCache.get(element.fileId!),
+            );
+            if (thumbnail && this.drawnThumbnails.has(thumbnail)) {
+              return "direct";
+            }
+            if (thumbnail && newThumbnails < MAX_NEW_THUMBNAILS) {
+              newThumbnails++;
+              this.drawnThumbnails.add(thumbnail);
+              return "direct";
+            }
+            this.isPartial ||= !!thumbnail;
+          } else if (performance.now() - start < DIRECT_DRAW_BUDGET) {
             return "direct";
           }
           missing.add(element);

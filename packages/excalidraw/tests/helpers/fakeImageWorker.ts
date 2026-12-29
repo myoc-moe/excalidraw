@@ -31,7 +31,12 @@ export class FakeImageWorker {
 
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror: (() => void) | null = null;
-  job: { blob: Blob; steps: any[]; checks?: any[] } | null = null;
+  job: {
+    blob: Blob;
+    steps: any[];
+    checks?: any[];
+    previewSize?: number;
+  } | null = null;
   terminate = vi.fn(() => {
     this.job = null;
   });
@@ -57,7 +62,10 @@ export class FakeImageWorker {
     const checks = this.job!.checks?.filter(
       () => !FakeImageWorker.failsChecks,
     ).map(() => createBitmap(4, 8));
-    this.reply({ bitmap, ...(checks && { checks }) });
+    const preview = this.job!.previewSize
+      ? new ImageData(new Uint8ClampedArray(8).fill(255), 2, 1)
+      : null;
+    this.reply({ bitmap, preview, ...(checks && { checks }) });
     return bitmap;
   }
 
@@ -98,6 +106,9 @@ export const mockTurnedPhoto = ({ isUpright }: { isUpright: boolean }) =>
     .spyOn(CanvasRenderingContext2D.prototype, "getImageData")
     .mockImplementation(((_x: number, _y: number, w: number, h: number) => ({
       data: Uint8ClampedArray.from({ length: w * h * 4 }, (_, index) => {
+        if (index % 4 === 3) {
+          return 255;
+        }
         const pixel = Math.floor(index / 4);
         return (isUpright ? pixel >= (w * h) / 2 : pixel % w >= w / 2)
           ? 255

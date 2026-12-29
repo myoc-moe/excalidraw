@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import { newElement } from "../src/newElement";
+import { newElement, newImageElement } from "../src/newElement";
 
 import type { ExcalidrawElementWithCanvas } from "../src/renderElement";
 import type { ExcalidrawElement } from "../src/types";
@@ -64,14 +64,14 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     });
     const [a, b, c] = [createElement(), createElement(), createElement()];
     const canvases = [a, b].map((element) => {
-      cache.startDraw([element]);
+      cache.startDraw([element], 1);
       const entry = createEntry(element);
       cache.set(element, entry);
       return entry.canvas;
     });
     // "a" was drawn after "b"
-    cache.startDraw([a]);
-    cache.startDraw([c]);
+    cache.startDraw([a], 1);
+    cache.startDraw([c], 1);
     cache.set(c, createEntry(c));
 
     // Safari stops for half a second when it is freed right after the copy
@@ -89,18 +89,18 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     expect(width).toBe(128);
   });
 
-  it("lets no more than the limit wait to be freed", async () => {
+  it("lets no more than half the limit wait to be freed", async () => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const canvases = Array.from({ length: 8 }, () => {
       const element = createElement();
       const entry = createEntry(element);
-      cache.startDraw([element]);
+      cache.startDraw([element], 1);
       cache.set(element, entry);
       return entry.canvas;
     });
-    // two in use, and two of 56 MB that wait
+    // two in use, and one of 56 MB that waits
     expect(canvases.map(({ width }) => width)).toEqual([
-      0, 0, 0, 0, 4096, 4096, 4096, 4096,
+      0, 0, 0, 0, 0, 4096, 4096, 4096,
     ]);
     cache.freeWaiting();
     expect(canvases.map(({ width }) => width)).toEqual([
@@ -108,11 +108,145 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     ]);
   });
 
+  it("divides the limit between the images on screen, small ones first", async () => {
+    const { getPixelCap } = await loadCache();
+    expect(getPixelCap([], 100)).toBe(Infinity);
+    expect(getPixelCap([30, 40], 100)).toBe(Infinity);
+    expect(getPixelCap([80, 80], 100)).toBe(50);
+    // 10 and 20 leave 70 for two
+    expect(getPixelCap([200, 10, 80, 20], 100)).toBe(35);
+  });
+
+  it("caps the images on screen only when they need more than the limit", async () => {
+    const { elementWithCanvasCache: cache, ...iPad } = await loadCache({
+      isIOS: true,
+    });
+    const images = Array.from({ length: 8 }, () =>
+      newImageElement({ type: "image", x: 0, y: 0, width: 4000, height: 3000 }),
+    );
+    cache.startDraw(images.slice(0, 4), 1);
+    expect(cache.getMaxImagePixels()).toBe(iPad.IMAGE_CANVAS_MAX_PIXELS);
+    cache.startDraw(images, 1);
+    expect(cache.getMaxImagePixels()! * 4 * 8).toBe(128 * MB);
+    // zoomed out
+    cache.startDraw(images, 0.1);
+    expect(cache.getMaxImagePixels()).toBe(iPad.IMAGE_CANVAS_MAX_PIXELS);
+
+    const desktop = await loadCache();
+    desktop.elementWithCanvasCache.startDraw(images, 1);
+    expect(desktop.elementWithCanvasCache.getMaxImagePixels()).toBeUndefined();
+  });
+
+  it("starts again after a loss, with half the limit", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const [large, small] = [createElement(), createElement()];
+    const { canvas } = createEntry(large);
+    cache.startDraw([large, small], 1);
+    cache.set(large, { ...createEntry(large), canvas });
+    cache.set(small, createEntry(small, 100, 100));
+    cache.clear();
+    cache.lowerLimit();
+    expect(canvas.width).toBe(0);
+    expect([large, small].map((element) => cache.has(element))).toEqual([
+      false,
+      false,
+    ]);
+    // two of 56 MB were within the limit before
+    const [a, b] = [createElement(), createElement()];
+    cache.startDraw([a], 1);
+    cache.set(a, createEntry(a));
+    cache.startDraw([b], 1);
+    cache.set(b, createEntry(b));
+    expect(cache.get(a)!.canvas.width).toBe(128);
+  });
+
+  it("makes a canvas out of date when its share of the limit has changed much", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const images = Array.from({ length: 32 }, () =>
+      newImageElement({ type: "image", x: 0, y: 0, width: 4000, height: 3000 }),
+    );
+    const add = (image: typeof images[number], size: number) => {
+      cache.set(image, createEntry(image, size, size));
+      return cache.get(image)!;
+    };
+    cache.startDraw(images, 1);
+    const small = add(images[0], 1000);
+    const { zoomValue } = small;
+    // the other images are still there after a small pan
+    cache.startDraw(images.slice(0, 20), 1);
+    expect(small.zoomValue).toBe(zoomValue);
+    cache.startDraw(images.slice(0, 4), 1);
+    expect(small.zoomValue).toBe(0);
+    // it stays until there is a new one
+    expect(small.canvas.width).toBe(1000);
+
+    const large = images.slice(0, 4).map((image) => add(image, 2800));
+    // within the limit: nothing to gain
+    cache.startDraw([images[0], ...images.slice(8)], 1);
+    expect(large[0].zoomValue).toBe(zoomValue);
+    cache.startDraw(images, 1);
+    add(images[4], 2800);
+    cache.startDraw(images, 1);
+    expect(large.map((entry) => entry.zoomValue)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("does not go below a limit of 32 MB", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    for (let index = 0; index < 5; index++) {
+      cache.lowerLimit();
+    }
+    const element = createElement();
+    cache.startDraw([element], 1);
+    cache.set(element, createEntry(element, 2048, 3500));
+    const other = createElement();
+    cache.startDraw([other], 1);
+    cache.set(other, createEntry(other, 200, 200));
+    expect(cache.get(element)!.canvas.width).toBe(2048);
+  });
+
+  it("frees all that is not on screen for the background", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const [off, on] = [createElement(), createElement()];
+    const offCanvas = createEntry(off).canvas;
+    cache.startDraw([off], 1);
+    cache.set(off, { ...createEntry(off), canvas: offCanvas });
+    cache.startDraw([on], 1);
+    cache.set(on, createEntry(on));
+    expect(cache.get(off)!.canvas.width).toBe(4096);
+    cache.freeUnseen();
+    // at once: a timer waits in the background
+    expect(offCanvas.width).toBe(0);
+    expect(cache.get(off)!.canvas.width).toBe(128);
+    expect(cache.get(on)!.canvas.width).toBe(4096);
+  });
+
+  it("frees the canvases of an editor that closes, also those that wait", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const add = (environment?: ExcalidrawElementWithCanvas["environment"]) => {
+      const element = createElement();
+      const entry = createEntry(element);
+      entry.environment = environment ?? entry.environment;
+      cache.startDraw([element], 1);
+      cache.set(element, entry);
+      return { element, canvas: entry.canvas, entry };
+    };
+    const first = add();
+    const { environment } = first.entry;
+    const closed = [first, add(environment)];
+    const other = add();
+    expect(first.canvas.width).toBe(4096);
+    cache.release(environment);
+    expect(closed.map(({ canvas }) => canvas.width)).toEqual([0, 0]);
+    expect(cache.has(closed[1].element)).toBe(false);
+    expect(other.canvas.width).toBe(4096);
+    expect(cache.has(other.element)).toBe(true);
+  });
+
   it("frees an outdated canvas before it shrinks a good one", async () => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const [good, outdated, next] = Array.from({ length: 3 }, createElement);
     for (const element of [good, outdated, next]) {
-      cache.startDraw([element]);
+      cache.startDraw([element], 1);
       if (element === next) {
         cache.invalidate(outdated);
       }
@@ -126,7 +260,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const [line, large] = [createElement(), createElement()];
     cache.set(line, createEntry(line, 30_000, 100));
-    cache.startDraw([large]);
+    cache.startDraw([large], 1);
     cache.set(large, createEntry(large, 8192, 4096));
     const { canvas } = cache.get(line)!;
     expect([canvas.width, canvas.height]).toEqual([128, 1]);
@@ -137,13 +271,13 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
   it("never shrinks what is on screen, and does it when that has left", async () => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const elements = Array.from({ length: 4 }, createElement);
-    cache.startDraw(elements);
+    cache.startDraw(elements, 1);
     elements.forEach((element) => cache.set(element, createEntry(element)));
     const widths = () => elements.map((el) => cache.get(el)!.canvas.width);
     expect(widths()).toEqual([4096, 4096, 4096, 4096]);
-    cache.startDraw(elements);
+    cache.startDraw(elements, 1);
     expect(widths()).toEqual([4096, 4096, 4096, 4096]);
-    cache.startDraw([elements[3]]);
+    cache.startDraw([elements[3]], 1);
     expect(widths()).toEqual([128, 128, 4096, 4096]);
   });
 
@@ -151,7 +285,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const [a, b] = [createElement(), createElement()];
     cache.set(b, createEntry(b));
-    cache.startDraw([a]);
+    cache.startDraw([a], 1);
     for (let index = 0; index < 5; index++) {
       const previous = cache.get(a)?.canvas;
       cache.set(a, createEntry(a, 4096, 2048));
@@ -174,7 +308,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     cache.set(a, createEntry(a));
     expect(canvases.map(({ width }) => width)).toEqual([0, 4096]);
     // above the limit, with no small copy: it would show the old look
-    cache.startDraw([c]);
+    cache.startDraw([c], 1);
     cache.set(c, createEntry(c, 8192, 4096));
     expect(canvases.map(({ width }) => width)).toEqual([0, 0]);
     expect(cache.has(b)).toBe(false);
@@ -193,7 +327,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     const canvases = Array.from({ length: 3 }, () => {
       const element = createElement();
       const other = createEntry(element);
-      cache.startDraw([element]);
+      cache.startDraw([element], 1);
       cache.set(element, other);
       return other.canvas;
     });
@@ -207,7 +341,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
         getContext,
       });
     cache.set(a, entry);
-    cache.startDraw([b]);
+    cache.startDraw([b], 1);
     cache.set(b, createEntry(b, 8192, 4096));
     expect(cache.has(a)).toBe(false);
     expect(canvas.width).toBe(0);

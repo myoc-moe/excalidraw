@@ -51,22 +51,18 @@ const validateIndicesThrottled = throttle(
     localElements: readonly OrderedExcalidrawElement[],
     remoteElements: readonly RemoteExcalidrawElement[],
   ) => {
-    if (isDevEnv() || isTestEnv() || window?.DEBUG_FRACTIONAL_INDICES) {
-      // create new instances due to the mutation
-      const elements = syncInvalidIndices(
-        orderedElements.map((x) => ({ ...x })),
-      );
+    // create new instances due to the mutation
+    const elements = syncInvalidIndices(orderedElements.map((x) => ({ ...x })));
 
-      validateFractionalIndices(elements, {
-        // throw in dev & test only, to remain functional on `DEBUG_FRACTIONAL_INDICES`
-        shouldThrow: isTestEnv() || isDevEnv(),
-        includeBoundTextValidation: true,
-        reconciliationContext: {
-          localElements,
-          remoteElements,
-        },
-      });
-    }
+    validateFractionalIndices(elements, {
+      // throw in dev & test only, to remain functional on `DEBUG_FRACTIONAL_INDICES`
+      shouldThrow: isTestEnv() || isDevEnv(),
+      includeBoundTextValidation: true,
+      reconciliationContext: {
+        localElements,
+        remoteElements,
+      },
+    });
   },
   1000 * 60,
   { leading: true, trailing: false },
@@ -111,7 +107,10 @@ export const reconcileElements = (
 
   const orderedElements = orderByFractionalIndex(reconciledElements);
 
-  validateIndicesThrottled(orderedElements, localElements, remoteElements);
+  // MyOC: checked before the call, see `Scene.replaceAllElements`
+  if (isDevEnv() || isTestEnv() || window?.DEBUG_FRACTIONAL_INDICES) {
+    validateIndicesThrottled(orderedElements, localElements, remoteElements);
+  }
 
   // de-duplicate indices
   syncInvalidIndices(orderedElements);

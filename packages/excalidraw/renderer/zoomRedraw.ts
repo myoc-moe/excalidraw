@@ -1,6 +1,12 @@
-import { MIME_TYPES, viewportCoordsToSceneCoords } from "@excalidraw/common";
+import {
+  isAndroid,
+  isIOS,
+  MIME_TYPES,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/common";
 import {
   elementWithCanvasCache,
+  freeCanvas,
   generateElementWithCanvas,
   getBoundTextElement,
   getElementBounds,
@@ -8,6 +14,7 @@ import {
   isImageElement,
   isImageSpoilerHidden,
   isInitializedImageElement,
+  STAND_IN_SIZE,
 } from "@excalidraw/element";
 
 import type {
@@ -21,6 +28,8 @@ import {
   getReductionSteps,
   ReducedImages,
 } from "./reducedImages";
+
+import type { NormalizedZoomValue } from "../types";
 
 import type { ReducedImageRequest } from "./reducedImages";
 import type {
@@ -51,7 +60,8 @@ type Scene = Parameters<ZoomRedrawRenderConfig["prepare"]>[0];
  * in workers.
  *
  * A large image that comes into view for the first time is decoded in a worker
- * too, also while the view only moves. It shows its placeholder until then.
+ * too, also while the view only moves. It shows its placeholder or its thumbnail
+ * until then, with no cross-fade: that would decode it on the main thread.
  */
 export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** elements that the scene draws from their old bitmap, or as a placeholder
@@ -73,6 +83,9 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** Images that were on the canvas before. The browser may still have them
    * decoded, and a placeholder in their place would flash. */
   private shownImages = new WeakSet<HTMLImageElement>();
+  /** New elements that wait for a worker. They go on to wait when another
+   * element shows the same image first. */
+  private waitingIds = new Set<ExcalidrawElement["id"]>();
   private imageIds = new WeakMap<HTMLImageElement, number>();
   private nextImageId = 0;
 
@@ -81,6 +94,16 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** the elements that were pending when the scene was drawn last */
   private drawnPending: ReadonlySet<ExcalidrawElement> = new Set();
   private repaintTimer: number | null = null;
+  private repaintTime = 0;
+
+  /** Small copies in normal memory, which stay when WebKit loses all pictures.
+   * At most 64 KB each. */
+  private previews = new WeakMap<HTMLImageElement, ImageData>();
+  private hasPreviews = false;
+  /** images that are transparent everywhere */
+  private transparentImages = new WeakSet<HTMLImageElement>();
+  /** images with a preview are not decoded before this time */
+  private pauseEnd = -Infinity;
 
   constructor(
     private readonly options: {
@@ -95,6 +118,10 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
    * button, an animation) starts at the middle of the view. */
   setZoomCenter(center: Point) {
     this.nextZoomCenter = center;
+  }
+
+  isTransparent(image: HTMLImageElement) {
+    return this.transparentImages.has(image);
   }
 
   isPending(element: ExcalidrawElement) {
@@ -115,7 +142,86 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       return undefined;
     }
     this.shownImages.add(request.image);
+    this.waitingIds.delete(element.id);
     return this.reducedImages?.get(request.key);
+  }
+
+  /** Gives each large image with no bitmap to show a small one, from its preview.
+   * It counts as one of another zoom level, so a worker still makes the sharp
+   * one. */
+  private drawPreviews({
+    visibleElements,
+    allElementsMap,
+    renderConfig,
+    appState,
+  }: Scene) {
+    if (!this.hasPreviews) {
+      return;
+    }
+    for (const element of visibleElements) {
+      const cached = elementWithCanvasCache.get(element);
+      if (
+        element.id === appState.croppingElementId ||
+        (cached
+          ? // a small one that looks different now, e.g. after a change of theme
+            elementWithCanvasCache.isSharp(cached) ||
+            getElementCanvasStatus(
+              element,
+              allElementsMap,
+              renderConfig,
+              appState,
+            ) !== "outdated"
+          : !this.isNewImage(element, renderConfig, appState.zoom.value))
+      ) {
+        continue;
+      }
+      const request = this.getImageRequest(
+        element,
+        renderConfig,
+        appState.zoom.value,
+      );
+      const preview = request && this.previews.get(request.image);
+      if (!preview) {
+        continue;
+      }
+      const canvas = this.options.getWindow().document.createElement("canvas");
+      try {
+        canvas.width = preview.width;
+        canvas.height = preview.height;
+        // in normal memory too
+        canvas
+          .getContext("2d", { willReadFrequently: true })!
+          .putImageData(preview, 0, 0);
+        const zoom = Math.min(
+          appState.zoom.value,
+          STAND_IN_SIZE /
+            Math.max(element.width, element.height) /
+            renderConfig.scale,
+        );
+        const drawn = generateElementWithCanvas(
+          element,
+          allElementsMap,
+          {
+            ...renderConfig,
+            zoomRedraw: {
+              prepare: () => {},
+              isNewImage: () => false,
+              isPending: () => false,
+              hasPending: () => false,
+              getReducedImage: () => canvas,
+            },
+          },
+          { ...appState, zoom: { value: zoom as NormalizedZoomValue } },
+        );
+        if (drawn) {
+          elementWithCanvasCache.makeOutOfDate(drawn);
+        }
+      } catch {
+        // no memory is left for a canvas: it stays a placeholder
+      } finally {
+        freeCanvas(canvas);
+      }
+    }
   }
 
   /** Redraws what fits in one frame. Call it before each draw of the scene,
@@ -132,6 +238,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     const zoom = appState.zoom.value;
     this.isPanning = isPanning;
     this.pending.clear();
+    this.drawPreviews(scene);
 
     if (appState.shouldCacheIgnoreZoom) {
       this.cancel();
@@ -178,7 +285,11 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       }
     }
 
-    reducedImages.request(Array.from(requests.values()));
+    const pause = this.pauseEnd - performance.now();
+    const jobs = Array.from(requests.values());
+    reducedImages.request(
+      pause > 0 ? jobs.filter(({ image }) => !this.previews.has(image)) : jobs,
+    );
     const isInWorker = (element: ExcalidrawElement) => {
       const request = requests.get(element);
       return (
@@ -251,6 +362,8 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       this.scheduleRepaint();
     } else if (isOverBudget) {
       this.options.requestRepaint();
+    } else if (pause > 0 && this.pending.size) {
+      this.scheduleRepaint(pause);
     }
   }
 
@@ -258,12 +371,22 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
    * editor twice. */
   destroy() {
     this.pending.clear();
+    this.waitingIds.clear();
     this.drawnPending = new Set();
     this.clearRepaintTimer();
-    this.reducedImages?.destroy();
-    this.reducedImages = null;
+    this.reducedImages?.reset();
     this.sink = null;
     this.zoom = null;
+  }
+
+  /** Call it when all pictures are lost. Each large image then waits for a
+   * worker, as if it was never drawn: many of them at once would freeze the
+   * page. Those with a preview show it, and wait at least `delay` ms. */
+  forget(delay: number) {
+    this.destroy();
+    this.shownImages = new WeakSet();
+    this.transparentImages = new WeakSet();
+    this.pauseEnd = performance.now() + delay;
   }
 
   private cancel() {
@@ -282,6 +405,18 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
         window,
         isOneByOne: this.options.isOneByOne,
         onSettled: this.onImageSettled,
+        // only WebKit loses pictures without an event
+        getPreviewSize: (image) =>
+          isIOS && !this.previews.has(image) ? STAND_IN_SIZE : undefined,
+        onPreview: (image, preview) => {
+          if (preview.data.some((value, index) => index % 4 === 3 && value)) {
+            this.previews.set(image, preview);
+            this.hasPreviews = true;
+          } else {
+            // or the browser has emptied it, and `forget` comes soon
+            this.transparentImages.add(image);
+          }
+        },
       });
     }
     return this.reducedImages;
@@ -301,17 +436,23 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     }
   };
 
-  private scheduleRepaint() {
-    if (this.repaintTimer !== null) {
-      return;
-    }
+  private scheduleRepaint(delay = 0) {
     const interval = this.isPanning
       ? PAN_REPAINT_INTERVAL
       : IMAGE_REPAINT_INTERVAL;
+    const now = performance.now();
+    const time = Math.max(now + delay, this.lastRedraw + interval);
+    if (this.repaintTimer !== null) {
+      if (this.repaintTime <= time) {
+        return;
+      }
+      this.clearRepaintTimer();
+    }
+    this.repaintTime = time;
     this.repaintTimer = this.window!.setTimeout(() => {
       this.repaintTimer = null;
       this.options.requestRepaint();
-    }, Math.max(0, this.lastRedraw + interval - performance.now()));
+    }, Math.max(0, time - now));
   }
 
   /** whether it is a large image that was never drawn */
@@ -324,15 +465,9 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       return false;
     }
     const request = this.getImageRequest(element, renderConfig, zoom);
-    if (!request || this.shownImages.has(request.image)) {
-      return false;
-    }
-    const { transitionStart } = renderConfig.imageCache.get(element.fileId!)!;
     return (
-      transitionStart === undefined ||
-      // the cross-fade from a thumbnail draws the image in each frame
-      performance.now() - transitionStart >=
-        (renderConfig.imageTransitionDuration ?? 0)
+      !!request &&
+      (!this.shownImages.has(request.image) || this.waitingIds.has(element.id))
     );
   }
 
@@ -368,6 +503,9 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
             ) === "oldZoom"
           : this.isNewImage(element, renderConfig, appState.zoom.value)
       ) {
+        if (!cached) {
+          this.waitingIds.add(element.id);
+        }
         elements.add(element);
       }
     };
@@ -445,6 +583,17 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     };
   }
 
+  /** Call it for an image that is not drawn any more: nothing can use its reduced
+   * copies again. */
+  forgetImage(image: HTMLImageElement) {
+    const id = this.imageIds.get(image);
+    if (id !== undefined) {
+      this.reducedImages?.forget(`${id}:`);
+    }
+    // a worker decodes it when it comes back
+    this.shownImages.delete(image);
+  }
+
   private getImageId(image: HTMLImageElement) {
     let id = this.imageIds.get(image);
     if (id === undefined) {
@@ -456,9 +605,13 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
 
   /**
    * The raster of a canvas can wait until something reads it. Drawing it to
-   * another canvas starts it now, so that the frame budget counts it.
+   * another canvas starts it now, so that the frame budget counts it. Not on
+   * Android: there it made the longest frame of a phone three times as long.
    */
   private flush(canvas: HTMLCanvasElement) {
+    if (isAndroid) {
+      return;
+    }
     this.sink ??= canvas.ownerDocument.createElement("canvas");
     // also drops what was drawn before
     this.sink.width = 1;
@@ -468,7 +621,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
 }
 
 /** the size of the whole image on screen, in device pixels */
-const getImageTargetSize = (
+export const getImageTargetSize = (
   { width, height, crop }: ExcalidrawImageElement,
   scale: number,
 ) => ({

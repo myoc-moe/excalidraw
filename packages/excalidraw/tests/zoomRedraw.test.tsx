@@ -40,7 +40,7 @@ import type { DataURL, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
-const browser = vi.hoisted(() => ({ isChrome: true }));
+const browser = vi.hoisted(() => ({ isChrome: true, isAndroid: false }));
 
 vi.mock("@excalidraw/common", async (importOriginal) => {
   const module = await importOriginal<typeof import("@excalidraw/common")>();
@@ -50,6 +50,9 @@ vi.mock("@excalidraw/common", async (importOriginal) => {
     throttleRAF: mockThrottleRAF,
     get isChrome() {
       return browser.isChrome;
+    },
+    get isAndroid() {
+      return browser.isAndroid;
     },
   };
 });
@@ -140,7 +143,7 @@ const setupImages = async () => {
 
 describe("redraw after a zoom", () => {
   beforeEach(() => {
-    browser.isChrome = true;
+    Object.assign(browser, { isChrome: true, isAndroid: false });
     // it lives as long as the page
     Object.assign(imageWorkerLimit, new ImageWorkerLimit());
     FakeImageWorker.install();
@@ -182,6 +185,34 @@ describe("redraw after a zoom", () => {
     await new Promise((resolve) => setTimeout(resolve, 250));
     expect(repaint).toHaveBeenCalledTimes(1);
   });
+
+  it.each([false, true])(
+    "finishes a new bitmap in the same frame, but not on Android (%s)",
+    async (isAndroid) => {
+      browser.isAndroid = isAndroid;
+      const createElement = document.createElement.bind(document);
+      const canvases: HTMLCanvasElement[] = [];
+      vi.spyOn(document, "createElement").mockImplementation(((
+        name: string,
+      ) => {
+        const element = createElement(name);
+        if (element instanceof HTMLCanvasElement) {
+          canvases.push(element);
+        }
+        return element;
+      }) as typeof document.createElement);
+      await setupImages();
+      const { canvas } = elementWithCanvasCache.get(h.elements[0])!;
+      const readers = canvases.filter(
+        (reader) =>
+          reader.width === 1 &&
+          (reader.getContext("2d") as any).drawImage.mock.calls.some(
+            ([source]: unknown[]) => source === canvas,
+          ),
+      );
+      expect(readers).toHaveLength(isAndroid ? 0 : 1);
+    },
+  );
 
   it("starts at the pointer of a wheel zoom", async () => {
     await setupImages();
@@ -671,12 +702,64 @@ describe("redraw after a zoom", () => {
       expect(FakeImageWorker.busy).toHaveLength(0);
     });
 
-    it("is drawn at once while it fades in from its thumbnail", async () => {
+    it("shows its thumbnail until a worker has decoded it, with no cross-fade", async () => {
       await setupFarImage();
-      h.app.imageCache.get("far" as FileId)!.transitionStart =
-        performance.now() + 10_000;
+      const thumbnail = createLoadedImage(250, 188);
+      const entry = h.app.imageCache.get("far" as FileId)!;
+      entry.placeholderImage = thumbnail;
+      entry.transitionStart = performance.now() + 10_000;
+      const context = GlobalTestState.canvas.getContext("2d") as any;
+      context.drawImage.mockClear();
       API.setAppState({ scrollX: -4900 });
-      expect(zoomOf("far")).toBe(1);
+      expect(context.drawImage.mock.calls.map(([image]: any) => image)).toEqual(
+        [thumbnail],
+      );
+      expect(zoomOf("far")).toBe(undefined);
+      expect(getJobNames()).toEqual(["far"]);
+
+      const copy = FakeImageWorker.busy[0].finish();
+      await waitFor(() => expect(zoomOf("far")).toBe(1));
+      expect(drawnFrom("far")).toEqual([copy]);
+      expect(entry.transitionStart).toBe(undefined);
+    });
+
+    it("keeps the thumbnail of a photo that is also there at another size", async () => {
+      await setupFarImage();
+      const small = {
+        ...createImageElement("small", 5200),
+        fileId: "far" as FileId,
+        width: 20,
+        height: 15,
+      };
+      API.setElements([...h.elements, small]);
+      const thumbnail = createLoadedImage(250, 188);
+      const entry = h.app.imageCache.get("far" as FileId)!;
+      entry.placeholderImage = thumbnail;
+      entry.transitionStart = performance.now();
+      API.setAppState({ scrollX: -4900 });
+      expect(getJobNames()).toEqual(["far", "far"]);
+      const context = GlobalTestState.canvas.getContext("2d") as any;
+      context.drawImage.mockClear();
+      context.fillRect.mockClear();
+
+      const copy = FakeImageWorker.busy[0].finish();
+      await waitFor(() => expect(context.drawImage).toHaveBeenCalled());
+      // one is sharp, and the other shows its thumbnail, not the grey box
+      expect(["far", "small"].map(zoomOf).sort()).toEqual([1, undefined]);
+      expect(context.drawImage.mock.calls.map(([image]: any) => image)).toEqual(
+        expect.arrayContaining([thumbnail]),
+      );
+      expect(context.fillRect).not.toHaveBeenCalledWith(0, 0, 20, 15);
+
+      // a draw for another reason does not decode the original
+      API.updateElement(h.elements[0], { x: 10 });
+      expect(["far", "small"].map(zoomOf).sort()).toEqual([1, undefined]);
+
+      const otherCopy = FakeImageWorker.busy[0].finish();
+      await waitFor(() => expect(["far", "small"].map(zoomOf)).toEqual([1, 1]));
+      expect([...drawnFrom("far"), ...drawnFrom("small")]).toEqual(
+        expect.arrayContaining([copy, otherCopy]),
+      );
     });
   });
 
@@ -749,13 +832,14 @@ describe("redraw after a zoom", () => {
     }
   });
 
-  it("is on in other browsers, which check the rotation of photos first", async () => {
+  it("is on in other browsers, and checks the rotation of photos only once", async () => {
     browser.isChrome = false;
     mockTurnedPhoto({ isUpright: true });
     await setupImages();
     setZoom(0.5);
     const [name] = getJobNames();
-    expect(FakeImageWorker.busy[0].job!.checks).toHaveLength(3);
+    // the first images have shown it
+    expect(FakeImageWorker.busy[0].job!.checks).toBeUndefined();
     const copy = FakeImageWorker.busy[0].finish();
     await waitFor(() => expect(zoomOf(name)).toBe(0.5));
     expect(drawnFrom(name)).toEqual([copy]);

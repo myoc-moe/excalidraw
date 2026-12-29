@@ -37,6 +37,16 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
+- MyOC: a photo that has a thumbnail (`addImagePlaceholder`) loads its original only when it is on or near the screen and larger than the thumbnail. When the loaded originals take more than 150 MB on iPhones and iPads or 300 MB elsewhere, those that were near the screen the longest ago go back to their thumbnail. An original that does not load is tried again later. A file that can be transparent waits only when its thumbnail is not a JPEG. GIF and SVG files load at once as before. `getFiles`, exports and copies always have the original files.
+
+- MyOC: a large photo shows its thumbnail until a worker has decoded it, with no cross-fade. The cross-fade decoded it on the main thread, so a board with large photos froze when it opened. `placeholderTransitionDuration` applies only to images that no worker decodes.
+
+- MyOC: a zoom in on large photos ends with a shorter freeze on Android phones. There, the editor no longer makes the browser finish each new picture at once.
+
+- MyOC: photos come back by themselves when an iPad has emptied the pictures of the canvas, for example while other apps need the memory. Before, only a reload helped. The images on screen have a memory limit on iOS and Android now, and a page in the background keeps less in memory. New prop `onPicturesLost`.
+
+- MyOC: a board that is closed no longer stays in memory. Its canvases are freed at once, and nothing holds its elements for a minute any more.
+
 - MyOC: the buttons on an image ("Show spoiler", and the upload and download error buttons of the image status) work with a finger and a pencil on iPads and iPhones. The browser sends no click there.
 
 - MyOC: a click on a font in the font list is no longer lost when the list updates between the press and the release of the mouse. The list stayed open then, with the font only as a preview.
