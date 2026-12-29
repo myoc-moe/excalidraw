@@ -738,6 +738,7 @@ class App extends React.Component<AppProps, AppState> {
     getWindow: () => this.ownerWindow,
     requestRepaint: () =>
       this.imagePlaceholderUpdateEmitter.trigger("sharpness"),
+    isOneByOne: () => this.props.imageOptions.decodeOneByOne,
   });
   public canvasLayers = new CanvasLayers({
     isPointerDown: () =>

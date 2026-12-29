@@ -411,6 +411,7 @@ export const DEFAULT_IMAGE_OPTIONS: AppProps["imageOptions"] = {
   maxFileSizeBytes: MAX_ALLOWED_FILE_BYTES,
   gifAutoDecodeMaxFileSizeBytes: DEFAULT_GIF_AUTO_DECODE_MAX_FILE_SIZE_BYTES,
   placeholderTransitionDuration: 300,
+  decodeOneByOne: false,
 };
 
 export const SVG_NS = "http://www.w3.org/2000/svg";

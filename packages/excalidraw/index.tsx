@@ -155,6 +155,8 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     placeholderTransitionDuration:
       imageOptions?.placeholderTransitionDuration ??
       DEFAULT_IMAGE_OPTIONS.placeholderTransitionDuration,
+    decodeOneByOne:
+      imageOptions?.decodeOneByOne ?? DEFAULT_IMAGE_OPTIONS.decodeOneByOne,
   };
 
   const setExcalidrawAPI = useContext(ExcalidrawAPISetContext);
@@ -435,7 +437,11 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
     (prevImageOptions?.placeholderTransitionDuration ??
       DEFAULT_IMAGE_OPTIONS.placeholderTransitionDuration) ===
       (nextImageOptions?.placeholderTransitionDuration ??
-        DEFAULT_IMAGE_OPTIONS.placeholderTransitionDuration);
+        DEFAULT_IMAGE_OPTIONS.placeholderTransitionDuration) &&
+    (prevImageOptions?.decodeOneByOne ??
+      DEFAULT_IMAGE_OPTIONS.decodeOneByOne) ===
+      (nextImageOptions?.decodeOneByOne ??
+        DEFAULT_IMAGE_OPTIONS.decodeOneByOne);
 
   return isUIOptionsSame && isImageOptionsSame && isShallowEqual(prev, next);
 };

@@ -1542,6 +1542,11 @@ export type ImageOptions = Partial<{
   /** duration of the placeholder-to-full-image crossfade in milliseconds. A
    * large image that a worker decodes has none. */
   placeholderTransitionDuration: number;
+  /**
+   * MyOC: decode one large image at a time. Default false: then the editor finds
+   * the number that keeps a zoom smooth. For a user who still sees freezes.
+   */
+  decodeOneByOne: boolean;
 }>;
 
 export type UIOptions = Partial<{
