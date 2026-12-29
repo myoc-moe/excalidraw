@@ -76,8 +76,11 @@ export const createLoadedImage = (width = 4000, height = 3000) =>
     naturalHeight: { value: height },
   }) as HTMLImageElement;
 
-/** What a canvas reads from the turned photo that the first workers decode outside Chromium: black
- * at the top, or on the left when the browser does not turn it. */
+/**
+ * What a canvas reads from the turned photo that the first workers decode
+ * outside Chromium: black at the top, or on the left when the browser does not
+ * turn it.
+ */
 export const mockTurnedPhoto = ({ isUpright }: { isUpright: boolean }) =>
   vi
     .spyOn(CanvasRenderingContext2D.prototype, "getImageData")
