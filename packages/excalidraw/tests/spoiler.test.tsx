@@ -1158,7 +1158,7 @@ describe("GIF playback guard", () => {
   it("plays an unmarked GIF while another GIF is hidden", async () => {
     await setup();
     const hidden = createGif("gif-hidden", GIF_A);
-    const open = createGif("gif-open", GIF_B, 300);
+    const open = createGif("gif-open", GIF_B, 0);
     API.setElements([hidden, open]);
     addGifFile(GIF_A);
     addGifFile(GIF_B);
@@ -1178,7 +1178,7 @@ describe("GIF playback guard", () => {
   it("two GIF elements with one hidden file both stay stopped", async () => {
     await setup();
     const first = createGif("gif-1", GIF_A);
-    const second = createGif("gif-2", GIF_A, 300);
+    const second = createGif("gif-2", GIF_A, 0);
     API.setElements([first, second]);
     addGifFile(GIF_A);
     mark(GIF_A);
@@ -1319,7 +1319,7 @@ describe("GIF playback guard", () => {
     it("keeps the loop for another GIF that plays", async () => {
       await setup();
       const a = createGif("gif-a-el", GIF_A);
-      const b = createGif("gif-b-el", GIF_B, 300);
+      const b = createGif("gif-b-el", GIF_B, 0);
       API.setElements([a, b]);
       addGifFile(GIF_A);
       addGifFile(GIF_B);

@@ -759,7 +759,8 @@ describe("original of a photo that has a thumbnail", () => {
         );
 
       beforeEach(async () => {
-        setWidths(800, 900, 1000, 1600);
+        // "a" can have its original already, but gives way: 800 * 1.25 < 1100
+        setWidths(800, 1100, 1200, 1700);
         API.setAppState({
           zoom: { value: 0.33 as NormalizedZoomValue },
           width: 4000,
@@ -768,18 +769,19 @@ describe("original of a photo that has a thumbnail", () => {
       });
 
       it("loads only those that fit, the least sharp first", async () => {
+        const before = originals;
         API.setAppState({ scrollX: 5 });
         await rest();
         expect(loaded()).toEqual(["b", "c", "d"]);
-        // "a" was never loaded, also not for a moment
-        expect(originals).toBe(3);
+        // "a" does not load, also not for a moment
+        expect(originals).toBe(before);
       });
 
       it("swaps them only for a photo that is much less sharp", async () => {
-        setWidths(950, 900, 1000, 1600);
+        setWidths(1300, 1100, 1200, 1700);
         await rest();
         expect(loaded()).toEqual(["b", "c", "d"]);
-        setWidths(2800, 900, 1000, 1600);
+        setWidths(2800, 1100, 1200, 1700);
         await waitFor(() => expect(loaded()).toContain("a"));
         await rest();
         expect(loaded()).toContain("d");
@@ -787,7 +789,7 @@ describe("original of a photo that has a thumbnail", () => {
       });
 
       it("draws those again that go back to their thumbnail in the view", async () => {
-        setWidths(2800, 900, 1000, 1600);
+        setWidths(2800, 1100, 1200, 1700);
         const element = h.elements[1];
         elementWithCanvasCache.set(element, {
           element,

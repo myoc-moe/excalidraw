@@ -1,6 +1,5 @@
 import { EVENT, isAndroid, isIOS } from "@excalidraw/common";
 import {
-  decodeGifFramesQueued,
   elementWithCanvasCache,
   getInitializedImageElements,
 } from "@excalidraw/element";
@@ -190,41 +189,10 @@ export class AppLostPictures {
       }
     }
     app.lateImages.reload(delay);
-    this.decodeGifs(delay);
+    app.gifPlayback.reloadFrames(delay);
     app.scene.triggerUpdate();
     app.imagePlaceholderUpdateEmitter.trigger("content");
   };
-
-  /** Their frames are canvases too. The still image shows until then. */
-  private decodeGifs(delay: number) {
-    const { app } = this;
-    for (const [fileId, entry] of app.imageCache) {
-      const { gif, blob } = entry;
-      if (!gif || !blob) {
-        continue;
-      }
-      const still = { ...entry, gif: undefined };
-      app.imageCache.set(fileId, still);
-      app.ownerWindow.setTimeout(async () => {
-        // else the editor has closed, or something else put another image there
-        const isCurrent = () => app.imageCache.get(fileId) === still;
-        if (!isCurrent()) {
-          return;
-        }
-        const decoded = await decodeGifFramesQueued(blob).catch(() => null);
-        if (isCurrent()) {
-          app.imageCache.set(
-            fileId,
-            decoded
-              ? { ...still, gif: decoded }
-              : // the user can load it again
-                { ...still, gifDecodeStatus: "deferred" },
-          );
-          app.handleImageCacheUpdate(fileId);
-        }
-      }, delay);
-    }
-  }
 
   /** A page in the background that takes much memory is the first to be stopped.
    * The pictures of the last draw stay, so that nothing blinks on the way
@@ -232,6 +200,7 @@ export class AppLostPictures {
   private goToBackground() {
     this.clearTimer();
     elementWithCanvasCache.freeUnseen();
+    this.app.gifPlayback.goToBackground();
     // stops the workers too
     this.app.zoomRedraw.destroy();
   }
@@ -242,6 +211,7 @@ export class AppLostPictures {
       this.schedule();
     }
     this.app.lateImages.retryNow();
+    this.app.gifPlayback.comeBack();
     this.app.imagePlaceholderUpdateEmitter.trigger("content");
   }
 }

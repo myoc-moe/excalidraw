@@ -60,11 +60,11 @@
   "bugs": "https://github.com/myoc-moe/excalidraw/issues",
   "repository": "https://github.com/myoc-moe/excalidraw",
   "scripts": {
+    "build:gif-wasm": "node gif-wasm/build.mjs",
     "gen:types": "rimraf types && tsc",
     "build:esm": "rimraf dist && node ../../scripts/buildBase.js --gif-worker && yarn gen:types"
   },
   "dependencies": {
-    "@discourse/gif": "1.0.0",
     "@excalidraw/common": "npm:@myoc/common@0.19.539",
     "@excalidraw/fractional-indexing": "npm:@myoc/fractional-indexing@0.19.539",
     "@excalidraw/math": "npm:@myoc/math@0.19.539",
