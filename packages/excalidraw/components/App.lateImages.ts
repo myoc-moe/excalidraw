@@ -12,8 +12,12 @@ import { getImageTargetSize } from "../renderer/zoomRedraw";
 
 import type App from "./App";
 
-/** ms that the view must stand still before originals load */
-const VIEW_REST = 100;
+/** ms between two looks at the view */
+const CHECK_INTERVAL = 100;
+/** Originals load when the view moved less than this many px on screen since the
+ * last look. In a faster pan they would make it stutter, and the photos are gone
+ * before they are sharp. */
+const MAX_MOVE = 50;
 
 /**
  * MyOC: loads the original of a photo only when its thumbnail has too few pixels
@@ -62,16 +66,15 @@ export class AppLateImages {
       id: ownerWindow.setTimeout(() => {
         this.timer = null;
         const { state } = this.app;
-        if (
-          state.zoom.value === zoom.value &&
-          state.scrollX === scrollX &&
-          state.scrollY === scrollY
-        ) {
+        const move =
+          Math.hypot(state.scrollX - scrollX, state.scrollY - scrollY) *
+          zoom.value;
+        if (state.zoom.value === zoom.value && move < MAX_MOVE) {
           this.loadNeeded();
         } else {
           this.schedule();
         }
-      }, VIEW_REST),
+      }, CHECK_INTERVAL),
     };
   };
 

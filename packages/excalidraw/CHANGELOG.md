@@ -37,6 +37,8 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
+- MyOC: a photo that has a thumbnail (`addImagePlaceholder`) loads its original only when it is on or near the screen and larger than the thumbnail. GIFs and SVGs load at once, as before. `getFiles`, exports and copies always have the original files.
+
 - MyOC: limit the memory of the element canvases, lower on iOS and Android. A board with hundreds of large photos no longer loses photos or crashes on an iPad. Canvases of elements that are off screen shrink to a small copy, and a draw that fails no longer throws in a React effect.
 
 - MyOC: the canvas takes less memory: the background color and the dots are CSS, not a canvas of the size of the view (about 90 MB less for a view of 1440 x 900 on a 2x screen, in Chromium without a GPU). The dots stay sharp while the view moves. The first child of `.excalidraw__canvas-wrapper` is now a `div`. The line grid still has a canvas, only while it shows. The eyedropper gives the background color on a dot.

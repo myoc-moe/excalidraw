@@ -96,7 +96,7 @@ const addFile = async (
   });
 };
 
-/** longer than the view must stand still */
+/** longer than it takes to look at the view again */
 const rest = () =>
   act(() => new Promise<void>((resolve) => setTimeout(resolve, 250)));
 
@@ -175,15 +175,26 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
-  it("does not load while the view moves", async () => {
-    API.setElements([createImageElement("a", FAR, 800)]);
-    await addFile("a");
+  const pan = async (pixelsPerStep: number) => {
     for (let step = 0; step < 10; step++) {
-      API.setAppState({ scrollX: -FAR + step });
+      API.setAppState({ scrollX: -FAR - step * pixelsPerStep });
       await act(() => new Promise<void>((done) => setTimeout(done, 40)));
     }
+  };
+
+  it("does not load during a fast pan, but when it ends", async () => {
+    API.setElements([createImageElement("a", FAR, 800)]);
+    await addFile("a");
+    await pan(60);
     expect(hasOriginal("a")).toBe(false);
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("loads during a slow pan", async () => {
+    API.setElements([createImageElement("a", FAR, 800)]);
+    await addFile("a");
+    await pan(1);
+    expect(hasOriginal("a")).toBe(true);
   });
 
   it("loads for the crop editor at any size", async () => {
