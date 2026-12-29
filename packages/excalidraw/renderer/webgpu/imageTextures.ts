@@ -16,8 +16,11 @@ const SHARED_LAYERS: Record<number, number> = {
 /** An image can be drawn this much larger than its texture. */
 const MAX_STRETCH = 1.15;
 /** for each frame: an upload runs on the main thread */
-const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
-const MAX_UPLOAD_TIME = 4;
+const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
+const MAX_UPLOAD_TIME = 2;
+/** During a zoom, a texture stays until it has less than this part of the px that
+ * it needs: the size changes with each step. */
+const ZOOM_TOLERANCE = 0.3;
 /** decoded images that wait for their upload */
 const MAX_WAITING_BYTES = 96 * 1024 * 1024;
 
@@ -25,6 +28,9 @@ type LevelTexture = { slot: TextureSlot; bytes: number };
 
 export type GpuImage = {
   blob: Blob;
+  thumbnail: HTMLImageElement | null;
+  /** the thumbnail was too small, or could not be used */
+  isThumbnailUsed: boolean;
   /** of the file, as soon as it is decoded */
   size: { width: number; height: number } | null;
   levels: Map<Level, LevelTexture>;
@@ -54,6 +60,7 @@ const getRank = (level: Level) => level || Infinity;
  */
 export class ImageTextures {
   private readonly images = new Map<string, GpuImage>();
+  private isZooming = false;
   private readonly free = new Map<Level, TextureSlot[]>();
   private uploads: Upload[] = [];
   /** of the bitmaps */
@@ -74,7 +81,11 @@ export class ImageTextures {
     private readonly onReady: () => void,
   ) {}
 
-  get(key: string, blob: Blob): GpuImage {
+  get(
+    key: string,
+    blob: Blob,
+    thumbnail: HTMLImageElement | null = null,
+  ): GpuImage {
     let image = this.images.get(key);
     if (image && image.blob !== blob) {
       // another file: the old picture stays away, it can be a hidden one
@@ -84,6 +95,8 @@ export class ImageTextures {
     if (!image) {
       image = {
         blob,
+        thumbnail,
+        isThumbnailUsed: false,
         size: null,
         levels: new Map(),
         wantedSize: 0,
@@ -95,6 +108,7 @@ export class ImageTextures {
       };
       this.images.set(key, image);
     }
+    image.thumbnail ??= thumbnail;
     return image;
   }
 
@@ -104,8 +118,9 @@ export class ImageTextures {
   }
 
   /** Call it with each new view, before `want`. */
-  startView() {
+  startView(isZooming: boolean) {
     this.view++;
+    this.isZooming = isZooming;
     for (const image of this.images.values()) {
       image.wantedSize = 0;
       image.isInView = false;
@@ -130,7 +145,8 @@ export class ImageTextures {
       let bytes = 0;
       for (const image of wanted) {
         // what is near, but not in the view, comes last
-        const factor = image.isInView ? sharpness : Math.min(sharpness, 0.5);
+        const factor =
+          image.isInView || sharpness === 1 ? sharpness : sharpness / 2;
         image.wanted = this.getLevel(image, image.wantedSize * factor);
         bytes +=
           image.wanted === SMALLEST ? 0 : this.getBytes(image, image.wanted);
@@ -175,9 +191,13 @@ export class ImageTextures {
   }
 
   /** A larger one is as good, while there is space for it. */
-  private hasWanted({ levels, wanted }: GpuImage) {
+  private hasWanted({ levels, wanted, wantedSize }: GpuImage) {
     return (
       levels.has(wanted) ||
+      (this.isZooming &&
+        [...levels.keys()].some(
+          (level) => getRank(level) >= wantedSize * ZOOM_TOLERANCE,
+        )) ||
       (this.bytes < this.maxBytes * 0.8 &&
         [...levels.keys()].some((level) => getRank(level) > getRank(wanted)))
     );
@@ -250,12 +270,65 @@ export class ImageTextures {
         levels.push(image.wanted);
       }
       image.isLoading = true;
+      if (this.loadThumbnail(image)) {
+        continue;
+      }
       this.workers.run({
         blob: image.blob,
         levels,
         onDone: (result) => this.receive(image, result),
       });
     }
+  }
+
+  /** The smallest sizes come from the thumbnail that the browser has loaded:
+   * the file of an image that is far away is not decoded for them. */
+  private loadThumbnail(image: GpuImage) {
+    const { thumbnail, wanted, levels } = image;
+    if (!thumbnail || image.isThumbnailUsed) {
+      return false;
+    }
+    image.isThumbnailUsed = true;
+    const { naturalWidth, naturalHeight } = thumbnail;
+    const longest = Math.max(naturalWidth, naturalHeight);
+    const sizes = [SMALLEST, MAX_SHARED_LEVEL].filter(
+      (level) =>
+        !levels.has(level) &&
+        (level === SMALLEST || (level === wanted && longest >= level * 0.8)),
+    );
+    if (!sizes.length) {
+      return false;
+    }
+    Promise.all(
+      sizes.map(async (level) => ({
+        level,
+        bitmap: await createImageBitmap(thumbnail, {
+          resizeWidth: level,
+          resizeHeight: level,
+          resizeQuality: "medium",
+        }),
+      })),
+    ).then(
+      (made) => this.addUploads(image, made),
+      () => {
+        image.isLoading = false;
+        this.onReady();
+      },
+    );
+    return true;
+  }
+
+  private addUploads(image: GpuImage, levels: Decoded["levels"]) {
+    for (const { level, bitmap } of levels) {
+      const bytes = getTextureBytes(bitmap.width, bitmap.height, 1, true);
+      this.waitingBytes += bytes;
+      this.uploads.push({ image, level, bitmap, bytes });
+    }
+    // what the view waits for first
+    this.uploads.sort(
+      (a, b) => Number(b.image.isInView) - Number(a.image.isInView),
+    );
+    this.onReady();
   }
 
   private receive(image: GpuImage, result: Decoded | null) {
@@ -274,18 +347,20 @@ export class ImageTextures {
           image.wanted ? Math.min(image.wantedSize, image.wanted) : Infinity,
         );
       }
-      for (const { level, bitmap } of result.levels) {
-        const bytes = getTextureBytes(bitmap.width, bitmap.height, 1, true);
-        this.waitingBytes += bytes;
-        this.uploads.push({ image, level, bitmap, bytes });
-      }
+      this.addUploads(image, result.levels);
     }
     this.startLoads();
     this.onReady();
   }
 
-  /** Uploads what fits into a frame. Returns whether something is left. */
+  get hasUploads() {
+    return this.uploads.length > 0;
+  }
+
+  /** Uploads what fits into a frame. Returns whether the view shows some of
+   * it. */
   uploadSome() {
+    let isShown = false;
     const start = performance.now();
     let bytes = 0;
     while (
@@ -297,13 +372,14 @@ export class ImageTextures {
       const upload = this.uploads.shift()!;
       this.waitingBytes -= upload.bytes;
       bytes += upload.bytes;
+      isShown ||= upload.image.isInView;
       this.upload(upload);
     }
     if (bytes) {
       this.version++;
       this.startLoads();
     }
-    return this.uploads.length > 0;
+    return isShown;
   }
 
   private upload({ image, level, bitmap }: Upload) {

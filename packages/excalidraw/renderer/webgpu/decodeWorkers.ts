@@ -54,7 +54,8 @@ self.onmessage = async ({ data: { id, blob, levels, maxSize } }) => {
 `;
 
 export type DecodeJob = {
-  blob: Blob;
+  /** a bitmap is a thumbnail that is loaded already */
+  blob: Blob | ImageBitmap;
   levels: Level[];
   onDone: (result: Decoded | null) => void;
 };

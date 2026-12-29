@@ -1,6 +1,10 @@
 /// <reference types="@webgpu/types" />
 import { registerSceneBackend } from "@excalidraw/excalidraw/renderer/sceneBackend";
 import { createWebGPUScene } from "@excalidraw/excalidraw/renderer/webgpu/webgpuScene";
+import {
+  hasWebGL2,
+  registerWebGLBackend,
+} from "@excalidraw/excalidraw/renderer/webgl/webglBackend";
 
 /**
  * The renderers that the page can test, besides Canvas 2D. The branch of each
@@ -20,6 +24,7 @@ export const CANVAS_2D: Backend = {
 };
 
 registerSceneBackend("webgpu", createWebGPUScene);
+registerWebGLBackend();
 
 export const NEW_BACKENDS: Backend[] = [
   {
@@ -33,4 +38,5 @@ export const NEW_BACKENDS: Backend[] = [
       }
     },
   },
+  { id: "webgl", label: "WebGL (new)", isAvailable: hasWebGL2 },
 ];

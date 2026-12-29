@@ -29,6 +29,8 @@ const { values: args } = parseArgs({
     /** WebGPU in software can only copy a canvas in a browser with a window:
      * `xvfb-run -a node render-bench/run.mjs --window` */
     window: { type: "boolean", default: false },
+    /** the limits that the editor has on an iPad, not its speed */
+    ipad: { type: "boolean", default: false },
   },
 });
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), "dist");
@@ -77,6 +79,12 @@ try {
   const page = await browser.newPage({
     viewport: { width: Number(args.width), height: Number(args.height) },
     deviceScaleFactor: Number(args.dpr),
+    ...(args.ipad && {
+      deviceScaleFactor: 2,
+      hasTouch: true,
+      userAgent:
+        "Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1.1 Mobile/15E148 Safari/604.1",
+    }),
   });
   page.on("pageerror", (error) => console.log("page error:", error.message));
   page.on("console", (message) => {

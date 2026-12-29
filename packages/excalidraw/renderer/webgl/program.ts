@@ -1,0 +1,251 @@
+/** Number of floats of one quad, see the attributes of the vertex shader. */
+export const FLOATS_PER_QUAD = 24;
+/** Textures that one draw call can use. WebGL2 has at least 16, but each more is
+ * one more branch for each pixel. */
+export const TEXTURE_SLOTS = 8;
+
+export const QUAD = {
+  /** a texture with smooth edges and round corners */
+  image: 0,
+  /** a part of the atlas, on whole pixels when it is sharp */
+  cell: 1,
+  solid: 2,
+  /** the outline of a frame, with the same width on screen at each zoom */
+  frame: 3,
+} as const;
+
+const VERTEX = `#version 300 es
+precision highp float;
+layout(location = 0) in vec4 a_rect;   // center, half size
+layout(location = 1) in vec4 a_turn;   // cos, sin, corner radius, opacity
+layout(location = 2) in vec4 a_uv;     // from, to
+layout(location = 3) in vec4 a_clip;   // frame: from, to
+layout(location = 4) in vec4 a_kind;   // slot, kind, is inverted, has clip
+layout(location = 5) in vec4 a_color;
+uniform vec4 u_view;    // linear part: scene to clip space
+uniform vec2 u_offset;
+uniform float u_pixel;  // size of a device pixel in the scene
+uniform float u_css;    // size of a CSS pixel in the scene
+out vec2 v_local;
+out vec2 v_uv;
+out vec2 v_scene;
+flat out vec4 v_rect;
+flat out vec4 v_turn;
+flat out vec4 v_uvs;
+flat out vec4 v_clip;
+flat out ivec4 v_kind;
+flat out vec4 v_color;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+  int kind = int(a_kind.y);
+  float margin = kind == 1 ? 0.0 : kind == 3 ? u_css * 2.0 : u_pixel;
+  v_local = corner * (a_rect.zw + margin);
+  v_uv = mix(a_uv.xy, a_uv.zw, v_local / a_rect.zw * 0.5 + 0.5);
+  v_scene = a_rect.xy + vec2(
+    a_turn.x * v_local.x - a_turn.y * v_local.y,
+    a_turn.y * v_local.x + a_turn.x * v_local.y
+  );
+  v_rect = a_rect;
+  v_turn = a_turn;
+  v_uvs = vec4(min(a_uv.xy, a_uv.zw), max(a_uv.xy, a_uv.zw));
+  v_clip = a_clip;
+  v_kind = ivec4(a_kind);
+  v_color = a_color;
+  gl_Position = vec4(
+    u_view.x * v_scene.x + u_view.z * v_scene.y + u_offset.x,
+    u_view.y * v_scene.x + u_view.w * v_scene.y + u_offset.y,
+    0.0,
+    1.0
+  );
+}`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D u_textures[${TEXTURE_SLOTS}];
+uniform float u_pixel;
+uniform float u_css;
+in vec2 v_local;
+in vec2 v_uv;
+in vec2 v_scene;
+flat in vec4 v_rect;
+flat in vec4 v_turn;
+flat in vec4 v_uvs;
+flat in vec4 v_clip;
+flat in ivec4 v_kind;
+flat in vec4 v_color;
+out vec4 color;
+
+vec4 readTexture(int slot, vec2 uv, float bias) {
+  switch (slot) {
+${Array.from(
+  { length: TEXTURE_SLOTS },
+  (_, slot) =>
+    `    case ${slot}: return texture(u_textures[${slot}], uv, bias);`,
+).join("\n")}
+  }
+  return vec4(0.0);
+}
+
+float distanceToBox(vec2 point, vec2 halfSize, float radius) {
+  vec2 d = abs(point) - halfSize + radius;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - radius;
+}
+
+void main() {
+  float coverage = 1.0;
+  if (v_kind.y == 1) {
+    color = readTexture(v_kind.x, clamp(v_uv, v_uvs.xy, v_uvs.zw), 0.0);
+  } else {
+    float edge = distanceToBox(v_local, v_rect.zw, v_turn.z);
+    if (v_kind.y == 3) {
+      edge = distanceToBox(v_local, v_rect.zw, min(v_turn.z * u_css, min(v_rect.z, v_rect.w)));
+      // 2 CSS px wide
+      edge = abs(edge) - u_css;
+    }
+    coverage = clamp(0.5 - edge / u_pixel, 0.0, 1.0);
+    // a bit sharper than the size on screen, as the browser does it
+    color = v_kind.y == 0
+      ? readTexture(v_kind.x, clamp(v_uv, v_uvs.xy, v_uvs.zw), -0.5)
+      : v_color;
+  }
+  if (v_kind.z == 1 && color.a > 0.0) {
+    // invert(93%) hue-rotate(180deg), the filter for SVG images in the dark
+    vec3 c = color.rgb / color.a;
+    c = c * -0.86 + 0.93;
+    c = clamp(mat3(
+      -0.574, 0.426, 0.426,
+      1.430, 0.430, 1.430,
+      0.144, 0.144, -0.856
+    ) * c, 0.0, 1.0);
+    color.rgb = c * color.a;
+  }
+  if (v_kind.w == 1) {
+    vec2 halfSize = (v_clip.zw - v_clip.xy) * 0.5;
+    float edge = distanceToBox(
+      v_scene - v_clip.xy - halfSize,
+      halfSize,
+      min(8.0 * u_css, min(halfSize.x, halfSize.y))
+    );
+    coverage *= clamp(0.5 - edge / u_pixel, 0.0, 1.0);
+  }
+  color *= coverage * v_turn.w;
+}`;
+
+const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
+  const shader = gl.createShader(type)!;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  return shader;
+};
+
+export type Batch = { start: number; count: number; textures: WebGLTexture[] };
+
+export type ViewUniforms = {
+  /** scene to clip space */
+  linear: readonly [number, number, number, number];
+  offset: readonly [number, number];
+  pixel: number;
+  css: number;
+};
+
+/** The program, and one buffer with all quads in the order of the elements. */
+export class QuadProgram {
+  private readonly program: WebGLProgram;
+  private readonly buffer: WebGLBuffer;
+  private readonly vao: WebGLVertexArrayObject;
+  private readonly uniforms: Record<
+    "view" | "offset" | "pixel" | "css",
+    WebGLUniformLocation | null
+  >;
+  private capacity = 0;
+
+  constructor(private readonly gl: WebGL2RenderingContext) {
+    const program = gl.createProgram()!;
+    const shaders = [
+      compile(gl, gl.VERTEX_SHADER, VERTEX),
+      compile(gl, gl.FRAGMENT_SHADER, FRAGMENT),
+    ];
+    shaders.forEach((shader) => gl.attachShader(program, shader));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(
+        [
+          gl.getProgramInfoLog(program),
+          ...shaders.map((shader) => gl.getShaderInfoLog(shader)),
+        ].join("\n"),
+      );
+    }
+    shaders.forEach((shader) => gl.deleteShader(shader));
+    this.program = program;
+    const locate = (name: string) => gl.getUniformLocation(program, name);
+    this.uniforms = {
+      view: locate("u_view"),
+      offset: locate("u_offset"),
+      pixel: locate("u_pixel"),
+      css: locate("u_css"),
+    };
+    gl.useProgram(program);
+    gl.uniform1iv(
+      locate("u_textures"),
+      Array.from({ length: TEXTURE_SLOTS }, (_, slot) => slot),
+    );
+    this.buffer = gl.createBuffer()!;
+    this.vao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.vao);
+    for (let i = 0; i < FLOATS_PER_QUAD / 4; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribDivisor(i, 1);
+    }
+    gl.enable(gl.BLEND);
+    // colors are premultiplied
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(0, 0, 0, 0);
+  }
+
+  setQuads(quads: Float32Array) {
+    const { gl } = this;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    if (quads.byteLength > this.capacity) {
+      this.capacity = quads.byteLength * 2;
+      gl.bufferData(gl.ARRAY_BUFFER, this.capacity, gl.DYNAMIC_DRAW);
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, quads);
+  }
+
+  draw(
+    batches: readonly Batch[],
+    view: ViewUniforms,
+    width: number,
+    height: number,
+  ) {
+    const { gl, uniforms } = this;
+    gl.viewport(0, 0, width, height);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(this.program);
+    gl.uniform4f(uniforms.view, ...view.linear);
+    gl.uniform2f(uniforms.offset, ...view.offset);
+    gl.uniform1f(uniforms.pixel, view.pixel);
+    gl.uniform1f(uniforms.css, view.css);
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    for (const { start, count, textures } of batches) {
+      textures.forEach((texture, slot) => {
+        gl.activeTexture(gl.TEXTURE0 + slot);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+      });
+      // WebGL has no first instance
+      for (let i = 0; i < FLOATS_PER_QUAD / 4; i++) {
+        gl.vertexAttribPointer(
+          i,
+          4,
+          gl.FLOAT,
+          false,
+          FLOATS_PER_QUAD * 4,
+          (start * FLOATS_PER_QUAD + i * 4) * 4,
+        );
+      }
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
+}

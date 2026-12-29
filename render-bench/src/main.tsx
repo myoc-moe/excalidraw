@@ -151,10 +151,15 @@ const Page = () => {
       setStatus({ type: "running", text: "Comparing the pictures" });
       await sleep(50);
       const old = results[results.length - 1];
-      const differences =
-        results.length > 1
-          ? await compareShots(old.shots, results[0].shots)
-          : [];
+      const differences: TestResult["differences"] = [];
+      for (const result of results.slice(0, -1)) {
+        for (const difference of await compareShots(old.shots, result.shots)) {
+          differences.push({
+            ...difference,
+            name: `${result.label}, ${difference.name}`,
+          });
+        }
+      }
       setTests((tests) => [...tests, { board: name, results, differences }]);
       (window as any).benchDone = true;
     } catch (error: any) {

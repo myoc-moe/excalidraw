@@ -135,7 +135,7 @@ const isThumbnail = (
   return !!getLoadedThumbnail(renderConfig.imageCache.get(element.fileId));
 };
 
-const getCanvasPadding = (element: ExcalidrawElement) => {
+export const getCanvasPadding = (element: ExcalidrawElement) => {
   switch (element.type) {
     case "freedraw":
       return element.strokeWidth * 12;
@@ -265,7 +265,7 @@ type SpoilerOverlay = {
 /** MyOC: the "Show spoiler" overlay of `element`, or null when the element
  * draws none: it is not a hidden image, the render config has no overlay (an
  * export, or no input), or a centre status owns the element centre. */
-const getSpoilerOverlay = (
+export const getSpoilerOverlay = (
   element: ExcalidrawElement,
   renderConfig: StaticCanvasRenderConfig,
 ): SpoilerOverlay | null => {
@@ -295,7 +295,9 @@ const getSpoilerOverlay = (
  * The overlay cancels the blit rotation and flip and the view orientation, so
  * the key has the angle, the applied flip and the view orientation: a rotation
  * or a flip mutates the element in place and keeps the cache entry. */
-const getSpoilerOverlayKey = (overlay: SpoilerOverlay | null): string | null =>
+export const getSpoilerOverlayKey = (
+  overlay: SpoilerOverlay | null,
+): string | null =>
   overlay
     ? [
         overlay.hovered ? 1 : 0,

@@ -17,6 +17,7 @@ import {
   getElementContentKey,
   getElementDrawPadding,
   getImageCover,
+  getLoadedThumbnail,
   getRenderElementWithPositionOverride,
   getTargetFrame,
   getUncroppedImageElement,
@@ -63,6 +64,8 @@ export type SceneQuad = {
   image: {
     key: string;
     blob: Blob;
+    /** a small picture of the file that the host gave, if any */
+    thumbnail: HTMLImageElement | null;
     /** the longest side of the whole image, in the scene */
     longest: number;
   } | null;
@@ -411,7 +414,12 @@ export const createQuads = (
         element.width / (uv[2] - uv[0]),
         element.height / (uv[3] - uv[1]),
       );
-      const image = { key, blob, longest };
+      const image = {
+        key,
+        blob,
+        thumbnail: getLoadedThumbnail(entry) ?? null,
+        longest,
+      };
       if (crop && element.id === appState.croppingElementId) {
         add(
           getUncroppedImageElement(element, elementsMap) as typeof element,

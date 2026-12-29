@@ -1,7 +1,7 @@
 /// <reference types="@webgpu/types" />
 
 import { FRAME_STYLE, isAndroid, isIOS } from "@excalidraw/common";
-import { getGifRenderFrame } from "@excalidraw/element";
+import { getGifRenderFrame, isImageSpoilerHidden } from "@excalidraw/element";
 import { isRightAngleRads } from "@excalidraw/math";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
@@ -31,9 +31,9 @@ import type { BinaryFiles } from "../../types";
 const MB = 1024 * 1024;
 const IS_MOBILE = isAndroid || isIOS;
 /** hard limit for the textures of photos */
-const IMAGE_BYTES = (IS_MOBILE ? 128 : 384) * MB;
+const IMAGE_BYTES = (IS_MOBILE ? 96 : 192) * MB;
 /** for everything else. What the view shows stays, also above it. */
-const RASTER_BYTES = (IS_MOBILE ? 64 : 192) * MB;
+const RASTER_BYTES = (IS_MOBILE ? 48 : 96) * MB;
 /** ms of a frame for elements that have no picture yet, or one for another
  * zoom */
 const RASTER_TIME = 8;
@@ -93,7 +93,10 @@ export class WebGPUScene implements SceneBackend {
   /** which textures the recorded quads use */
   private recordedVersion = "";
   private frame: number | null = null;
+  /** whether an image is hidden as a spoiler */
+  private hasHidden = false;
   private fontVersion = 0;
+  private drawnFontVersion = 0;
   private fonts: FontFaceSet | null = null;
 
   private view = 0;
@@ -144,7 +147,12 @@ export class WebGPUScene implements SceneBackend {
       const core = new GpuCore(device, this.canvas, gpu);
       const workers = new DecodeWorkers(
         ownerWindow,
-        IS_MOBILE ? 2 : Math.min(4, ownerWindow.navigator.hardwareConcurrency),
+        IS_MOBILE
+          ? 2
+          : Math.max(
+              2,
+              Math.min(8, ownerWindow.navigator.hardwareConcurrency / 2),
+            ),
         Math.min(device.limits.maxTextureDimension2D, 8192),
       );
       const { vendor, architecture, description } = adapter.info;
@@ -276,10 +284,29 @@ export class WebGPUScene implements SceneBackend {
     if (this.frame === null && this.parts && this.scene) {
       this.frame = this.options.ownerWindow.requestAnimationFrame(() => {
         this.frame = null;
-        this.draw();
+        this.continue();
       });
     }
   };
+
+  /** Work that is left, with a draw only when the view shows it. */
+  private continue() {
+    const { parts, scene } = this;
+    if (!parts || !scene) {
+      return;
+    }
+    const isShown = parts.images.uploadSome();
+    if (
+      isShown ||
+      !this.draws ||
+      (this.pendingRasters && !this.isMoving(scene)) ||
+      this.fontVersion !== this.drawnFontVersion
+    ) {
+      this.draw();
+    } else if (parts.images.hasUploads) {
+      this.schedule();
+    }
+  }
 
   private draw() {
     const { parts, scene } = this;
@@ -293,7 +320,7 @@ export class WebGPUScene implements SceneBackend {
     this.view++;
 
     this.build(scene, viewBounds);
-    const isWaiting = images.uploadSome();
+    images.uploadSome();
     const isGifNew = this.chooseTextures(scene, viewBounds);
 
     const version = `${images.version}:${rasters.version}`;
@@ -313,8 +340,9 @@ export class WebGPUScene implements SceneBackend {
       frameStroke: FRAME_STYLE.strokeWidth / appState.zoom.value,
     });
     this.draws++;
+    this.drawnFontVersion = this.fontVersion;
     this.drawTime += performance.now() - start;
-    if (isWaiting || (this.pendingRasters && !this.isMoving(scene))) {
+    if (images.hasUploads || (this.pendingRasters && !this.isMoving(scene))) {
       this.schedule();
     }
   }
@@ -357,6 +385,12 @@ export class WebGPUScene implements SceneBackend {
       this.recordedVersion = "";
     }
     const { images, rasters } = this.parts!;
+    const { spoiler } = renderConfig;
+    this.hasHidden =
+      !!spoiler?.overlay &&
+      scene.visibleElements.some((element) =>
+        isImageSpoilerHidden(element, spoiler),
+      );
     const builtFor = [
       layers.content,
       appState.theme,
@@ -369,8 +403,9 @@ export class WebGPUScene implements SceneBackend {
       appState.frameRendering,
       // the button on a hidden image stays level
       renderConfig.spoiler?.overlay?.getHoveredElementId(),
-      appState.viewpointRotation,
-      appState.viewpointFlip,
+      // A turn of the view changes only the matrix, for all others.
+      this.hasHidden && appState.viewpointRotation,
+      this.hasHidden && appState.viewpointFlip,
       this.fontVersion,
       images.failedCount,
     ];
@@ -423,12 +458,12 @@ export class WebGPUScene implements SceneBackend {
     this.pendingRasters = 0;
     this.missingRasters = 0;
 
-    images.startView();
+    images.startView(!!appState.shouldCacheIgnoreZoom);
     for (const quad of this.quads) {
       const { bounds, image, raster, gif } = quad;
       const isInView = overlaps(bounds, viewBounds);
       if (image) {
-        const texture = images.get(image.key, image.blob);
+        const texture = images.get(image.key, image.blob, image.thumbnail);
         if (isInView || overlaps(bounds, nearBounds)) {
           images.want(texture, image.longest * px, isInView);
         }
@@ -466,8 +501,12 @@ export class WebGPUScene implements SceneBackend {
     images.endView();
 
     for (const quad of soft) {
-      // resampled while the view moves, as today
-      if (isMoving || performance.now() - start >= RASTER_TIME) {
+      // Resampled while the view moves, as today, which does not count them as
+      // soft then either.
+      if (isMoving) {
+        continue;
+      }
+      if (performance.now() - start >= RASTER_TIME) {
         this.pendingRasters++;
       } else {
         this.drawRaster(
