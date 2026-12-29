@@ -51,8 +51,9 @@ export class GifWorker {
     private onEnd: (worker: GifWorker) => void,
   ) {}
 
-  get isBusy() {
-    return this.pending.size > 0;
+  /** how many requests wait for an answer */
+  get load() {
+    return this.pending.size;
   }
 
   request(request: GifRequestBody): Promise<GifResponse> {

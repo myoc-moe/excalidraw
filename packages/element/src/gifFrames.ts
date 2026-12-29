@@ -31,6 +31,10 @@ const MAX_KEPT_PICTURES = 8;
 const RETRY_DELAY = 1_000;
 const MAX_RETRY_DELAY = 30_000;
 
+/** Requests that a worker can have at once. The page answers late when it draws,
+ * and a worker with only one would wait for it after each frame. */
+const MAX_WORKER_LOAD = 3;
+
 const getMaxWorkers = () =>
   isIOS || isAndroid
     ? 2
@@ -636,7 +640,7 @@ class GifFrames {
 
   private releaseWorker(worker: GifWorker) {
     if (
-      !worker.isBusy &&
+      !worker.load &&
       ![...this.active].some((record) => record.worker === worker)
     ) {
       worker.release();
@@ -654,24 +658,24 @@ class GifFrames {
     return worker;
   }
 
-  /** Gives each worker that has nothing to do its next frame. */
+  /** Gives the workers their next frames. */
   private pump() {
-    const idle = [...this.workers].filter((worker) => !worker.isBusy);
-    let free = getMaxWorkers() - this.workers.size;
-    const takeWorker = (own: GifWorker | null) => {
-      const index = own ? idle.indexOf(own) : idle.length - 1;
-      if (index >= 0) {
-        return idle.splice(index, 1)[0];
+    /** the one of the GIF, or the one with the least to do */
+    const findWorker = (own: GifWorker | null) => {
+      const worker =
+        own ??
+        [...this.workers].reduce<GifWorker | null>(
+          (best, it) => (best && best.load <= it.load ? best : it),
+          null,
+        );
+      if (!own && (worker?.load ?? 1) && this.workers.size < getMaxWorkers()) {
+        return this.addWorker();
       }
-      if (own || free <= 0) {
-        return null;
-      }
-      free--;
-      return this.addWorker();
+      return worker && worker.load < MAX_WORKER_LOAD ? worker : null;
     };
 
     while (this.opening.length) {
-      const worker = takeWorker(null);
+      const worker = findWorker(null);
       if (!worker) {
         return;
       }
@@ -697,10 +701,8 @@ class GifFrames {
         retryAt = Math.min(retryAt, record.retryAt);
         continue;
       }
-      if (record.worker && !idle.includes(record.worker)) {
-        continue;
-      }
-      if (!record.worker && !idle.length && free <= 0) {
+      const worker = findWorker(record.worker);
+      if (!worker) {
         continue;
       }
       const limit = {
@@ -718,12 +720,11 @@ class GifFrames {
         !(record.demand?.isExport && rank === Rank.shown)
       ) {
         isShownWaiting ||= rank === Rank.shown;
+        // it can be a new one
+        this.releaseWorker(worker);
         continue;
       }
-      const worker = takeWorker(record.worker);
-      if (worker) {
-        this.decode(record, worker, frame, limit, needed);
-      }
+      this.decode(record, worker, frame, limit, needed);
     }
     if (retryAt < Infinity && this.retryTimer === null) {
       this.retryTimer = setTimeout(() => {

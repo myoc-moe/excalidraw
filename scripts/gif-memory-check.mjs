@@ -17,6 +17,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { build } from "esbuild";
 import { chromium } from "playwright";
 
 const { values: args } = parseArgs({
@@ -43,13 +44,11 @@ const SCENARIOS = {
   gifs15: { count: 15, width: 500, height: 500, frames: 40 },
 };
 
-const setup = async ({ root, here, scenario }) => {
+const setup = async ({ root, scenario }) => {
   const { restoreElements } = await import(
     `/@fs${root}/packages/excalidraw/index.tsx`
   );
-  const { createMovingGif } = await import(
-    `/@fs${here}/packages/element/tests/encodeGif.ts`
-  );
+  const { createMovingGif } = window.encodeGif;
   const { count, width, height, frames } = scenario;
   const files = [];
   const elements = [];
@@ -88,7 +87,7 @@ const setup = async ({ root, here, scenario }) => {
         const isPlaying = app.scene
           .getNonDeletedElements()
           .every((element) => app.getGifPlaybackFrameIndex(element) > 0);
-        if (isPlaying || performance.now() - begin > 40_000) {
+        if (isPlaying || performance.now() - begin > 20_000) {
           resolve(isPlaying ? Math.round(performance.now() - begin) : null);
         } else {
           setTimeout(check, 10);
@@ -186,6 +185,15 @@ const getMemoryOf = (main) => {
   return Math.round(kilobytes / 1024);
 };
 
+// in the page as a script: another checkout does not have it
+const encoder = await build({
+  entryPoints: [path.join(HERE, "packages/element/tests/encodeGif.ts")],
+  bundle: true,
+  format: "iife",
+  globalName: "encodeGif",
+  write: false,
+});
+
 const results = {};
 try {
   const url = `http://localhost:${port}`;
@@ -218,15 +226,17 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1180, height: 820 },
       deviceScaleFactor: 2,
-      userAgent: args.desktop
-        ? undefined
-        : "Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+      ...(!args.desktop && {
+        hasTouch: true,
+        userAgent:
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+      }),
     });
     await page.goto(url);
     await page.waitForFunction(() => window.h?.app?.api);
+    await page.addScriptTag({ content: encoder.outputFiles[0].text });
     const fileMB = await page.evaluate(setup, {
       root: ROOT,
-      here: HERE,
       scenario,
     });
     await sleep(1500);
