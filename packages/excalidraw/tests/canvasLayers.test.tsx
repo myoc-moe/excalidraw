@@ -1188,6 +1188,7 @@ describe("canvas layers", () => {
     ])("keeps the editor, and %s", async (_, failures) => {
       await setup();
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const freeWaiting = vi.spyOn(elementWithCanvasCache, "freeWaiting");
       const { clearRect } = contextOf(sceneCanvas());
       for (let index = 0; index < failures; index++) {
         clearRect.mockImplementationOnce(throwError);
@@ -1198,6 +1199,7 @@ describe("canvas layers", () => {
         vi.advanceTimersByTime(5000);
       });
       expect(clearRect).toHaveBeenCalledTimes(2);
+      expect(freeWaiting).toHaveBeenCalledTimes(Math.min(failures, 2));
       expect(error).toHaveBeenCalledTimes(Math.min(failures, 2));
       expect(error).toHaveBeenCalledWith(expect.any(DOMException));
       expect(sceneCanvas().isConnected).toBe(true);
