@@ -113,9 +113,15 @@ export class AppLateImages {
       (file.mimeType === MIME_TYPES.jpg ||
         (LATE_TYPES.has(file.mimeType) &&
           entry!.mimeType !== MIME_TYPES.jpg &&
-          getBinaryFileBlob(file).size >= MIN_BYTES))
+          !this.isSmall(file)))
     );
   };
+
+  /** Safari gives 0 for a Blob that it has lost, also when the file is large. */
+  private isSmall(file: BinaryFileData) {
+    const { size } = getBinaryFileBlob(file);
+    return size > 0 && size < MIN_BYTES;
+  }
 
   /** Call it when the view or an element may have changed. */
   schedule = () => {
@@ -461,7 +467,9 @@ export class AppLateImages {
       if (app.imageCache.get(fileId) === thumbnailEntry) {
         app.imageCache.set(fileId, entry);
         this.originals.set(fileId, {
-          bytes: getBinaryFileBlob(app.files[fileId]).size,
+          bytes:
+            // what was read: Safari gives 0 for a Blob that it has lost
+            entry.blob?.size || original.naturalWidth * original.naturalHeight,
           thumbnailEntry,
           image: original,
         });

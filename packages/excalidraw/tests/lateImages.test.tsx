@@ -607,6 +607,14 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
+  it("lets a PNG wait when Safari has lost its file and gives 0 as its size", async () => {
+    vi.spyOn(Blob.prototype, "size", "get").mockReturnValue(0);
+    API.setElements([createImageElement("a", 0, 200)]);
+    await addFile("a", MIME_TYPES.png, LARGE, MIME_TYPES.webp);
+    await rest();
+    expect(hasOriginal("a")).toBe(false);
+  });
+
   it("tries a file of an unknown type once, and not again and again", async () => {
     API.setElements([createImageElement("a", 0, 800)]);
     const reads = vi.spyOn(h.app.imageCache, "set");
@@ -765,6 +773,17 @@ describe("original of a photo that has a thumbnail", () => {
       await rest();
       expect(loaded()).toEqual(["b", "c", "d"]);
       expect((await addAgain()).height).toBe(400);
+    });
+
+    it("lets go of photos too when Safari has lost their files and gives 0 as their size", async () => {
+      vi.spyOn(Blob.prototype, "size", "get").mockReturnValue(0);
+      // counted from the pixels, so 100 MB each again
+      imageSize = { width: 10_000, height: 10_000 };
+      await goTo("a");
+      await goTo("b");
+      await goTo("c");
+      await goTo("d");
+      expect(loaded()).toEqual(["c", "d"]);
     });
 
     it("frees the bitmap of the photo", async () => {
