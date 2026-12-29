@@ -37,7 +37,7 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
-- MyOC: a zoom in on large photos ends with a shorter freeze on Android phones. The editor no longer makes the browser finish each new picture at once.
+- MyOC: a zoom in on large photos ends with a shorter freeze on Android phones. There, the editor no longer makes the browser finish each new picture at once.
 
 - MyOC: a board that is closed no longer stays in memory. Its canvases are freed at once, and nothing holds its elements for a minute any more.
 

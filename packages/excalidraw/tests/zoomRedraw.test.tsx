@@ -40,7 +40,7 @@ import type { DataURL, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
-const browser = vi.hoisted(() => ({ isChrome: true }));
+const browser = vi.hoisted(() => ({ isChrome: true, isAndroid: false }));
 
 vi.mock("@excalidraw/common", async (importOriginal) => {
   const module = await importOriginal<typeof import("@excalidraw/common")>();
@@ -50,6 +50,9 @@ vi.mock("@excalidraw/common", async (importOriginal) => {
     throttleRAF: mockThrottleRAF,
     get isChrome() {
       return browser.isChrome;
+    },
+    get isAndroid() {
+      return browser.isAndroid;
     },
   };
 });
@@ -140,7 +143,7 @@ const setupImages = async () => {
 
 describe("redraw after a zoom", () => {
   beforeEach(() => {
-    browser.isChrome = true;
+    Object.assign(browser, { isChrome: true, isAndroid: false });
     // it lives as long as the page
     Object.assign(imageWorkerLimit, new ImageWorkerLimit());
     FakeImageWorker.install();
@@ -182,6 +185,34 @@ describe("redraw after a zoom", () => {
     await new Promise((resolve) => setTimeout(resolve, 250));
     expect(repaint).toHaveBeenCalledTimes(1);
   });
+
+  it.each([false, true])(
+    "finishes a new bitmap in the same frame, but not on Android (%s)",
+    async (isAndroid) => {
+      browser.isAndroid = isAndroid;
+      const createElement = document.createElement.bind(document);
+      const canvases: HTMLCanvasElement[] = [];
+      vi.spyOn(document, "createElement").mockImplementation(((
+        name: string,
+      ) => {
+        const element = createElement(name);
+        if (element instanceof HTMLCanvasElement) {
+          canvases.push(element);
+        }
+        return element;
+      }) as typeof document.createElement);
+      await setupImages();
+      const { canvas } = elementWithCanvasCache.get(h.elements[0])!;
+      const readers = canvases.filter(
+        (reader) =>
+          reader.width === 1 &&
+          (reader.getContext("2d") as any).drawImage.mock.calls.some(
+            ([source]: unknown[]) => source === canvas,
+          ),
+      );
+      expect(readers).toHaveLength(isAndroid ? 0 : 1);
+    },
+  );
 
   it("starts at the pointer of a wheel zoom", async () => {
     await setupImages();

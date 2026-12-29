@@ -1,4 +1,8 @@
-import { MIME_TYPES, viewportCoordsToSceneCoords } from "@excalidraw/common";
+import {
+  isAndroid,
+  MIME_TYPES,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/common";
 import {
   elementWithCanvasCache,
   generateElementWithCanvas,
@@ -60,6 +64,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** the window that owns the workers and the timer */
   private window: (Window & typeof globalThis) | null = null;
   private reducedImages: ReducedImages | null = null;
+  private sink: HTMLCanvasElement | null = null;
 
   private zoom: number | null = null;
   /** viewport position of the last zoom */
@@ -223,7 +228,9 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
           renderConfig,
           appState,
         );
-        if (!redrawn) {
+        if (redrawn) {
+          this.flush(redrawn.canvas);
+        } else {
           this.undrawable.add(element);
         }
       } catch {
@@ -259,6 +266,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     this.clearRepaintTimer();
     this.reducedImages?.destroy();
     this.reducedImages = null;
+    this.sink = null;
     this.zoom = null;
   }
 
@@ -448,6 +456,22 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       this.imageIds.set(image, id);
     }
     return id;
+  }
+
+  /**
+   * The raster of a canvas can wait until something reads it. Drawing it to
+   * another canvas starts it now, so that the frame budget counts it. Not on
+   * Android: there it made the longest frame of a phone three times as long.
+   */
+  private flush(canvas: HTMLCanvasElement) {
+    if (isAndroid) {
+      return;
+    }
+    this.sink ??= canvas.ownerDocument.createElement("canvas");
+    // also drops what was drawn before
+    this.sink.width = 1;
+    this.sink.height = 1;
+    this.sink.getContext("2d")?.drawImage(canvas, 0, 0, 1, 1);
   }
 }
 
