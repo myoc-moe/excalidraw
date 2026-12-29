@@ -440,9 +440,10 @@ export class AppSpoilers {
   isButtonPressed = () => this.buttonPointerDown !== null;
 
   /** Shows the file when the click starts and ends on the same button, with
-      no drag (pan, box selection). Returns true when it handled the click. */
+      no drag (pan, box selection). Returns true when it handled the click.
+      The caller stops the event, if it has to. */
   handleClick = (
-    event: ClientPoint & { preventDefault(): void; stopPropagation(): void },
+    event: ClientPoint,
     scenePointer: { x: number; y: number },
   ) => {
     const pointerDown = this.buttonPointerDown;
@@ -458,8 +459,6 @@ export class AppSpoilers {
     ) {
       return false;
     }
-    event.preventDefault();
-    event.stopPropagation();
     this.lastReveal = { elementId: image.id, time: performance.now() };
     this.setFileVisibility(image.fileId, "shown");
     this.setHoveredElementId(null, true);

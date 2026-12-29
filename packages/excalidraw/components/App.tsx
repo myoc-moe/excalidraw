@@ -861,6 +861,19 @@ class App extends React.Component<AppProps, AppState> {
   /** current frame pointer cords */
   lastPointerMoveCoords: { x: number; y: number } | null = null;
   private lastCompletedCanvasClicks: { x: number; y: number }[] = [];
+  /** MyOC: the last press of a finger or a pencil on iOS, as long as it can be
+      a tap on a button that is drawn on an image. Null after a drag, after a
+      pinch, and once a long press opened the context menu. */
+  private imageButtonPress: {
+    pointerId: number;
+    clientX: number;
+    clientY: number;
+    statusButtonId: string | null;
+    /** the pointer up, once the press ended as a tap */
+    release: React.PointerEvent<HTMLElement> | null;
+  } | null = null;
+  /** MyOC: the pointer up of the last tap that ran a button of an image */
+  private imageButtonTapEvent: React.PointerEvent<HTMLElement> | null = null;
 
   private lastKeyboardSmartZoomImageId: ExcalidrawElement["id"] | null = null;
   // MyOC: State for the press-and-hold Smart Zoom interaction.
@@ -4585,6 +4598,7 @@ class App extends React.Component<AppProps, AppState> {
       });
     } else {
       gesture.pointers.clear();
+      this.runTappedImageButton();
     }
   };
 
@@ -7132,16 +7146,23 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    // MyOC: the "Show spoiler" button of a hidden image
-    if (this.spoilers.handleClick(event, scenePointer)) {
+    // MyOC: the buttons that are drawn on an image. A tap can have run one
+    // already.
+    if (
+      (this.imageButtonTapEvent &&
+        this.imageButtonTapEvent === this.lastPointerUpEvent) ||
+      this.spoilers.handleClick(event, scenePointer)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
 
-    const imageStatusAction = this.getImageStatusActionAtPosition(scenePointer);
-    if (imageStatusAction) {
+    const imageStatusButton = this.getImageStatusButtonAtPosition(scenePointer);
+    if (imageStatusButton) {
       event.preventDefault();
       event.stopPropagation();
-      imageStatusAction();
+      imageStatusButton.onClick();
       return;
     }
 
@@ -7154,7 +7175,43 @@ class App extends React.Component<AppProps, AppState> {
     ];
   };
 
-  private getImageStatusActionAtPosition = (scenePointer: {
+  private isImageButtonDrag = (
+    press: { clientX: number; clientY: number },
+    event: { clientX: number; clientY: number },
+  ) =>
+    pointDistance(
+      pointFrom(press.clientX, press.clientY),
+      pointFrom(event.clientX, event.clientY),
+    ) >= DRAGGING_THRESHOLD;
+
+  /**
+   * MyOC: runs the button of an image that a finger or a pencil tapped on iOS.
+   * There `onTouchStart` prevents the default action, so the browser sends no
+   * click. Called on the touch end, which follows the pointer up as the click
+   * does elsewhere: the tool has ended its gesture by then (the eraser has
+   * erased, an empty new shape is gone).
+   */
+  private runTappedImageButton = () => {
+    const press = this.imageButtonPress;
+    this.imageButtonPress = null;
+    if (!press?.release) {
+      return;
+    }
+
+    const scenePointer = viewportCoordsToSceneCoords(press.release, this.state);
+    if (this.spoilers.handleClick(press.release, scenePointer)) {
+      this.imageButtonTapEvent = press.release;
+      return;
+    }
+
+    const button = this.getImageStatusButtonAtPosition(scenePointer);
+    if (button && button.id === press.statusButtonId) {
+      this.imageButtonTapEvent = press.release;
+      button.onClick();
+    }
+  };
+
+  private getImageStatusButtonAtPosition = (scenePointer: {
     x: number;
     y: number;
   }) => {
@@ -7183,7 +7240,10 @@ class App extends React.Component<AppProps, AppState> {
           "top-right",
         )
       ) {
-        return () => uploadAction(element.fileId!);
+        return {
+          id: `${element.id}:upload`,
+          onClick: () => uploadAction(element.fileId!),
+        };
       }
 
       const errorAction = imageStatus?.downloadError?.onClick;
@@ -7196,7 +7256,10 @@ class App extends React.Component<AppProps, AppState> {
           "center",
         )
       ) {
-        return () => errorAction(element.fileId!);
+        return {
+          id: `${element.id}:error`,
+          onClick: () => errorAction(element.fileId!),
+        };
       }
     }
 
@@ -7712,6 +7775,12 @@ class App extends React.Component<AppProps, AppState> {
       }
       return;
     }
+    if (
+      this.imageButtonPress?.pointerId === event.pointerId &&
+      this.isImageButtonDrag(this.imageButtonPress, event)
+    ) {
+      this.imageButtonPress = null;
+    }
     this.savePointer(event.clientX, event.clientY, this.state.cursorButton);
     this.lastPointerMoveEvent = event.nativeEvent;
     // corrects a missed keydown/keyup (e.g. pressed outside the editor)
@@ -7747,7 +7816,7 @@ class App extends React.Component<AppProps, AppState> {
         this.cursor.set(CURSOR_TYPE.AUTO);
       } else if (this.spoilers.getHoveredElementId()) {
         this.cursor.set(CURSOR_TYPE.POINTER);
-      } else if (this.getImageStatusActionAtPosition(scenePointer)) {
+      } else if (this.getImageStatusButtonAtPosition(scenePointer)) {
         this.cursor.set(CURSOR_TYPE.POINTER);
       } else {
         this.cursor.applyForTool();
@@ -8459,9 +8528,23 @@ class App extends React.Component<AppProps, AppState> {
     // MyOC: before every early return (pans in view mode, with the hand tool
     // or the space key), so that the click can check where the press started
     this.spoilers.onPointerDown(event, scenePointer);
+    this.imageButtonPress =
+      isIOS &&
+      event.pointerType !== "mouse" &&
+      event.button === POINTER_BUTTON.MAIN
+        ? {
+            pointerId: event.pointerId,
+            clientX: event.clientX,
+            clientY: event.clientY,
+            statusButtonId:
+              this.getImageStatusButtonAtPosition(scenePointer)?.id ?? null,
+            release: null,
+          }
+        : null;
 
     // MyOC: Intercept pointer-down for the held-F target-zoom gesture.
     if (this.handleSmartZoomPointerDown(event, scenePointer)) {
+      this.imageButtonPress = null;
       return;
     }
 
@@ -8928,6 +9011,17 @@ class App extends React.Component<AppProps, AppState> {
         activeEmbeddable: null,
         selectedElementIds: {},
       });
+    }
+
+    // MyOC: a tap on a button of an image runs on the touch end. The pointer up
+    // of another finger (a pinch) makes it no tap.
+    if (
+      this.imageButtonPress?.pointerId === event.pointerId &&
+      !this.isImageButtonDrag(this.imageButtonPress, event)
+    ) {
+      this.imageButtonPress.release = event;
+    } else {
+      this.imageButtonPress = null;
     }
   };
 
@@ -12187,6 +12281,8 @@ class App extends React.Component<AppProps, AppState> {
     ) {
       return;
     }
+
+    this.imageButtonPress = null;
 
     const { x, y } = viewportCoordsToSceneCoords(pointer, this.state);
     const element = this.getElementAtPosition(x, y, {
