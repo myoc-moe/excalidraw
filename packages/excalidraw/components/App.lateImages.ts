@@ -36,9 +36,10 @@ const MAX_LOADS = 6;
  * the file again */
 const SLOW_LOAD = 3000;
 /** Above this size of their files, originals that are far from the view give way
- * to their thumbnails. */
+ * to their thumbnails. Not lower on computers: Chromium takes about 4 ms to clean
+ * up each of them, all in one frame. */
 export const MAX_ORIGINAL_BYTES =
-  (isIOS || isAndroid ? 150 : 500) * 1000 * 1000;
+  (isIOS || isAndroid ? 150 : 300) * 1000 * 1000;
 /** They go until the size is this part of the limit. Else each new photo at the
  * limit would push out another one. */
 const TRIM_TO = 0.75;

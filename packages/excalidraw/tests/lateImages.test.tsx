@@ -8,6 +8,7 @@ import type { IMAGE_MIME_TYPES } from "@excalidraw/common";
 import type { ValueOf } from "@excalidraw/common/utility-types";
 import type { FileId } from "@excalidraw/element/types";
 
+import { MAX_ORIGINAL_BYTES } from "../components/App.lateImages";
 import { Excalidraw, exportToCanvas } from "../index";
 
 import { API } from "./helpers/api";
@@ -471,5 +472,85 @@ describe("original of a photo that has a thumbnail", () => {
     expect(hasOriginal("a")).toBe(false);
     const blobs = createObjectURL.mock.calls.map(([blob]) => blob as Blob);
     expect(blobs).toContain(h.app.api.getFiles().a.blob);
+  });
+
+  describe("when the loaded originals take too much", () => {
+    /** 100 MB each, 2 views apart */
+    const NAMES = ["a", "b", "c", "d"];
+    const goTo = async (name: string) => {
+      API.setAppState({ scrollX: -NAMES.indexOf(name) * 3000 });
+      await waitFor(() => expect(hasOriginal(name)).toBe(true));
+      await rest();
+    };
+    const loaded = () => NAMES.filter(hasOriginal);
+
+    beforeEach(async () => {
+      // two of them fit after a trim, and three before it
+      expect(MAX_ORIGINAL_BYTES).toBe(300_000_000);
+      vi.spyOn(Blob.prototype, "size", "get").mockReturnValue(100_000_000);
+      API.setElements(
+        NAMES.map((name, index) => createImageElement(name, index * 3000, 800)),
+      );
+      for (const name of NAMES) {
+        await addFile(name);
+      }
+    });
+
+    it("goes back to the thumbnail for the photos that were near the view the longest ago", async () => {
+      const thumbnail = getEntry("a")!.image;
+      await goTo("a");
+      await goTo("b");
+      await goTo("c");
+      expect(loaded()).toEqual(["a", "b", "c"]);
+      await goTo("a");
+      await goTo("d");
+      expect(loaded()).toEqual(["a", "d"]);
+
+      // the file is still there, and the photo loads again
+      expect(h.app.api.getFiles().b).toBeDefined();
+      await goTo("b");
+      expect(loaded()).toContain("b");
+      expect(getEntry("c")!.isPlaceholder).toBe(true);
+      expect(thumbnail).toBeInstanceOf(HTMLImageElement);
+    });
+
+    it("keeps a photo that is selected or in the crop editor", async () => {
+      await goTo("a");
+      await goTo("b");
+      API.setAppState({
+        selectedElementIds: { a: true },
+        croppingElementId: "b",
+      });
+      await goTo("c");
+      await goTo("d");
+      expect(loaded()).toEqual(expect.arrayContaining(["a", "b", "d"]));
+      expect(hasOriginal("c")).toBe(false);
+    });
+
+    it("keeps all that are near the view", async () => {
+      API.setAppState({
+        zoom: { value: 0.33 as NormalizedZoomValue },
+        width: 4000,
+      });
+      await waitFor(() => expect(loaded()).toEqual(NAMES));
+      API.setAppState({ scrollX: 5 });
+      await rest();
+      expect(loaded()).toEqual(NAMES);
+    });
+
+    it("frees the bitmap of the photo", async () => {
+      await goTo("a");
+      const element = h.elements[0];
+      const canvas = document.createElement("canvas");
+      canvas.width = 800;
+      canvas.height = 600;
+      elementWithCanvasCache.set(element, { element, canvas } as any);
+      await goTo("b");
+      await goTo("c");
+      await goTo("d");
+      expect(hasOriginal("a")).toBe(false);
+      expect(elementWithCanvasCache.has(element)).toBe(false);
+      await waitFor(() => expect(canvas.width).toBe(0));
+    });
   });
 });

@@ -145,6 +145,7 @@ Preserve these Myoc UI removals when merging upstream Excalidraw:
   - Code that needs the original must check `isPlaceholder`, or read the file. The size of an inserted image comes from the original.
   - Only JPEGs wait. Other files can be transparent, and the thumbnail that the host makes in Safari has a white background.
   - Nothing loads in a fast pan. Tried and rejected: with loads, the slowest 5% of the frames took twice as long, and the photos were not sharp sooner on a slow device.
+  - Above `MAX_ORIGINAL_BYTES`, originals that are far from the view give way to their thumbnails, with their bitmaps: without that, most of the memory stayed. Chromium cleans up about 4 ms for each of them in one frame (up to 390 ms in a tour of 200 photos with a limit of 150 MB), so the limit is higher on computers.
   - A thumbnail is drawn directly on the scene. With a bitmap at the size on screen, a pan on a slow device was up to three times slower.
 - Keep the zoom and the pan that move the last drawing instead of drawing each step (feng, 2026-12-27; `renderer/canvasLayers.ts`, `overview.ts`, `viewMatrix.ts`). Three layers lie in the static canvas wrapper: the ground (`ground.ts`: background color, dots, grid), the overview (a small picture of the board for the edges of a zoom out) and the scene (`canvas.static`, with no background). Rules:
   - `_renderStaticScene` calls `CanvasLayers.update` first and draws only when it returns true. Never draw the scene canvas outside of it.
