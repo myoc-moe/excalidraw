@@ -241,9 +241,9 @@ describe("redraw after a zoom", () => {
     fireEvent.pointerDown(canvas, finger(2, 700));
     fireEvent.pointerMove(canvas, finger(2, 690));
     expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+    fireEvent.pointerUp(canvas, finger(1, 600));
     act(() => h.app.resetShouldCacheIgnoreZoomDebounced.flush());
     expect(getJobNames()[0]).toBe("d");
-    fireEvent.pointerUp(canvas, finger(1, 600));
     fireEvent.pointerUp(canvas, finger(2, 690));
   });
 
@@ -832,6 +832,40 @@ describe("redraw after a zoom", () => {
       expect(h.state.shouldCacheIgnoreZoom).toBe(true);
       act(() => vi.advanceTimersByTime(1));
       expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends a pinch when a finger lifts or the fingers rest, not after a slow step", async () => {
+    await setup();
+    const canvas = GlobalTestState.interactiveCanvas;
+    const finger = (pointerId: number, clientX: number) => ({
+      pointerType: "touch",
+      pointerId,
+      clientX,
+      clientY: 10,
+    });
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(canvas, finger(1, 600));
+      fireEvent.pointerDown(canvas, finger(2, 700));
+      for (const x of [710, 720, 730]) {
+        fireEvent.pointerMove(canvas, finger(2, x));
+        act(() => vi.advanceTimersByTime(300));
+        expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+      }
+      act(() => vi.advanceTimersByTime(380));
+      expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+
+      fireEvent.pointerMove(canvas, finger(2, 740));
+      expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+      fireEvent.pointerUp(canvas, finger(1, 600));
+      act(() => vi.advanceTimersByTime(79));
+      expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+      act(() => vi.advanceTimersByTime(1));
+      expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+      fireEvent.pointerUp(canvas, finger(2, 740));
     } finally {
       vi.useRealTimers();
     }

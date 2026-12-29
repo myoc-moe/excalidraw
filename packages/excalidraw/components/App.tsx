@@ -4921,6 +4921,7 @@ class App extends React.Component<AppProps, AppState> {
     }
     if (gesture.pointers.size < 2) {
       this.rotate.endTwist();
+      this.endPinch();
     }
   };
 
@@ -9179,7 +9180,9 @@ class App extends React.Component<AppProps, AppState> {
         return null;
       });
       if (!this.viewport.isLockedTransitionPending) {
-        this.resetShouldCacheIgnoreZoomDebounced(center);
+        this.pinchCenter = center;
+        this.resetShouldCacheIgnoreZoomDebounced.cancel();
+        this.endRestingPinchDebounced();
       }
     } else {
       gesture.lastCenter =
@@ -12697,7 +12700,7 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   /** Call it on each step of a zoom gesture, with the viewport position that
-   * the gesture zooms around. */
+   * the gesture zooms around. A pinch calls it when a finger lifts. */
   public resetShouldCacheIgnoreZoomDebounced = debounce(
     (zoomCenter: { x: number; y: number }) => {
       if (!this.unmounted) {
@@ -12709,6 +12712,23 @@ class App extends React.Component<AppProps, AppState> {
     // zoom step stops it after a frame
     80,
   );
+
+  /** MyOC: the middle of a pinch that has zoomed, until the zoom ends */
+  private pinchCenter: { x: number; y: number } | null = null;
+
+  /** MyOC: The fingers show when a pinch ends, so a pause does not end it. On a
+   * large board, a step can take longer than the 80 ms above. All elements would
+   * then get new bitmaps in the middle of the pinch, for a zoom level that is
+   * gone a moment later. Only fingers that rest get a sharp canvas. */
+  private endRestingPinchDebounced = debounce(() => this.endPinch(), 600);
+
+  private endPinch() {
+    if (this.pinchCenter) {
+      this.endRestingPinchDebounced.cancel();
+      this.resetShouldCacheIgnoreZoomDebounced(this.pinchCenter);
+      this.pinchCenter = null;
+    }
+  }
 
   private updateDOMRect = (cb?: () => void) => {
     if (this.excalidrawContainerRef?.current) {
