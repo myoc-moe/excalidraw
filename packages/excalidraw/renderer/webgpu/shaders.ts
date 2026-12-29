@@ -25,6 +25,9 @@ struct View {
   zoom: f32,
   frameRadius: f32,
   frameStroke: f32,
+  // ms
+  time: f32,
+  fadeTime: f32,
 };
 @group(0) @binding(0) var<uniform> view: View;
 @group(1) @binding(0) var pictures: texture_2d_array<f32>;
@@ -43,7 +46,8 @@ struct Quad {
   // the same for the label of an arrow, which nothing is drawn under
   @location(5) hole: vec4f,
   @location(6) color: vec4f,
-  // px for each scene unit that a raster was drawn at
+  // px for each scene unit that a raster was drawn at; the time when it starts to
+  // fade in, or 0
   @location(7) extra: vec4f,
 };
 struct Varying {
@@ -56,6 +60,7 @@ struct Varying {
   @location(5) @interpolate(flat) clip: vec4f,
   @location(6) @interpolate(flat) hole: vec4f,
   @location(7) @interpolate(flat) color: vec4f,
+  @location(8) @interpolate(flat) shown: f32,
 };
 
 fn toDevice(scene: vec2f) -> vec2f {
@@ -104,6 +109,11 @@ fn toDevice(scene: vec2f) -> vec2f {
   out.clip = quad.clip;
   out.hole = quad.hole;
   out.color = quad.color;
+  out.shown = select(
+    clamp((view.time - quad.extra.y) / view.fadeTime, 0, 1),
+    1,
+    quad.extra.y == 0,
+  );
   return out;
 }
 
@@ -139,7 +149,7 @@ fn getCover(distance: f32) -> f32 {
   if (in.hole.z > 0) {
     cover *= 1 - getCover(getDistance(in.scene - in.hole.xy, in.hole.zw, 0));
   }
-  return color * (cover * in.style.y);
+  return color * (cover * in.style.y * in.shown);
 }
 `;
 

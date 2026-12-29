@@ -16,7 +16,6 @@ export type RasterSource = {
 };
 
 export type Raster = {
-  source: RasterSource;
   signature: string;
   /** px for each scene unit */
   scale: number;
@@ -27,13 +26,29 @@ export type Raster = {
   uv: Box;
   place: Place | null;
   bytes: number;
+  /** number of the last view that drew it */
   lastUsed: number;
+  isGone: boolean;
 };
+
+/**
+ * - `none`: nothing to draw it with
+ * - `old`: it looks different now, or the view shows more of it
+ * - `low`: too few px, so it is blurry
+ * - `high`: enough px, but not the ones of the screen
+ * - `sharp`: each of its px is one of the screen
+ */
+export type RasterStatus = "none" | "old" | "low" | "high" | "sharp";
 
 /** larger ones are only drawn where the view shows them */
 const MAX_PIXELS = 4 * 1024 * 1024;
-
+/** The same for a size that is only for a zoom. */
+const MAX_ZOOM_PIXELS = 1024 * 1024;
 const SCRATCH_SIZE = 1024 + 2;
+/** With more px than this for each one of the screen, thin lines flicker. */
+const MAX_SURPLUS = 2.3;
+/** the most sizes of one element */
+const MAX_SIZES = 4;
 
 const contains = (outer: Box, inner: Box) =>
   outer[0] <= inner[0] + 1e-3 &&
@@ -50,15 +65,31 @@ export const intersect = (a: Box, b: Box): Box => [
 
 const isEmpty = ([x1, y1, x2, y2]: Box) => x2 <= x1 || y2 <= y1;
 
+const isWhole = ({ box }: RasterSource, scale: number, maxPixels: number) => {
+  const width = (box[2] - box[0]) * scale;
+  const height = (box[3] - box[1]) * scale;
+  return width * height <= maxPixels && Math.max(width, height) <= 4096;
+};
+
+/**
+ * The size to draw an element with while the zoom changes: the next power of
+ * two. It has enough px until the zoom has doubled, so a long zoom needs only a
+ * few of them. An element that is too large for that gets the exact one.
+ */
+export const getZoomScale = (source: RasterSource, scale: number) => {
+  const next = 2 ** Math.ceil(Math.log2(scale) - 0.01);
+  return isWhole(source, next, MAX_ZOOM_PIXELS) ? next : scale;
+};
+
 /** Shapes, lines, strokes, texts: drawn with the code of Canvas 2D into
- * textures that they share. */
+ * textures that they share, in a few sizes. */
 export class RasterTextures {
-  private readonly rasters = new Map<string, Raster>();
+  private readonly rasters = new Map<string, Raster[]>();
   private readonly atlas = new Atlas();
   private readonly pages = new Map<number, TextureSlot>();
   /** Elements are drawn side by side here, and go to the graphics chip with one
    * copy for each frame: that copy is what takes long. */
-  private scratch: HTMLCanvasElement;
+  private readonly scratch: HTMLCanvasElement;
   private staging: TextureSlot | null = null;
   private batch: {
     from: { x: number; y: number };
@@ -72,6 +103,7 @@ export class RasterTextures {
   /** of the elements. Pages count when they are made. */
   bytes = 0;
   drawCount = 0;
+  /** changes when a texture has gone */
   version = 0;
 
   constructor(
@@ -87,42 +119,56 @@ export class RasterTextures {
     this.scratch.getContext("2d", { willReadFrequently: true });
   }
 
-  get(key: string) {
-    return this.rasters.get(key);
+  has(key: string) {
+    return this.rasters.has(key);
   }
 
-  /** - `none`: nothing to draw it with
-   * - `old`: it looks different now, or the view shows more of it
-   * - `soft`: right, but drawn for another zoom */
-  getStatus(
+  /** The best picture for this scale. */
+  choose(
     key: string,
     source: RasterSource,
     scale: number,
     shown: Box,
-  ): "none" | "old" | "soft" | "sharp" {
-    const raster = this.rasters.get(key);
-    if (!raster) {
-      return "none";
+  ): { raster: Raster | null; status: RasterStatus } {
+    const all = this.rasters.get(key);
+    if (!all) {
+      return { raster: null, status: "none" };
     }
     const needed = intersect(source.box, shown);
-    if (
-      raster.signature !== source.signature ||
-      (!isEmpty(needed) && !contains(raster.box, needed))
-    ) {
-      return "old";
+    const isNothingShown = isEmpty(needed);
+    let above: Raster | null = null;
+    let below: Raster | null = null;
+    let old: Raster | null = null;
+    const exact = this.getScale(source, scale, shown);
+    for (const raster of all) {
+      if (
+        raster.signature !== source.signature ||
+        (!isNothingShown && !contains(raster.box, needed))
+      ) {
+        // the last one that was drawn is the closest to what it looks like now
+        old = raster;
+      } else if (Math.abs(raster.scale - exact) < exact * 1e-6) {
+        return { raster, status: "sharp" };
+      } else if (raster.scale >= exact * 0.98) {
+        above = above && above.scale < raster.scale ? above : raster;
+      } else {
+        below = below && below.scale > raster.scale ? below : raster;
+      }
     }
-    return Math.abs(raster.scale - this.getScale(source, scale, shown)) <
-      scale * 1e-6
-      ? "sharp"
-      : "soft";
+    if (above && (above.scale <= exact * MAX_SURPLUS || !below)) {
+      return { raster: above, status: "high" };
+    }
+    if (below) {
+      return { raster: below, status: "low" };
+    }
+    return { raster: old, status: old ? "old" : "none" };
   }
 
   /** The whole element when it is small enough, else what the view shows and
    * some more around it. */
-  private getBox({ box }: RasterSource, scale: number, shown: Box): Box {
-    const pixels = (box[2] - box[0]) * (box[3] - box[1]) * scale * scale;
-    const longest = Math.max(box[2] - box[0], box[3] - box[1]) * scale;
-    if (pixels <= MAX_PIXELS && longest <= 4096) {
+  private getBox(source: RasterSource, scale: number, shown: Box): Box {
+    const { box } = source;
+    if (isWhole(source, scale, MAX_PIXELS)) {
       return box;
     }
     const x = (shown[2] - shown[0]) * 0.15;
@@ -148,6 +194,9 @@ export class RasterTextures {
   }
 
   private getScale(source: RasterSource, scale: number, shown: Box) {
+    if (isWhole(source, scale, MAX_PIXELS)) {
+      return scale;
+    }
     const [x1, y1, x2, y2] = this.getBox(source, scale, shown);
     const width = (x2 - x1) * scale;
     const height = (y2 - y1) * scale;
@@ -169,7 +218,7 @@ export class RasterTextures {
     wantedScale: number,
     shown: Box,
     view: number,
-  ) {
+  ): Raster {
     const scale = this.getScale(source, wantedScale, shown);
     const box = this.getBox(source, wantedScale, shown);
     const width = Math.max(1, Math.ceil((box[2] - box[0]) * scale - 1e-4));
@@ -205,13 +254,13 @@ export class RasterTextures {
       context.restore();
     }
 
-    this.remove(key);
     let slot: TextureSlot;
     let place: Place | null = null;
-    let bytes = 0;
+    let bytes: number;
     let uv: Box = [0, 0, 1, 1];
     if (isShared) {
       place = this.atlas.allocate(width, height);
+      bytes = 0;
       const page = this.pages.get(place.page);
       if (page) {
         slot = page;
@@ -226,12 +275,6 @@ export class RasterTextures {
         (place.x + width) / PAGE_SIZE,
         (place.y + height) / PAGE_SIZE,
       ];
-    } else {
-      [slot] = this.core.createTexture(width, height, 1, false);
-      bytes = getTextureBytes(width, height, 1, false);
-      this.bytes += bytes;
-    }
-    if (place) {
       // with the free px around it, which can have a part of an older one
       this.batch.push({
         from,
@@ -241,12 +284,14 @@ export class RasterTextures {
         height: Math.min(height + 1, PAGE_SIZE - place.y),
       });
     } else {
+      [slot] = this.core.createTexture(width, height, 1, false);
+      bytes = getTextureBytes(width, height, 1, false);
+      this.bytes += bytes;
       this.core.upload(slot, scratch, { width, height });
       scratch.width = 0;
       scratch.height = 0;
     }
-    this.rasters.set(key, {
-      source,
+    const raster: Raster = {
       signature: source.signature,
       scale,
       box: [box[0], box[1], box[0] + width / scale, box[1] + height / scale],
@@ -255,9 +300,32 @@ export class RasterTextures {
       place,
       bytes,
       lastUsed: view,
-    });
+      isGone: false,
+    };
+    this.add(key, raster);
     this.drawCount++;
-    this.version++;
+    return raster;
+  }
+
+  private add(key: string, raster: Raster) {
+    const kept: Raster[] = [];
+    for (const other of this.rasters.get(key) ?? []) {
+      if (
+        other.signature !== raster.signature ||
+        other.scale === raster.scale
+      ) {
+        this.free(other);
+      } else {
+        kept.push(other);
+      }
+    }
+    while (kept.length >= MAX_SIZES) {
+      const oldest = kept.reduce((a, b) => (a.lastUsed <= b.lastUsed ? a : b));
+      kept.splice(kept.indexOf(oldest), 1);
+      this.free(oldest);
+    }
+    kept.push(raster);
+    this.rasters.set(key, kept);
   }
 
   private findScratchPlace(width: number, height: number) {
@@ -286,56 +354,67 @@ export class RasterTextures {
         1,
         false,
       )[0];
-      this.core.upload(this.staging, scratch, {
-        width: SCRATCH_SIZE,
-        height: Math.min(SCRATCH_SIZE, next.y + next.rowHeight),
-      });
+      const height = Math.min(SCRATCH_SIZE, next.y + next.rowHeight);
+      this.core.upload(this.staging, scratch, { width: SCRATCH_SIZE, height });
       this.core.copyParts(this.staging, batch);
       this.batch = [];
-      const context = scratch.getContext("2d")!;
-      context.clearRect(0, 0, SCRATCH_SIZE, SCRATCH_SIZE);
+      scratch.getContext("2d")!.clearRect(0, 0, SCRATCH_SIZE, height);
     }
     next.x = 0;
     next.y = 0;
     next.rowHeight = 0;
   }
 
-  remove(key: string) {
-    const raster = this.rasters.get(key);
-    if (!raster) {
-      return;
-    }
-    this.rasters.delete(key);
+  private free(raster: Raster) {
+    raster.isGone = true;
     this.version++;
     if (!raster.place) {
       this.core.destroyTexture(raster.slot);
       this.bytes -= raster.bytes;
-    } else if (this.atlas.release(raster.place)) {
+      return;
+    }
+    if (this.batch.some(({ to }) => to === raster.place)) {
+      // it is still on its way there
+      this.flush();
+    }
+    if (this.atlas.release(raster.place)) {
       this.pages.delete(raster.place.page);
       this.core.destroyTexture(raster.slot);
       this.bytes -= getTextureBytes(PAGE_SIZE, PAGE_SIZE, 1, false);
     }
   }
 
-  /** Frees those that the scene no longer has, and above the limit those that
-   * the view needed last the longest time ago. */
-  trim(isInScene: (key: string) => boolean, view: number) {
-    for (const key of [...this.rasters.keys()]) {
-      if (!isInScene(key)) {
-        this.remove(key);
+  /** Frees those that the scene no longer has. */
+  keepOnly(keys: ReadonlySet<string>) {
+    for (const [key, all] of this.rasters) {
+      if (!keys.has(key)) {
+        this.rasters.delete(key);
+        all.forEach((raster) => this.free(raster));
       }
     }
+  }
+
+  /** Above the limit, frees those that the view needed last the longest time
+   * ago. */
+  trim(view: number) {
     if (this.bytes <= this.maxBytes) {
       return;
     }
     const unused = [...this.rasters]
-      .filter(([, raster]) => raster.lastUsed < view)
-      .sort(([, a], [, b]) => a.lastUsed - b.lastUsed);
-    for (const [key] of unused) {
+      .flatMap(([key, all]) => all.map((raster) => ({ key, raster })))
+      .filter(({ raster }) => raster.lastUsed < view)
+      .sort((a, b) => a.raster.lastUsed - b.raster.lastUsed);
+    for (const { key, raster } of unused) {
       if (this.bytes <= this.maxBytes * 0.8) {
         return;
       }
-      this.remove(key);
+      const rest = this.rasters.get(key)!.filter((other) => other !== raster);
+      if (rest.length) {
+        this.rasters.set(key, rest);
+      } else {
+        this.rasters.delete(key);
+      }
+      this.free(raster);
     }
   }
 

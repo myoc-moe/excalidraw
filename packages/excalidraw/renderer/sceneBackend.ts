@@ -1,4 +1,4 @@
-import type { FileId } from "@excalidraw/element/types";
+import type { ExcalidrawElement, FileId } from "@excalidraw/element/types";
 
 import type { LayeredSceneRenderConfig } from "../scene/types";
 import type { AppClassProperties } from "../types";
@@ -23,6 +23,9 @@ export interface SceneBackend {
    * the whole image. 0 when there is none. For the test page: the same measure
    * for each renderer. */
   getPictureSize?(fileId: FileId): number;
+  /** How many px the picture of an element has for each one that it needs. 0
+   * when nothing shows, `undefined` when it is not a picture. Not for photos. */
+  getSharpness?(element: ExcalidrawElement): number | undefined;
   destroy(): void;
 }
 

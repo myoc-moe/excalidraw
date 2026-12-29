@@ -27,6 +27,7 @@ import { isRightAngleRads } from "@excalidraw/math";
 
 import type { Bounds } from "@excalidraw/common";
 import type {
+  GifFrame,
   ExcalidrawElement,
   ExcalidrawImageElement,
   FileId,
@@ -822,7 +823,7 @@ class WebGLBackend implements SceneBackend {
     );
   }
 
-  private getGifTexture(id: string, frame: HTMLCanvasElement) {
+  private getGifTexture(id: string, frame: GifFrame) {
     const { gl } = this;
     let gif = this.gifs.get(id);
     if (!gif) {

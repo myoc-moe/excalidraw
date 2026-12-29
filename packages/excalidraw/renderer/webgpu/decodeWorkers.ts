@@ -3,7 +3,7 @@ export type Level = number;
 
 /** Up to this one, sizes are stretched to a square, so that the images can share
  * a texture. */
-export const MAX_SHARED_LEVEL = 256;
+export const MAX_SHARED_LEVEL = 512;
 
 export type DecodedLevel = { level: Level; bitmap: ImageBitmap };
 export type Decoded = {
@@ -84,8 +84,8 @@ export class DecodeWorkers {
     }
   }
 
-  get hasIdle() {
-    return this.idle.length > 0;
+  get idleCount() {
+    return this.idle.length;
   }
 
   run(job: DecodeJob) {

@@ -18,6 +18,8 @@ import {
   type Memory,
 } from "./probe";
 
+import { runFeel, type Feel } from "./feel";
+
 import type { Board } from "./board";
 
 const nextFrame = () =>
@@ -64,6 +66,7 @@ export type RendererResult = {
   firstPicture: number;
   sharp: number;
   steps: Record<string, Motion>;
+  feel: Record<string, Feel>;
   rest: Rest;
   restGif: Rest;
   peak: Memory;
@@ -386,6 +389,30 @@ export const runRenderer = async ({
 
     const steps: Record<string, Motion> = {};
     const seconds = 10 / speed;
+    if (new URLSearchParams(location.search).get("part") === "feel") {
+      onStep("wheel and trackpad");
+      const feel = await runFeel(board, async (view) => {
+        setView(view);
+        await waitUntilQuiet(performance.now(), 20_000);
+      });
+      const none = { seconds: 0, draws: 0, longest: 0 };
+      const { backend } = app.canvasLayers;
+      return {
+        label,
+        ran: backend ? "new" : "Canvas 2D",
+        firstPicture,
+        sharp,
+        steps,
+        feel,
+        rest: none,
+        restGif: none,
+        peak,
+        end: sampleMemory(),
+        extra: { ...backend?.getStats().extra },
+        shots: [],
+        errors,
+      };
+    }
     onStep("pan at 25%");
     steps["Pan at 25%"] = await move(
       board,
@@ -443,6 +470,12 @@ export const runRenderer = async ({
       flushSync(() => app.setState({ viewpointRotation: 0 as Radians }));
     }
 
+    onStep("wheel and trackpad");
+    const feel = await runFeel(board, async (view) => {
+      setView(view);
+      await waitUntilQuiet(performance.now(), 20_000);
+    });
+
     onStep("rest");
     const gif = board.elements.find((element) => element.id.startsWith("gif"))!;
     setView({ zoom: 1, x: gif.x + 100, y: gif.y + 75 });
@@ -495,6 +528,7 @@ export const runRenderer = async ({
       firstPicture,
       sharp,
       steps,
+      feel,
       rest: restStill,
       restGif,
       peak,

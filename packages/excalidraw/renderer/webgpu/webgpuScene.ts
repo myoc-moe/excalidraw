@@ -1,23 +1,28 @@
 /// <reference types="@webgpu/types" />
 
-import { FRAME_STYLE, isAndroid, isIOS } from "@excalidraw/common";
+import {
+  FRAME_STYLE,
+  isAndroid,
+  isIOS,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/common";
 import { getGifRenderFrame, isImageSpoilerHidden } from "@excalidraw/element";
 import { isRightAngleRads } from "@excalidraw/math";
 
-import type { ExcalidrawElement } from "@excalidraw/element/types";
+import type { ExcalidrawElement, GifFrame } from "@excalidraw/element/types";
 
 import { snapScrollToDevicePixels } from "../helpers";
 import { getViewBounds, getViewMatrix } from "../viewMatrix";
 
 import { DecodeWorkers } from "./decodeWorkers";
 import { GpuCore } from "./gpuCore";
-import { ImageTextures } from "./imageTextures";
+import { FADE_TIME, ImageTextures } from "./imageTextures";
 import { createQuads } from "./quads";
-import { RasterTextures } from "./rasterTextures";
+import { getZoomScale, RasterTextures } from "./rasterTextures";
 import { QUAD_FLOATS, QuadKind } from "./shaders";
+import { ViewMotion } from "./viewMotion";
 
 import type { Run, TextureSlot } from "./gpuCore";
-import type { GpuImage } from "./imageTextures";
 import type { SceneQuad } from "./quads";
 import type { Box } from "./rasterTextures";
 import type {
@@ -34,11 +39,15 @@ const IS_MOBILE = isAndroid || isIOS;
 const IMAGE_BYTES = (IS_MOBILE ? 96 : 192) * MB;
 /** for everything else. What the view shows stays, also above it. */
 const RASTER_BYTES = (IS_MOBILE ? 48 : 96) * MB;
-/** ms of a frame for elements that have no picture yet, or one for another
- * zoom */
-const RASTER_TIME = 8;
-/** the same while the view moves: a frame of a fast screen has 6 ms */
-const MOVING_RASTER_TIME = 2.5;
+/** ms of a frame to draw elements for the textures. A frame of a fast screen has
+ * 6 ms. */
+const RASTER_TIME = { moving: 2, movingNeeded: 4, resting: 8 };
+/** An element that is redrawn for each step of a zoom, because it is too large
+ * for more, waits until it has less than this part of its px. */
+const LARGE_TOLERANCE = 0.75;
+/** The image below a resting pointer is loaded for this many times the zoom. */
+const HOVER_ZOOM = 3;
+const HOVER_DELAY = 150;
 /** GIFs that are not in the view keep their texture up to this size */
 const GIF_BYTES = (IS_MOBILE ? 8 : 32) * MB;
 /** From here on, quads get another origin: 32 bits have too few digits for a
@@ -48,7 +57,11 @@ const MAX_ORIGIN_DISTANCE = 20_000;
 const RESTART_DELAY = 500;
 const MAX_RESTARTS = 3;
 
-type GifTexture = { slot: TextureSlot; frame: HTMLCanvasElement | null };
+type GifTexture = {
+  slot: TextureSlot;
+  frame: GifFrame | null;
+  lastUsed: number;
+};
 
 type Parts = {
   core: GpuCore;
@@ -63,6 +76,8 @@ type Options = {
   ownerWindow: Window & typeof globalThis;
   getFiles: () => BinaryFiles;
   isPanning: () => boolean;
+  /** where the pointer is in the scene, or null outside of the editor */
+  getPointer: () => { x: number; y: number } | null;
   /** Canvas 2D has to draw from now on. */
   fallBack: () => void;
 };
@@ -109,14 +124,42 @@ export class WebGPUScene implements SceneBackend {
   private drawTime = 0;
   private pendingRasters = 0;
   private missingRasters = 0;
+  private readonly motion = new ViewMotion();
+  /** in the scene, while it rests */
+  private pointer: { x: number; y: number } | null = null;
+  private pointerTimer: number | null = null;
+  private readonly startTime = performance.now() - 1;
+  private lastUpload = 0;
   private hasMoreGifs = false;
   private hasMoreNear = false;
 
   constructor(private readonly options: Options) {
     this.canvas = options.ownerWindow.document.createElement("canvas");
     this.canvas.className = "excalidraw__canvas static";
+    options.ownerWindow.addEventListener("pointermove", this.onPointerMove, {
+      passive: true,
+    });
     this.start();
   }
+
+  /** Loads the image that the pointer rests on, for a zoom to it. */
+  private onPointerMove = () => {
+    const { ownerWindow } = this.options;
+    this.pointer = null;
+    if (this.pointerTimer !== null) {
+      ownerWindow.clearTimeout(this.pointerTimer);
+    }
+    this.pointerTimer = ownerWindow.setTimeout(() => {
+      this.pointerTimer = null;
+      const { parts, scene } = this;
+      if (parts && scene && !this.isMoving(scene)) {
+        this.pointer = this.options.getPointer();
+        // no draw: it changes nothing on the screen now
+        this.chooseTextures(scene, getViewBounds(scene.appState) as Box);
+        this.scheduleIfNeeded(scene);
+      }
+    }, HOVER_DELAY);
+  };
 
   /** ------------------------------ life ------------------------------- */
 
@@ -224,6 +267,11 @@ export class WebGPUScene implements SceneBackend {
   }
 
   destroy() {
+    const { ownerWindow } = this.options;
+    ownerWindow.removeEventListener("pointermove", this.onPointerMove);
+    if (this.pointerTimer !== null) {
+      ownerWindow.clearTimeout(this.pointerTimer);
+    }
     this.session++;
     this.release();
     this.scene = null;
@@ -238,6 +286,28 @@ export class WebGPUScene implements SceneBackend {
 
   getPictureSize(fileId: string) {
     return this.parts?.images.getSize(fileId) ?? 0;
+  }
+
+  private byKey: {
+    quads: SceneQuad[];
+    map: ReadonlyMap<string, SceneQuad>;
+  } | null = null;
+
+  /** for the test page */
+  getSharpness(element: ExcalidrawElement) {
+    const { parts, scene } = this;
+    if (this.byKey?.quads !== this.quads) {
+      const map = new Map(
+        this.quads.map((quad) => [quad.raster?.key ?? "", quad] as const),
+      );
+      this.byKey = { quads: this.quads, map };
+    }
+    const quad = this.byKey.map.get(`${element.type}:${element.id}`);
+    if (!parts || !scene || !quad) {
+      return parts && scene ? undefined : 0;
+    }
+    const px = scene.appState.zoom.value * scene.scale;
+    return quad.chosen && !quad.chosen.isGone ? quad.chosen.scale / px : 0;
   }
 
   getStats(): SceneBackendStats {
@@ -265,6 +335,7 @@ export class WebGPUScene implements SceneBackend {
   /** ----------------------------- drawing ------------------------------ */
 
   render(scene: LayeredSceneRenderConfig) {
+    this.pointer = null;
     this.scene = {
       ...scene,
       appState: snapScrollToDevicePixels(scene.appState, scene.scale),
@@ -306,19 +377,46 @@ export class WebGPUScene implements SceneBackend {
     if (!parts || !scene) {
       return;
     }
-    const isShown = parts.images.uploadSome();
+    const isShown = this.uploadSome(scene);
     if (
       isShown ||
       !this.draws ||
+      this.pendingRasters ||
+      this.hasMoreNear ||
       this.hasMoreGifs ||
-      ((this.pendingRasters || this.hasMoreNear) && !this.isMoving(scene)) ||
+      performance.now() < parts.images.getFadeEnd() ||
+      this.isFading ||
       this.fontVersion !== this.drawnFontVersion
     ) {
       this.draw();
-    } else if (parts.images.hasUploads) {
+    } else {
+      this.scheduleIfNeeded(scene);
+    }
+  }
+
+  /** at most once for each frame, also when the editor draws in it too */
+  private uploadSome(scene: LayeredSceneRenderConfig) {
+    const now = performance.now();
+    if (now - this.lastUpload < 4) {
+      return false;
+    }
+    this.lastUpload = now;
+    return this.parts!.images.uploadSome(this.isMoving(scene));
+  }
+
+  private scheduleIfNeeded(scene: LayeredSceneRenderConfig) {
+    if (
+      this.parts!.images.hasUploads ||
+      this.isFading ||
+      this.hasMoreGifs ||
+      this.hasMoreNear ||
+      (this.pendingRasters && !this.isMoving(scene))
+    ) {
       this.schedule();
     }
   }
+
+  private isFading = false;
 
   private draw() {
     const { parts, scene } = this;
@@ -326,22 +424,31 @@ export class WebGPUScene implements SceneBackend {
       return;
     }
     const start = performance.now();
-    const { core, images, rasters } = parts;
+    const { core, images } = parts;
     const { appState, scale } = scene;
     const viewBounds = getViewBounds(appState) as Box;
+    const px = appState.zoom.value * scale;
     this.view++;
+    this.motion.update(viewBounds, px, start);
 
     this.build(scene, viewBounds);
-    images.uploadSome();
-    const isGifNew = this.chooseTextures(scene, viewBounds);
+    this.uploadSome(scene);
+    const isNew = this.chooseTextures(scene, viewBounds);
 
-    const version = `${images.version}:${rasters.version}`;
-    if (isGifNew || version !== this.recordedVersion) {
+    const wasFading = this.isFading;
+    this.isFading = start < images.getFadeEnd();
+    const version = `${images.version}:${this.parts!.rasters.version}:${
+      this.isFading
+    }`;
+    if (
+      isNew ||
+      version !== this.recordedVersion ||
+      (wasFading && !this.isFading)
+    ) {
       this.recordedVersion = version;
-      this.record();
+      this.record(start);
     }
 
-    const px = appState.zoom.value * scale;
     core.draw({
       matrix: this.getMatrix(appState, scale),
       width: core.canvas.width,
@@ -350,17 +457,13 @@ export class WebGPUScene implements SceneBackend {
       zoom: appState.zoom.value,
       frameRadius: FRAME_STYLE.radius / appState.zoom.value,
       frameStroke: FRAME_STYLE.strokeWidth / appState.zoom.value,
+      time: start - this.startTime,
+      fadeTime: FADE_TIME,
     });
     this.draws++;
     this.drawnFontVersion = this.fontVersion;
     this.drawTime += performance.now() - start;
-    if (
-      images.hasUploads ||
-      this.hasMoreGifs ||
-      ((this.pendingRasters || this.hasMoreNear) && !this.isMoving(scene))
-    ) {
-      this.schedule();
-    }
+    this.scheduleIfNeeded(scene);
   }
 
   /** The scene to device px, for coords from the origin of the quads. */
@@ -451,7 +554,7 @@ export class WebGPUScene implements SceneBackend {
       const keys = new Set(
         this.quads.flatMap(({ raster }) => (raster ? [raster.key] : [])),
       );
-      rasters.trim((key) => keys.has(key), this.view);
+      rasters.keepOnly(keys);
     }
   }
 
@@ -459,24 +562,47 @@ export class WebGPUScene implements SceneBackend {
     return !!appState.shouldCacheIgnoreZoom || this.options.isPanning();
   }
 
-  /** Asks for the textures that the view needs. Returns whether a GIF has a new
-   * texture. */
+  /** Asks for the textures that the view needs, now and soon. Returns whether the
+   * quads have to be recorded again. */
   private chooseTextures(scene: LayeredSceneRenderConfig, viewBounds: Box) {
     const { images, rasters, gifs } = this.parts!;
     const { appState, scale } = scene;
     const px = appState.zoom.value * scale;
-    const nearBounds = grow(viewBounds, 0.5);
-    const start = performance.now();
     const isMoving = this.isMoving(scene);
-    const soft: SceneQuad[] = [];
-    const seenGifs = new Set<string>();
-    const near: SceneQuad[] = [];
-    const rasterTime = isMoving ? MOVING_RASTER_TIME : RASTER_TIME;
-    let isGifNew = false;
+    if (!isMoving) {
+      this.motion.stop();
+    }
+    const ahead = (isMoving && this.motion.getAhead()) || {
+      bounds: grow(viewBounds, 0.5),
+      px,
+    };
+    const pointer = isMoving ? null : this.pointer;
+    const focus = this.motion.getFocus() ??
+      pointer ?? {
+        x: (viewBounds[0] + viewBounds[2]) / 2,
+        y: (viewBounds[1] + viewBounds[3]) / 2,
+      };
+    const start = performance.now();
+    const jobs: {
+      quad: SceneQuad;
+      scale: number;
+      bounds: Box;
+      /** the lowest first */
+      rank: number;
+      order: number;
+    }[] = [];
+    let isNew = false;
     let gifUploads = 0;
     this.pendingRasters = 0;
     this.missingRasters = 0;
     this.hasMoreGifs = false;
+    this.hasMoreNear = false;
+    const setChosen = (quad: SceneQuad, chosen: SceneQuad["chosen"]) => {
+      if (quad.chosen !== chosen) {
+        quad.chosen = chosen;
+        isNew = true;
+      }
+    };
 
     const viewKey = [...viewBounds, px, appState.viewpointRotation].join();
     images.startView(
@@ -487,109 +613,161 @@ export class WebGPUScene implements SceneBackend {
     for (const quad of this.quads) {
       const { bounds, image, raster, gif } = quad;
       const isInView = overlaps(bounds, viewBounds);
-      if (image) {
-        const texture = images.get(image.key, image.blob, image.thumbnail);
-        if (isInView || overlaps(bounds, nearBounds)) {
-          images.want(texture, image.longest * px, isInView);
+      const isSoonInView = overlaps(bounds, ahead.bounds);
+      if (!isInView && !isSoonInView) {
+        continue;
+      }
+      if (gif && isInView) {
+        // The first copy of a frame can take a whole frame of the screen: the new
+        // ones come one after the other, and the still picture shows until then.
+        if (gifs.has(gif.id)) {
+          this.updateGif(scene, gif);
+        } else if (!gifUploads) {
+          gifUploads += this.updateGif(scene, gif) ? 1 : 0;
+          isNew ||= gifUploads > 0;
+        } else {
+          this.hasMoreGifs = true;
         }
-      } else if (gif) {
+      }
+      if (image) {
+        if (gif && gifs.has(gif.id)) {
+          continue;
+        }
+        const isHovered =
+          !!pointer &&
+          pointer.x > bounds[0] &&
+          pointer.x < bounds[2] &&
+          pointer.y > bounds[1] &&
+          pointer.y < bounds[3];
+        images.want(images.get(image.key, image.blob, image.thumbnail), {
+          size: isInView ? image.longest * px : 0,
+          laterSize: isHovered
+            ? image.longest * px * HOVER_ZOOM
+            : isSoonInView
+            ? image.longest * ahead.px
+            : 0,
+          distance: Math.hypot(
+            Math.max(bounds[0] - focus.x, 0, focus.x - bounds[2]),
+            Math.max(bounds[1] - focus.y, 0, focus.y - bounds[3]),
+          ),
+        });
+      } else if (raster) {
+        const { key, source } = raster;
+        const rasterScale = this.getRasterScale(quad, px, scale);
+        const isLink = quad.floats[15] === QuadKind.link;
         if (isInView) {
-          seenGifs.add(gif.id);
-          // Its frames are canvases, and each copy can take a whole frame: the
-          // new ones come one after the other.
-          if (gifs.has(gif.id)) {
-            this.updateGif(scene, gif);
-          } else if (!gifUploads) {
-            gifUploads++;
-            isGifNew = this.updateGif(scene, gif) || isGifNew;
-          } else {
-            this.missingRasters++;
-            this.hasMoreGifs = true;
+          const { raster: chosen, status } = rasters.choose(
+            key,
+            source,
+            rasterScale,
+            this.getShown(quad, viewBounds),
+          );
+          setChosen(quad, chosen);
+          if (chosen) {
+            chosen.lastUsed = this.view;
+          }
+          if (status === "sharp") {
+            continue;
+          }
+          const isUrgent = status === "none" || status === "old";
+          const zoomScale =
+            isMoving && !isLink
+              ? getZoomScale(source, rasterScale)
+              : rasterScale;
+          if (
+            isMoving &&
+            !isUrgent &&
+            (status === "high" ||
+              (zoomScale === rasterScale &&
+                chosen!.scale > rasterScale * LARGE_TOLERANCE))
+          ) {
+            continue;
+          }
+          jobs.push({
+            quad,
+            scale: zoomScale,
+            bounds: viewBounds,
+            rank: status === "old" ? 0 : status === "none" ? 1 : 2,
+            order: chosen ? chosen.scale / rasterScale : 0,
+          });
+        }
+        if (isSoonInView && !isLink && (!isInView || ahead.px > px * 1.05)) {
+          const soonScale = isMoving
+            ? getZoomScale(source, ahead.px)
+            : rasterScale;
+          const { status } = rasters.choose(
+            key,
+            source,
+            // half as many px do for what may never come
+            isMoving ? soonScale : soonScale / 2,
+            this.getShown(quad, ahead.bounds),
+          );
+          if (status === "none" || (isMoving && status === "low")) {
+            jobs.push({
+              quad,
+              scale: soonScale,
+              bounds: ahead.bounds,
+              rank: 3,
+              order: 0,
+            });
           }
         }
-      } else if (raster && isInView) {
-        const rasterScale = this.getRasterScale(quad, px, scale);
-        const shown = this.getShown(quad, viewBounds);
-        const status = rasters.getStatus(
-          raster.key,
-          raster.source,
-          rasterScale,
-          shown,
-        );
-        const known = rasters.get(raster.key);
-        if (known) {
-          known.lastUsed = this.view;
-        }
-        if (status === "soft") {
-          soft.push(quad);
-        } else if (
-          status === "old" ||
-          (status === "none" && performance.now() - start < rasterTime)
-        ) {
-          this.drawRaster(quad, rasterScale, shown);
-        } else if (status === "none") {
-          this.pendingRasters++;
-          this.missingRasters++;
-        }
-      } else if (
-        raster &&
-        !isMoving &&
-        !rasters.get(raster.key) &&
-        overlaps(bounds, nearBounds)
-      ) {
-        near.push(quad);
       }
     }
     images.endView();
 
-    for (const quad of soft) {
-      // Resampled while the view moves, as today, which does not count them as
-      // soft then either.
-      if (isMoving) {
+    jobs.sort((a, b) => a.rank - b.rank || a.order - b.order);
+    for (const job of jobs) {
+      const { quad, rank } = job;
+      const time = performance.now() - start;
+      const limit = !isMoving
+        ? RASTER_TIME.resting
+        : rank < 2
+        ? RASTER_TIME.movingNeeded
+        : RASTER_TIME.moving;
+      const isAhead = rank === 3;
+      if (time >= limit && !(rank === 0 && !isMoving)) {
+        this.missingRasters += rank === 1 ? 1 : 0;
+        this.pendingRasters += isAhead ? 0 : 1;
+        this.hasMoreNear ||= isAhead;
         continue;
       }
-      if (performance.now() - start >= RASTER_TIME) {
-        this.pendingRasters++;
-      } else {
-        this.drawRaster(
-          quad,
-          this.getRasterScale(quad, px, scale),
-          this.getShown(quad, viewBounds),
-        );
+      if (isAhead && rasters.bytes > RASTER_BYTES * 0.7) {
+        continue;
       }
-    }
-    // at rest, what the next pan will show
-    this.hasMoreNear = false;
-    for (const quad of near) {
-      if (this.pendingRasters || performance.now() - start >= RASTER_TIME) {
-        this.hasMoreNear = true;
-        break;
-      }
-      if (rasters.bytes < RASTER_BYTES * 0.7) {
-        this.drawRaster(
-          quad,
-          this.getRasterScale(quad, px, scale),
-          this.getShown(quad, viewBounds),
-        );
+      const raster = this.drawRaster(quad, job.scale, job.bounds);
+      if (raster && !isAhead) {
+        setChosen(quad, raster);
       }
     }
     rasters.flush();
-    if (rasters.bytes > RASTER_BYTES) {
-      rasters.trim(() => true, this.view);
+    rasters.trim(this.view);
+    isNew = this.dropGifs() || isNew;
+    return isNew;
+  }
+
+  /** Frees GIFs that the view does not show, above a limit. */
+  private dropGifs() {
+    const { core, gifs } = this.parts!;
+    const getBytes = ({ slot }: GifTexture) =>
+      slot.texture.width * slot.texture.height * 4;
+    let bytes = 0;
+    for (const gif of gifs.values()) {
+      bytes += getBytes(gif);
     }
-    let gifBytes = 0;
-    for (const { slot } of gifs.values()) {
-      gifBytes += slot.texture.width * slot.texture.height * 4;
-    }
-    for (const [id, { slot }] of gifs) {
-      if (gifBytes > GIF_BYTES && !seenGifs.has(id)) {
+    let isNew = false;
+    for (const [id, gif] of gifs) {
+      if (bytes <= GIF_BYTES) {
+        break;
+      }
+      if (gif.lastUsed !== this.view) {
         gifs.delete(id);
-        gifBytes -= slot.texture.width * slot.texture.height * 4;
-        this.parts!.core.destroyTexture(slot);
-        isGifNew = true;
+        bytes -= getBytes(gif);
+        core.destroyTexture(gif.slot);
+        isNew = true;
       }
     }
-    return isGifNew;
+    return isNew;
   }
 
   private getRasterScale({ floats }: SceneQuad, px: number, scale: number) {
@@ -599,17 +777,19 @@ export class WebGPUScene implements SceneBackend {
       : px;
   }
 
-  private drawRaster({ raster }: SceneQuad, rasterScale: number, shown: Box) {
+  private drawRaster(quad: SceneQuad, rasterScale: number, bounds: Box) {
+    const { key, source } = quad.raster!;
     try {
-      this.parts!.rasters.draw(
-        raster!.key,
-        raster!.source,
+      return this.parts!.rasters.draw(
+        key,
+        source,
         rasterScale,
-        shown,
+        this.getShown(quad, bounds),
         this.view,
       );
     } catch (error) {
-      console.error(error, raster!.key);
+      console.error(error, key);
+      return null;
     }
   }
 
@@ -649,6 +829,10 @@ export class WebGPUScene implements SceneBackend {
       renderConfig.getGifFrameIndex?.(gif),
     );
     let texture = gifs.get(gif.id);
+    if (texture) {
+      texture.lastUsed = this.view;
+    }
+    // A frame can leave the memory at any time: the last one stays then.
     if (!frame?.width || texture?.frame === frame) {
       return false;
     }
@@ -662,7 +846,7 @@ export class WebGPUScene implements SceneBackend {
         core.destroyTexture(texture.slot);
       }
       const [slot] = core.createTexture(frame.width, frame.height, 1, true);
-      texture = { slot, frame: null };
+      texture = { slot, frame: null, lastUsed: this.view };
       gifs.set(gif.id, texture);
       isNew = true;
     }
@@ -672,57 +856,51 @@ export class WebGPUScene implements SceneBackend {
   }
 
   /** Writes all quads with their textures, and records how to draw them. */
-  private record() {
-    const { core, images, rasters, gifs } = this.parts!;
-    const floats = new Float32Array(this.quads.length * QUAD_FLOATS);
+  private record(now: number) {
+    const { core, images, gifs } = this.parts!;
+    // an image that fades in lies on the picture that it replaces
+    const floats = new Float32Array(this.quads.length * 2 * QUAD_FLOATS);
     const runs: Run[] = [];
+    const { origin } = this;
     let count = 0;
-    for (const quad of this.quads) {
+    const push = (
+      quad: SceneQuad,
+      slot: TextureSlot,
+      kind: number,
+      fadeStart = 0,
+    ) => {
       const target = floats.subarray(
         count * QUAD_FLOATS,
         (count + 1) * QUAD_FLOATS,
       );
       target.set(quad.floats);
-      let slot: TextureSlot | null = core.blank;
       let { x, y } = quad.middle;
-      if (quad.image) {
-        slot = images.getSlot(this.getImage(quad.image));
-        if (!slot) {
-          slot = core.blank;
-          target[15] = QuadKind.solid;
-        }
-      } else if (quad.gif) {
-        slot = gifs.get(quad.gif.id)?.slot ?? null;
-      } else if (quad.raster) {
-        const raster = rasters.get(quad.raster.key);
-        slot = raster?.slot ?? null;
-        if (raster) {
-          const { box, uv, scale } = raster;
+      const { chosen } = quad;
+      if (chosen && quad.raster) {
+        const { box, uv, scale } = chosen;
+        if (kind !== QuadKind.link) {
           const boxX = (box[0] + box[2]) / 2;
           const boxY = (box[1] + box[3]) / 2;
           const [a, b, c, d] = target;
-          if (target[15] !== QuadKind.link) {
-            x += a * boxX + c * boxY;
-            y += b * boxX + d * boxY;
-          }
-          target[6] = (box[2] - box[0]) / 2;
-          target[7] = (box[3] - box[1]) / 2;
-          target.set(uv, 8);
-          target[28] = scale;
+          x += a * boxX + c * boxY;
+          y += b * boxX + d * boxY;
         }
+        target[6] = (box[2] - box[0]) / 2;
+        target[7] = (box[3] - box[1]) / 2;
+        target.set(uv, 8);
+        target[28] = scale;
       }
-      if (!slot) {
-        continue;
-      }
-      target[4] = x - this.origin.x;
-      target[5] = y - this.origin.y;
+      target[4] = x - origin.x;
+      target[5] = y - origin.y;
       for (const index of [16, 20]) {
         if (target[index + 2] > 0) {
-          target[index] = quad.floats[index] - this.origin.x;
-          target[index + 1] = quad.floats[index + 1] - this.origin.y;
+          target[index] = quad.floats[index] - origin.x;
+          target[index + 1] = quad.floats[index + 1] - origin.y;
         }
       }
       target[14] = slot.layer;
+      target[15] = kind;
+      target[29] = fadeStart;
       const last = runs[runs.length - 1];
       if (last?.group === slot.group) {
         last.count++;
@@ -730,12 +908,34 @@ export class WebGPUScene implements SceneBackend {
         runs.push({ group: slot.group, first: count, count: 1 });
       }
       count++;
+    };
+
+    for (const quad of this.quads) {
+      const kind = quad.floats[15];
+      const gif = quad.gif && gifs.get(quad.gif.id);
+      if (gif) {
+        push(quad, gif.slot, kind);
+      } else if (quad.image) {
+        const image = images.get(quad.image.key, quad.image.blob);
+        const slot = images.getSlot(image);
+        const fade = slot && images.getFade(image, now);
+        if (!slot || (fade && !fade.slot)) {
+          push(quad, core.blank, QuadKind.solid);
+        } else if (fade?.slot) {
+          push(quad, fade.slot, kind);
+        }
+        if (slot) {
+          push(quad, slot, kind, fade ? fade.start - this.startTime : 0);
+        }
+      } else if (quad.raster) {
+        if (quad.chosen && !quad.chosen.isGone) {
+          push(quad, quad.chosen.slot, kind);
+        }
+      } else {
+        push(quad, core.blank, kind);
+      }
     }
     core.setQuads(floats.subarray(0, count * QUAD_FLOATS), runs);
-  }
-
-  private getImage({ key, blob }: NonNullable<SceneQuad["image"]>): GpuImage {
-    return this.parts!.images.get(key, blob);
   }
 }
 
@@ -747,6 +947,13 @@ export const createWebGPUScene: SceneBackendFactory = (app, fallBack) =>
         ownerWindow: app.ownerWindow as Window & typeof globalThis,
         getFiles: () => app.files,
         isPanning: () => app.canvasLayers.isPanning(),
+        getPointer: () => {
+          const { x, y } = app.viewport.lastPosition;
+          return viewportCoordsToSceneCoords(
+            { clientX: x, clientY: y },
+            app.state,
+          );
+        },
         fallBack,
       })
     : null;

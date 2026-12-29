@@ -49,7 +49,7 @@ import {
 
 import { QUAD_FLOATS, QuadKind } from "./shaders";
 
-import type { Box, RasterSource } from "./rasterTextures";
+import type { Box, Raster, RasterSource } from "./rasterTextures";
 import type { LayeredSceneRenderConfig } from "../../scene/types";
 import type { BinaryFileData, BinaryFiles } from "../../types";
 
@@ -69,7 +69,10 @@ export type SceneQuad = {
     /** the longest side of the whole image, in the scene */
     longest: number;
   } | null;
+  /** Its frames come from the editor. `image` shows while there is none. */
   gif: ExcalidrawImageElement | null;
+  /** what `raster` is drawn with now */
+  chosen: Raster | null;
 };
 
 /** what the browser can decode to a bitmap in a worker. SVG is not one. */
@@ -339,6 +342,7 @@ export const createQuads = (
       raster,
       image,
       gif,
+      chosen: null,
     });
   };
 
@@ -397,10 +401,7 @@ export const createQuads = (
       uv,
       color: getImageColor(element, renderConfig.theme),
     };
-    if (!isHidden && entry?.gif?.frames.length) {
-      add(element, state, clip, { ...shared, gif: element });
-      return;
-    }
+    const gif = entry?.gif?.frames.length ? element : null;
     const key = `${element.fileId}`;
     const blob = getBlob(options.files[key]);
     if (
@@ -428,7 +429,7 @@ export const createQuads = (
           { ...shared, image, uv: [0, 0, 1, 1], radius: 0, opacity: 0.1 },
         );
       }
-      add(element, state, clip, { ...shared, image });
+      add(element, state, clip, { ...shared, image, gif });
       return;
     }
     const image = entry?.image;

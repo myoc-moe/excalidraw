@@ -58,6 +58,25 @@ export const getRows = (results: RendererResult[]): [string, ...string[]][] => {
         (r) => percent(r.steps[step].waiting),
       ),
     ]),
+    ...Object.keys(results[0]?.feel ?? {}).flatMap((name) => [
+      row(`${name}: blurry part of the screen, mean`, (r) =>
+        percent(r.feel[name].blurry),
+      ),
+      row(`${name}: missing part of the screen, mean`, (r) =>
+        percent(r.feel[name].missing),
+      ),
+      row(`${name}: sharp after the last event`, (r) =>
+        ms(r.feel[name].sharpAfter),
+      ),
+      row(
+        `${name}: largest step of the zoom between two frames`,
+        (r) => `${((r.feel[name].jump - 1) * 100).toFixed(0)}%`,
+      ),
+      row(`${name}: from an event to its frame, median`, (r) =>
+        ms(r.feel[name].latency),
+      ),
+      row(`${name}: longest frame`, (r) => ms(r.feel[name].longest)),
+    ]),
     row("At rest: draws", (r) => `${r.rest.draws} in ${r.rest.seconds} s`),
     row(
       "At rest with GIFs playing: draws",

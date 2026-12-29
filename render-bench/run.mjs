@@ -28,6 +28,8 @@ const { values: args } = parseArgs({
     dpr: { type: "string", default: "1" },
     /** WebGPU in software can only copy a canvas in a browser with a window:
      * `xvfb-run -a node render-bench/run.mjs --window` */
+    /** `feel`: only the wheel and the trackpad */
+    part: { type: "string", default: "" },
     window: { type: "boolean", default: false },
     /** the limits that the editor has on an iPad, not its speed */
     ipad: { type: "boolean", default: false },
@@ -93,7 +95,7 @@ try {
     }
   });
   const { port } = server.address();
-  await page.goto(`http://127.0.0.1:${port}/?speed=${args.speed}`);
+  await page.goto(`http://127.0.0.1:${port}/?speed=${args.speed}&part=${args.part}`);
   await page.waitForFunction(() => window.bench?.backends.length);
   await page.evaluate(
     ([board, only]) => {

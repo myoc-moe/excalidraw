@@ -20,6 +20,9 @@ export type ViewUniform = {
   zoom: number;
   frameRadius: number;
   frameStroke: number;
+  /** ms, on the clock of the fades */
+  time: number;
+  fadeTime: number;
 };
 
 export const getMipCount = (width: number, height: number) =>
@@ -101,7 +104,7 @@ export class GpuCore {
       compute: { module: device.createShaderModule({ code: MIPMAP_SHADER }) },
     });
     this.viewBuffer = device.createBuffer({
-      size: 48,
+      size: 64,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     this.viewGroup = device.createBindGroup({
@@ -181,6 +184,28 @@ export class GpuCore {
       },
       [size.width, size.height],
     );
+    this.makeMips(slot);
+  }
+
+  /** Some rows of a picture. Call `makeMips` after the last of them. */
+  uploadRows(
+    slot: TextureSlot,
+    source: ImageBitmap,
+    first: number,
+    count: number,
+  ) {
+    this.device.queue.copyExternalImageToTexture(
+      { source, origin: [0, first] },
+      {
+        texture: slot.texture,
+        origin: [0, first, slot.layer],
+        premultipliedAlpha: true,
+      },
+      [source.width, count],
+    );
+  }
+
+  makeMips(slot: TextureSlot) {
     if (slot.texture.mipLevelCount > 1) {
       this.outdatedMips.push(slot);
     }
@@ -250,6 +275,10 @@ export class GpuCore {
         zoom,
         frameRadius,
         frameStroke,
+        view.time,
+        view.fadeTime,
+        0,
+        0,
       ]),
     );
     const encoder = device.createCommandEncoder();

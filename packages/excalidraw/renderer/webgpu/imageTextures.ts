@@ -7,20 +7,32 @@ import type { GpuCore, TextureSlot } from "./gpuCore";
 /** The smallest one stays for every image, so that none is ever missing: 22 KB
  * each, 22 MB for 1,000 images. */
 const SMALLEST = 64;
-const LEVELS: readonly Level[] = [SMALLEST, MAX_SHARED_LEVEL, 1024, 2048];
+const LEVELS: readonly Level[] = [SMALLEST, 256, MAX_SHARED_LEVEL, 1024, 2048];
 /** how many images share a texture */
 const SHARED_LAYERS: Record<number, number> = {
   [SMALLEST]: 128,
-  [MAX_SHARED_LEVEL]: 16,
+  256: 16,
+  [MAX_SHARED_LEVEL]: 8,
 };
 /** An image can be drawn this much larger than its texture. */
 const MAX_STRETCH = 1.15;
-/** for each frame: an upload runs on the main thread */
-const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
-const MAX_UPLOAD_TIME = 2;
-/** During a zoom, a texture stays until it has less than this part of the px that
- * it needs: the size changes with each step. */
-const ZOOM_TOLERANCE = 0.3;
+/** For each frame, while the view moves and while it rests: an upload runs on the
+ * main thread. A large image goes in strips over several frames. */
+const UPLOAD_LIMITS = {
+  moving: { bytes: 4 * 1024 * 1024, time: 1.5 },
+  resting: { bytes: 16 * 1024 * 1024, time: 5 },
+};
+const STRIP_BYTES = 2 * 1024 * 1024;
+/** While the zoom changes, an image is sharp enough with this part of the px that
+ * it needs. */
+const ZOOM_TOLERANCE = 0.6;
+/** Below it, the better picture fades in: a jump would be seen. */
+const FADE_BELOW = 0.7;
+export const FADE_TIME = 140;
+/** Images that the view may need soon are loaded up to this part of the limit, and
+ * only while this many workers stay free for what it needs now. */
+const EARLY_SHARE = 0.7;
+const FREE_WORKERS = 1;
 /** decoded images that wait for their upload */
 const MAX_WAITING_BYTES = 96 * 1024 * 1024;
 
@@ -37,6 +49,14 @@ export type GpuImage = {
   /** the longest side on the screen, in device px */
   wantedSize: number;
   wanted: Level;
+  /** the same for what the view is expected to show soon */
+  laterSize: number;
+  later: Level;
+  /** to the point that the user looks at: the closest loads first */
+  distance: number;
+  /** the picture that shows below the new one while that fades in. No level: the
+   * color of the placeholder. */
+  fade: { from: Level | null; start: number } | null;
   /** number of the last view that showed it */
   lastUsed: number;
   isInView: boolean;
@@ -52,6 +72,9 @@ type Upload = {
   level: Level;
   bitmap: ImageBitmap;
   bytes: number;
+  texture: LevelTexture | null;
+  /** how many rows are there */
+  rows: number;
 };
 
 /** Full size counts as larger than each other one. */
@@ -63,6 +86,8 @@ const getRank = (level: Level) => level || Infinity;
  */
 export class ImageTextures {
   private readonly images = new Map<string, GpuImage>();
+  private readonly current = new Set<GpuImage>();
+  private fadeEnd = 0;
   private isZooming = false;
   private readonly free = new Map<Level, TextureSlot[]>();
   private uploads: Upload[] = [];
@@ -104,6 +129,10 @@ export class ImageTextures {
         levels: new Map(),
         wantedSize: 0,
         wanted: SMALLEST,
+        laterSize: 0,
+        later: SMALLEST,
+        distance: Infinity,
+        fade: null,
         lastUsed: 0,
         isInView: false,
         isLoading: false,
@@ -111,6 +140,7 @@ export class ImageTextures {
         refused: null,
       };
       this.images.set(key, image);
+      this.current.add(image);
     }
     image.thumbnail ??= thumbnail;
     return image;
@@ -127,6 +157,8 @@ export class ImageTextures {
     this.isZooming = isZooming;
     for (const image of this.images.values()) {
       image.wantedSize = 0;
+      image.laterSize = 0;
+      image.distance = Infinity;
       image.isInView = false;
       if (isNewView) {
         image.refused = null;
@@ -134,37 +166,47 @@ export class ImageTextures {
     }
   }
 
-  want(image: GpuImage, size: number, isInView: boolean) {
+  /** `size` is 0 when the image is not in the view, and only comes soon. */
+  want(
+    image: GpuImage,
+    {
+      size,
+      laterSize,
+      distance,
+    }: { size: number; laterSize: number; distance: number },
+  ) {
     image.wantedSize = Math.max(image.wantedSize, size);
-    image.isInView ||= isInView;
-    image.lastUsed = this.view;
+    image.laterSize = Math.max(image.laterSize, laterSize);
+    image.distance = Math.min(image.distance, distance);
+    if (size) {
+      image.isInView = true;
+      image.lastUsed = this.view;
+    }
   }
 
   /** Call it after the last `want`. */
   endView() {
-    const wanted = [...this.images.values()].filter(
-      (image) => image.wantedSize,
-    );
+    const wanted: GpuImage[] = [];
+    for (const image of this.images.values()) {
+      image.wanted = SMALLEST;
+      image.later = image.laterSize
+        ? this.getLevel(image, image.laterSize)
+        : SMALLEST;
+      if (image.wantedSize) {
+        wanted.push(image);
+      }
+    }
     // the part of the limit that is not for the smallest sizes
     const limit = this.maxBytes - this.getSmallestBytes();
-    let sharpness = 1;
-    for (; sharpness > 0.02; sharpness *= 0.8) {
+    for (let sharpness = 1; sharpness > 0.02; sharpness *= 0.8) {
       let bytes = 0;
       for (const image of wanted) {
-        // what is near, but not in the view, comes last
-        const factor =
-          image.isInView || sharpness === 1 ? sharpness : sharpness / 2;
-        image.wanted = this.getLevel(image, image.wantedSize * factor);
+        image.wanted = this.getLevel(image, image.wantedSize * sharpness);
         bytes +=
           image.wanted === SMALLEST ? 0 : this.getBytes(image, image.wanted);
       }
       if (bytes <= limit * 0.9) {
         break;
-      }
-    }
-    for (const image of this.images.values()) {
-      if (!image.wantedSize) {
-        image.wanted = SMALLEST;
       }
     }
     this.startLoads();
@@ -203,6 +245,7 @@ export class ImageTextures {
       levels.has(wanted) ||
       refused === wanted ||
       (this.isZooming &&
+        levels.size > 0 &&
         [...levels.keys()].some(
           (level) => getRank(level) >= wantedSize * ZOOM_TOLERANCE,
         )) ||
@@ -213,6 +256,28 @@ export class ImageTextures {
 
   /** the texture to draw the image with now */
   getSlot(image: GpuImage): TextureSlot | null {
+    const best = this.getBest(image);
+    return best === null ? null : image.levels.get(best)!.slot;
+  }
+
+  /** ms of `performance.now()` until which something fades in */
+  getFadeEnd() {
+    return this.fadeEnd;
+  }
+
+  /** The picture to draw below the other one, `isColor` for the placeholder. */
+  getFade(image: GpuImage, now: number) {
+    const { fade } = image;
+    if (!fade || now >= fade.start + FADE_TIME) {
+      image.fade = null;
+      return null;
+    }
+    const slot =
+      fade.from === null ? null : image.levels.get(fade.from)?.slot ?? null;
+    return fade.from !== null && !slot ? null : { slot, start: fade.start };
+  }
+
+  private getBest(image: GpuImage): Level | null {
     let best: Level | null = null;
     const wanted = getRank(image.wanted);
     for (const level of image.levels.keys()) {
@@ -227,7 +292,7 @@ export class ImageTextures {
         best = level;
       }
     }
-    return best === null ? null : image.levels.get(best)!.slot;
+    return best;
   }
 
   /** the longest side of the largest texture, for the test page */
@@ -262,37 +327,64 @@ export class ImageTextures {
     return count;
   }
 
+  /** What to load for the image, and how much it matters: the lowest first. */
+  private getLoad(image: GpuImage): { level: Level; rank: number } | null {
+    const { levels, wanted, later, isInView, wantedSize } = image;
+    if (image.isLoading || image.failed) {
+      return null;
+    }
+    const best = this.getBest(image);
+    const isLaterLarger = getRank(later) > getRank(wanted);
+    if (isInView && !this.hasWanted(image)) {
+      return {
+        // in a zoom in, not each size on the way
+        level: this.isZooming && isLaterLarger ? later : wanted,
+        rank: best === null ? 0 : getRank(best) < wantedSize * 0.5 ? 1 : 2,
+      };
+    }
+    if (best === null) {
+      return { level: SMALLEST, rank: isInView ? 0 : 4 };
+    }
+    if (
+      image.laterSize &&
+      image.refused !== later &&
+      getRank(later) > getRank(SMALLEST) &&
+      this.bytes < this.maxBytes * EARLY_SHARE &&
+      ![...levels.keys()].some((level) => getRank(level) >= getRank(later))
+    ) {
+      return { level: later, rank: 3 };
+    }
+    return null;
+  }
+
   private startLoads() {
-    if (!this.workers.hasIdle || this.waitingBytes > MAX_WAITING_BYTES) {
+    if (!this.workers.idleCount || this.waitingBytes > MAX_WAITING_BYTES) {
       return;
     }
-    const missing = [...this.images.values()].filter(
-      (image) =>
-        !image.isLoading &&
-        !image.failed &&
-        (!image.levels.has(SMALLEST) || !this.hasWanted(image)),
+    const loads: { image: GpuImage; level: Level; rank: number }[] = [];
+    for (const image of this.images.values()) {
+      const load = this.getLoad(image);
+      if (load) {
+        loads.push({ image, ...load });
+      }
+    }
+    loads.sort(
+      (a, b) => a.rank - b.rank || a.image.distance - b.image.distance,
     );
-    // what is in the view and has nothing to show first
-    missing.sort(
-      (a, b) =>
-        Number(b.isInView) - Number(a.isInView) ||
-        a.levels.size - b.levels.size ||
-        b.lastUsed - a.lastUsed,
-    );
-    for (const image of missing) {
-      if (!this.workers.hasIdle || this.waitingBytes > MAX_WAITING_BYTES) {
+    for (const { image, level, rank } of loads) {
+      if (
+        this.workers.idleCount <= (rank >= 3 ? FREE_WORKERS : 0) ||
+        this.waitingBytes > MAX_WAITING_BYTES
+      ) {
         return;
       }
-      const levels: Level[] = [];
-      if (!image.levels.has(SMALLEST)) {
-        levels.push(SMALLEST);
-      }
-      if (!levels.includes(image.wanted) && !this.hasWanted(image)) {
-        levels.push(image.wanted);
-      }
       image.isLoading = true;
-      if (this.loadThumbnail(image)) {
+      if (this.loadThumbnail(image, level)) {
         continue;
+      }
+      const levels = image.levels.has(SMALLEST) ? [] : [SMALLEST];
+      if (!image.levels.has(level) && level !== SMALLEST) {
+        levels.push(level);
       }
       this.workers.run({
         blob: image.blob,
@@ -304,15 +396,15 @@ export class ImageTextures {
 
   /** The smallest sizes come from the thumbnail that the browser has loaded:
    * the file of an image that is far away is not decoded for them. */
-  private loadThumbnail(image: GpuImage) {
-    const { thumbnail, wanted, levels } = image;
+  private loadThumbnail(image: GpuImage, wanted: Level) {
+    const { thumbnail, levels } = image;
     if (!thumbnail || image.isThumbnailUsed) {
       return false;
     }
     image.isThumbnailUsed = true;
     const { naturalWidth, naturalHeight } = thumbnail;
     const longest = Math.max(naturalWidth, naturalHeight);
-    const sizes = [SMALLEST, MAX_SHARED_LEVEL].filter(
+    const sizes = [SMALLEST, 256, MAX_SHARED_LEVEL].filter(
       (level) =>
         !levels.has(level) &&
         (level === SMALLEST || (level === wanted && longest >= level * 0.8)),
@@ -343,11 +435,22 @@ export class ImageTextures {
     for (const { level, bitmap } of levels) {
       const bytes = getTextureBytes(bitmap.width, bitmap.height, 1, true);
       this.waitingBytes += bytes;
-      this.uploads.push({ image, level, bitmap, bytes });
+      this.uploads.push({
+        image,
+        level,
+        bitmap,
+        bytes,
+        texture: null,
+        rows: 0,
+      });
     }
     // what the view waits for first
     this.uploads.sort(
-      (a, b) => Number(b.image.isInView) - Number(a.image.isInView),
+      (a, b) =>
+        // one that has begun holds its texture already
+        b.rows - a.rows ||
+        Number(b.image.isInView) - Number(a.image.isInView) ||
+        a.image.distance - b.image.distance,
     );
     this.onReady();
   }
@@ -380,47 +483,89 @@ export class ImageTextures {
 
   /** Uploads what fits into a frame. Returns whether the view shows some of
    * it. */
-  uploadSome() {
+  uploadSome(isMoving: boolean) {
     let isShown = false;
+    const limit = UPLOAD_LIMITS[isMoving ? "moving" : "resting"];
     const start = performance.now();
     let bytes = 0;
+    let isDone = false;
     while (
       this.uploads.length &&
       (bytes === 0 ||
-        (bytes + this.uploads[0].bytes <= MAX_UPLOAD_BYTES &&
-          performance.now() - start < MAX_UPLOAD_TIME))
+        (bytes + Math.min(this.uploads[0].bytes, STRIP_BYTES) <= limit.bytes &&
+          performance.now() - start < limit.time))
     ) {
-      const upload = this.uploads.shift()!;
-      this.waitingBytes -= upload.bytes;
-      bytes += upload.bytes;
-      isShown ||= upload.image.isInView;
-      this.upload(upload);
+      const upload = this.uploads[0];
+      bytes += this.uploadStrip(upload);
+      if (upload.rows >= upload.bitmap.height) {
+        this.uploads.shift();
+        this.finishUpload(upload);
+        isShown ||= upload.image.isInView;
+        isDone = true;
+      }
     }
-    if (bytes) {
-      this.version++;
+    if (isDone) {
       this.startLoads();
     }
     return isShown;
   }
 
-  private upload({ image, level, bitmap }: Upload) {
+  /** Returns how many bytes it sent. */
+  private uploadStrip(upload: Upload) {
+    const { image, level, bitmap } = upload;
     const { width, height } = bitmap;
+    if (!upload.texture) {
+      const isCurrent = this.current.has(image) && !image.levels.has(level);
+      upload.texture = isCurrent ? this.allocate(level, width, height) : null;
+      if (!upload.texture) {
+        if (isCurrent) {
+          // no space is left: what it has must do
+          image.refused = level;
+        }
+        upload.rows = height;
+        return 0;
+      }
+    }
+    const rows = Math.min(
+      height - upload.rows,
+      level && level <= MAX_SHARED_LEVEL
+        ? height
+        : Math.max(1, Math.floor(STRIP_BYTES / (width * 4))),
+    );
+    this.core.uploadRows(upload.texture.slot, bitmap, upload.rows, rows);
+    upload.rows += rows;
+    return rows * width * 4;
+  }
+
+  private finishUpload({ image, level, bitmap, bytes, texture }: Upload) {
+    this.waitingBytes -= bytes;
+    bitmap.close();
     if (!this.uploads.some((other) => other.image === image)) {
       image.isLoading = false;
     }
-    const isCurrent = [...this.images.values()].includes(image);
-    if (isCurrent && !image.levels.has(level)) {
-      const texture = this.allocate(level, width, height);
-      if (texture) {
-        this.core.upload(texture.slot, bitmap, { width, height });
-        image.levels.set(level, texture);
-        this.uploadCount++;
-      } else {
-        // no space is left: what it has must do
-        image.refused = level;
-      }
+    if (!texture) {
+      return;
     }
-    bitmap.close();
+    if (!this.current.has(image)) {
+      // the image has gone meanwhile
+      this.freeTexture(level, texture);
+      return;
+    }
+    this.core.makeMips(texture.slot);
+    const from = this.getBest(image);
+    image.levels.set(level, texture);
+    this.uploadCount++;
+    this.version++;
+    if (
+      image.isInView &&
+      this.getBest(image) === level &&
+      (from === null || getRank(from) < image.wantedSize * FADE_BELOW)
+    ) {
+      // a second one does not start again from the first picture
+      const start = performance.now();
+      image.fade = { from: image.fade ? image.fade.from : from, start };
+      this.fadeEnd = Math.max(this.fadeEnd, start + FADE_TIME);
+    }
   }
 
   private allocate(
@@ -502,8 +647,16 @@ export class ImageTextures {
   }
 
   private dropLevel(image: GpuImage, level: Level) {
-    const { slot, bytes } = image.levels.get(level)!;
+    const texture = image.levels.get(level)!;
     image.levels.delete(level);
+    if (image.fade?.from === level) {
+      image.fade = null;
+    }
+    this.freeTexture(level, texture);
+    this.version++;
+  }
+
+  private freeTexture(level: Level, { slot, bytes }: LevelTexture) {
     if (bytes) {
       this.core.destroyTexture(slot);
       this.bytes -= bytes;
@@ -512,7 +665,6 @@ export class ImageTextures {
       free.push(slot);
       this.freeShared(level, free, slot.texture);
     }
-    this.version++;
   }
 
   /** a shared texture with no image left */
@@ -533,6 +685,7 @@ export class ImageTextures {
   private remove(key: string) {
     const image = this.images.get(key)!;
     this.images.delete(key);
+    this.current.delete(image);
     for (const level of [...image.levels.keys()]) {
       this.dropLevel(image, level);
     }
