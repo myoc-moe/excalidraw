@@ -23,7 +23,7 @@ import {
   getBinaryFileBlob,
   readFileOrReread,
 } from "./binaryFile";
-import { decodeGifFramesQueued } from "./gif";
+import { gifFrames } from "./gifFrames";
 
 import type {
   ExcalidrawElement,
@@ -248,7 +248,7 @@ export const updateImageCache = async ({
               let image: HTMLImageElement | Promise<HTMLImageElement> =
                 imagePromise;
               let gif:
-                | Awaited<ReturnType<typeof decodeGifFramesQueued>>
+                | Awaited<ReturnType<typeof gifFrames.open>>
                 | undefined;
               let gifDecodeStatus: "success" | "error" | "deferred" | undefined;
               let failed = false;
@@ -277,7 +277,13 @@ export const updateImageCache = async ({
                   gifDecodeStatus = "deferred";
                 } else if (isGif) {
                   gif = await readImageFile(fileData, rereadFile, (file) =>
-                    decodeGifFramesQueued(getBinaryFileBlob(file)),
+                    gifFrames.open(getBinaryFileBlob(file), async () => {
+                      const blob = await rereadFile?.(file);
+                      return (
+                        blob &&
+                        getBinaryFileBlob({ ...file, blob, dataURL: undefined })
+                      );
+                    }),
                   );
                   gifDecodeStatus = "success";
                 }

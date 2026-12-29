@@ -60,6 +60,7 @@
   "bugs": "https://github.com/myoc-moe/excalidraw/issues",
   "repository": "https://github.com/myoc-moe/excalidraw",
   "scripts": {
+    "build:gif-wasm": "node gif-wasm/build.mjs",
     "gen:types": "rimraf types && tsc",
     "build:esm": "rimraf dist && node ../../scripts/buildBase.js --gif-worker && yarn gen:types"
   },

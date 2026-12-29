@@ -7,8 +7,7 @@ import {
   sceneCoordsToViewportCoords,
 } from "@excalidraw/common";
 
-import { hasActiveGifDecode } from "@excalidraw/element";
-import { decodeAnimated } from "@discourse/gif";
+import { gifFrames, hasActiveGifDecode } from "@excalidraw/element";
 
 import type {
   FileId,
@@ -39,6 +38,8 @@ import {
   DEER_IMAGE_DIMENSIONS,
   SMILEY_IMAGE_DIMENSIONS,
 } from "./fixtures/constants";
+import { encodeGif } from "../../element/tests/encodeGif";
+
 import { INITIALIZED_IMAGE_PROPS } from "./helpers/constants";
 
 import type { MockInstance } from "vitest";
@@ -52,52 +53,17 @@ const { h } = window;
 // captured before any test stubs it
 const realGenerateIdFromFile = blobModule.generateIdFromFile;
 
-vi.mock("@discourse/gif", () => ({
-  decodeAnimated: vi.fn(async () => [
-    {
-      duration: 100,
-      imageData: {
-        width: 100,
-        height: 100,
-        data: new Uint8ClampedArray(100 * 100 * 4),
-      },
-      free: vi.fn(),
-    },
-    {
-      duration: 100,
-      imageData: {
-        width: 100,
-        height: 100,
-        data: new Uint8ClampedArray(100 * 100 * 4),
-      },
-      free: vi.fn(),
-    },
-  ]),
-}));
-
-const mockSuccessfulGifDecode = () => {
-  vi.mocked(decodeAnimated).mockReset();
-  vi.mocked(decodeAnimated).mockResolvedValue([
-    {
-      duration: 100,
-      imageData: {
-        width: 100,
-        height: 100,
-        data: new Uint8ClampedArray(100 * 100 * 4),
-      },
-      free: vi.fn(),
-    },
-    {
-      duration: 100,
-      imageData: {
-        width: 100,
-        height: 100,
-        data: new Uint8ClampedArray(100 * 100 * 4),
-      },
-      free: vi.fn(),
-    },
-  ] as unknown as Awaited<ReturnType<typeof decodeAnimated>>);
-};
+/** a file with 2 frames */
+const GIF_BYTES = encodeGif({
+  width: 100,
+  height: 100,
+  palette: [0, 0, 0, 255, 0, 0],
+  frames: [0, 1].map((color) => ({
+    width: 100,
+    height: 100,
+    colors: new Uint8Array(100 * 100).fill(color),
+  })),
+});
 
 export const setupImageTest = async (
   sizes: { width: number; height: number }[],
@@ -851,7 +817,7 @@ describe("image insertion", () => {
     });
 
     const GIF_DATA_URL = `data:${MIME_TYPES.gif};base64,${btoa(
-      "GIF89a-full",
+      String.fromCharCode(...GIF_BYTES),
     )}` as DataURL;
 
     const createImageElement = (fileId: FileId) => {
@@ -977,7 +943,6 @@ describe("image insertion", () => {
     });
 
     it("MyOC regression: never shows the blur or GIF decode placeholder after a placeholder thumbnail", async () => {
-      mockSuccessfulGifDecode();
       await setupImageTest(
         [
           { width: 32, height: 32 },
@@ -1088,9 +1053,6 @@ describe("image insertion", () => {
     });
 
     it("MyOC regression: still writes the GIF error entry when the full GIF fails to decode after a placeholder thumbnail", async () => {
-      vi.mocked(decodeAnimated).mockRejectedValueOnce(
-        new Error("malformed GIF"),
-      );
       await setupImageTest([
         { width: 32, height: 32 },
         { width: 64, height: 64 },
@@ -1099,7 +1061,12 @@ describe("image insertion", () => {
       const { file, thumbnail } = await addLoadedPlaceholder(fileId);
 
       spyOnImageCache();
-      await addFullImage(fileId, file, MIME_TYPES.gif, GIF_DATA_URL);
+      await addFullImage(
+        fileId,
+        file,
+        MIME_TYPES.gif,
+        `data:${MIME_TYPES.gif};base64,${btoa("malformed")}` as DataURL,
+      );
 
       await waitFor(() => {
         expect(h.app.imageCache.get(fileId)?.gifDecodeStatus).toBe("error");
@@ -1193,7 +1160,7 @@ describe("image insertion", () => {
   });
 
   it("MyOC regression: preserves original GIF bytes and skips compression", async () => {
-    const originalGif = new File(["original-gif"], "animated.gif", {
+    const originalGif = new File([GIF_BYTES], "animated.gif", {
       type: MIME_TYPES.gif,
     });
     const gifFileId = "gif-file-id" as FileId;
@@ -1229,14 +1196,15 @@ describe("image insertion", () => {
 
     const fileData = h.app.api.getFiles()[gifFileId];
     expect(fileData.mimeType).toBe(MIME_TYPES.gif);
-    expect(await fileData.blob!.text()).toBe("original-gif");
+    expect(new Uint8Array(await fileData.blob!.arrayBuffer())).toEqual(
+      GIF_BYTES,
+    );
     expect(JSON.stringify(fileData)).not.toContain("frames");
     expect(JSON.stringify(h.elements[0])).not.toContain("Uint8ClampedArray");
   });
 
   it("stops treating a failed GIF decode as active", async () => {
     const gifFileId = "failed-gif-file-id" as FileId;
-    vi.mocked(decodeAnimated).mockRejectedValueOnce(new Error("malformed GIF"));
 
     await setupImageTest([DEER_IMAGE_DIMENSIONS], {
       generateIdForFile: async () => gifFileId,
@@ -1262,10 +1230,11 @@ describe("image insertion", () => {
 
   it("MyOC regression: decodes the bytes of the host when the first GIF decode fails", async () => {
     const gifFileId = "reread-gif-file-id" as FileId;
-    mockSuccessfulGifDecode();
-    vi.mocked(decodeAnimated).mockRejectedValueOnce(new Error("NotFoundError"));
+    const openGif = vi
+      .spyOn(gifFrames, "open")
+      .mockRejectedValueOnce(new Error("NotFoundError"));
     const rereadFile = vi.fn(
-      async () => new Blob(["same-gif"], { type: MIME_TYPES.gif }),
+      async () => new Blob([GIF_BYTES], { type: MIME_TYPES.gif }),
     );
 
     await setupImageTest([DEER_IMAGE_DIMENSIONS], {
@@ -1275,7 +1244,7 @@ describe("image insertion", () => {
     await API.drop([
       {
         kind: "file",
-        file: new File(["same-gif"], "a.gif", { type: MIME_TYPES.gif }),
+        file: new File([GIF_BYTES], "a.gif", { type: MIME_TYPES.gif }),
       },
     ]);
 
@@ -1283,11 +1252,11 @@ describe("image insertion", () => {
       expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("success");
     });
     expect(rereadFile).toHaveBeenCalledTimes(1);
+    openGif.mockRestore();
   });
 
   it("MyOC regression: loads deferred GIFs from view mode without selection", async () => {
     const gifFileId = "large-gif-file-id" as FileId;
-    mockSuccessfulGifDecode();
 
     await setupImageTest(
       [DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS],
@@ -1300,7 +1269,7 @@ describe("image insertion", () => {
     await API.drop([
       {
         kind: "file",
-        file: new File(["large-gif"], "large.gif", {
+        file: new File([GIF_BYTES], "large.gif", {
           type: MIME_TYPES.gif,
         }),
       },
@@ -1310,7 +1279,7 @@ describe("image insertion", () => {
       expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("deferred");
     });
 
-    expect(decodeAnimated).not.toHaveBeenCalled();
+    expect(h.app.imageCache.get(gifFileId)?.gif).toBeUndefined();
     expect(h.app.imageCache.get(gifFileId)?.gif).toBeUndefined();
     expect(h.elements[0]).toEqual(
       expect.objectContaining({
@@ -1332,19 +1301,16 @@ describe("image insertion", () => {
       ).toBeInTheDocument();
     });
 
-    expect(decodeAnimated).not.toHaveBeenCalled();
+    expect(h.app.imageCache.get(gifFileId)?.gif).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "Load Large GIF" }));
 
     await waitFor(() => {
       expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("success");
     });
-
-    expect(decodeAnimated).toHaveBeenCalledTimes(1);
   });
 
   it("MyOC regression: manually loads a deferred GIF", async () => {
     const gifFileId = "manual-large-gif-file-id" as FileId;
-    mockSuccessfulGifDecode();
 
     await setupImageTest(
       [DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS],
@@ -1357,7 +1323,7 @@ describe("image insertion", () => {
     await API.drop([
       {
         kind: "file",
-        file: new File(["large-gif"], "large.gif", {
+        file: new File([GIF_BYTES], "large.gif", {
           type: MIME_TYPES.gif,
         }),
       },
@@ -1375,7 +1341,6 @@ describe("image insertion", () => {
       expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("success");
     });
 
-    expect(decodeAnimated).toHaveBeenCalledTimes(1);
     expect(h.app.imageCache.get(gifFileId)?.gif?.frames).toHaveLength(2);
   });
 
@@ -1386,10 +1351,9 @@ describe("image insertion", () => {
     "MyOC regression: a deferred GIF whose Blob cannot be read %s",
     async (_, status) => {
       const gifFileId = "moved-gif-file-id" as FileId;
-      mockSuccessfulGifDecode();
       const rereadFile = vi.fn(async () =>
         status === "success"
-          ? new Blob(["same-gif"], { type: MIME_TYPES.gif })
+          ? new Blob([GIF_BYTES], { type: MIME_TYPES.gif })
           : null,
       );
       await setupImageTest(
@@ -1403,7 +1367,7 @@ describe("image insertion", () => {
       await API.drop([
         {
           kind: "file",
-          file: new File(["same-gif"], "a.gif", { type: MIME_TYPES.gif }),
+          file: new File([GIF_BYTES], "a.gif", { type: MIME_TYPES.gif }),
         },
       ]);
       await waitFor(() => {
@@ -1436,7 +1400,6 @@ describe("image insertion", () => {
 
   it("MyOC regression: GIF playback controls emit document changes without creating undo history entries", async () => {
     const gifFileId = "gif-history-file-id" as FileId;
-    mockSuccessfulGifDecode();
 
     await setupImageTest([DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS], {
       generateIdForFile: async () => gifFileId,
@@ -1445,7 +1408,7 @@ describe("image insertion", () => {
     await API.drop([
       {
         kind: "file",
-        file: new File(["animated-gif"], "animated.gif", {
+        file: new File([GIF_BYTES], "animated.gif", {
           type: MIME_TYPES.gif,
         }),
       },
