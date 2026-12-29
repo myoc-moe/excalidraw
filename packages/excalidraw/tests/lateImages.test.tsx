@@ -289,6 +289,32 @@ describe("original of a photo that has a thumbnail", () => {
     );
   });
 
+  it("loads the originals in the view again from their files after a loss of memory", async () => {
+    API.setElements([
+      createImageElement("a", 0, 800),
+      createImageElement("b", FAR, 800),
+    ]);
+    await addFile("a");
+    await addFile("b");
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+    API.setAppState({ scrollX: -FAR });
+    await waitFor(() => expect(hasOriginal("b")).toBe(true));
+    const lost = getEntry("b")!.image;
+    const element = h.elements[1];
+    elementWithCanvasCache.set(element, {
+      element,
+      canvas: document.createElement("canvas"),
+    } as any);
+
+    act(() => h.app.lateImages.reload());
+    expect(hasOriginal("a") || hasOriginal("b")).toBe(false);
+    expect(elementWithCanvasCache.has(element)).toBe(false);
+    await waitFor(() => expect(hasOriginal("b")).toBe(true));
+    expect(getEntry("b")!.image).not.toBe(lost);
+    // far from the view
+    expect(hasOriginal("a")).toBe(false);
+  });
+
   it("does not draw the scene again for each original that loads during a pan", async () => {
     const names = Array.from({ length: 6 }, (_, index) => `p${index}`);
     API.setElements(names.map((name) => createImageElement(name, 0, 800)));

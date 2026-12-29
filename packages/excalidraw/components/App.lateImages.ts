@@ -174,6 +174,14 @@ export class AppLateImages {
     this.schedule();
   };
 
+  /** For a page that the browser took memory from: all originals go back to
+   * their thumbnails, and those that the view needs load from their files. */
+  reload = () => {
+    this.trim(new Set(), 0);
+    this.app.imagePlaceholderUpdateEmitter.trigger();
+    this.retryNow();
+  };
+
   private leaveWindow() {
     for (const timer of [this.timer, this.retryTimer]) {
       if (timer !== null) {
@@ -284,7 +292,7 @@ export class AppLateImages {
   }
 
   /** Puts thumbnails back for originals that are far from the view. */
-  private trim(kept: ReadonlySet<FileId>) {
+  private trim(kept: ReadonlySet<FileId>, maxBytes = MAX_ORIGINAL_BYTES) {
     const { app, originals } = this;
     for (const fileId of kept) {
       const original = originals.get(fileId);
@@ -297,12 +305,12 @@ export class AppLateImages {
     for (const original of originals.values()) {
       bytes += original.bytes;
     }
-    if (bytes <= MAX_ORIGINAL_BYTES) {
+    if (bytes <= maxBytes) {
       return;
     }
     const dropped = new Set<FileId>();
     for (const [fileId, original] of originals) {
-      if (bytes <= MAX_ORIGINAL_BYTES * TRIM_TO) {
+      if (bytes <= maxBytes * TRIM_TO) {
         break;
       }
       if (kept.has(fileId)) {
@@ -317,8 +325,8 @@ export class AppLateImages {
         dropped.add(fileId);
       }
     }
-    // A thumbnail is drawn with no bitmap. No repaint: nothing of them is on the
-    // screen.
+    // A thumbnail is drawn with no bitmap. No repaint: in a look at the view,
+    // nothing of them is on the screen.
     for (const element of app.scene.getNonDeletedElements()) {
       if (
         element.type === "image" &&
