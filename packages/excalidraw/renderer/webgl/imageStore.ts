@@ -1,4 +1,4 @@
-import { isAndroid, isIOS, MIME_TYPES } from "@excalidraw/common";
+import { isAndroid, isChrome, isIOS, MIME_TYPES } from "@excalidraw/common";
 import { getBinaryFileBlob } from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
@@ -457,6 +457,7 @@ export class ImageStore {
           ? this.isPerfect(record)
           : this.isSharp(record)) ||
         file.mimeType === MIME_TYPES.gif ||
+        (!record.current && this.getThumbnailSize(record) >= record.need) ||
         this.workers.isBusy(record.fileId) ||
         !record.hasRoom
       ) {
@@ -495,6 +496,7 @@ export class ImageStore {
           info: isFromMiddle ? null : record.info,
           size,
           stripPixels: STRIP_PIXELS,
+          isStepwise: !isChrome,
           wantsMiddle:
             !isFromMiddle &&
             !record.middle &&
@@ -536,16 +538,30 @@ export class ImageStore {
     }
   }
 
-  /** From the `<img>` that the editor has already. */
-  private uploadThumbnail(record: ImageRecord, time: number) {
-    const entry = this.app.imageCache.get(record.fileId);
+  /** the `<img>` that the editor has already, when it is small */
+  private getThumbnail({ fileId }: ImageRecord) {
+    const entry = this.app.imageCache.get(fileId);
     const image = entry?.image;
-    if (!image || image instanceof Promise) {
-      return false;
-    }
-    const size = Math.max(image.naturalWidth, image.naturalHeight);
-    if (!size || size > 512 || entry.mimeType === MIME_TYPES.svg) {
+    if (
+      !image ||
+      image instanceof Promise ||
+      entry.mimeType === MIME_TYPES.svg ||
       // an original, which would decode here
+      Math.max(image.naturalWidth, image.naturalHeight) > 512
+    ) {
+      return null;
+    }
+    return image;
+  }
+
+  private getThumbnailSize(record: ImageRecord) {
+    const image = this.getThumbnail(record);
+    return image ? Math.max(image.naturalWidth, image.naturalHeight) : 0;
+  }
+
+  private uploadThumbnail(record: ImageRecord, time: number) {
+    const image = this.getThumbnail(record);
+    if (!image?.naturalWidth) {
       return false;
     }
     const target = this.create(image.naturalWidth, image.naturalHeight, record);

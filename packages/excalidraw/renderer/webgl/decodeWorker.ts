@@ -121,7 +121,7 @@ const scaleTo = (bitmap, width, height, resizeQuality) =>
 
 /** Halves first and then goes to the size. In one step, a browser mixes two
  * halved pictures, which is softer. */
-const resize = async (bitmap, size) => {
+const resize = async (bitmap, size, isStepwise) => {
   const { width, height } = bitmap;
   const longest = Math.max(width, height);
   const half = 2 ** Math.floor(Math.log2(longest / size) + 0.001);
@@ -129,7 +129,20 @@ const resize = async (bitmap, size) => {
   if (half < 2) {
     return scaleTo(bitmap, width * scale, height * scale, "low");
   }
-  const halved = await scaleTo(bitmap, width / half, height / half, "medium");
+  let halved;
+  if (isStepwise) {
+    // WebKit and Firefox leave out most px of a large picture when they make it
+    // much smaller at once: thin lines turn into dots. Half the size takes in
+    // each of them.
+    halved = bitmap;
+    for (let part = 2; part <= half; part *= 2) {
+      const next = await scaleTo(halved, width / part, height / part, "low");
+      if (halved !== bitmap) { halved.close(); }
+      halved = next;
+    }
+  } else {
+    halved = await scaleTo(bitmap, width / half, height / half, "medium");
+  }
   if (Math.max(halved.width, halved.height) <= size * 1.01) {
     return halved;
   }
@@ -147,11 +160,11 @@ const forgetLeft = () => {
 };
 
 const makeMiddle = async () => {
-  const { id, bitmap, isOpaque } = left;
+  const { id, bitmap, isOpaque, isStepwise } = left;
   left = null;
   let small;
   try {
-    small = await resize(bitmap, MIDDLE);
+    small = await resize(bitmap, MIDDLE, isStepwise);
     const canvas = new OffscreenCanvas(small.width, small.height);
     canvas.getContext("2d").drawImage(small, 0, 0);
     const blob = await canvas.convertToBlob(
@@ -167,13 +180,13 @@ const makeMiddle = async () => {
   }
 };
 
-const decode = async ({ id, blob, info, size, stripPixels, wantsMiddle }) => {
+const decode = async ({ id, blob, info, size, stripPixels, wantsMiddle, isStepwise }) => {
   let bitmap = await decodeSmall(blob, info, size);
   const isFull = !bitmap;
   bitmap ??= await createImageBitmap(blob, options);
   const natural = isFull ? { width: bitmap.width, height: bitmap.height } : null;
   const longest = Math.max(bitmap.width, bitmap.height);
-  const source = longest > size * 1.02 ? await resize(bitmap, size) : bitmap;
+  const source = longest > size * 1.02 ? await resize(bitmap, size, isStepwise) : bitmap;
   const { width, height } = source;
   const rows = Math.max(1, Math.floor(stripPixels / width));
   const strips = [];
@@ -185,7 +198,7 @@ const decode = async ({ id, blob, info, size, stripPixels, wantsMiddle }) => {
   }
   if (source !== bitmap) { source.close(); }
   if (isFull && wantsMiddle && longest > MIDDLE * 1.5) {
-    left = { id, bitmap, isOpaque: info?.type === "image/jpeg", timer: setTimeout(makeMiddle, 40) };
+    left = { id, bitmap, isStepwise, isOpaque: info?.type === "image/jpeg", timer: setTimeout(makeMiddle, 40) };
   } else {
     bitmap.close();
   }
@@ -225,6 +238,8 @@ export type DecodeJob = {
   size: number;
   stripPixels: number;
   wantsMiddle: boolean;
+  /** not in Chromium, which makes a small picture from all px at once */
+  isStepwise: boolean;
 };
 
 export type DecodedImage = {

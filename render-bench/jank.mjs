@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { chromium } from "playwright";
+import { chromium, firefox } from "playwright";
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
@@ -33,6 +33,22 @@ const TYPES = {
   ".css": "text/css",
   ".wasm": "application/wasm",
 };
+/** Chromium, or Firefox with FIREFOX=1 */
+const launch = () =>
+  process.env.FIREFOX
+    ? firefox.launch({
+        ...(process.env.FIREFOX !== "1" && {
+          executablePath: process.env.FIREFOX,
+        }),
+        firefoxUserPrefs: { "webgl.force-enabled": true },
+      })
+    : chromium.launch({
+        ...(fs.existsSync("/opt/pw-browsers/chromium") && {
+          executablePath: "/opt/pw-browsers/chromium",
+        }),
+        args: ["--enable-unsafe-swiftshader"],
+      });
+
 const server = http.createServer((request, response) => {
   const name = new URL(request.url, "http://x").pathname;
   const file = path.join(dist, name === "/" ? "index.html" : name);
@@ -48,12 +64,7 @@ const server = http.createServer((request, response) => {
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 
 const run = async (id) => {
-  const browser = await chromium.launch({
-    ...(fs.existsSync("/opt/pw-browsers/chromium") && {
-      executablePath: "/opt/pw-browsers/chromium",
-    }),
-    args: ["--enable-unsafe-swiftshader"],
-  });
+  const browser = await launch();
   const lines = [`== ${id}`];
   try {
     const page = await browser.newPage({
