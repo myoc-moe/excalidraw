@@ -284,8 +284,11 @@ describe("FontPicker", () => {
     ) as HTMLButtonElement;
     expect(item.disabled).toBe(false);
     fireEvent.click(item);
-    expect(window.h.state.currentItemFontFamily).toBe(
-      toGoogleFontFamily("Existing Google Font"),
+    // a pick is applied once the font is loaded, or failed to load as here
+    await waitFor(() =>
+      expect(window.h.state.currentItemFontFamily).toBe(
+        toGoogleFontFamily("Existing Google Font"),
+      ),
     );
   });
 
@@ -306,11 +309,13 @@ describe("FontPicker", () => {
     fireEvent.keyDown(popover, { key: KEYS.ARROW_DOWN });
     fireEvent.keyDown(popover, { key: KEYS.ENTER });
 
+    await waitFor(() =>
+      expect(window.h.state.currentItemFontFamily).toBe(
+        toGoogleFontFamily("Enabled Font"),
+      ),
+    );
     expect(window.h.state.currentItemFontFamily).not.toBe(
       toGoogleFontFamily("Disabled Font"),
-    );
-    expect(window.h.state.currentItemFontFamily).toBe(
-      toGoogleFontFamily("Enabled Font"),
     );
   });
 });
