@@ -90,7 +90,9 @@ export class AppLateImages {
     return (
       !this.isSlow() &&
       (this.app.state.shouldCacheIgnoreZoom ||
-        this.app.canvasLayers.isPanning())
+        this.app.canvasLayers.isPanning() ||
+        // e.g. a pinch in Safari on a Mac, which sets neither
+        (!!this.view && performance.now() - this.view.time < CHECK_INTERVAL))
     );
   }
 

@@ -332,6 +332,46 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(names.every(hasOriginal)).toBe(true));
   });
 
+  it("starts no more loads while the view zooms", async () => {
+    const names = Array.from({ length: 12 }, (_, index) => `p${index}`);
+    API.setElements(names.map((name) => createImageElement(name, 0, 800)));
+    imageSize = THUMBNAIL;
+    for (const name of names) {
+      await h.app.api.addImagePlaceholder(
+        name as FileId,
+        new File(["thumbnail"], name, { type: MIME_TYPES.jpg }),
+      );
+    }
+    imageSize = ORIGINAL;
+    const held: (() => void)[] = [];
+    heldLoads = held;
+    act(() =>
+      h.app.api.addFiles(
+        names.map((name) => ({
+          id: name as FileId,
+          fileName: name,
+          mimeType: MIME_TYPES.jpg,
+          blob: new Blob([name], { type: MIME_TYPES.jpg }),
+          created: 1,
+        })),
+      ),
+    );
+    await waitFor(() => expect(held).toHaveLength(6));
+
+    // as a pinch in Safari on a Mac, which does not say that it is a zoom
+    for (let step = 1; step <= 10; step++) {
+      API.setAppState({
+        zoom: { value: (1 + step / 100) as NormalizedZoomValue },
+      });
+      if (step === 5) {
+        await act(async () => held[0]());
+      }
+      await act(() => new Promise<void>((done) => setTimeout(done, 30)));
+      expect(held).toHaveLength(6);
+    }
+    await waitFor(() => expect(held).toHaveLength(7));
+  });
+
   it("goes on in a new owner window when loads of the last one never end", async () => {
     heldLoads = [];
     API.setElements([createImageElement("a", 0, 800)]);
