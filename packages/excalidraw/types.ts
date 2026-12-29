@@ -1268,8 +1268,12 @@ export interface ExcalidrawProps {
     /** images on screen, or those that were empty and came back when not all
      * pictures were lost */
     images: number;
-    /** whether the browser emptied all pictures */
+    /** Whether the browser emptied all pictures. Several of these losses that
+     * follow each other count as one. */
     isAll: boolean;
+    /** Whether it showed when the page came back from the background. The
+     * browser can do it then without a lack of memory. */
+    isReturn: boolean;
   }) => void;
   /**
    * MyOC: called for each error the editor would show to the user (error

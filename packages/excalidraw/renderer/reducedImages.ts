@@ -315,6 +315,15 @@ export class ReducedImages {
     this.needed = new Set();
   }
 
+  /** Forgets which images failed, but not that the workers turn photos. */
+  reset() {
+    this.destroy();
+    this.failedImages = new WeakSet();
+    this.retriedImages = new WeakSet();
+    this.workersFailed = false;
+    this.failedChecks = 0;
+  }
+
   /** One image can always start, however large it is. The copies that are kept
    * count too. */
   private canStart({ image }: ReducedImageRequest) {
@@ -353,11 +362,12 @@ export class ReducedImages {
           this.settle(worker);
         }, WORKER_TIMEOUT),
       });
+      const previewSize = this.options.getPreviewSize?.(request.image);
       const message: WorkerRequest = {
         blob: request.blob,
         steps: request.steps,
         ...(this.checks && { checks: this.checks }),
-        previewSize: this.options.getPreviewSize?.(request.image),
+        ...(previewSize && { previewSize }),
       };
       worker.postMessage(message);
     }
@@ -379,10 +389,14 @@ export class ReducedImages {
         const results =
           "bitmap" in data ? [data.bitmap, ...(data.checks ?? [])] : [];
         const bitmaps = results.filter((result) => result !== null);
-        if (bitmaps.length && bitmaps.length === results.length) {
-          const [bitmap, ...checks] = bitmaps;
+        const [bitmap, ...checks] = bitmaps;
+        const isComplete =
+          bitmaps.length > 0 && bitmaps.length === results.length;
+        const isTurned =
+          isComplete &&
+          (!("checks" in data) || areTurned(checks, this.options.window));
+        if (isComplete && isTurned !== null) {
           if ("checks" in data) {
-            const isTurned = areTurned(checks, this.options.window);
             // unless another worker has shown it
             if (!isTurned && this.checks) {
               bitmap.close();
@@ -406,7 +420,8 @@ export class ReducedImages {
           }
           this.store(job.request.key, bitmap);
         } else {
-          bitmaps.forEach((bitmap) => bitmap.close());
+          // no memory is left
+          (isComplete ? [bitmap] : bitmaps).forEach((left) => left.close());
           if (this.canRetry(job.request.image)) {
             this.restart(worker);
             return;

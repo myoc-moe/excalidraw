@@ -1,6 +1,11 @@
-import { elementWithCanvasCache, freeCanvas } from "@excalidraw/element";
+import {
+  clearThumbHashPlaceholders,
+  elementWithCanvasCache,
+  freeCanvas,
+} from "@excalidraw/element";
 
 import { imageWorkerLimit } from "./imageWorkerLimit";
+import { clearLinkIcons } from "./staticScene";
 
 /** px of the picture that is only there to be looked at. A browser can keep a
  * small one in another kind of memory. */
@@ -14,6 +19,10 @@ export const MAX_SAMPLES = 64;
  * pictures too, more large ones do not help. */
 const SHARP_DELAY = 2_000;
 const MAX_SHARP_DELAY = 15_000;
+/** ms from one repair to the next while the new pictures are empty at the next
+ * look. Twice as long each time, up to `MAX_REPAIR_DELAY`. */
+const REPAIR_DELAY = 500;
+const MAX_REPAIR_DELAY = 5_000;
 /** ms without a loss until all is as it was before the first one */
 const CALM_TIME = 60_000;
 
@@ -40,6 +49,8 @@ const areEmpty = (
   canvas.width = pictures.length * SAMPLE_SIZE;
   canvas.height = SAMPLE_SIZE;
   const context = canvas.getContext("2d")!;
+  // else thin lines can be missed
+  context.imageSmoothingQuality = "high";
   pictures.forEach((picture, index) => {
     if (picture.width && picture.height) {
       context.drawImage(
@@ -71,15 +82,21 @@ export class PictureLoss {
   private editors = new Set<(delay: number) => void>();
   private lastLoss = -Infinity;
   private sharpDelay = 0;
+  private repairDelay = 0;
+  private nextRepair = -Infinity;
 
   /** Returns the function to call when the editor closes. */
   addEditor(drawAgain: (delay: number) => void, document: Document) {
-    this.editors.add(drawAgain);
-    if (!this.marker) {
+    if (!this.editors.size) {
+      // nobody has looked at the last one since
       this.mark(document);
     }
+    this.editors.add(drawAgain);
     return () => {
       this.editors.delete(drawAgain);
+      if (!this.editors.size) {
+        this.unmark();
+      }
     };
   }
 
@@ -88,11 +105,15 @@ export class PictureLoss {
     return performance.now() - this.lastLoss < CALM_TIME;
   }
 
-  private mark(document: Document) {
+  private unmark() {
     if (this.marker) {
       freeCanvas(this.marker);
       this.marker = null;
     }
+  }
+
+  private mark(document: Document) {
+    this.unmark();
     try {
       const marker = document.createElement("canvas");
       marker.width = marker.height = MARKER_SIZE;
@@ -114,6 +135,8 @@ export class PictureLoss {
     isReturn: boolean,
   ): {
     isAll: boolean;
+    /** whether it is not one of several losses that follow each other */
+    isFirst: boolean;
     /** which of `pictures` are empty */
     empty: readonly boolean[];
   } | null {
@@ -129,14 +152,25 @@ export class PictureLoss {
       // no memory is left for a canvas, and a draw reports that
       return null;
     }
-    if (isAll) {
+    const isFirst = isAll && !this.isRecent();
+    const now = performance.now();
+    if (!isAll) {
+      this.repairDelay = 0;
+    } else if (now >= this.nextRepair || isReturn) {
+      this.repairDelay = Math.min(
+        Math.max(REPAIR_DELAY, 2 * this.repairDelay),
+        MAX_REPAIR_DELAY,
+      );
+      this.nextRepair = now + this.repairDelay;
       this.repair(document, isReturn);
     }
-    return { isAll, empty };
+    return { isAll, isFirst, empty };
   }
 
   private repair(document: Document, isReturn: boolean) {
     elementWithCanvasCache.clear();
+    clearThumbHashPlaceholders();
+    clearLinkIcons();
     if (!isReturn) {
       this.sharpDelay = this.isRecent()
         ? Math.min(Math.max(SHARP_DELAY, 2 * this.sharpDelay), MAX_SHARP_DELAY)

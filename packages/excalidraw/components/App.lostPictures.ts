@@ -1,5 +1,6 @@
 import { EVENT, isAndroid, isIOS } from "@excalidraw/common";
 import {
+  decodeGifFramesQueued,
   elementWithCanvasCache,
   getInitializedImageElements,
 } from "@excalidraw/element";
@@ -74,8 +75,11 @@ export class AppLostPictures {
       window: ownerWindow,
       id: ownerWindow.setTimeout(
         () => {
-          this.check(false);
-          this.schedule();
+          try {
+            this.check(false);
+          } finally {
+            this.schedule();
+          }
         },
         pictureLoss.isRecent() ? FAST_CHECK_INTERVAL : CHECK_INTERVAL,
       ),
@@ -119,10 +123,11 @@ export class AppLostPictures {
     const all = this.getImages();
     this.offset = this.offset < all.length ? this.offset : 0;
     // in a gesture, only a loss of all counts
-    const images = this.isBusy()
-      ? []
-      : all.slice(this.offset, this.offset + MAX_SAMPLES);
-    this.offset += MAX_SAMPLES;
+    let images: typeof all = [];
+    if (!this.isBusy()) {
+      images = all.slice(this.offset, this.offset + MAX_SAMPLES);
+      this.offset += MAX_SAMPLES;
+    }
     const result = pictureLoss.check(
       images.map(({ entry }) => entry.canvas),
       app.ownerDocument,
@@ -132,7 +137,10 @@ export class AppLostPictures {
       return;
     }
     if (result.isAll) {
-      app.props.onPicturesLost?.({ images: all.length, isAll: true });
+      if (!result.isFirst) {
+        return;
+      }
+      app.props.onPicturesLost?.({ images: all.length, isAll: true, isReturn });
       return;
     }
     let cameBack = 0;
@@ -146,7 +154,10 @@ export class AppLostPictures {
         }
         return;
       }
-      if (known && now < known.retryAt) {
+      if (
+        app.zoomRedraw.isTransparent(image) ||
+        (known && now < known.retryAt)
+      ) {
         return;
       }
       const delay = known
@@ -158,7 +169,7 @@ export class AppLostPictures {
       isRedrawNeeded = true;
     });
     if (cameBack) {
-      app.props.onPicturesLost?.({ images: cameBack, isAll: false });
+      app.props.onPicturesLost?.({ images: cameBack, isAll: false, isReturn });
     }
     if (isRedrawNeeded) {
       app.imagePlaceholderUpdateEmitter.trigger("content");
@@ -179,9 +190,41 @@ export class AppLostPictures {
       }
     }
     app.lateImages.reload(delay);
+    this.decodeGifs(delay);
     app.scene.triggerUpdate();
     app.imagePlaceholderUpdateEmitter.trigger("content");
   };
+
+  /** Their frames are canvases too. The still image shows until then. */
+  private decodeGifs(delay: number) {
+    const { app } = this;
+    for (const [fileId, entry] of app.imageCache) {
+      const { gif, blob } = entry;
+      if (!gif || !blob) {
+        continue;
+      }
+      const still = { ...entry, gif: undefined };
+      app.imageCache.set(fileId, still);
+      app.ownerWindow.setTimeout(async () => {
+        // else the editor has closed, or something else put another image there
+        const isCurrent = () => app.imageCache.get(fileId) === still;
+        if (!isCurrent()) {
+          return;
+        }
+        const decoded = await decodeGifFramesQueued(blob).catch(() => null);
+        if (isCurrent()) {
+          app.imageCache.set(
+            fileId,
+            decoded
+              ? { ...still, gif: decoded }
+              : // the user can load it again
+                { ...still, gifDecodeStatus: "deferred" },
+          );
+          app.handleImageCacheUpdate(fileId);
+        }
+      }, delay);
+    }
+  }
 
   /** A page in the background that takes much memory is the first to be stopped.
    * The pictures of the last draw stay, so that nothing blinks on the way

@@ -78,6 +78,9 @@ export const generateThumbHash = (image: HTMLImageElement) => {
   return bytesToBase64(rgbaToThumbHash(width, height, imageData.data));
 };
 
+/** Call it when the browser has emptied the canvases. */
+export const clearThumbHashPlaceholders = () => thumbHashCanvasCache.clear();
+
 export const getThumbHashPlaceholder = (thumbHash: string) => {
   if (invalidThumbHashes.has(thumbHash)) {
     return null;
