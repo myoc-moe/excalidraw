@@ -65,9 +65,15 @@ const run = (
   options: Partial<LayoutOptions> = {},
 ) => apply(rects, algorithm(rects, { gap: 8, aspectRatio: null, ...options }));
 
+const getClearanceX = (a: LayoutRect, b: LayoutRect) =>
+  Math.max(a.x - b.x - b.w, b.x - a.x - a.w);
+
+const getClearanceY = (a: LayoutRect, b: LayoutRect) =>
+  Math.max(a.y - b.y - b.h, b.y - a.y - a.h);
+
 /** The distance between the two rects on the axis where they are apart. */
 const getClearance = (a: LayoutRect, b: LayoutRect) =>
-  Math.max(a.x - b.x - b.w, b.x - a.x - a.w, a.y - b.y - b.h, b.y - a.y - a.h);
+  Math.max(getClearanceX(a, b), getClearanceY(a, b));
 
 const getSmallestClearance = (rects: readonly LayoutRect[]) => {
   let smallest = Infinity;
@@ -258,6 +264,131 @@ describe("groups", () => {
     const arranged = run(settleGroups, board);
     expect(getGroupSizes(arranged)).toEqual([6, 6, 6]);
     expect(getGroupSizes(run(settleGroups, arranged))).toEqual([6, 6, 6]);
+  });
+
+  const getGroupBounds = (
+    groups: readonly LayoutRect[][],
+    rects: readonly LayoutRect[],
+  ) => {
+    let start = 0;
+    return groups.map((group) =>
+      getRectBounds(rects.slice(start, (start += group.length))),
+    );
+  };
+
+  describe("on random boards of scattered groups", () => {
+    const GAP = 16;
+    const GROUP_GAP = 80;
+
+    /** Groups of 2 to 8 images, with more space between them than inside. */
+    const createScatteredGroups = (seed: number, count: number) => {
+      const random = createRandom(seed * 31 + count);
+      const side = 900 * Math.sqrt(count);
+      const groups: LayoutRect[][] = [];
+      while (groups.length < count) {
+        const columns = 1 + Math.floor(random() * 4);
+        const cell = 120 + random() * 120;
+        const [left, top] = [random() * side * 1.3, random() * side];
+        const group = Array.from(
+          { length: 2 + Math.floor(random() * 7) },
+          (_, index) => ({
+            x: left + (index % columns) * cell,
+            y: top + Math.floor(index / columns) * cell,
+            w: (cell - 20) * (0.8 + random() * 0.2),
+            h: (cell - 20) * (0.8 + random() * 0.2),
+          }),
+        );
+        const bounds = getRectBounds(group);
+        if (
+          groups.every(
+            (other) => getClearance(bounds, getRectBounds(other)) >= 160,
+          )
+        ) {
+          groups.push(group);
+        }
+      }
+      return groups;
+    };
+
+    it.each([
+      [3, null],
+      [6, null],
+      [9, null],
+      [3, 16 / 9],
+      [6, 16 / 9],
+      [9, 16 / 9],
+    ])("keeps %i groups on their sides, shape %s", (count, aspectRatio) => {
+      for (let seed = 0; seed < 20; seed++) {
+        const groups = createScatteredGroups(seed, count);
+        const board = groups.flat();
+        expect(getGroupSizes(board).length).toBe(count);
+        const result = run(settleGroups, board, { gap: GAP, aspectRatio });
+        const before = getGroupBounds(groups, board);
+        const after = getGroupBounds(groups, result);
+
+        // every clear left/right and above/below relation still holds
+        expect(getOrderKept(before, after)).toBe(1);
+        expect(getSmallestClearance(after)).toBeGreaterThan(GROUP_GAP - 0.001);
+
+        for (let a = 0; a < count; a++) {
+          for (let b = a + 1; b < count; b++) {
+            // side by side stays side by side, and stacked stays stacked
+            if (getClearanceY(before[a], before[b]) < 0) {
+              expect(getClearanceX(after[a], after[b])).toBeGreaterThan(
+                GROUP_GAP - 0.001,
+              );
+            }
+            if (getClearanceX(before[a], before[b]) < 0) {
+              expect(getClearanceY(after[a], after[b])).toBeGreaterThan(
+                GROUP_GAP - 0.001,
+              );
+            }
+          }
+        }
+      }
+    });
+  });
+
+  const createGrid = (x: number, y: number, columns: number, rows: number) =>
+    Array.from({ length: columns * rows }, (_, index) => ({
+      x: x + (index % columns) * 108,
+      y: y + Math.floor(index / columns) * 108,
+      w: 100,
+      h: 100,
+    }));
+
+  it("keeps groups of different widths lined up in their columns", () => {
+    const columns = [
+      createGrid(108, 0, 2, 2),
+      createGrid(0, 700, 4, 2),
+      createGrid(1200, 0, 3, 2),
+      createGrid(1308, 800, 1, 2),
+    ];
+    const board = columns.flat();
+    const arranged = run(settleGroups, board);
+    const centers = getGroupBounds(columns, arranged).map(
+      ({ centerX }) => centerX,
+    );
+    expect(centers[0]).toBeCloseTo(centers[1], 3);
+    expect(centers[2]).toBeCloseTo(centers[3], 3);
+    run(settleGroups, arranged).forEach((rect, index) => {
+      expect(rect.x).toBeCloseTo(arranged[index].x, 1);
+      expect(rect.y).toBeCloseTo(arranged[index].y, 1);
+    });
+  });
+
+  it("keeps a group with room to move at its old share of the width", () => {
+    // the middle small group stays near the middle of the wide one
+    const groups = [
+      createGrid(0, 0, 12, 1),
+      createGrid(0, 600, 2, 2),
+      createGrid(540, 600, 2, 2),
+      createGrid(1080, 600, 2, 2),
+    ];
+    const after = getGroupBounds(groups, run(settleGroups, groups.flat()));
+    expect(after[2].centerX).toBeCloseTo(after[0].centerX, 3);
+    expect(after[1].x).toBeCloseTo(after[0].x, 3);
+    expect(after[3].x + after[3].w).toBeCloseTo(after[0].x + after[0].w, 3);
   });
 
   it("keeps the groups when the gap changes", () => {

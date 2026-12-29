@@ -1,6 +1,6 @@
 /**
  * Shared parts of the arrange algorithms that keep the current layout
- * (`settle.ts`, `tighten.ts`).
+ * (`settle.ts`, `keepOrder.ts`, `tighten.ts`).
  */
 
 export type LayoutRect = { x: number; y: number; w: number; h: number };
@@ -13,13 +13,13 @@ export type LayoutOptions = {
   aspectRatio: number | null;
 };
 
-type Axis = "x" | "y";
+export type Axis = "x" | "y";
 
 /** Rounding errors below this do not count as an overlap. */
 export const EPSILON = 1e-6;
 
 /** Moves below this are not visible to a user. */
-const MOVE_TOLERANCE = 0.01;
+export const MOVE_TOLERANCE = 0.01;
 
 const SHAPE_WEIGHT = 1.2;
 
@@ -38,6 +38,26 @@ const MAX_ARRANGED_SHAPE_ERROR = 0.15;
 const MAX_SLIDE_PASSES = 20;
 
 const MAX_SPREAD = 2;
+
+/**
+ * How much more a pair counts as side by side than as stacked. Above 1 the
+ * result gets wider, below 1 it gets taller.
+ */
+export const SIDE_BY_SIDE_BIASES = Array.from(
+  { length: 13 },
+  (_, index) => 2 ** ((index - 6) / 1.5),
+);
+
+export const getSize = (rect: LayoutRect, axis: Axis) =>
+  axis === "x" ? rect.w : rect.h;
+
+export const getCenter = (rect: LayoutRect, axis: Axis) =>
+  rect[axis] + getSize(rect, axis) / 2;
+
+/** The distance between two centers on an axis, where 1 is touching. */
+export const getCenterDistance = (a: LayoutRect, b: LayoutRect, axis: Axis) =>
+  Math.abs(getCenter(a, axis) - getCenter(b, axis)) /
+  ((getSize(a, axis) + getSize(b, axis)) / 2);
 
 export const getRectBounds = (rects: readonly LayoutRect[]) => {
   let minX = Infinity;
@@ -97,10 +117,10 @@ export const keepCenter = (
   return after.map(({ x, y }) => ({ x: x + offsetX, y: y + offsetY }));
 };
 
-const overlapsOnX = (a: LayoutRect, b: LayoutRect) =>
+export const overlapsOnX = (a: LayoutRect, b: LayoutRect) =>
   a.x < b.x + b.w - EPSILON && b.x < a.x + a.w - EPSILON;
 
-const overlapsOnY = (a: LayoutRect, b: LayoutRect) =>
+export const overlapsOnY = (a: LayoutRect, b: LayoutRect) =>
   a.y < b.y + b.h - EPSILON && b.y < a.y + a.h - EPSILON;
 
 export const rectsOverlap = (a: LayoutRect, b: LayoutRect) =>

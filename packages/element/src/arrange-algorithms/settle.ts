@@ -10,10 +10,12 @@ import {
   keepCenter,
   pickLayout,
   rectsOverlap,
+  SIDE_BY_SIDE_BIASES,
   type LayoutOptions,
   type LayoutPosition,
   type LayoutRect,
 } from "./layout";
+import { closeGapsInOrder } from "./keepOrder";
 
 /** One way to settle the rects. `settle` tries several and keeps the best. */
 type Attempt = {
@@ -355,8 +357,10 @@ const placeGroups = (
   );
 
 /**
- * Settles each group of rects, then settles the groups, with a wider gap. Without
- * clear groups it is the same as `settle`.
+ * Settles each group of rects, then moves the groups together, with a wider gap.
+ * The groups stay where they are relative to each other, also when that leaves
+ * more empty space. Groups whose bounds overlap count as one group. Without clear
+ * groups it is the same as `settle`.
  */
 export const settleGroups = (
   rects: readonly LayoutRect[],
@@ -381,6 +385,23 @@ export const settleGroups = (
     return addGap(layout, gap);
   };
 
+  const oldBounds = groupRects.map(getRectBounds);
+
+  /** Moves the groups together, in the order in which they are now. */
+  const closeGroups = (
+    arrangedGroups: readonly LayoutRect[][],
+    sideBySideBias: number,
+  ) => {
+    const boxes = arrangedGroups.map(getRectBounds);
+    return toLayout(
+      placeGroups(
+        arrangedGroups,
+        boxes,
+        closeGapsInOrder(oldBounds, addGap(boxes, groupGap), sideBySideBias),
+      ),
+    );
+  };
+
   /** The current layout, with only the gaps in and between the groups closed. */
   const getClosedGroups = () => {
     const closedGroups: LayoutRect[][] = [];
@@ -391,18 +412,14 @@ export const settleGroups = (
       }
       closedGroups.push(withPositions(group, keepCenter(group, closed)));
     }
-    const boxes = closedGroups.map(getRectBounds);
-    const closedBoxes = getClosedLayout(addGap(boxes, groupGap));
-    return (
-      closedBoxes && toLayout(placeGroups(closedGroups, boxes, closedBoxes))
-    );
+    return closeGroups(closedGroups, 1);
   };
 
   // A group may take another shape, if that helps to reach the wanted one.
   const groupAspectRatios = aspectRatio
     ? [null, 1, aspectRatio, 1 / aspectRatio]
     : [null];
-  const candidates = groupAspectRatios.map((groupAspectRatio) => {
+  const candidates = groupAspectRatios.flatMap((groupAspectRatio) => {
     const settledGroups = groupRects.map((group) =>
       withPositions(
         group,
@@ -413,14 +430,7 @@ export const settleGroups = (
         ),
       ),
     );
-    const boxes = settledGroups.map(getRectBounds);
-    return toLayout(
-      placeGroups(
-        settledGroups,
-        boxes,
-        settle(boxes, { gap: groupGap, aspectRatio }),
-      ),
-    );
+    return SIDE_BY_SIDE_BIASES.map((bias) => closeGroups(settledGroups, bias));
   });
   return keepCenter(
     rects,
