@@ -41,6 +41,8 @@ Please add the latest change on the top under the correct section.
 
 - MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. `isElementInViewBounds` is gone: use `createViewportBoxTest` with `getElementBounds`. A move over large photos no longer pauses for half a second in Safari.
 
+- MyOC: an Android phone with 8 GB of memory and 8 cores decodes four large images at the same time instead of two. Phones and iPads hold at most 240 MB of decoded images at the same time in one editor, or one image. An image whose worker fails while others run is tried once more. The image nearest to the zoom center is decoded in a worker too, so a zoom out ends with a shorter freeze.
+
 - MyOC: limit the memory of the element canvases, lower on iOS and Android. A board with hundreds of large photos no longer loses photos or crashes on an iPad. Canvases of elements that are off screen shrink to a small copy, and a draw that fails no longer throws in a React effect.
 
 - MyOC: the canvas takes less memory: the background color and the dots are CSS, not a canvas of the size of the view (about 90 MB less for a view of 1440 x 900 on a 2x screen, in Chromium without a GPU). The dots stay sharp while the view moves. The first child of `.excalidraw__canvas-wrapper` is now a `div`. The line grid still has a canvas, only while it shows. The eyedropper gives the background color on a dot.

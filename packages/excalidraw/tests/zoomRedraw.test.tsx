@@ -146,8 +146,8 @@ describe("redraw after a zoom", () => {
     vi.restoreAllMocks();
   });
 
-  it("draws the nearest image at once and decodes the others in workers, nearest first", async () => {
-    const images = await setupImages();
+  it("decodes the images in workers, nearest first, and none on the main thread", async () => {
+    await setupImages();
     // over "d"
     act(() => {
       h.app.resetShouldCacheIgnoreZoomDebounced({ x: 325, y: 10 });
@@ -155,14 +155,12 @@ describe("redraw after a zoom", () => {
     });
     setZoom(0.5);
 
-    expect(zoomOf("d")).toBe(0.5);
-    expect(drawnFrom("d")).toEqual([images[3]]);
-    expect(getJobNames()).toEqual(["e", "c", "b"]);
-    expect(["a", "b", "c", "e"].map(zoomOf)).toEqual([1, 1, 1, 1]);
+    expect(getJobNames()).toEqual(["d", "e", "c"]);
+    expect(NAMES.map(zoomOf)).toEqual(Array(5).fill(1));
 
     const copy = FakeImageWorker.busy[0].finish();
-    await waitFor(() => expect(zoomOf("e")).toBe(0.5));
-    expect(drawnFrom("e")).toEqual([copy]);
+    await waitFor(() => expect(zoomOf("d")).toBe(0.5));
+    expect(drawnFrom("d")).toEqual([copy]);
 
     // nothing else triggers a render
     const repaint = vi.spyOn(h.app.imagePlaceholderUpdateEmitter, "trigger");
@@ -188,7 +186,7 @@ describe("redraw after a zoom", () => {
       ...pointer,
     });
     act(() => h.app.resetShouldCacheIgnoreZoomDebounced.flush());
-    expect(NAMES.filter((id) => zoomOf(id) !== 1)).toEqual(["d"]);
+    expect(getJobNames()[0]).toBe("d");
   });
 
   it("starts between the fingers of a pinch", async () => {
@@ -205,7 +203,7 @@ describe("redraw after a zoom", () => {
     fireEvent.pointerMove(canvas, finger(2, 690));
     expect(h.state.shouldCacheIgnoreZoom).toBe(true);
     act(() => h.app.resetShouldCacheIgnoreZoomDebounced.flush());
-    expect(NAMES.filter((id) => zoomOf(id) !== 1)).toEqual(["d"]);
+    expect(getJobNames()[0]).toBe("d");
     fireEvent.pointerUp(canvas, finger(1, 600));
     fireEvent.pointerUp(canvas, finger(2, 690));
   });
@@ -218,7 +216,7 @@ describe("redraw after a zoom", () => {
     mouse.moveTo(640, 10);
     expect(h.state.shouldCacheIgnoreZoom).toBe(true);
     act(() => h.app.resetShouldCacheIgnoreZoomDebounced.flush());
-    expect(NAMES.filter((id) => zoomOf(id) !== 1)).toEqual(["d"]);
+    expect(getJobNames()[0]).toBe("d");
     mouse.up();
     Keyboard.keyUp(KEYS.Z);
   });
@@ -228,7 +226,7 @@ describe("redraw after a zoom", () => {
     API.setAppState({ width: 450 });
     setZoom(0.5);
     // the middle is at 450 in the scene
-    expect(zoomOf("c")).toBe(0.5);
+    expect(getJobNames()[0]).toBe("c");
   });
 
   it("draws waiting images from the old bitmap, stretched and not snapped", async () => {
@@ -287,7 +285,8 @@ describe("redraw after a zoom", () => {
     await drawNewImages();
     setZoom(0.5);
     const blobs = FakeImageWorker.busy.map(({ job }) => job!.blob);
-    expect(blobs).toHaveLength(2);
+    expect(blobs).toHaveLength(3);
+    expect(blobs).toContain(h.app.files.near.blob);
     expect(blobs).toContain(h.app.files.blob.blob);
     expect(blobs).toContain(h.app.files.text.blob);
   });
@@ -307,7 +306,7 @@ describe("redraw after a zoom", () => {
     FakeImageWorker.busy[0].finish();
     FakeImageWorker.busy[0].finish();
     expect(FakeImageWorker.busy).toHaveLength(0);
-    expect(NAMES.filter((id) => zoomOf(id) === 1)).toHaveLength(4);
+    expect(NAMES.filter((id) => zoomOf(id) === 1)).toHaveLength(5);
   });
 
   it("does not draw during a pan for an image with a bitmap of another zoom level", async () => {
@@ -368,6 +367,9 @@ describe("redraw after a zoom", () => {
     setZoom(0.5);
     const failed = getJobNames()[0];
     FakeImageWorker.busy[0].fail();
+    // the second try
+    expect(getJobNames()[2]).toBe(failed);
+    FakeImageWorker.busy[2].fail();
     await waitFor(() => expect(zoomOf(failed)).toBe(0.5));
     expect(drawnFrom(failed)).toEqual([images["abcde".indexOf(failed)]]);
   });
@@ -457,8 +459,7 @@ describe("redraw after a zoom", () => {
     API.setAppState({ croppingElementId: "a" });
     setZoom(0.5);
     expect(zoomOf("a")).toBe(0.5);
-    // and the nearest one
-    expect(NAMES.filter((id) => zoomOf(id) === 1)).toHaveLength(3);
+    expect(NAMES.filter((id) => zoomOf(id) === 1)).toHaveLength(4);
   });
 
   it("redraws a label with its container", async () => {
@@ -528,15 +529,13 @@ describe("redraw after a zoom", () => {
         Array(4).fill(0.5),
       ),
     );
-    expect(FakeImageWorker.instances).toHaveLength(0);
+    expect(getJobNames()).toEqual(["shown"]);
   });
 
   it("uses the pixels of the whole image for a crop", async () => {
     await setup();
-    setImage("lead");
     setImage("cropped");
     API.setElements([
-      createImageElement("lead", 450),
       createImageElement("cropped", 0, {
         x: 0,
         y: 0,

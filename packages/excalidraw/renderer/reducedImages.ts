@@ -27,9 +27,29 @@ export type ReducedImageRequest = Readonly<{
   steps: readonly ResizeStep[];
 }>;
 
-/** Each worker holds an image at full size for a moment, and phones have the
- * least memory for that. */
-const getWorkerCount = () => (isAndroid || isIOS ? 2 : 3);
+/** Phones and iPads have the least memory: four images of 12 megapixels fit, and
+ * the copies that the view has not drawn yet. */
+const PHONE_MAX_BYTES = 240 * 1024 * 1024;
+
+/**
+ * How much one editor decodes at the same time. Each worker holds an image at
+ * full size for a moment. Only Chromium tells how much memory a device has.
+ */
+const getDecodeLimits = (
+  {
+    deviceMemory = 0,
+    hardwareConcurrency,
+  }: Navigator & { deviceMemory?: number },
+  hasFailedJob: boolean,
+) => {
+  if (!isAndroid && !isIOS) {
+    return { workers: 3, bytes: Infinity };
+  }
+  const isStrong =
+    isAndroid && deviceMemory >= 8 && hardwareConcurrency >= 8 && !hasFailedJob;
+  return { workers: isStrong ? 4 : 2, bytes: PHONE_MAX_BYTES };
+};
+
 const NO_WORKER =
   "no worker could start. A Content-Security-Policy needs `worker-src blob:`";
 /** a worker that takes longer is taken for dead (the system can stop one
@@ -164,6 +184,9 @@ export class ReducedImages {
   private workerUrl: string | null = null;
 
   private failedImages = new WeakSet<HTMLImageElement>();
+  private retriedImages = new WeakSet<HTMLImageElement>();
+  /** A failed job can mean that no memory is left. */
+  private hasFailedJob = false;
   private workersFailed = false;
   /** set while it is not known whether the workers turn photos upright */
   private checks: readonly DecodeJob[] | undefined;
@@ -232,10 +255,26 @@ export class ReducedImages {
     this.needed = new Set();
   }
 
+  /** One image can always start, however large it is. */
+  private canStart({ image }: ReducedImageRequest) {
+    if (!this.running.size) {
+      return true;
+    }
+    const limits = getDecodeLimits(
+      this.options.window.navigator,
+      this.hasFailedJob,
+    );
+    let bytes = this.bytes + getDecodedByteLength(image);
+    for (const { request } of this.running.values()) {
+      bytes += getDecodedByteLength(request.image);
+    }
+    return this.running.size < limits.workers && bytes <= limits.bytes;
+  }
+
   private startJobs() {
     while (
       this.queue.length &&
-      this.running.size < getWorkerCount() &&
+      this.canStart(this.queue[0]) &&
       // else wait until the view has drawn some of the copies: it draws none
       // while the page is hidden. The jobs that run can still end above it.
       this.bytes <= REDUCED_IMAGES_MAX_BYTES
@@ -248,7 +287,7 @@ export class ReducedImages {
       this.running.set(worker, {
         request,
         timeout: this.options.window.setTimeout(() => {
-          this.failedImages.add(request.image);
+          this.addFailure(request.image);
           this.settle(worker);
         }, WORKER_TIMEOUT),
       });
@@ -292,7 +331,13 @@ export class ReducedImages {
           this.store(job.request.key, bitmap);
         } else {
           bitmaps.forEach((bitmap) => bitmap.close());
-          this.failedImages.add(job.request.image);
+          if (this.canRetry(job.request.image)) {
+            this.queue.unshift(job.request);
+            this.stop(worker);
+            this.startJobs();
+            return;
+          }
+          this.addFailure(job.request.image);
         }
         this.settle(worker);
       };
@@ -303,6 +348,22 @@ export class ReducedImages {
       this.giveUpOnWorkers(NO_WORKER);
       return null;
     }
+  }
+
+  /** Once, when other jobs ran at the same time: they can have taken the memory.
+   * The original image needs as much of it, and on the main thread. */
+  private canRetry(image: HTMLImageElement) {
+    if (this.running.size < 2 || this.retriedImages.has(image)) {
+      return false;
+    }
+    this.retriedImages.add(image);
+    this.hasFailedJob = true;
+    return true;
+  }
+
+  private addFailure(image: HTMLImageElement) {
+    this.failedImages.add(image);
+    this.hasFailedJob = true;
   }
 
   private giveUpOnWorkers(reason: string) {
@@ -318,11 +379,16 @@ export class ReducedImages {
     waiting.forEach(({ key }) => this.options.onSettled(key));
   }
 
-  private settle(worker: Worker) {
+  private stop(worker: Worker) {
     const { request, timeout } = this.running.get(worker)!;
     this.options.window.clearTimeout(timeout);
     this.running.delete(worker);
     worker.terminate();
+    return request;
+  }
+
+  private settle(worker: Worker) {
+    const request = this.stop(worker);
     this.startJobs();
     this.options.onSettled(request.key);
   }
@@ -357,3 +423,6 @@ export class ReducedImages {
 }
 
 const getByteLength = ({ width, height }: ImageBitmap) => width * height * 4;
+
+const getDecodedByteLength = (image: HTMLImageElement) =>
+  image.naturalWidth * image.naturalHeight * 4;

@@ -1,7 +1,9 @@
 import type { Radians } from "@excalidraw/math";
+import type { NormalizedZoomValue } from "@excalidraw/excalidraw/types";
 
 import {
   applyViewOrientation,
+  createViewportBoxTest,
   getElementOrientation,
   getLevelAngle,
   getSceneBoxVisualTopLeft,
@@ -462,5 +464,51 @@ describe("lockToViewAxis", () => {
     expect(lockToViewAxis({ x: 3, y: -7 }, view)).toEqual({ x: 0, y: -7 });
     expect(lockToViewAxis({ x: -7, y: 3 }, view)).toEqual({ x: -7, y: 0 });
     expect(lockToViewAxis({ x: 5, y: -5 }, view)).toEqual({ x: 5, y: -5 });
+  });
+});
+
+describe("createViewportBoxTest", () => {
+  it("finds what the corners of the bounds show on the screen", () => {
+    const between = (min: number, max: number) =>
+      min + Math.random() * (max - min);
+    const count = { shown: 0, hidden: 0 };
+    for (let run = 0; run < 2000; run++) {
+      const view = {
+        zoom: { value: between(0.1, 4) as NormalizedZoomValue },
+        scrollX: between(-500, 500),
+        scrollY: between(-500, 500),
+        offsetLeft: between(0, 100),
+        offsetTop: between(0, 100),
+        width: 1000,
+        height: 600,
+        viewpointFlip: {
+          horizontal: run % 2 === 0,
+          vertical: run % 3 === 0,
+        },
+        viewpointRotation: between(0.1, 6) as Radians,
+      };
+      const box = {
+        left: view.offsetLeft,
+        top: view.offsetTop,
+        right: view.offsetLeft + view.width,
+        bottom: view.offsetTop + view.height,
+      };
+      const upright = viewportBoxToSceneBounds(box, view);
+      const [x, y] = [
+        between(upright[0], upright[2]),
+        between(upright[1], upright[3]),
+      ];
+      const bounds = [x, y, x + between(0, 200), y + between(0, 200)] as const;
+      const onScreen = sceneBoundsToViewportBox(bounds, view);
+      const isShown =
+        onScreen.left <= box.right &&
+        onScreen.top <= box.bottom &&
+        onScreen.right >= box.left &&
+        onScreen.bottom >= box.top;
+      expect(createViewportBoxTest(box, view)(bounds)).toBe(isShown);
+      count[isShown ? "shown" : "hidden"]++;
+    }
+    // the runs have both
+    expect(Math.min(count.shown, count.hidden)).toBeGreaterThan(100);
   });
 });
