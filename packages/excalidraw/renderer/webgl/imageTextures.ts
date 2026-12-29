@@ -145,6 +145,17 @@ export class ImageTextures {
     return best && { ...best, isSharp: best.level >= wanted };
   }
 
+  /** the longest side of the largest texture, for the test page */
+  getSize(fileId: FileId) {
+    let size = 0;
+    for (const { width, height } of this.records
+      .get(fileId)
+      ?.textures.values() ?? []) {
+      size = Math.max(size, width, height);
+    }
+    return size;
+  }
+
   hasFailed(fileId: FileId) {
     return !!this.records.get(fileId)?.hasFailed;
   }

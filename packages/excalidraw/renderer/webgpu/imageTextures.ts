@@ -230,6 +230,19 @@ export class ImageTextures {
     return best === null ? null : image.levels.get(best)!.slot;
   }
 
+  /** the longest side of the largest texture, for the test page */
+  getSize(key: string) {
+    let size = 0;
+    const image = this.images.get(key);
+    for (const level of image?.levels.keys() ?? []) {
+      const full = image!.size
+        ? Math.max(image!.size.width, image!.size.height)
+        : Infinity;
+      size = Math.max(size, level || full);
+    }
+    return size;
+  }
+
   /** Images in the view with nothing to show. */
   getMissing() {
     let count = 0;

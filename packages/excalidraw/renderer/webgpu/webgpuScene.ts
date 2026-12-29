@@ -37,6 +37,10 @@ const RASTER_BYTES = (IS_MOBILE ? 48 : 96) * MB;
 /** ms of a frame for elements that have no picture yet, or one for another
  * zoom */
 const RASTER_TIME = 8;
+/** the same while the view moves: a frame of a fast screen has 6 ms */
+const MOVING_RASTER_TIME = 2.5;
+/** GIFs that are not in the view keep their texture up to this size */
+const GIF_BYTES = (IS_MOBILE ? 8 : 32) * MB;
 /** From here on, quads get another origin: 32 bits have too few digits for a
  * place far from it. */
 const MAX_ORIGIN_DISTANCE = 20_000;
@@ -105,6 +109,8 @@ export class WebGPUScene implements SceneBackend {
   private drawTime = 0;
   private pendingRasters = 0;
   private missingRasters = 0;
+  private hasMoreGifs = false;
+  private hasMoreNear = false;
 
   constructor(private readonly options: Options) {
     this.canvas = options.ownerWindow.document.createElement("canvas");
@@ -230,6 +236,10 @@ export class WebGPUScene implements SceneBackend {
     this.parts?.core.device.destroy();
   }
 
+  getPictureSize(fileId: string) {
+    return this.parts?.images.getSize(fileId) ?? 0;
+  }
+
   getStats(): SceneBackendStats {
     const { core, images, rasters, device } = this.parts ?? {};
     return {
@@ -300,7 +310,8 @@ export class WebGPUScene implements SceneBackend {
     if (
       isShown ||
       !this.draws ||
-      (this.pendingRasters && !this.isMoving(scene)) ||
+      this.hasMoreGifs ||
+      ((this.pendingRasters || this.hasMoreNear) && !this.isMoving(scene)) ||
       this.fontVersion !== this.drawnFontVersion
     ) {
       this.draw();
@@ -343,7 +354,11 @@ export class WebGPUScene implements SceneBackend {
     this.draws++;
     this.drawnFontVersion = this.fontVersion;
     this.drawTime += performance.now() - start;
-    if (images.hasUploads || (this.pendingRasters && !this.isMoving(scene))) {
+    if (
+      images.hasUploads ||
+      this.hasMoreGifs ||
+      ((this.pendingRasters || this.hasMoreNear) && !this.isMoving(scene))
+    ) {
       this.schedule();
     }
   }
@@ -455,9 +470,13 @@ export class WebGPUScene implements SceneBackend {
     const isMoving = this.isMoving(scene);
     const soft: SceneQuad[] = [];
     const seenGifs = new Set<string>();
+    const near: SceneQuad[] = [];
+    const rasterTime = isMoving ? MOVING_RASTER_TIME : RASTER_TIME;
     let isGifNew = false;
+    let gifUploads = 0;
     this.pendingRasters = 0;
     this.missingRasters = 0;
+    this.hasMoreGifs = false;
 
     const viewKey = [...viewBounds, px, appState.viewpointRotation].join();
     images.startView(
@@ -476,7 +495,17 @@ export class WebGPUScene implements SceneBackend {
       } else if (gif) {
         if (isInView) {
           seenGifs.add(gif.id);
-          isGifNew = this.updateGif(scene, gif) || isGifNew;
+          // Its frames are canvases, and each copy can take a whole frame: the
+          // new ones come one after the other.
+          if (gifs.has(gif.id)) {
+            this.updateGif(scene, gif);
+          } else if (!gifUploads) {
+            gifUploads++;
+            isGifNew = this.updateGif(scene, gif) || isGifNew;
+          } else {
+            this.missingRasters++;
+            this.hasMoreGifs = true;
+          }
         }
       } else if (raster && isInView) {
         const rasterScale = this.getRasterScale(quad, px, scale);
@@ -495,13 +524,20 @@ export class WebGPUScene implements SceneBackend {
           soft.push(quad);
         } else if (
           status === "old" ||
-          (status === "none" && performance.now() - start < RASTER_TIME)
+          (status === "none" && performance.now() - start < rasterTime)
         ) {
           this.drawRaster(quad, rasterScale, shown);
         } else if (status === "none") {
           this.pendingRasters++;
           this.missingRasters++;
         }
+      } else if (
+        raster &&
+        !isMoving &&
+        !rasters.get(raster.key) &&
+        overlaps(bounds, nearBounds)
+      ) {
+        near.push(quad);
       }
     }
     images.endView();
@@ -522,13 +558,33 @@ export class WebGPUScene implements SceneBackend {
         );
       }
     }
+    // at rest, what the next pan will show
+    this.hasMoreNear = false;
+    for (const quad of near) {
+      if (this.pendingRasters || performance.now() - start >= RASTER_TIME) {
+        this.hasMoreNear = true;
+        break;
+      }
+      if (rasters.bytes < RASTER_BYTES * 0.7) {
+        this.drawRaster(
+          quad,
+          this.getRasterScale(quad, px, scale),
+          this.getShown(quad, viewBounds),
+        );
+      }
+    }
     rasters.flush();
     if (rasters.bytes > RASTER_BYTES) {
       rasters.trim(() => true, this.view);
     }
+    let gifBytes = 0;
+    for (const { slot } of gifs.values()) {
+      gifBytes += slot.texture.width * slot.texture.height * 4;
+    }
     for (const [id, { slot }] of gifs) {
-      if (!seenGifs.has(id)) {
+      if (gifBytes > GIF_BYTES && !seenGifs.has(id)) {
         gifs.delete(id);
+        gifBytes -= slot.texture.width * slot.texture.height * 4;
         this.parts!.core.destroyTexture(slot);
         isGifNew = true;
       }
