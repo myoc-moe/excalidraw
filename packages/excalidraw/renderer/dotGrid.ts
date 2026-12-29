@@ -159,19 +159,16 @@ export const getDotGridCSS = (
     }
     const size = 2 * Math.ceil(outer);
     const margin = radius / zoom + unitsPerPixel;
-    const isInView = (value: number, min: number, max: number) =>
-      value >= min - margin && value <= max + margin;
-    for (let y = startY; y <= maxY + margin; y += step) {
-      for (let x = startX; x <= maxX + margin; x += step) {
-        if (isInView(x, minX, maxX) && isInView(y, minY, maxY)) {
-          images.push({
-            image,
-            size,
-            x: (x - startX) / unitsPerPixel - size / 2,
-            y: (y - startY) / unitsPerPixel - size / 2,
-            repeat: "no-repeat",
-          });
-        }
+    const getFirst = (min: number) => Math.ceil((min - margin) / step) * step;
+    for (let y = getFirst(minY); y <= maxY + margin; y += step) {
+      for (let x = getFirst(minX); x <= maxX + margin; x += step) {
+        images.push({
+          image,
+          size,
+          x: (x - startX) / unitsPerPixel - size / 2,
+          y: (y - startY) / unitsPerPixel - size / 2,
+          repeat: "no-repeat",
+        });
       }
     }
   };

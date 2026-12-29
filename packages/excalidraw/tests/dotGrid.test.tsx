@@ -231,6 +231,26 @@ describe("canvas dot grid", () => {
     },
   );
 
+  it("has separate bold dots over repeated regular dots", () => {
+    // tiles of 300 and 60 device px
+    const options = { zoom: 1, scale: 3, scrollX: 5, scrollY: -7 };
+    const layers = getLayers(options);
+    const bold = layers.slice(0, -1);
+    expect(layers[layers.length - 1].isRepeated).toBe(true);
+    expect(bold.every(({ isRepeated }) => !isRepeated)).toBe(true);
+    // scene 0, 100 and 200 across, 100 down
+    expect(
+      bold.map(({ dotAt }) => {
+        const { x, y } = dotAt(0, 0);
+        return [Math.round(x), Math.round(y)];
+      }),
+    ).toEqual([
+      [5, 93],
+      [105, 93],
+      [205, 93],
+    ]);
+  });
+
   it("never repeats a tile of more than 256 device px", () => {
     for (const scale of [1, 3]) {
       for (const zoom of [0.5, 1, 4, 13, 30]) {
