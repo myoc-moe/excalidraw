@@ -18,7 +18,6 @@ import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 import type { Radians } from "@excalidraw/math";
 
 import type { SelectionStyle } from "../renderer/helpers";
-import type { SceneRenderer } from "../renderer/sceneRenderer";
 import type { Matrix } from "../renderer/viewMatrix";
 import type {
   AppClassProperties,
@@ -111,8 +110,6 @@ export interface CanvasLayersRenderConfig {
   /** Called before each draw of the scene. Gives what to draw, or null when
    the scene needs no draw. */
   update: (scene: LayeredSceneRenderConfig) => SceneDrawing | null;
-  /** MyOC spike: draws only what lies under the elements */
-  updateGround: (scene: LayeredSceneRenderConfig) => void;
   /** whether the user moves the view by hand now, without a zoom */
   isPanning: () => boolean;
   /** whether neither the last drawing nor the overview shows the element, or
@@ -270,8 +267,6 @@ export type StaticSceneRenderConfig = {
   /** MyOC: null when the canvas also shows the background and the grid, as
    for an export */
   layers?: StaticSceneLayers | null;
-  /** MyOC spike: draws in place of Canvas 2D, when it can */
-  gpu?: SceneRenderer | null;
 };
 
 export type InteractiveSceneRenderAnimationState = {

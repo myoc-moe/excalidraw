@@ -151,10 +151,6 @@ export class AppLateImages {
 
   /** Call it when the view or an element may have changed. */
   schedule = () => {
-    if (this.app.sceneRenderer?.getStats().device) {
-      // MyOC spike: it reads the files itself, in the size that it needs
-      return;
-    }
     const { ownerWindow } = this.app;
     if (this.ownerWindow !== ownerWindow) {
       // the last one can be closed, and then nothing in it ends
