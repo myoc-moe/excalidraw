@@ -9,6 +9,7 @@
   ],
   "devDependencies": {
     "@babel/preset-env": "7.26.9",
+    "@discourse/gif": "1.0.0",
     "@excalidraw/eslint-config": "1.0.3",
     "@excalidraw/prettier-config": "1.0.2",
     "@types/chai": "4.3.0",
@@ -73,6 +74,7 @@
     "test:app": "vitest",
     "test:code": "eslint --max-warnings=0 --ext .js,.ts,.tsx .",
     "test:canvas-memory": "node scripts/canvas-memory-check.mjs",
+    "test:gif-memory": "node scripts/gif-memory-check.mjs",
     "test:zoom": "node scripts/smooth-zoom-check.mjs",
     "test:other": "yarn prettier --list-different",
     "test:typecheck": "tsc",

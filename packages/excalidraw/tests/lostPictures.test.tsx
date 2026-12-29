@@ -3,8 +3,10 @@ import { vi } from "vitest";
 
 import { MIME_TYPES } from "@excalidraw/common";
 import {
+  configureGifWorkerUrl,
   elementWithCanvasCache,
   getThumbHashPlaceholder,
+  gifFrames,
 } from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
@@ -20,6 +22,8 @@ import {
   pictureLoss,
 } from "../renderer/pictureLoss";
 
+import { createRandomGif } from "../../element/tests/encodeGif";
+
 import { API } from "./helpers/api";
 import { createLoadedImage, FakeImageWorker } from "./helpers/fakeImageWorker";
 import { act, render, unmountComponent } from "./test-utils";
@@ -27,13 +31,6 @@ import { act, render, unmountComponent } from "./test-utils";
 const { h } = window;
 
 const device = vi.hoisted(() => ({ isIOS: true, isAndroid: false }));
-
-const decodeGif = vi.hoisted(() => vi.fn());
-
-vi.mock("@excalidraw/element", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@excalidraw/element")>()),
-  decodeGifFramesQueued: decodeGif,
-}));
 
 vi.mock("@excalidraw/common", async (importOriginal) => {
   const module = await importOriginal<typeof import("@excalidraw/common")>();
@@ -412,44 +409,43 @@ describe("MyOC regression: pictures that the browser has emptied", () => {
     expect(imageWorkerLimit.get()).toBeGreaterThan(1);
   });
 
-  it("decodes GIFs again, and shows their still image until then", async () => {
+  it("loads the frames of GIFs again, and shows their still image until then", async () => {
     await setup();
-    const blob = new Blob(["gif"]);
-    const [old, frame] = [1, 2].map(() => document.createElement("canvas"));
-    const image = createLoadedImage(100, 100);
-    const toGif = (canvas: HTMLCanvasElement) => ({
-      frames: [canvas],
-      delays: [100],
-      width: 100,
-      height: 100,
+    // else it asks the fake worker for images
+    configureGifWorkerUrl(undefined);
+    const blob = new Blob([createRandomGif(1, 3)]);
+    // the promises of the decoder need real time
+    const wait = (isDone: () => boolean) =>
+      act(() => vi.waitFor(() => expect(isDone()).toBe(true)));
+    const gif = await gifFrames.open(blob);
+    const element = API.createElement({
+      type: "image",
+      id: "gif",
+      fileId: "gif" as FileId,
+      status: "saved",
+      width: 20,
+      height: 20,
+      gifPlayback: { frameIndex: 1, speed: 1, playing: false },
     });
-    const setGif = () =>
-      h.app.imageCache.set("gif" as FileId, {
-        image,
-        mimeType: MIME_TYPES.gif,
-        blob,
-        gif: toGif(old),
-        gifDecodeStatus: "success",
-      });
-    const getGif = () => h.app.imageCache.get("gif" as FileId)!;
-    const settle = () => act(() => vi.advanceTimersByTimeAsync(5000));
+    h.app.imageCache.set("gif" as FileId, {
+      image: createLoadedImage(100, 100),
+      mimeType: MIME_TYPES.gif,
+      blob,
+      gif,
+      gifDecodeStatus: "success",
+    });
+    API.setElements([element]);
+    await wait(() => !!gif.frames[1]);
+    const frame = gif.frames[1];
 
-    setGif();
-    decodeGif.mockResolvedValueOnce(toGif(frame));
     loseAll();
     act(() => vi.advanceTimersByTime(2000));
-    expect(getGif().gif).toBeUndefined();
-    expect(getGif().image).toBe(image);
-    await settle();
-    expect(decodeGif.mock.calls).toEqual([[blob]]);
-    expect(getGif().gif!.frames).toEqual([frame]);
-
-    // the user can load it again
-    decodeGif.mockRejectedValueOnce(new Error("no memory"));
-    loseAll();
-    await settle();
-    expect(getGif().gif).toBeUndefined();
-    expect(getGif().gifDecodeStatus).toBe("deferred");
+    expect(gif.frames[1]).toBeUndefined();
+    await wait(() => !!gif.frames[1]);
+    expect(gif.frames[1]).not.toBe(frame);
+    expect(h.app.imageCache.get("gif" as FileId)!.gifDecodeStatus).toBe(
+      "success",
+    );
   });
 
   it("makes ThumbHash placeholders again", async () => {

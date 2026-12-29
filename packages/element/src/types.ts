@@ -165,8 +165,13 @@ export type ExcalidrawGifPlayback = {
   playing: boolean;
 };
 
+/** a whole picture, not only what changed since the frame before */
+export type GifFrame = HTMLCanvasElement | ImageBitmap;
+
 export type ExcalidrawGifCache = {
-  frames: HTMLCanvasElement[];
+  /** One place for each frame. Only the frames that are in memory now are set, see
+   * `gifFrames`. */
+  frames: (GifFrame | undefined)[];
   delays: number[];
   width: number;
   height: number;

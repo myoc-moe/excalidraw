@@ -1,5 +1,4 @@
 const path = require("path");
-const fs = require("fs");
 
 const { build } = require("esbuild");
 
@@ -49,21 +48,9 @@ function buildProd(config) {
 const createESMRawBuild = async () => {
   // development unminified build with source maps
   await buildDev(getConfig("dist/dev"));
-  if (includeGifWorker) {
-    fs.copyFileSync(
-      require.resolve("@discourse/gif/codec/pkg/squoosh_gif_bg.wasm"),
-      path.resolve("dist/dev/squoosh_gif_bg.wasm"),
-    );
-  }
 
   // production minified build without sourcemaps
   await buildProd(getConfig("dist/prod"));
-  if (includeGifWorker) {
-    fs.copyFileSync(
-      require.resolve("@discourse/gif/codec/pkg/squoosh_gif_bg.wasm"),
-      path.resolve("dist/prod/squoosh_gif_bg.wasm"),
-    );
-  }
 };
 
 (async () => {

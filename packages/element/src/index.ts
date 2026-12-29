@@ -81,6 +81,7 @@ export * from "./fractionalIndex";
 export * from "./frame";
 export * from "./binaryFile";
 export * from "./gif";
+export * from "./gifFrames";
 export * from "./groups";
 export * from "./heading";
 export * from "./image";

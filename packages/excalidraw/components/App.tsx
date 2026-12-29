@@ -786,7 +786,7 @@ class App extends React.Component<AppProps, AppState> {
   });
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
-  private gifPlayback: AppGifPlayback = new AppGifPlayback(this);
+  public gifPlayback: AppGifPlayback = new AppGifPlayback(this);
   lateImages: AppLateImages = new AppLateImages(this);
   private lostPictures: AppLostPictures = new AppLostPictures(this);
   /** MyOC: the view state of spoilered files and the "Show spoiler" button */
@@ -2861,7 +2861,8 @@ class App extends React.Component<AppProps, AppState> {
                             appState={this.state}
                             renderConfig={{
                               imageCache: this.imageCache,
-                              getGifFrameIndex: this.gifPlayback.getFrameIndex,
+                              getGifFrameIndex:
+                                this.gifPlayback.getShownFrameIndex,
                               spoiler: this.spoilers.getRenderConfig(
                                 t("labels.showSpoiler"),
                               ),
@@ -2898,7 +2899,7 @@ class App extends React.Component<AppProps, AppState> {
                               renderConfig={{
                                 imageCache: this.imageCache,
                                 getGifFrameIndex:
-                                  this.gifPlayback.getFrameIndex,
+                                  this.gifPlayback.getShownFrameIndex,
                                 spoiler: this.spoilers.getRenderConfig(
                                   t("labels.showSpoiler"),
                                 ),
