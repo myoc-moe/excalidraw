@@ -73,6 +73,11 @@ import {
   isFrameLikeElement,
   isImageElement,
 } from "./typeChecks";
+import {
+  elementWithCanvasCache,
+  freeCanvas,
+  IMAGE_CANVAS_MAX_PIXELS,
+} from "./elementCanvasCache";
 import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
 
@@ -307,7 +312,8 @@ const cappedElementCanvasSize = (
   // on zoom.
   //
   // ~ safari mobile canvas area limit
-  const AREA_LIMIT = 16777216;
+  const AREA_LIMIT =
+    (isImageElement(element) && IMAGE_CANVAS_MAX_PIXELS) || 16777216;
   // ~ safari width/height limit based on developer.mozilla.org.
   const WIDTH_HEIGHT_LIMIT = 32767;
 
@@ -897,6 +903,7 @@ const drawElementOnCanvas = (
                 element.width,
                 element.height,
               );
+              freeCanvas(tempCanvas);
             }
           } else {
             if (shouldInvertImage) {
@@ -985,11 +992,6 @@ const drawElementOnCanvas = (
     }
   }
 };
-
-export const elementWithCanvasCache = new WeakMap<
-  ExcalidrawElement,
-  ExcalidrawElementWithCanvas
->();
 
 /**
  * MyOC: whether the cached bitmap of an element can be drawn as it is.
@@ -1098,13 +1100,18 @@ export const generateElementWithCanvas = (
  * tolerates float arithmetic.
  *
  * MyOC: for the same reason, not while the bitmap is still from another zoom
- * level after the gesture (see `ZoomRedraw`).
+ * level after the gesture (see `ZoomRedraw`), and not for an image whose bitmap
+ * is size-capped, which would look blocky.
  */
 const canSnapElement = (
-  { element, zoomValue }: ExcalidrawElementWithCanvas,
+  { element, zoomValue, scale }: ExcalidrawElementWithCanvas,
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
 ) => {
-  if (appState.shouldCacheIgnoreZoom || zoomValue !== appState.zoom.value) {
+  if (
+    appState.shouldCacheIgnoreZoom ||
+    zoomValue !== appState.zoom.value ||
+    (isImageElement(element) && scale !== zoomValue)
+  ) {
     return false;
   }
   if (!appState.viewpointRotation) {
@@ -1685,6 +1692,7 @@ const drawElement = (
               renderState.offset,
             );
           });
+          freeCanvas(uncroppedElementCanvas.canvas);
         } else {
           drawElementFromCanvas(
             elementWithCanvas,

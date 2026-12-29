@@ -18,7 +18,16 @@ import { frameClip } from "./staticScene";
 
 import type { NewElementSceneRenderConfig } from "../scene/types";
 
-const _renderNewElementScene = ({
+/** MyOC: runs in a React effect, see `_renderStaticScene` */
+const _renderNewElementScene = (config: NewElementSceneRenderConfig) => {
+  try {
+    drawNewElementScene(config);
+  } catch (error) {
+    console.error(error);
+  }
+};
+
+const drawNewElementScene = ({
   canvas,
   rc,
   newElement,

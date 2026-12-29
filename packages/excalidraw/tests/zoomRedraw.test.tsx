@@ -2,7 +2,11 @@ import React from "react";
 import { vi } from "vitest";
 
 import { KEYS, MIME_TYPES, THEME } from "@excalidraw/common";
-import { elementWithCanvasCache } from "@excalidraw/element";
+import {
+  ELEMENT_CANVASES_MAX_BYTES,
+  elementWithCanvasCache,
+  STAND_IN_SIZE,
+} from "@excalidraw/element";
 
 import type { IMAGE_MIME_TYPES } from "@excalidraw/common";
 
@@ -634,6 +638,45 @@ describe("redraw after a zoom", () => {
       API.setAppState({ scrollX: -4900 });
       expect(zoomOf("far")).toBe(1);
     });
+  });
+
+  it("shows a small copy of a photo that was dropped while it was off screen, until a worker has decoded it", async () => {
+    await setupImages();
+    const canvasOf = (id: string) =>
+      elementWithCanvasCache.get(h.elements.find((el) => el.id === id)!)!
+        .canvas;
+    const original = canvasOf("a");
+    // only "e" stays in the view
+    API.setAppState({ scrollX: -790 });
+    // more than the limit, and it is on screen
+    const last = h.elements.find(({ id }) => id === "e")!;
+    elementWithCanvasCache.set(last, {
+      ...elementWithCanvasCache.get(last)!,
+      canvas: Object.assign(document.createElement("canvas"), {
+        width: ELEMENT_CANVASES_MAX_BYTES / 4,
+        height: 1,
+      }),
+    });
+    expect(original.width).toBe(0);
+    expect(canvasOf("a").width).toBe(STAND_IN_SIZE);
+
+    const context = GlobalTestState.canvas.getContext("2d") as any;
+    context.drawImage.mockClear();
+    API.setAppState({ scrollX: 0 });
+    const standIn = canvasOf("a");
+    expect(standIn.width).toBe(STAND_IN_SIZE);
+    // at the size of the photo
+    const call = context.drawImage.mock.calls.find(
+      ([source]: unknown[]) => source === standIn,
+    );
+    expect(call[3]).toBeCloseTo(140);
+    expect(zoomOf("a")).toBe(0);
+
+    while (FakeImageWorker.busy.length) {
+      FakeImageWorker.busy[0].finish();
+    }
+    await waitFor(() => expect(zoomOf("a")).toBe(1));
+    expect(standIn.width).toBe(0);
   });
 
   it("stops everything on unmount", async () => {

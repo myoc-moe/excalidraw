@@ -45,7 +45,7 @@ import type {
   SVGPathString,
 } from "@excalidraw/excalidraw/scene/types";
 
-import { elementWithCanvasCache } from "./renderElement";
+import { elementWithCanvasCache } from "./elementCanvasCache";
 
 import {
   canBecomePolygon,

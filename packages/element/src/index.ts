@@ -72,6 +72,7 @@ export * from "./distribute";
 export * from "./dragElements";
 export * from "./duplicate";
 export * from "./elbowArrow";
+export * from "./elementCanvasCache";
 export * from "./elementLink";
 export * from "./embeddable";
 export * from "./flowchart";

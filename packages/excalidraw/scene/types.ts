@@ -115,6 +115,8 @@ export interface CanvasLayersRenderConfig {
   /** whether neither the last drawing nor the overview shows the element, or
    only a placeholder of it */
   isMissing: (element: NonDeletedExcalidrawElement) => boolean;
+  /** Frees the memory. The next draw starts again. */
+  reset: () => void;
 }
 
 /** MyOC: a drawing on the scene canvas */

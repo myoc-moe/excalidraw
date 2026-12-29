@@ -289,6 +289,28 @@ describe("reduced images", () => {
     expect(getJobNames()).toEqual(["good"]);
   });
 
+  it.each([false, true])(
+    "draws the original when WebKit gives back no bitmap (during the check: %s)",
+    (isChecking) => {
+      device.isChrome = !isChecking;
+      images = new ReducedImages({ window, onSettled });
+      const requests = ["a", "b", "c", "d"].map(request);
+      images.request(requests);
+      const [worker] = FakeImageWorker.busy;
+      const checks = worker.finishWithoutMemory();
+      expect(worker.terminate).toHaveBeenCalled();
+      expect(onSettled).toHaveBeenCalledWith("a");
+      expect(images.has("a")).toBe(false);
+      expect(images.hasFailed(requests[0].image)).toBe(true);
+      // the other images still use workers
+      expect(images.hasFailed(requests[1].image)).toBe(false);
+      expect(getJobNames()).toEqual(["b", "c", "d"]);
+      expect(checks).toHaveLength(isChecking ? 2 : 0);
+      checks.forEach(({ close }) => expect(close).toHaveBeenCalled());
+      expect(() => images.destroy()).not.toThrow();
+    },
+  );
+
   it("gives up on an image whose worker never answers", () => {
     vi.useFakeTimers();
     const dead = request("dead");

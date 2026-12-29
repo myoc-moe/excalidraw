@@ -1,0 +1,139 @@
+import { vi } from "vitest";
+
+import { newElement } from "../src/newElement";
+
+import type { ExcalidrawElementWithCanvas } from "../src/renderElement";
+import type { ExcalidrawElement } from "../src/types";
+
+const MB = 1024 * 1024;
+
+/** the limits are set when the module loads */
+const loadCache = async (device: { isIOS?: boolean } = {}) => {
+  vi.resetModules();
+  vi.doMock("@excalidraw/common", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@excalidraw/common")>()),
+    isIOS: false,
+    isAndroid: false,
+    ...device,
+  }));
+  return import("../src/elementCanvasCache");
+};
+
+const createElement = () =>
+  newElement({ type: "rectangle", x: 0, y: 0, width: 100, height: 100 });
+
+const createCanvas = (width: number, height: number) =>
+  Object.assign(document.createElement("canvas"), { width, height });
+
+const createEntry = (element: ExcalidrawElement, width = 4096, height = 4096) =>
+  ({
+    element,
+    canvas: createCanvas(width, height),
+    scale: 2,
+    zoomValue: 2,
+    environment: { createCanvas: () => document.createElement("canvas") },
+  } as unknown as ExcalidrawElementWithCanvas);
+
+describe("MyOC regression: limit on the canvases of the elements", () => {
+  afterEach(() => {
+    vi.doUnmock("@excalidraw/common");
+    vi.resetModules();
+  });
+
+  it("is lower on iPads and phones, also for one photo", async () => {
+    const desktop = await loadCache();
+    const iPad = await loadCache({ isIOS: true });
+    expect(desktop.ELEMENT_CANVASES_MAX_BYTES).toBe(512 * MB);
+    expect(desktop.IMAGE_CANVAS_MAX_PIXELS).toBeUndefined();
+    expect(iPad.ELEMENT_CANVASES_MAX_BYTES).toBe(128 * MB);
+    // four photos on screen fit
+    expect(iPad.IMAGE_CANVAS_MAX_PIXELS! * 4 * 4).toBeLessThanOrEqual(
+      iPad.ELEMENT_CANVASES_MAX_BYTES,
+    );
+  });
+
+  it("shrinks what is off screen, least recently drawn first", async () => {
+    // room for two canvases of 64 MB
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const [a, b, c] = [createElement(), createElement(), createElement()];
+    const canvases = [a, b].map((element) => {
+      cache.startDraw([element]);
+      const entry = createEntry(element);
+      cache.set(element, entry);
+      return entry.canvas;
+    });
+    // "a" was drawn after "b"
+    cache.startDraw([a]);
+    cache.startDraw([c]);
+    cache.set(c, createEntry(c));
+
+    expect(canvases.map(({ width }) => width)).toEqual([4096, 0]);
+    const standIn = cache.get(b)!;
+    expect([standIn.canvas.width, standIn.canvas.height]).toEqual([128, 128]);
+    // the same size on the board, and never sharp
+    expect(standIn.canvas.width / standIn.scale).toBe(4096 / 2);
+    expect(standIn.zoomValue).toBe(0);
+    const [[source, , , width]] = (standIn.canvas.getContext("2d") as any)
+      .drawImage.mock.calls;
+    expect(source).toBe(canvases[1]);
+    expect(width).toBe(128);
+  });
+
+  it("keeps the proportions of a thin element", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const [line, large] = [createElement(), createElement()];
+    cache.set(line, createEntry(line, 30_000, 100));
+    cache.startDraw([large]);
+    cache.set(large, createEntry(large, 8192, 4096));
+    const { canvas } = cache.get(line)!;
+    expect([canvas.width, canvas.height]).toEqual([128, 1]);
+    const [call] = (canvas.getContext("2d") as any).drawImage.mock.calls;
+    expect(call[4]).toBeCloseTo((100 * 128) / 30_000);
+  });
+
+  it("never shrinks what is on screen, and does it when that has left", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const elements = Array.from({ length: 4 }, createElement);
+    cache.startDraw(elements);
+    elements.forEach((element) => cache.set(element, createEntry(element)));
+    const widths = () => elements.map((el) => cache.get(el)!.canvas.width);
+    expect(widths()).toEqual([4096, 4096, 4096, 4096]);
+    cache.startDraw(elements);
+    expect(widths()).toEqual([4096, 4096, 4096, 4096]);
+    cache.startDraw([elements[3]]);
+    expect(widths()).toEqual([128, 128, 4096, 4096]);
+  });
+
+  it("frees a canvas that is replaced or deleted, and counts it no more", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const [a, b] = [createElement(), createElement()];
+    cache.set(b, createEntry(b));
+    cache.startDraw([a]);
+    for (let index = 0; index < 5; index++) {
+      const previous = cache.get(a)?.canvas;
+      cache.set(a, createEntry(a, 4096, 2048));
+      expect(previous?.width ?? 0).toBe(0);
+    }
+    const { canvas } = cache.get(a)!;
+    cache.delete(a);
+    expect(canvas.width).toBe(0);
+    expect(cache.has(a)).toBe(false);
+    expect(cache.get(b)!.canvas.width).toBe(4096);
+  });
+
+  it("forgets a canvas when there is no memory for the small one", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const [a, b] = [createElement(), createElement()];
+    const entry = createEntry(a);
+    const { canvas } = entry;
+    entry.environment.createCanvas = () =>
+      Object.assign(document.createElement("canvas"), {
+        getContext: () => null,
+      });
+    cache.set(a, entry);
+    cache.startDraw([b]);
+    cache.set(b, createEntry(b, 8192, 4096));
+    expect(cache.has(a)).toBe(false);
+    expect(canvas.width).toBe(0);
+  });
+});

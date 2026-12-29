@@ -419,7 +419,13 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
           !scene.renderConfig.zoomRedraw?.hasPending() &&
           overview.isStale(scene)
         ) {
-          overview.build(scene);
+          try {
+            overview.build(scene);
+          } catch (error) {
+            // no memory is left for its canvases, and a move works without it
+            console.warn(error);
+            overview.clear();
+          }
         }
       }, OVERVIEW_DELAY),
     };

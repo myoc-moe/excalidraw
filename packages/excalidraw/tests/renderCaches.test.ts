@@ -201,7 +201,9 @@ describe("link icon cache", () => {
     getDrawImageSources(scene).filter(
       (source): source is HTMLCanvasElement =>
         canvases.includes(source as HTMLCanvasElement) &&
-        (source as HTMLCanvasElement).width < 64,
+        (source as HTMLCanvasElement).width < 64 &&
+        // the freed bitmap of an element
+        (source as HTMLCanvasElement).width > 0,
     );
 
   it("bakes a separate icon per backing-store scale", () => {

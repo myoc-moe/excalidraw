@@ -8,7 +8,7 @@ import {
 } from "@excalidraw/common";
 import { isRightAngleRads } from "@excalidraw/math";
 
-import { isElementLink } from "@excalidraw/element";
+import { elementWithCanvasCache, isElementLink } from "@excalidraw/element";
 import { createPlaceholderEmbeddableLabel } from "@excalidraw/element";
 import { getBoundTextElement } from "@excalidraw/element";
 import {
@@ -390,7 +390,21 @@ export const renderLineGrid = ({
   );
 };
 
+/** MyOC: an editor draws in a React effect, where an error would take all of
+ * the app down. WebKit throws when no memory is left for a canvas. */
 const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
+  try {
+    drawStaticScene(scene);
+  } catch (error) {
+    if (scene.renderConfig.isExporting) {
+      throw error;
+    }
+    console.error(error);
+    scene.layers?.canvasLayers.reset();
+  }
+};
+
+const drawStaticScene = (scene: StaticSceneRenderConfig) => {
   const {
     canvas,
     elementsMap,
@@ -413,6 +427,9 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
   const drawing = layers
     ? layers.canvasLayers.update({ ...scene, appState, layers })
     : { shrink: null, visibleElements: scene.visibleElements };
+  if (drawing && !isExporting) {
+    elementWithCanvasCache.startDraw(drawing.visibleElements);
+  }
   renderConfig.zoomRedraw?.prepare(
     {
       visibleElements: drawing?.visibleElements ?? scene.visibleElements,

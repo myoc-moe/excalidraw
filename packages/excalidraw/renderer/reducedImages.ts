@@ -100,8 +100,9 @@ export const getReductionSteps = (
 
 export type DecodeJob = { blob: Blob; steps: readonly ResizeStep[] };
 type WorkerRequest = DecodeJob & { checks?: readonly DecodeJob[] };
+/** WebKit gives back null instead of a bitmap when it has no memory left. */
 type WorkerResponse =
-  | { bitmap: ImageBitmap; checks?: ImageBitmap[] }
+  | { bitmap: ImageBitmap | null; checks?: (ImageBitmap | null)[] }
   | { error: string };
 
 /**
@@ -273,9 +274,9 @@ export class ReducedImages {
         if (!job) {
           return;
         }
-        if ("bitmap" in data) {
+        if ("bitmap" in data && data.bitmap && !data.checks?.includes(null)) {
           if (data.checks) {
-            if (!areTurned(data.checks, this.options.window)) {
+            if (!areTurned(data.checks as ImageBitmap[], this.options.window)) {
               data.bitmap.close();
               this.giveUpOnWorkers(
                 "a worker did not show that it applies the EXIF rotation of a photo",
@@ -286,6 +287,11 @@ export class ReducedImages {
           }
           this.store(job.request.key, data.bitmap);
         } else {
+          if ("bitmap" in data) {
+            [data.bitmap, ...(data.checks ?? [])].forEach((bitmap) =>
+              bitmap?.close(),
+            );
+          }
           this.failedImages.add(job.request.image);
         }
         this.settle(worker);

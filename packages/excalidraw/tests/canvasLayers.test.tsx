@@ -1090,6 +1090,35 @@ describe("canvas layers", () => {
     expect(FakeImageWorker.instances).toHaveLength(0);
   });
 
+  describe("when no memory is left for a canvas", () => {
+    const throwError = () => {
+      throw new DOMException("no memory", "InvalidStateError");
+    };
+
+    it("keeps the editor, and draws again with the next change", async () => {
+      await setup();
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.spyOn(contextOf(sceneCanvas()), "clearRect").mockImplementationOnce(
+        throwError,
+      );
+      API.updateElement(h.elements[0], { x: 120 });
+      expect(error).toHaveBeenCalledWith(expect.any(DOMException));
+      expect(sceneCanvas().isConnected).toBe(true);
+      expect(
+        countDraws(() => API.setAppState({ scrollX: 10 })),
+      ).toBeGreaterThan(0);
+    });
+
+    it("works without an overview", async () => {
+      await setup();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.spyOn(Overview.prototype, "build").mockImplementation(throwError);
+      makeOverview();
+      expect(warn).toHaveBeenCalledWith(expect.any(DOMException));
+      expect(countDraws(() => zoomTo(0.5))).toBeGreaterThan(0);
+    });
+  });
+
   it("reads a color from all layers", async () => {
     await setup();
     makeOverview();
