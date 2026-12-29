@@ -4,11 +4,13 @@ import React from "react";
 import { MIME_TYPES, sceneBoundsToViewportBox } from "@excalidraw/common";
 import {
   getCommonBounds,
+  gifFrames,
   isInitializedImageElement,
   ShapeCache,
 } from "@excalidraw/element";
 
 import type {
+  ExcalidrawGifCache,
   ExcalidrawImageElement,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
@@ -39,6 +41,58 @@ const GIF_FRAME_GALLERY_ITEM_PITCH =
   GIF_FRAME_GALLERY_ITEM_WIDTH + GIF_FRAME_GALLERY_ITEM_GAP;
 const GIF_FRAME_GALLERY_OVERSCAN = 8;
 const GIF_POPUP_GAP = 8;
+
+/** in CSS px, without the border */
+const GIF_FRAME_GALLERY_PICTURE_SIZE = { width: 72, height: 56 };
+
+/** A frame as large as the gallery shows it. A copy of the whole frame would take
+ * as much memory as the GIF. */
+const GifGalleryPicture = React.memo(
+  ({
+    gif,
+    frameIndex,
+    generation,
+  }: {
+    gif: ExcalidrawGifCache;
+    frameIndex: number;
+    /** draws again when the browser has emptied the pictures */
+    generation: number;
+  }) => {
+    const canvasRef = React.useRef<HTMLCanvasElement>(null);
+
+    React.useEffect(
+      () =>
+        gifFrames.read(gif, frameIndex, (frame) => {
+          const canvas = canvasRef.current;
+          if (!canvas) {
+            return;
+          }
+          const pixelRatio =
+            canvas.ownerDocument.defaultView?.devicePixelRatio || 1;
+          const scale = Math.min(
+            1,
+            // it covers the button
+            pixelRatio *
+              Math.max(
+                GIF_FRAME_GALLERY_PICTURE_SIZE.width / frame.width,
+                GIF_FRAME_GALLERY_PICTURE_SIZE.height / frame.height,
+              ),
+          );
+          canvas.width = Math.ceil(frame.width * scale);
+          canvas.height = Math.ceil(frame.height * scale);
+          const context = canvas.getContext("2d");
+          if (context) {
+            context.imageSmoothingQuality = "high";
+            context.drawImage(frame, 0, 0, canvas.width, canvas.height);
+          }
+        }),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [gif, frameIndex, generation],
+    );
+
+    return <canvas ref={canvasRef} width={1} height={1} />;
+  },
+);
 
 type GifPlaybackControlsProps = {
   app: AppClassProperties;
@@ -358,10 +412,6 @@ export const GifPlaybackControls = ({
       firstVisibleFrameIndex + visibleFrameCount,
       frameCount,
     );
-    const visibleFrames = gif.frames.slice(
-      firstVisibleFrameIndex,
-      lastVisibleFrameIndex,
-    );
     const beginGalleryDrag = (event: React.PointerEvent<HTMLDivElement>) => {
       if (event.pointerType !== "mouse" || event.button !== 0) {
         return;
@@ -579,7 +629,9 @@ export const GifPlaybackControls = ({
               className="gif-frame-gallery__spacer"
               style={{ width: galleryScrollWidth }}
             >
-              {visibleFrames.map((frame, offset) => {
+              {Array.from({
+                length: lastVisibleFrameIndex - firstVisibleFrameIndex,
+              }).map((_, offset) => {
                 const index = firstVisibleFrameIndex + offset;
                 return (
                   <button
@@ -595,12 +647,10 @@ export const GifPlaybackControls = ({
                     onClick={() => commitFrame(index)}
                     title={`Frame ${index + 1}`}
                   >
-                    <canvas
-                      width={frame.width}
-                      height={frame.height}
-                      ref={(node) => {
-                        node?.getContext("2d")?.drawImage(frame, 0, 0);
-                      }}
+                    <GifGalleryPicture
+                      gif={gif}
+                      frameIndex={index}
+                      generation={gifFrames.generation}
                     />
                     <span>{index + 1}</span>
                   </button>
