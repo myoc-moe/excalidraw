@@ -393,6 +393,41 @@ describe("reduced images", () => {
       expect(getWorkerCount()).toBe(3);
     });
 
+    it("notices a jerky zoom right after one more", () => {
+      getWorkerCount();
+      zoom(SMOOTH);
+      getWorkerCount();
+      zoom(JERKY, 100);
+      expect(getWorkerCount()).toBe(2);
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(2);
+    });
+
+    it("does not blame the jobs that are left from the higher number", () => {
+      learnFour();
+      requestAll();
+      images.request([]);
+      images.watchZoom();
+      runFrame();
+      for (const duration of [50, 2 * 500, 50]) {
+        now += duration;
+        runFrame();
+      }
+      expect(FakeImageWorker.busy).toHaveLength(4);
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("goes down in a window whose clock is behind", () => {
+      learnFour();
+      now += 3_600_000;
+      requestAll();
+      zoom(JERKY);
+      now = 0;
+      getWorkerCount();
+      zoom(JERKY);
+      expect(getWorkerCount()).toBe(2);
+    });
+
     it("learns from the next zoom after one that ended early", () => {
       getWorkerCount();
       images.watchZoom();

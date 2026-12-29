@@ -233,7 +233,10 @@ export class ReducedImages {
     }
     this.stopWatching = watchFrames(this.options.window, (frame) => {
       const isLast = !this.running.size;
-      imageWorkerLimit.addFrame({ ...frame, isLast });
+      // after a step down, the jobs above the new number still end
+      if (this.running.size <= imageWorkerLimit.get()) {
+        imageWorkerLimit.addFrame({ ...frame, isLast });
+      }
       if (isLast) {
         this.stopWatching = null;
       }

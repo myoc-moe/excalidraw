@@ -16,8 +16,8 @@ const JERKY_FRAME = 35;
 /** ms of smooth zoom before one more. The jobs that run end soon after a zoom
  * starts, so on a fast device it takes a few zooms. */
 const SMOOTH_TIME = 80;
-/** ms from one change to the next: a wheel makes many short zooms */
-const CHANGE_INTERVAL = 1000;
+/** ms from one step down to the next: a wheel makes many short zooms */
+const DECREASE_INTERVAL = 1000;
 /** ms: the page was hidden */
 const HIDDEN_FRAME = 1000;
 
@@ -35,7 +35,7 @@ export class ImageWorkerLimit {
   private workers: number;
   private max: number;
   private smoothTime = 0;
-  private lastChange = -Infinity;
+  private lastDecrease = -Infinity;
 
   constructor({ start, max, maxBytes } = getDeviceLimits()) {
     this.start = this.workers = start;
@@ -57,19 +57,21 @@ export class ImageWorkerLimit {
     duration: number;
     isLast: boolean;
   }) {
-    if (duration > HIDDEN_FRAME || now - this.lastChange < CHANGE_INTERVAL) {
+    if (duration > HIDDEN_FRAME) {
       return;
     }
     if (duration > JERKY_FRAME) {
-      this.workers = this.max = Math.max(this.workers - 1, this.start);
-      this.lastChange = now;
+      // the clock of another window can be behind
+      if (Math.abs(now - this.lastDecrease) >= DECREASE_INTERVAL) {
+        this.workers = this.max = Math.max(this.workers - 1, this.start);
+        this.lastDecrease = now;
+      }
       return;
     }
     this.smoothTime += duration;
     if (isLast && this.smoothTime >= SMOOTH_TIME && this.workers < this.max) {
       this.workers++;
       this.smoothTime = 0;
-      this.lastChange = now;
     }
   }
 
