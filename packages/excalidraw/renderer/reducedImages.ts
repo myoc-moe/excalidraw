@@ -231,17 +231,15 @@ export class ReducedImages {
     ) {
       return;
     }
-    this.stopWatching = watchFrames(
-      this.options.window,
-      () => this.running.size > 0,
-      (result) => {
+    this.stopWatching = watchFrames(this.options.window, (duration) => {
+      const isLast = !this.running.size;
+      this.hasLearned = imageWorkerLimit.addFrame(duration, { isLast });
+      const goesOn = !this.hasLearned && !isLast;
+      if (!goesOn) {
         this.stopWatching = null;
-        if (result) {
-          this.hasLearned = true;
-          imageWorkerLimit.onZoom(result);
-        }
-      },
-    );
+      }
+      return goesOn;
+    });
   }
 
   /** Call it before each draw of the scene, which takes long too and says

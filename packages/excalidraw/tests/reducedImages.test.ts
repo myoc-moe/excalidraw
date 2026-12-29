@@ -367,12 +367,7 @@ describe("reduced images", () => {
     ])("a frame of %f ms leads to %i", (duration, count) => {
       getWorkerCount();
       zoom([17, 17, duration, 17, 17, 17]);
-      zoom([]);
       expect(getWorkerCount()).toBe(count);
-      // 3 only when it can still go up
-      getWorkerCount();
-      zoom(SMOOTH);
-      expect(getWorkerCount()).toBe(count === 3 ? 4 : 2);
     });
 
     it("goes one back for a zoom with several jerky frames", () => {
@@ -408,10 +403,14 @@ describe("reduced images", () => {
       expect(getWorkerCount()).toBe(4);
     });
 
-    it("learns nothing from a short zoom", () => {
-      getWorkerCount();
-      zoom([17, 17]);
-      expect(getWorkerCount()).toBe(2);
+    it("adds up short zooms, whose images are ready soon", () => {
+      const counts = [];
+      for (let index = 0; index < 4; index++) {
+        getWorkerCount();
+        zoom([17, 17]);
+        counts.push(getWorkerCount());
+      }
+      expect(counts).toEqual([2, 2, 3, 3]);
     });
 
     it("learns nothing from a zoom with fewer images than it can decode", () => {

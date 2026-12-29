@@ -13,8 +13,9 @@ const getDeviceLimits = () =>
 /** ms from one frame to the next, above which a zoom feels jerky: more than two
  * frames of a 60 Hz screen */
 const JERKY_FRAME = 35;
-/** ms: a shorter look says nothing */
-const MIN_TIME = 80;
+/** ms of smooth zoom before one more. The jobs that run end soon after a zoom
+ * starts, so on a fast device it takes a few zooms. */
+const SMOOTH_TIME = 80;
 /** ms: the page was hidden */
 const HIDDEN_FRAME = 1000;
 
@@ -23,7 +24,7 @@ const HIDDEN_FRAME = 1000;
  *
  * No browser tells how fast a device is, and Safari does not tell its memory
  * either. So a device starts with a low number, and the zooms of the user change
- * it: one more after a zoom that stayed smooth while images were decoded, and one
+ * it: one more after zooms that stayed smooth while images were decoded, and one
  * less, for good, after a jerky one.
  */
 export class ImageWorkerLimit {
@@ -31,6 +32,7 @@ export class ImageWorkerLimit {
   private readonly start: number;
   private workers: number;
   private max: number;
+  private smoothTime = 0;
 
   constructor({ start, max, maxBytes } = getDeviceLimits()) {
     this.start = this.workers = start;
@@ -42,18 +44,33 @@ export class ImageWorkerLimit {
     return this.workers;
   }
 
-  onZoom({ isSmooth }: { isSmooth: boolean }) {
-    if (isSmooth) {
-      this.workers = Math.min(this.workers + 1, this.max);
-    } else {
-      this.workers = Math.max(this.workers - 1, MIN_WORKERS);
-      this.max = this.workers;
+  /** a frame of a zoom while images were decoded, `isLast` when that is done.
+   * Returns whether the number changed. */
+  addFrame(duration: number, { isLast }: { isLast: boolean }) {
+    if (duration > HIDDEN_FRAME) {
+      return false;
     }
+    if (duration > JERKY_FRAME) {
+      this.setMax(Math.max(this.workers - 1, MIN_WORKERS));
+      return true;
+    }
+    this.smoothTime += duration;
+    if (!isLast || this.smoothTime < SMOOTH_TIME || this.workers === this.max) {
+      return false;
+    }
+    this.workers++;
+    this.smoothTime = 0;
+    return true;
   }
 
   /** A job that fails can mean that no memory is left. */
   onFailedJob() {
-    this.workers = this.max = Math.min(this.workers, this.start);
+    this.setMax(Math.min(this.workers, this.start));
+  }
+
+  private setMax(max: number) {
+    this.workers = this.max = max;
+    this.smoothTime = 0;
   }
 }
 
@@ -61,31 +78,19 @@ export class ImageWorkerLimit {
  * another canvas, does not start again. Never stored. */
 export const imageWorkerLimit = new ImageWorkerLimit();
 
-/**
- * Looks at the frames until `isDecoding` is false, or until the first jerky one.
- * Returns a function that stops it with no result.
- */
+/** Calls `onFrame` with the time from each frame to the next, until it returns
+ * false. Returns a function that stops it. */
 export const watchFrames = (
   window: Window,
-  isDecoding: () => boolean,
-  onEnd: (result: { isSmooth: boolean } | null) => void,
+  onFrame: (duration: number) => boolean,
 ) => {
-  let start: number | null = null;
-  let last = 0;
-  const onFrame = (now: number) => {
-    if (start === null) {
-      start = now;
-    } else if (now - last > JERKY_FRAME) {
-      onEnd(now - last > HIDDEN_FRAME ? null : { isSmooth: false });
-      return;
-    }
-    last = now;
-    if (isDecoding()) {
-      handle = window.requestAnimationFrame(onFrame);
-    } else {
-      onEnd(now - start >= MIN_TIME ? { isSmooth: true } : null);
+  let last: number | null = null;
+  const run = (now: number) => {
+    if (last === null || onFrame(now - last)) {
+      last = now;
+      handle = window.requestAnimationFrame(run);
     }
   };
-  let handle = window.requestAnimationFrame(onFrame);
+  let handle = window.requestAnimationFrame(run);
   return () => window.cancelAnimationFrame(handle);
 };
