@@ -1,0 +1,349 @@
+import { useEffect, useRef, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+import { Excalidraw } from "@excalidraw/excalidraw";
+import { setSceneBackend } from "@excalidraw/excalidraw/renderer/sceneBackend";
+import { configureGifWorkerUrl } from "@excalidraw/element";
+
+import "./style.css";
+
+import { CANVAS_2D, NEW_BACKENDS, type Backend } from "./backends";
+import { createBoard, type BoardName } from "./board";
+import { createPictures } from "./pictures";
+import { getApp, watchCanvases, watchDraws } from "./probe";
+import { getMachine, getRows, toText, type TestResult } from "./report";
+import {
+  compareShots,
+  openBoard,
+  runRenderer,
+  sleep,
+  type RendererResult,
+} from "./runner";
+
+watchCanvases();
+// decodes the ten small GIFs on the main thread: a worker file is one more
+// thing that a page like this can block
+configureGifWorkerUrl(undefined);
+
+/** Where a run was when the page died, e.g. because it used too much memory. */
+const RUN_KEY = "render-bench.run";
+const store = {
+  get: () => {
+    try {
+      return JSON.parse(localStorage.getItem(RUN_KEY) ?? "null") as {
+        step: string;
+        done: string;
+      } | null;
+    } catch {
+      return null;
+    }
+  },
+  set: (value: { step: string; done: string } | null) => {
+    try {
+      if (value) {
+        localStorage.setItem(RUN_KEY, JSON.stringify(value));
+      } else {
+        localStorage.removeItem(RUN_KEY);
+      }
+    } catch {
+      // the report then lacks where the page died
+    }
+  },
+};
+
+const params = new URLSearchParams(location.search);
+const speed = Number(params.get("speed")) || 1;
+
+let pictures: ReturnType<typeof createPictures> | null = null;
+let editorRoot: Root | null = null;
+
+const mountEditor = async (host: HTMLElement, backend: Backend) => {
+  setSceneBackend(backend.id);
+  editorRoot = createRoot(host);
+  await new Promise<void>((resolve) =>
+    editorRoot!.render(
+      <Excalidraw
+        onExcalidrawAPI={(api) => api && setTimeout(resolve, 200)}
+        initialData={{ appState: { viewBackgroundColor: "#ffffff" } }}
+        imageOptions={{ placeholderTransitionDuration: 0 }}
+        validateEmbeddable={() => false}
+        dotGrid={{ enabled: true }}
+      />,
+    ),
+  );
+};
+
+const unmountEditor = () => {
+  editorRoot?.unmount();
+  editorRoot = null;
+};
+
+type Status =
+  | { type: "idle" }
+  | { type: "running"; text: string }
+  | { type: "hand"; backend: Backend; board: BoardName };
+
+const Page = () => {
+  const host = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<Status>({ type: "idle" });
+  const [backends, setBackends] = useState<Backend[]>([]);
+  const [tests, setTests] = useState<TestResult[]>([]);
+  const [lost] = useState(store.get);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState("");
+  const [large, setLarge] = useState("");
+
+  useEffect(() => {
+    void Promise.all(
+      NEW_BACKENDS.map(async (backend) =>
+        (await backend.isAvailable()) ? [backend] : [],
+      ),
+    ).then((available) => setBackends([...available.flat(), CANVAS_2D]));
+  }, []);
+
+  const report =
+    toText(tests) +
+    (lost ? `\n\nThe page died before, in: ${lost.step}\n${lost.done}` : "");
+
+  const getBoard = async (name: BoardName) => {
+    pictures ??= createPictures((done, total) =>
+      setStatus({
+        type: "running",
+        text: `Making pictures ${done} of ${total}`,
+      }),
+    );
+    return createBoard(name, await pictures);
+  };
+
+  const run = async (name: BoardName, chosen = backends) => {
+    setError("");
+    const results: RendererResult[] = [];
+    try {
+      const board = await getBoard(name);
+      const wakeLock = await (navigator as any).wakeLock
+        ?.request("screen")
+        .catch(() => null);
+      for (const backend of chosen) {
+        const result = await runRenderer({
+          board,
+          label: backend.label,
+          mount: () => mountEditor(host.current!, backend),
+          unmount: unmountEditor,
+          speed,
+          onStep: (step) => {
+            setStatus({ type: "running", text: `${backend.label}: ${step}` });
+            store.set({
+              step: `${name} images, ${backend.label}, ${step}`,
+              done: toText([
+                ...tests,
+                { board: name, results, differences: [] },
+              ]),
+            });
+          },
+        });
+        results.push(result);
+      }
+      wakeLock?.release();
+      setStatus({ type: "running", text: "Comparing the pictures" });
+      await sleep(50);
+      const old = results[results.length - 1];
+      const differences =
+        results.length > 1
+          ? await compareShots(old.shots, results[0].shots)
+          : [];
+      setTests((tests) => [...tests, { board: name, results, differences }]);
+      (window as any).benchDone = true;
+    } catch (error: any) {
+      console.error(error);
+      setError(String(error?.stack ?? error));
+      (window as any).benchDone = true;
+    } finally {
+      store.set(null);
+      unmountEditor();
+      setStatus({ type: "idle" });
+    }
+  };
+
+  const openByHand = async (name: BoardName, backend: Backend) => {
+    unmountEditor();
+    const board = await getBoard(name);
+    setStatus({ type: "hand", backend, board: name });
+    await mountEditor(host.current!, backend);
+    watchDraws();
+    const app = getApp();
+    app.setState({
+      zoom: { value: 0.25 as any },
+      scrollX: app.state.width * 2 - board.width / 2,
+      scrollY: app.state.height * 2 - board.height / 2,
+    });
+    await openBoard(board);
+  };
+
+  useEffect(() => {
+    // for the script that runs the page
+    (window as any).bench = { run, openByHand, backends, report, getApp };
+  });
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(report);
+      setCopied("Copied");
+    } catch {
+      setCopied("Not allowed. Select the text below and copy it.");
+    }
+  };
+
+  const machine = useRef<ReturnType<typeof getMachine>>(null as any);
+  machine.current ??= getMachine();
+
+  return (
+    <>
+      <div className="stage" hidden={status.type === "idle"}>
+        <div className="editor" ref={host} />
+        {status.type === "running" && (
+          <div className="chip" role="status">
+            {status.text}. Keep this page in front.
+          </div>
+        )}
+        {status.type === "hand" && (
+          <div className="chip">
+            {backends.map((backend) => (
+              <button
+                key={backend.label}
+                aria-pressed={backend === status.backend}
+                onClick={() => openByHand(status.board, backend)}
+              >
+                {backend.label}
+              </button>
+            ))}
+            <button
+              onClick={() => {
+                unmountEditor();
+                setStatus({ type: "idle" });
+              }}
+            >
+              Close
+            </button>
+          </div>
+        )}
+      </div>
+      {status.type === "idle" && (
+        <main>
+          <header>
+            <h1>Canvas renderer test</h1>
+            <p>
+              The same board, drawn by{" "}
+              {backends.map((b) => b.label).join(" and ")}, moved along the same
+              path. All pictures are made on this device.
+            </p>
+          </header>
+          <section className="start">
+            {(["350", "1000"] as const).map((name) => (
+              <div key={name}>
+                <h2>{name === "350" ? "350" : "1,000"} images</h2>
+                <p>
+                  Plus 150 texts, 150 shapes, 100 strokes and 10 GIFs. About{" "}
+                  {backends.length * 1.5 + 0.5} minutes. Do not touch the page
+                  meanwhile.
+                </p>
+                <button
+                  className="main"
+                  disabled={!backends.length}
+                  onClick={() => run(name)}
+                >
+                  Run the test
+                </button>
+                <p className="hand">
+                  Try it by hand:{" "}
+                  {backends.map((backend) => (
+                    <button
+                      key={backend.label}
+                      onClick={() => openByHand(name, backend)}
+                    >
+                      {backend.label}
+                    </button>
+                  ))}
+                </p>
+              </div>
+            ))}
+          </section>
+          {lost && (
+            <p className="warning">
+              The page died in the last run, in: {lost.step}. This is in the
+              report.
+            </p>
+          )}
+          {error && <pre className="warning">{error}</pre>}
+          {tests.map(({ board, results, differences }, index) => (
+            <section key={index}>
+              <h2>Result, {board} images</h2>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th />
+                      {results.map(({ label, ran }) => (
+                        <th key={label}>
+                          {label}
+                          {ran === "Canvas 2D" && !label.startsWith("Canvas")
+                            ? " (fell back)"
+                            : ""}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {getRows(results).map(([name, ...cells]) => (
+                      <tr key={name}>
+                        <td>{name}</td>
+                        {cells.map((cell, index) => (
+                          <td key={index}>{cell}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {differences.map((difference) => (
+                <figure key={difference.name}>
+                  <figcaption>
+                    <b>{difference.name}</b>{" "}
+                    {(difference.small * 100).toFixed(1)}% of the pixels differ,{" "}
+                    {(difference.large * 100).toFixed(1)}% by much.{" "}
+                    {difference.wrongImages.length} of {difference.images}{" "}
+                    images differ. Today, new, difference:
+                  </figcaption>
+                  <div className="shots">
+                    {difference.pictures.map((url, index) => (
+                      <button key={index} onClick={() => setLarge(url)}>
+                        <img
+                          src={url}
+                          alt={["today", "new", "difference"][index]}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </figure>
+              ))}
+            </section>
+          ))}
+          <section>
+            <h2>Report</h2>
+            <button className="main" onClick={copy}>
+              Copy the report
+            </button>{" "}
+            <span role="status">{copied}</span>
+            <pre className="report">{report}</pre>
+          </section>
+          {large && (
+            <button className="large" onClick={() => setLarge("")}>
+              <img src={large} alt="" />
+            </button>
+          )}
+        </main>
+      )}
+    </>
+  );
+};
+
+createRoot(document.getElementById("root")!).render(<Page />);

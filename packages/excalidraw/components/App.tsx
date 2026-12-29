@@ -3911,6 +3911,8 @@ class App extends React.Component<AppProps, AppState> {
     this.lateImages.stop();
     this.zoomRedraw.destroy();
     this.canvasLayers.reset();
+    this.canvasLayers.backend?.destroy();
+    this.canvasLayers.setBackend(null);
     this.resizeObserver?.disconnect();
     this.unmounted = true;
     this.text.destroy();

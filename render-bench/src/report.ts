@@ -1,0 +1,112 @@
+import type { Difference, RendererResult } from "./runner";
+
+export type TestResult = {
+  board: string;
+  results: RendererResult[];
+  differences: Difference[];
+};
+
+const getGpu = () => {
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl2");
+  if (!gl) {
+    return "no WebGL2";
+  }
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = String(
+    gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
+  );
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return name;
+};
+
+export const getMachine = () => ({
+  browser: navigator.userAgent,
+  graphics: getGpu(),
+  screen: `${window.innerWidth} x ${window.innerHeight} at ${devicePixelRatio}x`,
+  cores: navigator.hardwareConcurrency,
+});
+
+const ms = (value: number) => (value < 0 ? "never" : `${Math.round(value)} ms`);
+const mb = (value: number) => `${Math.round(value)} MB`;
+const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+
+/** rows of a table with one column for each renderer */
+export const getRows = (results: RendererResult[]): [string, ...string[]][] => {
+  const row = (name: string, get: (result: RendererResult) => string) =>
+    [name, ...results.map(get)] as [string, ...string[]];
+  const steps = Object.keys(results[0]?.steps ?? {});
+  return [
+    row("Open: first pictures", (r) => ms(r.firstPicture)),
+    row("Open: all sharp", (r) => ms(r.sharp)),
+    ...steps.flatMap((step) => [
+      row(`${step}: frames per second, median`, (r) =>
+        r.steps[step].fps.toFixed(0),
+      ),
+      row(`${step}: slowest 1%`, (r) => r.steps[step].fpsLow.toFixed(0)),
+      row(`${step}: longest frame`, (r) => ms(r.steps[step].longest)),
+      row(
+        `${step}: main thread per frame, median / slowest 1%`,
+        (r) =>
+          `${r.steps[step].work.toFixed(1)} / ${r.steps[step].workHigh.toFixed(
+            1,
+          )} ms`,
+      ),
+      row(`${step}: draws of the scene`, (r) => String(r.steps[step].draws)),
+      row(`${step}: frames with soft or missing images`, (r) =>
+        percent(r.steps[step].waiting),
+      ),
+    ]),
+    row("At rest: draws", (r) => `${r.rest.draws} in ${r.rest.seconds} s`),
+    row(
+      "At rest with GIFs playing: draws",
+      (r) => `${r.restGif.draws} in ${r.restGif.seconds} s`,
+    ),
+    row("Most picture memory", (r) => mb(r.peak.pictures)),
+    row("  textures", (r) => mb(r.peak.textures)),
+    row("  canvases", (r) => `${mb(r.peak.canvases)} (${r.peak.canvasCount})`),
+    row("  bitmaps", (r) => mb(r.peak.bitmaps)),
+    row("Picture memory at the end", (r) => mb(r.end.pictures)),
+    row("Files held by <img> at the end", (r) => mb(r.end.originals)),
+    row("JavaScript heap at the end", (r) =>
+      r.end.heap === null ? "not known" : mb(r.end.heap),
+    ),
+    row("Errors", (r) => String(r.errors.length)),
+  ];
+};
+
+export const toText = (tests: TestResult[]) => {
+  const machine = getMachine();
+  return [
+    "Canvas renderer test",
+    ...Object.entries(machine).map(([key, value]) => `${key}: ${value}`),
+    ...tests.flatMap(({ board, results, differences }) => [
+      "",
+      `## ${board} images`,
+      `| | ${results
+        .map(({ label, ran }) =>
+          ran === "Canvas 2D" && !label.startsWith("Canvas")
+            ? `${label} (FELL BACK to Canvas 2D)`
+            : label,
+        )
+        .join(" | ")} |`,
+      `| --- |${results.map(() => " ---: |").join("")}`,
+      ...getRows(results).map((cells) => `| ${cells.join(" | ")} |`),
+      "",
+      ...differences.map(
+        ({ name, small, large, wrongImages, images }) =>
+          `${name}: ${percent(small)} of the pixels differ, ${percent(
+            large,
+          )} by much; ${wrongImages.length} of ${images} images differ${
+            wrongImages.length ? ` (${wrongImages.slice(0, 8).join(", ")})` : ""
+          }`,
+      ),
+      ...results.flatMap(({ label, extra, errors }) => [
+        ...Object.entries(extra).map(
+          ([key, value]) => `${label}, ${key}: ${value}`,
+        ),
+        ...errors.slice(0, 5).map((error) => `${label}, error: ${error}`),
+      ]),
+    ]),
+  ].join("\n");
+};

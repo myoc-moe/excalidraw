@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { isShallowEqual } from "@excalidraw/common";
 import { hasActiveGifDecode } from "@excalidraw/element";
@@ -10,9 +10,11 @@ import type {
 
 import { isRenderThrottlingEnabled } from "../../reactUtils";
 import { GROUND_CONFIG_KEYS } from "../../renderer/canvasLayers";
+import { createSceneBackend } from "../../renderer/sceneBackend";
 import { renderStaticScene } from "../../renderer/staticScene";
 
 import type {
+  LayeredSceneRenderConfig,
   RenderableElementsMap,
   StaticCanvasRenderConfig,
 } from "../../scene/types";
@@ -88,29 +90,32 @@ const StaticCanvas = (props: StaticCanvasProps) => {
         .getPropertyValue("--color-dot-grid-bold")
         .trim();
 
-    renderStaticScene(
-      {
-        canvas: currentProps.canvas,
-        rc: currentProps.rc,
-        scale: currentProps.scale,
-        elementsMap: currentProps.elementsMap,
-        allElementsMap: currentProps.allElementsMap,
-        visibleElements: currentProps.visibleElements,
-        appState: currentProps.appState,
-        renderConfig: {
-          ...currentProps.renderConfig,
-          gridColorBold,
-          gridColorRegular,
-          dotGridColor,
-          dotGridBoldColor,
-        },
-        layers: {
-          canvasLayers: currentProps.app.canvasLayers,
-          ...versionRef.current,
-        },
+    const scene: LayeredSceneRenderConfig = {
+      canvas: currentProps.canvas,
+      rc: currentProps.rc,
+      scale: currentProps.scale,
+      elementsMap: currentProps.elementsMap,
+      allElementsMap: currentProps.allElementsMap,
+      visibleElements: currentProps.visibleElements,
+      appState: currentProps.appState,
+      renderConfig: {
+        ...currentProps.renderConfig,
+        gridColorBold,
+        gridColorRegular,
+        dotGridColor,
+        dotGridBoldColor,
       },
-      isRenderThrottlingEnabled(),
-    );
+      layers: {
+        canvasLayers: currentProps.app.canvasLayers,
+        ...versionRef.current,
+      },
+    };
+    const { canvasLayers } = currentProps.app;
+    if (canvasLayers.backend) {
+      canvasLayers.renderWithBackend(scene);
+    } else {
+      renderStaticScene(scene, isRenderThrottlingEnabled());
+    }
 
     const transitionDuration =
       currentProps.renderConfig.imageTransitionDuration ?? 0;
@@ -151,12 +156,26 @@ const StaticCanvas = (props: StaticCanvasProps) => {
   }, []);
   renderCanvasRef.current = renderCanvas;
 
+  const [hasBackend, setHasBackend] = useState(false);
+  const isCanvas2DForced = useRef(false);
+
   useEffect(() => {
+    if (props.app.canvasLayers.backend) {
+      // its canvas follows the size of the view
+      return;
+    }
     props.canvas.style.width = `${props.appState.width}px`;
     props.canvas.style.height = `${props.appState.height}px`;
     props.canvas.width = props.appState.width * props.scale;
     props.canvas.height = props.appState.height * props.scale;
-  }, [props.appState.height, props.appState.width, props.canvas, props.scale]);
+  }, [
+    props.app,
+    props.appState.height,
+    props.appState.width,
+    props.canvas,
+    props.scale,
+    hasBackend,
+  ]);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -171,6 +190,24 @@ const StaticCanvas = (props: StaticCanvasProps) => {
 
       props.app.canvasLayers.mount(wrapper, canvas);
       canvas.classList.add("excalidraw__canvas", "static");
+    }
+
+    // React's strict mode unmounts the editor once, which ends the backend
+    const { canvasLayers } = props.app;
+    if (!canvasLayers.backend && !isCanvas2DForced.current) {
+      const useCanvas2D = () => {
+        isCanvas2DForced.current = true;
+        canvasLayers.backend?.destroy();
+        canvasLayers.setBackend(null);
+        setHasBackend(false);
+      };
+      const backend = createSceneBackend(props.app, useCanvas2D);
+      if (backend) {
+        canvasLayers.setBackend(backend);
+      } else {
+        isCanvas2DForced.current = true;
+      }
+      setHasBackend(!!backend);
     }
 
     renderCanvas();

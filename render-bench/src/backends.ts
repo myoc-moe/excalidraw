@@ -1,0 +1,18 @@
+/**
+ * The renderers that the page can test, besides Canvas 2D. The branch of each
+ * spike registers its own here with `registerSceneBackend`.
+ */
+export type Backend = {
+  /** the name for `setSceneBackend`. `null`: Canvas 2D */
+  id: string | null;
+  label: string;
+  isAvailable: () => boolean | Promise<boolean>;
+};
+
+export const CANVAS_2D: Backend = {
+  id: null,
+  label: "Canvas 2D (today)",
+  isAvailable: () => true,
+};
+
+export const NEW_BACKENDS: Backend[] = [];

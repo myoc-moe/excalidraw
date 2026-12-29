@@ -33,3 +33,6 @@ packages/excalidraw/dist/
 .tmp/
 .playwright-cli/
 release-dist
+
+render-bench/dist
+render-bench/out

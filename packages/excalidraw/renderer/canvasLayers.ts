@@ -17,6 +17,7 @@ import {
 } from "./viewMatrix";
 
 import type { DrawnView } from "./overview";
+import type { SceneBackend } from "./sceneBackend";
 import type { Matrix } from "./viewMatrix";
 import type {
   CanvasLayersRenderConfig,
@@ -118,6 +119,8 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
   /** 1 x 1, for `getColorAt` */
   private picker: CanvasRenderingContext2D | null = null;
   private overviewTimer: { id: number; window: Window } | null = null;
+  /** SPIKE: draws the scene in place of the scene canvas */
+  backend: SceneBackend | null = null;
 
   constructor(
     private readonly options: {
@@ -139,6 +142,24 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     scene.style.transformOrigin = "0 0";
     wrapper.replaceChildren(ground.element, overview.canvas, scene);
     this.mounted = { ground, overview, scene };
+  }
+
+  /** SPIKE: call it after `mount`. */
+  setBackend(backend: SceneBackend | null) {
+    this.backend?.canvas.remove();
+    this.backend = backend;
+    if (backend && this.mounted) {
+      const { scene } = this.mounted;
+      scene.width = 0;
+      scene.height = 0;
+      scene.after(backend.canvas);
+    }
+  }
+
+  /** SPIKE */
+  renderWithBackend(scene: LayeredSceneRenderConfig) {
+    this.updateGround(scene);
+    this.backend!.render(scene);
   }
 
   /** Call it before each step of a pan by hand. */
@@ -302,8 +323,9 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
   getColorAt(x: number, y: number): Uint8ClampedArray {
     const { ground, overview, scene } = this.mounted!;
     const layers: [HTMLCanvasElement, Matrix][] = [
-      [scene, this.moved ?? IDENTITY],
+      [this.backend?.canvas ?? scene, this.moved ?? IDENTITY],
     ];
+    this.backend?.flush();
     if (overview.moved) {
       layers.unshift([overview.canvas, overview.moved]);
     }
