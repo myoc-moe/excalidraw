@@ -40,6 +40,8 @@ export class AppLateImages {
   /** they keep their thumbnail */
   private failed = new Set<FileId>();
   private timer: number | null = null;
+  /** whether more originals wait for a load to end */
+  private isFull = false;
   /** the window of the timer and the loads */
   private window: Window | null = null;
   /** the last view, and how fast it moved to there */
@@ -74,18 +76,31 @@ export class AppLateImages {
     const { view } = this;
     this.timer = ownerWindow.setTimeout(() => {
       this.timer = null;
-      // On a slow device, the steps of a pan are further apart than two looks.
-      const isStill = this.view === view && !this.app.canvasLayers.isPanning();
-      if (
-        !this.app.state.shouldCacheIgnoreZoom &&
-        (isStill || (this.view && this.view.speed < MAX_SPEED))
-      ) {
+      if (this.view === view ? !this.isMoving() : this.isSlow()) {
         this.loadNeeded();
       } else {
         this.schedule();
       }
     }, CHECK_INTERVAL);
   };
+
+  /** A pan by hand and a zoom end later than their last step: on a slow device,
+   * two steps are further apart than two looks. */
+  private isMoving() {
+    return (
+      !this.isSlow() &&
+      (this.app.state.shouldCacheIgnoreZoom ||
+        this.app.canvasLayers.isPanning())
+    );
+  }
+
+  private isSlow() {
+    return (
+      !this.app.state.shouldCacheIgnoreZoom &&
+      !!this.view &&
+      this.view.speed < MAX_SPEED
+    );
+  }
 
   private updateView() {
     const { scrollX, scrollY, zoom } = this.app.state;
@@ -119,6 +134,7 @@ export class AppLateImages {
       this.timer = null;
     }
     this.window = null;
+    this.isFull = false;
     this.view = null;
     this.loading.clear();
     this.failed.clear();
@@ -176,12 +192,15 @@ export class AppLateImages {
         (isInView(bounds) ? inView : near).add(fileId);
       }
     }
+    this.isFull = false;
     for (const fileId of new Set([...inView, ...near])) {
       const now = performance.now();
       const loads = Array.from(this.loading.values()).filter(
         ({ start }) => now - start < SLOW_LOAD,
       );
       if (loads.length >= MAX_LOADS) {
+        this.isFull = true;
+        // for loads that take too long
         this.schedule();
         break;
       }
@@ -228,5 +247,8 @@ export class AppLateImages {
     }
     // the same picture with more detail
     app.imagePlaceholderUpdateEmitter.trigger("sharpness");
+    if (this.isFull && !this.isMoving()) {
+      this.loadNeeded();
+    }
   }
 }
