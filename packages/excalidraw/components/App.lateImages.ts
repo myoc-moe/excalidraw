@@ -1,5 +1,11 @@
-import { createViewportBoxTest, MIME_TYPES } from "@excalidraw/common";
 import {
+  createViewportBoxTest,
+  isAndroid,
+  isIOS,
+  MIME_TYPES,
+} from "@excalidraw/common";
+import {
+  getBinaryFileBlob,
   getElementBounds,
   getInitializedImageElements,
   getLoadedThumbnail,
@@ -12,7 +18,11 @@ import type { FileId } from "@excalidraw/element/types";
 import { getImageTargetSize } from "../renderer/zoomRedraw";
 
 import type App from "./App";
-import type { BinaryFileData } from "../types";
+import type { AppClassProperties, BinaryFileData } from "../types";
+
+type ImageCacheEntry = NonNullable<
+  ReturnType<AppClassProperties["imageCache"]["get"]>
+>;
 
 /** ms between two looks at the view */
 const CHECK_INTERVAL = 100;
@@ -24,6 +34,12 @@ const MAX_LOADS = 6;
 /** ms after which a load no longer counts for that: the host can have to download
  * the file again */
 const SLOW_LOAD = 3000;
+/** Above this size of their files, originals that are far from the view give way
+ * to their thumbnails. */
+export const MAX_ORIGINAL_BYTES = (isIOS || isAndroid ? 150 : 500) * 1000 * 1000;
+/** They go until the size is this part of the limit. Else each new photo at the
+ * limit would push out another one. */
+const TRIM_TO = 0.75;
 
 /**
  * MyOC: loads the original of a photo only when its thumbnail has too few pixels
@@ -31,12 +47,21 @@ const SLOW_LOAD = 3000;
  *
  * The browser keeps the bytes of each `<img>` in memory, for as long as it
  * exists. So a photo whose file is there keeps the `<img>` of its thumbnail,
- * until it is on or near the screen and drawn larger than that. It then keeps
- * the original. Exports and copies read the files, so they always have the
- * originals.
+ * until it is on or near the screen and drawn larger than that. When all
+ * originals take too much, those that were not near the screen for the longest
+ * time go back to their thumbnail. Exports and copies read the files, so they
+ * always have the originals.
  */
 export class AppLateImages {
   private loading = new Map<FileId, { start: number; done: Promise<void> }>();
+  /** The originals that took the place of a thumbnail. The one that was near the
+   * screen last is at the end. */
+  private originals = new Map<
+    FileId,
+    { bytes: number; thumbnailEntry: ImageCacheEntry; image: HTMLImageElement }
+  >();
+  /** files that were near the screen at the last look, or are in use */
+  private kept = new Set<FileId>();
   /** they keep their thumbnail */
   private failed = new Set<FileId>();
   private timer: number | null = null;
@@ -140,6 +165,8 @@ export class AppLateImages {
     this.view = null;
     this.loading.clear();
     this.failed.clear();
+    this.originals.clear();
+    this.kept.clear();
   };
 
   private loadNeeded() {
@@ -161,10 +188,21 @@ export class AppLateImages {
     const isNear = createTest(0.5);
     const inView = new Set<FileId>();
     const near = new Set<FileId>();
+    this.kept.clear();
     for (const element of getInitializedImageElements(
       scene.getNonDeletedElements(),
     )) {
       const { id, fileId } = element;
+      const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
+      const { x, y } = this.app.elementRenderOffsets.get(id) ?? { x: 0, y: 0 };
+      const bounds = [x1 + x, y1 + y, x2 + x, y2 + y] as const;
+      if (
+        isNear(bounds) ||
+        id === state.croppingElementId ||
+        state.selectedElementIds[id]
+      ) {
+        this.kept.add(fileId);
+      }
       const thumbnail = getLoadedThumbnail(imageCache.get(fileId));
       if (
         !thumbnail ||
@@ -179,9 +217,6 @@ export class AppLateImages {
         element,
         zoom.value * ownerWindow.devicePixelRatio,
       );
-      const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
-      const { x, y } = this.app.elementRenderOffsets.get(id) ?? { x: 0, y: 0 };
-      const bounds = [x1 + x, y1 + y, x2 + x, y2 + y] as const;
       // the crop editor draws the image at its full size
       if (id === state.croppingElementId) {
         inView.add(fileId);
@@ -194,6 +229,7 @@ export class AppLateImages {
         (isInView(bounds) ? inView : near).add(fileId);
       }
     }
+    this.trim();
     this.isFull = false;
     for (const fileId of new Set([...inView, ...near])) {
       const now = performance.now();
@@ -207,6 +243,51 @@ export class AppLateImages {
         break;
       }
       this.loading.set(fileId, { start: now, done: this.load(fileId) });
+    }
+  }
+
+  /** Puts thumbnails back for originals that are far from the view. */
+  private trim() {
+    const { app } = this;
+    for (const fileId of this.kept) {
+      const original = this.originals.get(fileId);
+      if (original) {
+        this.originals.delete(fileId);
+        this.originals.set(fileId, original);
+      }
+    }
+    let bytes = 0;
+    for (const original of this.originals.values()) {
+      bytes += original.bytes;
+    }
+    if (bytes <= MAX_ORIGINAL_BYTES) {
+      return;
+    }
+    const dropped = new Set<FileId>();
+    for (const [fileId, original] of this.originals) {
+      if (bytes <= MAX_ORIGINAL_BYTES * TRIM_TO) {
+        break;
+      }
+      if (this.kept.has(fileId)) {
+        continue;
+      }
+      this.originals.delete(fileId);
+      bytes -= original.bytes;
+      // else something else put another image there
+      if (app.imageCache.get(fileId)?.image === original.image) {
+        app.imageCache.set(fileId, original.thumbnailEntry);
+        dropped.add(fileId);
+      }
+    }
+    // Their bitmaps can go. No repaint: nothing of them is on the screen.
+    for (const element of app.scene.getNonDeletedElements()) {
+      if (
+        element.type === "image" &&
+        element.fileId &&
+        dropped.has(element.fileId)
+      ) {
+        ShapeCache.delete(element);
+      }
     }
   }
 
@@ -235,6 +316,14 @@ export class AppLateImages {
       this.failed.add(fileId);
       app.imageCache.set(fileId, thumbnailEntry);
     }
+    const image = app.imageCache.get(fileId)?.image;
+    if (image && !(image instanceof Promise) && !this.failed.has(fileId)) {
+      this.originals.set(fileId, {
+        bytes: getBinaryFileBlob(app.files[fileId]).size,
+        thumbnailEntry,
+        image,
+      });
+    }
     for (const element of app.scene.getNonDeletedElements()) {
       if (element.type === "image" && element.fileId === fileId) {
         ShapeCache.delete(element);
@@ -249,8 +338,13 @@ export class AppLateImages {
     }
     // the same picture with more detail
     app.imagePlaceholderUpdateEmitter.trigger("sharpness");
-    if (this.isFull && !this.isMoving()) {
-      this.loadNeeded();
+    // while the view moves, `kept` is out of date
+    if (!this.isMoving()) {
+      if (this.isFull) {
+        this.loadNeeded();
+      } else {
+        this.trim();
+      }
     }
   }
 }
