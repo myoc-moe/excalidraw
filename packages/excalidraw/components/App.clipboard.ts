@@ -56,6 +56,7 @@ import {
   SVGStringToFile,
 } from "../data/blob";
 import { Fonts } from "../fonts";
+import { updateLineHeightOnFontLoad } from "../fonts/redrawTextOnFontLoad";
 import { t } from "../i18n";
 import { withBatchedUpdates } from "../reactUtils";
 import { scrollBoundsIntoView } from "../viewport";
@@ -76,9 +77,6 @@ let IS_PLAIN_PASTE_TIMER = 0;
 type AppClipboardDependencies = {
   getContainer: () => HTMLDivElement | null;
 };
-
-/** how long a pasted text waits for its font, in milliseconds */
-const PASTE_FONT_LOAD_TIMEOUT = 2000;
 
 /**
  * The clipboard: cut and copy (through their actions), and paste — the
@@ -310,7 +308,7 @@ export class AppClipboard {
     }
 
     // ------------------- Text -------------------
-    void this.addTextFromPaste(data.text, isPlainPaste);
+    await this.addTextFromPaste(data.text, isPlainPaste);
   }
 
   /**
@@ -549,7 +547,7 @@ export class AppClipboard {
       const textNodes = mixedContent.filter((node) => node.type === "text");
       if (textNodes.length) {
         this.app.leaveViewModeForInsert(exitViewMode);
-        void this.addTextFromPaste(
+        await this.addTextFromPaste(
           textNodes.map((node) => node.value).join("\n\n"),
           isPlainPaste,
         );
@@ -558,19 +556,6 @@ export class AppClipboard {
   }
 
   private async addTextFromPaste(text: string, isPlainPaste = false) {
-    const { currentItemFontFamily } = this.app.state;
-    if (!Fonts.hasMetrics(currentItemFontFamily)) {
-      // the text is laid out with the line height that is read from the file of
-      // a Google font; a slow network holds a paste up only so long
-      await Promise.race([
-        this.app.fonts.loadFontFamily(currentItemFontFamily, text),
-        new Promise((resolve) => setTimeout(resolve, PASTE_FONT_LOAD_TIMEOUT)),
-      ]);
-      if (this.app.unmounted) {
-        return;
-      }
-    }
-
     const { x, y } = viewportCoordsToSceneCoords(
       {
         clientX: this.app.viewport.lastPosition.x,
@@ -578,6 +563,14 @@ export class AppClipboard {
       },
       this.app.state,
     );
+
+    const { currentItemFontFamily } = this.app.state;
+    if (!Fonts.hasMetrics(currentItemFontFamily)) {
+      await this.app.fonts.waitForMetrics(currentItemFontFamily, text);
+      if (this.app.unmounted) {
+        return;
+      }
+    }
 
     const angle = getLevelAngle(this.app.state);
     const textElementProps = {
@@ -734,9 +727,7 @@ export class AppClipboard {
     this.app.insertNewElements(textElements);
     this.app.store.scheduleCapture();
     this.app.setState({ selectedElementIds: getSelectedElementIds() });
-    for (const element of textElements) {
-      void this.app.text.redrawOnFontLoad(element);
-    }
+    updateLineHeightOnFontLoad(this.app, textElements);
 
     if (isPlainPaste || isPhone) {
       return;
@@ -959,6 +950,7 @@ export class AppClipboard {
     );
     this.app.insertNewElements(inOtherFrame);
     this.app.store.scheduleCapture();
+    updateLineHeightOnFontLoad(this.app, next);
     this.app.setState({
       selectedElementIds: makeNextSelectedElementIds(
         Object.fromEntries(next.map((element) => [element.id, true])),

@@ -156,6 +156,12 @@ export class Fonts {
     );
   }
 
+  /** load a font for text that isn't known yet */
+  public static readonly PREWARM_CHARACTERS = "Excalidraw";
+
+  /** how long a pick or a paste waits for its font, in milliseconds */
+  private static readonly METRICS_TIMEOUT = 2000;
+
   private readonly scene: Scene;
   private readonly ownerDocument: Document;
   private readonly loadedFonts = new Set<string>();
@@ -240,7 +246,7 @@ export class Fonts {
     // rendered with a fallback font
     if (!sceneFamilies.includes(defaultFontFamily)) {
       sceneFamilies.push(defaultFontFamily);
-      charsPerFamily.set(defaultFontFamily, new Set("Excalidraw"));
+      charsPerFamily.set(defaultFontFamily, new Set(Fonts.PREWARM_CHARACTERS));
     }
 
     return Fonts.loadFontFaces(
@@ -265,6 +271,31 @@ export class Fonts {
     );
     this.onLoaded(fontFaces);
     return fontFaces;
+  };
+
+  /**
+   * Waits until `getLineHeight` gives the font's own line height, so that text
+   * is laid out only once. Gives up when the font fails to load or takes too
+   * long: a slow network must not hold the user up.
+   */
+  public waitForMetrics = async (
+    fontFamily: FontFamilyValues,
+    characters: string,
+  ) => {
+    if (Fonts.hasMetrics(fontFamily)) {
+      return;
+    }
+    const ownerWindow = this.ownerDocument.defaultView ?? window;
+    let timer = 0;
+    await Promise.race([
+      this.loadFontFamily(fontFamily, characters).catch((error) => {
+        console.error(`Failed to load font "${fontFamily}"`, error);
+      }),
+      new Promise((resolve) => {
+        timer = ownerWindow.setTimeout(resolve, Fonts.METRICS_TIMEOUT);
+      }),
+    ]);
+    ownerWindow.clearTimeout(timer);
   };
 
   /**

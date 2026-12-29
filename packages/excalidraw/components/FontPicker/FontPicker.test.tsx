@@ -294,6 +294,9 @@ describe("FontPicker", () => {
         toGoogleFontFamily("Enabled Font"),
       ),
     );
+    expect(window.h.state.currentItemFontFamily).not.toBe(
+      toGoogleFontFamily("Disabled Font"),
+    );
   });
 });
 

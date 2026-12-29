@@ -16,7 +16,7 @@ import type { ExcalidrawTextElement } from "@excalidraw/element/types";
 
 import { createRedoAction, createUndoAction } from "../actions/actionHistory";
 import { createPasteEvent } from "../clipboard";
-import { Excalidraw } from "../index";
+import { convertToExcalidrawElements, Excalidraw } from "../index";
 import { getWoff2FontMetrics } from "../subset/subset-main";
 
 import { getTextEditor, updateTextEditor } from "./queries/dom";
@@ -124,7 +124,9 @@ const expectText = (
 };
 
 const addSelectedText = (
-  props?: Partial<Pick<ExcalidrawTextElement, "lineHeight" | "height">>,
+  props?: Partial<
+    Pick<ExcalidrawTextElement, "lineHeight" | "height" | "originalText">
+  >,
 ) => {
   const text = API.createElement({
     type: "text",
@@ -319,17 +321,68 @@ describe("line height of a Google font", () => {
     expectText(FONT_FAMILY.Nunito, FALLBACK_LINE_HEIGHT);
   });
 
-  it("does not apply a pick to a text that is selected later", async () => {
+  it("is set for the text of the pick, also when another is selected", async () => {
     addSelectedText();
     await pick(family);
     const other = API.createElement({ type: "text", text: "Other" });
     API.updateScene({ elements: [...h.elements, other] });
     API.setSelectedElements([other]);
+    await settle();
 
     serveFontFile();
     await settle();
 
-    expect(texts().map(({ fontFamily }) => fontFamily)).not.toContain(family);
+    expectText(family, fontLineHeight);
+    expect(texts()[1].fontFamily).toBe(other.fontFamily);
+    expect(API.getSelectedElement().id).toBe(other.id);
+  });
+
+  it("does not hold up a pick for the text to come", async () => {
+    Keyboard.keyPress(KEYS.T);
+    await pick(family);
+    expect(h.state.currentItemFontFamily).toBe(family);
+    expect(h.state.openPopup).toBe(null);
+  });
+
+  it("does not hold up a pick for long", async () => {
+    addSelectedText();
+    await pick(family);
+    await waitFor(() => expectText(family, FALLBACK_LINE_HEIGHT), {
+      timeout: 3000,
+    });
+
+    serveFontFile();
+    await settle();
+    expectText(family, fontLineHeight);
+
+    // it came too late to be one step with the font
+    undo();
+    expectText(family, FALLBACK_LINE_HEIGHT);
+    undo();
+    expectText(FONT_FAMILY.Excalifont, FALLBACK_LINE_HEIGHT);
+  });
+
+  it("loads the characters of the text for a pick", async () => {
+    addSelectedText({ originalText: "Привет" });
+    const load = vi.spyOn(h.app.fonts, "waitForMetrics");
+
+    await pick(family);
+
+    expect(load).toHaveBeenCalledWith(family, "Привет");
+  });
+
+  it("leaves other popups and hovers alone during a pick", async () => {
+    addSelectedText();
+    await pick(family);
+    await hover(FONT_FAMILY.Nunito);
+    expectText(FONT_FAMILY.Excalifont, FALLBACK_LINE_HEIGHT);
+
+    act(() => h.setState({ openPopup: "elementStroke" }));
+    serveFontFile();
+    await settle();
+
+    expectText(family, fontLineHeight);
+    expect(h.state.openPopup).toBe("elementStroke");
   });
 
   it("does not change with a hover, also not back to the font's own", async () => {
@@ -384,6 +437,85 @@ describe("line height of a Google font", () => {
     expect(text.y + text.height / 2).toBeCloseTo(shape.y + shape.height / 2);
   });
 
+  it("is set for the label of a sticky note, which stays inside", async () => {
+    const [note, label] = convertToExcalidrawElements([
+      {
+        type: "stickynote",
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 200,
+        label: { text: "Note" },
+      } as any,
+    ]);
+    API.updateScene({ elements: [note, label], captureUpdate: "NEVER" });
+    API.setSelectedElements([note]);
+    serveFontFile();
+
+    await pick(family);
+
+    const [text] = texts();
+    expect(text.lineHeight).toBe(fontLineHeight);
+    const container = h.app.scene.getContainerElement(text)!;
+    expect(text.y).toBeGreaterThanOrEqual(container.y);
+    expect(text.y + text.height).toBeLessThanOrEqual(
+      container.y + container.height,
+    );
+  });
+
+  it("is set for an edited text, which stays edited", async () => {
+    API.setAppState({ currentItemFontSize: FONT_SIZE });
+    Keyboard.keyPress(KEYS.T);
+    mouse.clickAt(100, 100);
+    const editor = await getTextEditor();
+    updateTextEditor(editor, "Typed");
+    // as a pointer does: the editor submits if it loses the focus otherwise
+    for (const testId of [
+      "font-family-show-fonts",
+      `font-picker-item-${family}`,
+    ]) {
+      const button = screen.getByTestId(testId);
+      fireEvent.pointerDown(button, { button: 0 });
+      act(() => button.click());
+      fireEvent.pointerUp(button, { button: 0 });
+      await settle();
+    }
+    updateTextEditor(editor, "Typed more");
+    editor.setSelectionRange(7, 7);
+
+    serveFontFile();
+    await settle();
+
+    expectText(family, fontLineHeight);
+    expect(texts()[0].originalText).toBe("Typed more");
+    expect(await getTextEditor()).toBe(editor);
+    expect(editor.selectionStart).toBe(7);
+  });
+
+  it("leaves a gesture one undo step when a font loads during it", async () => {
+    setCurrentFont();
+    Keyboard.keyPress(KEYS.T);
+    mouse.clickAt(100, 100);
+    const editor = await getTextEditor();
+    updateTextEditor(editor, "Typed");
+    Keyboard.exitTextEditor(editor);
+    await settle();
+
+    Keyboard.keyPress(KEYS.R);
+    mouse.downAt(200, 200);
+    mouse.moveTo(240, 240);
+    serveFontFile();
+    await settle();
+    expectText(family, fontLineHeight);
+    mouse.moveTo(300, 300);
+    mouse.upAt(300, 300);
+    await settle();
+    expect(rectangles()[0].width).toBe(100);
+
+    undo();
+    expect(rectangles()).toHaveLength(0);
+  });
+
   it.each(["before", "after"])(
     "is set for a new text that is submitted %s the font loads",
     async (when) => {
@@ -428,16 +560,32 @@ describe("line height of a Google font", () => {
     expect(texts()).toHaveLength(0);
   });
 
-  it("does not hold up a paste for long", async () => {
+  it("does not move a paste with the pointer while it waits", async () => {
     setCurrentFont();
+    mouse.moveTo(100, 100);
     await paste("Pasted");
-
-    await waitFor(() => expectText(family, FALLBACK_LINE_HEIGHT), {
-      timeout: 3000,
-    });
+    mouse.moveTo(400, 400);
     serveFontFile();
     await settle();
 
-    expectText(family, fontLineHeight);
+    const [{ x, width }] = texts();
+    expect(x + width / 2).toBeCloseTo(100);
+  });
+
+  it("does not hold up a paste for long, nor its split", async () => {
+    setCurrentFont();
+    await paste("one\ntwo");
+    await waitFor(() => expect(texts()).toHaveLength(1), { timeout: 3000 });
+    expect(texts()[0].lineHeight).toBe(FALLBACK_LINE_HEIGHT);
+    act(() => (h.state.toast as any).action.onClick());
+    await settle();
+
+    serveFontFile();
+    await settle();
+
+    expect(texts().map(({ lineHeight }) => lineHeight)).toEqual([
+      fontLineHeight,
+      fontLineHeight,
+    ]);
   });
 });

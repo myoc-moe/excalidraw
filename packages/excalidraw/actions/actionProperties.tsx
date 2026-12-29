@@ -17,7 +17,6 @@ import {
   arrayToMap,
   getFontFamilyString,
   getLineHeight,
-  isGoogleFontFamily,
   isTransparent,
   getStrokeWidthByKey,
   reduceToCommonValue,
@@ -114,6 +113,7 @@ import {
   mapPickedFontFamily,
 } from "../components/FontPicker/FontWeightPicker";
 import { formatGoogleFontId, parseGoogleFontId } from "../fonts/googleFonts";
+import { redrawTextOnFontLoad } from "../fonts/redrawTextOnFontLoad";
 import { IconPicker } from "../components/IconPicker";
 import { Range } from "../components/Range";
 import {
@@ -192,6 +192,7 @@ import type {
   UIAppState,
   Primitive,
 } from "../types";
+import type { ActionResult } from "./types";
 
 const FONT_SIZE_RELATIVE_INCREASE_STEP = 0.1;
 
@@ -1141,6 +1142,8 @@ type ChangeFontFamilyData = Partial<
   resetAll?: true;
   /** flag to reset all containers to their cached versions */
   resetContainers?: true;
+  /** elements to change instead of the selected & editing ones */
+  targetElementIds?: AppState["selectedElementIds"];
 };
 
 /**
@@ -1190,51 +1193,118 @@ const readFontSelection = (
   };
 };
 
+type PendingFontPick = Pick<
+  UIAppState,
+  "selectedElementIds" | "editingTextElement"
+> & { isCancelled: boolean };
+
+const hasSameTarget = (
+  pick: PendingFontPick,
+  { selectedElementIds, editingTextElement }: UIAppState,
+) =>
+  pick.selectedElementIds === selectedElementIds &&
+  pick.editingTextElement?.id === editingTextElement?.id;
+
 /**
  * Applies a picked font once its line height is known: a Google font's is read
  * from the font file. So the font and the layout it gives are one change, and
- * one undo step. A font that fails to load is applied as well.
- *
- * Another pick or selection before that cancels the pick.
+ * one undo step.
  */
-const useFontPick = (app: AppClassProperties, appState: UIAppState) => {
-  const latestPick = useRef(0);
+const useFontPick = (app: AppClassProperties) => {
+  const pendingPick = useRef<PendingFontPick | null>(null);
+  const isMounted = useRef(false);
 
-  useEffect(
-    () => () => {
-      latestPick.current++;
-    },
-    [appState.selectedElementIds, appState.editingTextElement?.id],
-  );
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
-  return (fontFamily: FontFamilyValues, apply: () => void) => {
-    const pick = ++latestPick.current;
-    if (Fonts.hasMetrics(fontFamily)) {
+  /** whether a pick for the selected texts waits for its font */
+  const isPickPending = () =>
+    !!pendingPick.current && hasSameTarget(pendingPick.current, app.state);
+
+  const pickFont = async (
+    fontFamily: FontFamilyValues,
+    /** applies the font to the selected texts */
+    apply: () => void,
+  ) => {
+    if (pendingPick.current && isPickPending()) {
+      pendingPick.current.isCancelled = true;
+    }
+    pendingPick.current = null;
+
+    const { selectedElementIds, editingTextElement } = app.state;
+    const editedText =
+      editingTextElement && app.scene.getElement(editingTextElement.id);
+    const texts = [
+      ...app.scene.getSelectedElements({
+        selectedElementIds,
+        includeBoundTextElement: true,
+      }),
+      ...(editedText ? [editedText] : []),
+    ].filter(isTextElement);
+
+    if (Fonts.hasMetrics(fontFamily) || !texts.length) {
       apply();
       return;
     }
-    app.fonts
-      .loadFontFamily(fontFamily, parseGoogleFontId(fontFamily)?.family ?? "")
-      .catch((error) => {
-        console.error("Failed to load selected font", error);
-      })
-      .then(() => {
-        if (latestPick.current === pick) {
-          apply();
-        }
-      });
+
+    const pick = { selectedElementIds, editingTextElement, isCancelled: false };
+    pendingPick.current = pick;
+    await app.fonts.waitForMetrics(
+      fontFamily,
+      texts.map((text) => text.originalText).join("") ||
+        Fonts.PREWARM_CHARACTERS,
+    );
+    if (pendingPick.current === pick) {
+      pendingPick.current = null;
+    }
+
+    if (pick.isCancelled) {
+      return;
+    }
+    if (isMounted.current && hasSameTarget(pick, app.state)) {
+      apply();
+      return;
+    }
+    // the user went on meanwhile: the font is still for the texts it was
+    // picked for
+    app.syncActionResult(
+      actionChangeFontFamily.perform(
+        app.scene.getElementsIncludingDeleted(),
+        app.state,
+        {
+          currentItemFontFamily: fontFamily,
+          currentHoveredFontFamily: null,
+          targetElementIds: Object.fromEntries(
+            texts.map(({ id }) => [id, true as const]),
+          ),
+        },
+        app,
+      ) as ActionResult,
+    );
   };
+
+  return { pickFont, isPickPending };
 };
 
 export const actionChangeFontFamily = register<{
   currentItemFontFamily: any;
   currentHoveredFontFamily: any;
+  targetElementIds?: AppState["selectedElementIds"];
 }>({
   name: "changeFontFamily",
   label: "labels.fontFamily",
   perform: (elements, appState, value, app) => {
-    const { cachedElements, resetAll, resetContainers, ...nextAppState } =
-      value as ChangeFontFamilyData;
+    const {
+      cachedElements,
+      resetAll,
+      resetContainers,
+      targetElementIds,
+      ...nextAppState
+    } = value as ChangeFontFamilyData;
 
     if (resetAll) {
       const nextElements = changeProperty(
@@ -1342,7 +1412,13 @@ export const actionChangeFontFamily = register<{
       Object.assign(result, {
         elements: changeProperty(
           elements,
-          appState,
+          targetElementIds
+            ? {
+                ...appState,
+                selectedElementIds: targetElementIds,
+                editingTextElement: null,
+              }
+            : appState,
           (oldElement) => {
             if (
               isTextElement(oldElement) &&
@@ -1411,42 +1487,12 @@ export const actionChangeFontFamily = register<{
         }
       } else {
         // otherwise try to load all font faces for the given chars and redraw elements once our font faces loaded
-        app.fonts
-          .loadFontFamily(nextFontFamily, chars)
-          .then(() => {
-            for (const [element, container] of elementContainerMapping) {
-              // use latest element state to ensure we don't have closure over an old instance in order to avoid possible race conditions (i.e. font faces load out-of-order while rapidly switching fonts)
-              let latestElement = app.scene.getElement(element.id);
-              const latestContainer = container
-                ? app.scene.getElement(container.id)
-                : null;
-
-              if (latestElement) {
-                if (
-                  isGoogleFontFamily(nextFontFamily!) &&
-                  isTextElement(latestElement) &&
-                  latestElement.fontFamily === nextFontFamily
-                ) {
-                  app.scene.mutateElement(latestElement, {
-                    lineHeight: getLineHeight(nextFontFamily!),
-                  });
-                  latestElement =
-                    app.scene.getElement(element.id) ?? latestElement;
-                }
-
-                // trigger async redraw
-                redrawTextBoundingBox(
-                  latestElement as ExcalidrawTextElement,
-                  latestContainer,
-                  app.scene,
-                  app.renderEnvironment,
-                );
-              }
-            }
-          })
-          .catch((error) => {
-            console.error("Failed to load selected font", error);
-          });
+        void redrawTextOnFontLoad(
+          app,
+          nextFontFamily,
+          Array.from(elementContainerMapping.keys()),
+          { capture: !!currentItemFontFamily },
+        );
       }
     }
 
@@ -1461,7 +1507,7 @@ export const actionChangeFontFamily = register<{
     // relying on state batching as multiple `FontPicker` handlers could be called in rapid succession and we want to combine them
     const [batchedData, setBatchedData] = useState<ChangeFontFamilyData>({});
     const isUnmounted = useRef(true);
-    const pickFont = useFontPick(app, appState);
+    const { pickFont, isPickPending } = useFontPick(app);
     const { stylesPanelMode, isCompact } = getStylesPanelInfo(app);
 
     const selection = useMemo(() => {
@@ -1513,8 +1559,8 @@ export const actionChangeFontFamily = register<{
     useEffect(() => {
       if (Object.keys(batchedData).length) {
         updateData(batchedData);
-        // reset the data after we've used the data
-        setBatchedData({});
+        // reset the data after we've used the data, unless there is new data
+        setBatchedData((data) => (data === batchedData ? {} : data));
       }
       // call update only on internal state changes
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1542,11 +1588,14 @@ export const actionChangeFontFamily = register<{
           onTopPicksChange={(fontTopPicks) => updateData({ fontTopPicks })}
           onSelect={(pickedFontFamily) => {
             const fontFamily = mapPicked(pickedFontFamily);
-            pickFont(fontFamily, () =>
+            void pickFont(fontFamily, () =>
               withCaretPositionPreservation(
                 () => {
                   setBatchedData({
-                    openPopup: null,
+                    // another popup may be open by now
+                    ...(app.state.openPopup === "fontFamily" && {
+                      openPopup: null,
+                    }),
                     currentHoveredFontFamily: null,
                     currentItemFontFamily: fontFamily,
                   });
@@ -1559,6 +1608,9 @@ export const actionChangeFontFamily = register<{
             );
           }}
           onHover={(fontFamily) => {
+            if (isPickPending()) {
+              return;
+            }
             setBatchedData({
               currentHoveredFontFamily: mapPicked(fontFamily),
               cachedElements: new Map(cachedElementsRef.current),
@@ -1566,6 +1618,9 @@ export const actionChangeFontFamily = register<{
             });
           }}
           onLeave={() => {
+            if (isPickPending()) {
+              return;
+            }
             setBatchedData({
               currentHoveredFontFamily: null,
               cachedElements: new Map(cachedElementsRef.current),
@@ -1647,7 +1702,7 @@ export const actionChangeFontFamily = register<{
               onEditWeights={googleFonts?.onEditWeights}
               onSelect={(weight) => {
                 const fontFamily = formatGoogleFontId(weightFamily, weight);
-                pickFont(fontFamily, () =>
+                void pickFont(fontFamily, () =>
                   withCaretPositionPreservation(
                     () => setBatchedData({ currentItemFontFamily: fontFamily }),
                     isCompact,
@@ -1674,7 +1729,7 @@ export const actionChangeFontWeight = register<FontFamilyValues>({
     ),
   PanelComponent: ({ elements, appState, updateData, app, data }) => {
     const { isCompact } = getStylesPanelInfo(app);
-    const pickFont = useFontPick(app, appState);
+    const { pickFont } = useFontPick(app);
     const { googleFonts } = useAppProps();
     const { family, weights, selectedWeight } = getGoogleFontWeightRow(
       readFontSelection(
@@ -1698,7 +1753,7 @@ export const actionChangeFontWeight = register<FontFamilyValues>({
         selectedWeight={selectedWeight}
         onSelect={(weight) => {
           const fontFamily = formatGoogleFontId(family, weight);
-          pickFont(fontFamily, () =>
+          void pickFont(fontFamily, () =>
             withCaretPositionPreservation(
               () => updateData(fontFamily),
               isCompact,
