@@ -166,9 +166,12 @@ describe("reduced images", () => {
   const onSettled = vi.fn();
   let images: ReducedImages;
 
-  const request = (name: string): ReducedImageRequest => ({
+  const request = (
+    name: string,
+    { width, height }: { width?: number; height?: number } = {},
+  ): ReducedImageRequest => ({
     key: name,
-    image: createLoadedImage(),
+    image: createLoadedImage(width, height),
     blob: new File([], name),
     steps: [{}],
   });
@@ -187,7 +190,7 @@ describe("reduced images", () => {
   });
 
   it("decodes three at a time, in order", () => {
-    images.request(["a", "b", "c", "d"].map(request));
+    images.request(["a", "b", "c", "d"].map((name) => request(name)));
     expect(getJobNames()).toEqual(["a", "b", "c"]);
 
     const copy = FakeImageWorker.busy[1].finish();
@@ -197,15 +200,15 @@ describe("reduced images", () => {
   });
 
   it("drops the waiting jobs for a new request, and starts none twice", () => {
-    images.request(["a", "b", "c", "d"].map(request));
-    images.request(["b", "x", "x"].map(request));
+    images.request(["a", "b", "c", "d"].map((name) => request(name)));
+    images.request(["b", "x", "x"].map((name) => request(name)));
     FakeImageWorker.busy[0].finish();
     FakeImageWorker.busy[0].finish();
     expect(getJobNames()).toEqual(["c", "x"]);
   });
 
   it("stops each worker after its job, to free its memory", () => {
-    images.request(["a", "b"].map(request));
+    images.request(["a", "b"].map((name) => request(name)));
     const [first, second] = FakeImageWorker.busy;
     first.finish();
     expect(first.terminate).toHaveBeenCalled();
@@ -213,14 +216,61 @@ describe("reduced images", () => {
     expect(images.has("a")).toBe(true);
   });
 
-  it.each(["isAndroid", "isIOS"] as const)(
-    "decodes two at a time: %s",
-    (os) => {
+  describe("on phones and iPads", () => {
+    const NAMES = ["a", "b", "c", "d", "e"];
+    const setDevice = (
+      os: "isAndroid" | "isIOS",
+      deviceMemory?: number,
+      hardwareConcurrency = 8,
+    ) => {
       device[os] = true;
-      images.request(["a", "b", "c"].map(request));
-      expect(getJobNames()).toEqual(["a", "b"]);
-    },
-  );
+      vi.stubGlobal("navigator", {
+        ...window.navigator,
+        deviceMemory,
+        hardwareConcurrency,
+      });
+    };
+
+    it.each<[string, number, Parameters<typeof setDevice>]>([
+      ["a strong phone", 4, ["isAndroid", 8]],
+      ["a phone with less memory", 2, ["isAndroid", 4]],
+      ["a phone with fewer cores", 2, ["isAndroid", 8, 6]],
+      ["a phone that does not tell", 2, ["isAndroid"]],
+      ["an iPad", 2, ["isIOS"]],
+    ])("%s decodes %i at a time", (_, count, options) => {
+      setDevice(...options);
+      images.request(NAMES.map((name) => request(name)));
+      expect(getJobNames()).toEqual(NAMES.slice(0, count));
+    });
+
+    it("decodes a very large photo alone", () => {
+      setDevice("isAndroid", 8);
+      images.request([
+        request("a"),
+        request("huge", size(12_000, 9_000)),
+        request("b"),
+      ]);
+      expect(getJobNames()).toEqual(["a"]);
+      FakeImageWorker.busy[0].finish();
+      expect(getJobNames()).toEqual(["huge"]);
+      FakeImageWorker.busy[0].finish();
+      expect(getJobNames()).toEqual(["b"]);
+    });
+
+    it.each(["fail", "finishWithoutMemory"] as const)(
+      "a strong phone goes back to two after a job that failed: %s",
+      (fail) => {
+        setDevice("isAndroid", 8);
+        images.request([...NAMES, "f"].map((name) => request(name)));
+        FakeImageWorker.busy[0][fail]();
+        expect(getJobNames()).toEqual(["b", "c", "d"]);
+        FakeImageWorker.busy[0].finish();
+        expect(getJobNames()).toEqual(["c", "d"]);
+        FakeImageWorker.busy[0].finish();
+        expect(getJobNames()).toEqual(["d", "e"]);
+      },
+    );
+  });
 
   it("does not check the rotation of photos in Chromium", () => {
     images.request([request("a")]);
@@ -235,7 +285,7 @@ describe("reduced images", () => {
 
     it("checks once that a worker turns photos upright", () => {
       mockTurnedPhoto({ isUpright: true });
-      images.request(["a", "b", "c", "d"].map(request));
+      images.request(["a", "b", "c", "d"].map((name) => request(name)));
       const { checks } = FakeImageWorker.busy[0].job!;
       expect(checks!.map(({ steps }) => steps.length)).toEqual([1, 1, 2]);
       expect(checks![0].blob.type).toBe("image/jpeg");
@@ -264,7 +314,7 @@ describe("reduced images", () => {
       mockTurnedPhoto({ isUpright: name !== "photos are not turned upright" });
       prepare();
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const requests = ["a", "b", "c", "d"].map(request);
+      const requests = ["a", "b", "c", "d"].map((name) => request(name));
       images.request(requests);
       const copy = FakeImageWorker.busy[0].finish();
       expect(copy.close).toHaveBeenCalled();
@@ -294,7 +344,7 @@ describe("reduced images", () => {
     (isChecking) => {
       device.isChrome = !isChecking;
       images = new ReducedImages({ window, onSettled });
-      const requests = ["a", "b", "c", "d"].map(request);
+      const requests = ["a", "b", "c", "d"].map((name) => request(name));
       images.request(requests);
       const [worker] = FakeImageWorker.busy;
       const checks = worker.finishWithoutMemory();
@@ -327,7 +377,7 @@ describe("reduced images", () => {
     (how) => {
       FakeImageWorker.failsToStart = how === "throws";
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const requests = ["a", "b", "c", "d"].map(request);
+      const requests = ["a", "b", "c", "d"].map((name) => request(name));
       images.request(requests);
       if (how !== "throws") {
         FakeImageWorker.busy[0].onerror!();
@@ -348,7 +398,7 @@ describe("reduced images", () => {
     const add = () => FakeImageWorker.busy[0].finish(width, height);
 
     it("keeps what the view waits for, then drops the largest first", () => {
-      images.request(["small", "large", "medium"].map(request));
+      images.request(["small", "large", "medium"].map((name) => request(name)));
       const copies = [height, height * 2, height + 1].map((copyHeight) =>
         FakeImageWorker.busy[0].finish(width, copyHeight),
       );
@@ -364,11 +414,13 @@ describe("reduced images", () => {
     });
 
     it("starts no job while the copies that wait are above the cap", () => {
-      images.request(["a", "b", "c", "d", "e"].map(request));
+      images.request(["a", "b", "c", "d", "e"].map((name) => request(name)));
       add();
       add();
       expect(getJobNames()).toEqual(["c", "d", "e"]);
-      images.request(["a", "b", "c", "d", "e", "f"].map(request));
+      images.request(
+        ["a", "b", "c", "d", "e", "f"].map((name) => request(name)),
+      );
       add();
       expect(getJobNames()).toEqual(["d", "e"]);
 
@@ -387,7 +439,7 @@ describe("reduced images", () => {
     });
 
     it("frees everything on destroy, and works again after it", () => {
-      images.request(["a", "b", "c"].map(request));
+      images.request(["a", "b", "c"].map((name) => request(name)));
       const copy = add();
       const running = [...FakeImageWorker.busy];
       images.destroy();

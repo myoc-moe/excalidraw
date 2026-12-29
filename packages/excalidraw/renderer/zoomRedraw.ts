@@ -47,8 +47,8 @@ type Scene = Parameters<ZoomRedrawRenderConfig["prepare"]>[0];
  *
  * The bitmap of every visible element is from the old zoom level then. This
  * redraws them over several frames, nearest to the zoom center first, and the
- * scene shows the others stretched, as during the zoom. The nearest image is
- * decoded on the main thread at once, the other images in workers.
+ * scene shows the others stretched, as during the zoom. Large images are decoded
+ * in workers.
  *
  * A large image that comes into view for the first time is decoded in a worker
  * too, also while the view only moves. It shows its placeholder until then.
@@ -67,8 +67,6 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   private zoomCenter: Point | null = null;
   /** the same for a gesture that has not been drawn yet */
   private nextZoomCenter: Point | null = null;
-  /** the image to decode on the main thread, chosen once for each zoom level */
-  private leadImageId: ExcalidrawElement["id"] | null = null;
   /** no bitmap at this zoom level, e.g. too small */
   private undrawable = new WeakSet<ExcalidrawElement>();
 
@@ -152,7 +150,6 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       this.nextZoomCenter = null;
     }
     if (isNewZoom) {
-      this.leadImageId = null;
       this.undrawable = new WeakSet();
     }
 
@@ -174,25 +171,11 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       }
     }
 
-    if (isNewZoom) {
-      const nearestImage = elements.find(
-        (element) =>
-          requests.has(element) && elementWithCanvasCache.has(element),
-      );
-      if (nearestImage && !reducedImages.has(requests.get(nearestImage)!.key)) {
-        this.leadImageId = nearestImage.id;
-      }
-    }
-    reducedImages.request(
-      Array.from(requests)
-        .filter(([element]) => element.id !== this.leadImageId)
-        .map(([, request]) => request),
-    );
+    reducedImages.request(Array.from(requests.values()));
     const isInWorker = (element: ExcalidrawElement) => {
       const request = requests.get(element);
       return (
         !!request &&
-        element.id !== this.leadImageId &&
         !reducedImages.has(request.key) &&
         !reducedImages.hasFailed(request.image)
       );
