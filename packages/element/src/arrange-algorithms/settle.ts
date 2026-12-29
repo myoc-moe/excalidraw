@@ -359,7 +359,8 @@ const placeGroups = (
 /**
  * Settles each group of rects, then moves the groups together, with a wider gap.
  * The groups stay where they are relative to each other, also when that leaves
- * more empty space. Without clear groups it is the same as `settle`.
+ * more empty space. Groups whose bounds overlap count as one group. Without clear
+ * groups it is the same as `settle`.
  */
 export const settleGroups = (
   rects: readonly LayoutRect[],
@@ -389,7 +390,7 @@ export const settleGroups = (
   /** Moves the groups together, in the order in which they are now. */
   const closeGroups = (
     arrangedGroups: readonly LayoutRect[][],
-    sideBySideBias: number | null,
+    sideBySideBias: number,
   ) => {
     const boxes = arrangedGroups.map(getRectBounds);
     return toLayout(
@@ -411,11 +412,7 @@ export const settleGroups = (
       }
       closedGroups.push(withPositions(group, keepCenter(group, closed)));
     }
-    const boxes = addGap(closedGroups.map(getRectBounds), groupGap);
-    const hasOverlap = boxes.some((box, index) =>
-      overlapsAny(box, boxes.slice(index + 1)),
-    );
-    return closeGroups(closedGroups, hasOverlap ? 1 : null);
+    return closeGroups(closedGroups, 1);
   };
 
   // A group may take another shape, if that helps to reach the wanted one.

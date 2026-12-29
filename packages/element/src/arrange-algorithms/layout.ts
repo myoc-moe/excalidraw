@@ -1,6 +1,6 @@
 /**
  * Shared parts of the arrange algorithms that keep the current layout
- * (`settle.ts`, `tighten.ts`).
+ * (`settle.ts`, `keepOrder.ts`, `tighten.ts`).
  */
 
 export type LayoutRect = { x: number; y: number; w: number; h: number };
@@ -47,6 +47,17 @@ export const SIDE_BY_SIDE_BIASES = Array.from(
   { length: 13 },
   (_, index) => 2 ** ((index - 6) / 1.5),
 );
+
+export const getSize = (rect: LayoutRect, axis: Axis) =>
+  axis === "x" ? rect.w : rect.h;
+
+export const getCenter = (rect: LayoutRect, axis: Axis) =>
+  rect[axis] + getSize(rect, axis) / 2;
+
+/** The distance between two centers on an axis, where 1 is touching. */
+export const getCenterDistance = (a: LayoutRect, b: LayoutRect, axis: Axis) =>
+  Math.abs(getCenter(a, axis) - getCenter(b, axis)) /
+  ((getSize(a, axis) + getSize(b, axis)) / 2);
 
 export const getRectBounds = (rects: readonly LayoutRect[]) => {
   let minX = Infinity;
@@ -198,7 +209,7 @@ export const slideTogether = (
 };
 
 /** Whether both layouts are the same, apart from where they are on the canvas. */
-export const isSameLayout = (
+const isSameLayout = (
   a: readonly LayoutPosition[],
   b: readonly LayoutPosition[],
 ) =>

@@ -6,20 +6,14 @@
 import {
   MOVE_TOLERANCE,
   getRectBounds,
-  isSameLayout,
+  getSize,
+  getCenter,
+  getCenterDistance,
   overlapsOnX,
   overlapsOnY,
   type Axis,
   type LayoutRect,
 } from "./layout";
-
-const MAX_PASSES = 20;
-
-const getSize = (rect: LayoutRect, axis: Axis) =>
-  axis === "x" ? rect.w : rect.h;
-
-const getCenter = (rect: LayoutRect, axis: Axis) =>
-  rect[axis] + getSize(rect, axis) / 2;
 
 /**
  * The indices of the boxes in lines, by their center on the axis. Boxes in one
@@ -119,73 +113,53 @@ const shorten = (
 };
 
 /**
- * Moves the boxes together until they touch. For each pair, the centers keep
- * their order on both axes. A pair that was apart on one axis only, such as two
- * boxes side by side, stays apart on that axis.
+ * Moves the boxes together, and makes the layout short on both axes. For each
+ * pair, the centers keep their order on both axes. A pair that was apart on one
+ * axis only, such as two boxes side by side, stays apart on that axis.
+ *
+ * A box with room to move stays at its old share of the length, so it does not
+ * always touch another box.
  *
  * `before` has the boxes at their old size, without an overlap. In `boxes` they
  * can have another size, and overlap. `sideBySideBias` above 1 puts more of the
- * diagonal pairs side by side, and below 1 it stacks more of them. With null the
- * boxes close in from where they are, which needs boxes without an overlap.
+ * diagonal pairs side by side, and below 1 it stacks more of them.
  */
 export const closeGapsInOrder = (
   before: readonly LayoutRect[],
   boxes: readonly LayoutRect[],
-  sideBySideBias: number | null,
+  sideBySideBias: number,
 ): LayoutRect[] => {
-  const isApartOnX = (a: number, b: number) =>
-    !overlapsOnX(before[a], before[b]);
-  const isApartOnY = (a: number, b: number) =>
-    !overlapsOnY(before[a], before[b]);
-
   // Taken once: lines that meet on the way must not swap or join.
   const linesX = getLines(boxes, "x");
   const linesY = getLines(boxes, "y");
 
-  const closeOnce = (
-    rects: readonly LayoutRect[],
-    separatesOnX: (a: number, b: number) => boolean,
-    separatesOnY: (rects: LayoutRect[], a: number, b: number) => boolean,
-  ) => {
-    const closedOnX = shorten(
-      rects,
-      "x",
-      linesX,
-      (a, b) => !isApartOnY(a, b) || separatesOnX(a, b),
-    );
-    return shorten(
-      closedOnX,
-      "y",
-      linesY,
-      (a, b) => !isApartOnX(a, b) || separatesOnY(closedOnX, a, b),
-    );
-  };
+  const wasOnlySideBySide = (a: number, b: number) =>
+    overlapsOnY(before[a], before[b]);
+  const wasOnlyStacked = (a: number, b: number) =>
+    overlapsOnX(before[a], before[b]);
+  const isSideBySide = (a: number, b: number) =>
+    wasOnlySideBySide(a, b) ||
+    (!wasOnlyStacked(a, b) &&
+      getCenterDistance(boxes[a], boxes[b], "x") * sideBySideBias >=
+        getCenterDistance(boxes[a], boxes[b], "y"));
 
-  let result = [...boxes];
-  if (sideBySideBias !== null) {
-    /** The distance between two centers, where 1 is touching. */
-    const getDistance = (a: number, b: number, axis: Axis) =>
-      Math.abs(getCenter(boxes[a], axis) - getCenter(boxes[b], axis)) /
-      ((getSize(boxes[a], axis) + getSize(boxes[b], axis)) / 2);
-    const isSideBySide = (a: number, b: number) =>
-      isApartOnX(a, b) &&
-      getDistance(a, b, "x") * sideBySideBias >= getDistance(a, b, "y");
-    result = closeOnce(
-      result,
-      isSideBySide,
-      (_, a, b) => isApartOnY(a, b) && !isSideBySide(a, b),
-    );
-  }
-  for (let pass = 0; pass < MAX_PASSES; pass++) {
-    const current = result;
-    result = closeOnce(
-      current,
-      (a, b) => overlapsOnY(current[a], current[b]),
-      (closedOnX, a, b) => overlapsOnX(closedOnX[a], closedOnX[b]),
-    );
-    if (isSameLayout(current, result)) {
-      break;
-    }
-  }
-  return result;
+  const apart = shorten(
+    shorten(boxes, "x", linesX, isSideBySide),
+    "y",
+    linesY,
+    (a, b) => !isSideBySide(a, b),
+  );
+  // Now a diagonal pair can move on one axis if it is apart on the other.
+  const closedOnX = shorten(
+    apart,
+    "x",
+    linesX,
+    (a, b) => wasOnlySideBySide(a, b) || overlapsOnY(apart[a], apart[b]),
+  );
+  return shorten(
+    closedOnX,
+    "y",
+    linesY,
+    (a, b) => wasOnlyStacked(a, b) || overlapsOnX(closedOnX[a], closedOnX[b]),
+  );
 };
