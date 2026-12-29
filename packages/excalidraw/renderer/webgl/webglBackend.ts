@@ -424,7 +424,7 @@ class WebGLBackend implements SceneBackend {
         this.sync(scene);
       }
       const time = this.window.performance.now();
-      if (this.images.work(this.budget, time)) {
+      if (this.images.work(this.budget, time, this.isMoving())) {
         this.isListOld = true;
       }
       const hasMore = this.updateList(scene);

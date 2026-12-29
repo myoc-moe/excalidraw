@@ -300,8 +300,14 @@ export class DecodeWorkers {
     return this.busy.size < this.limits.workers && sum <= this.limits.pixels;
   }
 
-  hasFreeWorker() {
-    return this.busy.size < this.limits.workers;
+  /** Fewer while the view moves: the page and the graphics chip need the
+   * processor then too. */
+  hasFreeWorker(isMoving: boolean) {
+    const { workers } = this.limits;
+    return (
+      this.busy.size <
+      (isMoving ? Math.max(1, Math.ceil(workers / 2)) : workers)
+    );
   }
 
   start(job: DecodeJob, pixels: number) {

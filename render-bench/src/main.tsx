@@ -198,7 +198,8 @@ const Page = () => {
       backends,
       report,
       getApp,
-      getBlur: () => getBlur(handBoard!),
+      prepare: getBoard,
+      getBlur: () => (handBoard ? getBlur(handBoard) : 0),
     };
   });
 

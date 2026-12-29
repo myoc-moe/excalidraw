@@ -94,17 +94,45 @@ const run = async (id) => {
         rate: Number(args.cpu),
       });
     }
-    await page.evaluate(
-      ([board, id]) =>
-        window.bench.openByHand(
+    // the pictures are made before the clock starts
+    await page.evaluate((board) => window.bench.prepare(board), args.board);
+    const opening = await page.evaluate(
+      async ([board, id]) => {
+        const start = performance.now();
+        const { getBlur, getApp } = window.bench;
+        let sharp = 0;
+        const works = [];
+        let isOpen = false;
+        let last = performance.now();
+        const watch = () => {
+          const now = performance.now();
+          works.push(now - last);
+          last = now;
+          if (isOpen || getApp()?.visibleElements?.length > 5) {
+            if (getBlur() > 0.02) {
+              sharp = now;
+            }
+          }
+          if (now - start < 4000) {
+            requestAnimationFrame(watch);
+          }
+        };
+        requestAnimationFrame(watch);
+        await window.bench.openByHand(
           board,
           window.bench.backends.find(
             (backend) => (backend.id ?? "canvas") === id,
           ),
-        ),
+        );
+        isOpen = true;
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+        return `open: sharp after ${Math.round(
+          sharp - start,
+        )} ms, longest frame ${Math.round(Math.max(...works))} ms`;
+      },
       [args.board, id],
     );
-    await page.waitForTimeout(2500);
+    lines.push(opening);
     const results = await page.evaluate(async (seconds) => {
       const { getApp, getBlur } = window.bench;
       const app = getApp();
@@ -197,12 +225,82 @@ const run = async (id) => {
         x: 4400,
         y: 3900,
       });
+      /** drags the images in the view, or draws a stroke, with the mouse */
+      const drag = async (name, count, tool) => {
+        set({ zoom: 0.4, x: 6000, y: 4500 }, false, true);
+        const images = app.visibleElements
+          .filter((element) => element.type === "image" && !element.angle)
+          .slice(0, count);
+        app.setState({
+          selectedElementIds: Object.fromEntries(
+            images.map(({ id }) => [id, true]),
+          ),
+        });
+        app.setActiveTool({ type: tool });
+        await wait(1500);
+        const { scrollX, scrollY, zoom } = app.state;
+        const canvas = document.querySelector(
+          ".excalidraw__canvas.interactive",
+        );
+        const [first] = images;
+        const from =
+          tool === "selection"
+            ? {
+                x: (first.x + first.width / 2 + scrollX) * zoom.value,
+                y: (first.y + first.height / 2 + scrollY) * zoom.value,
+              }
+            : { x: 60, y: 200 };
+        const fire = (type, x, y) =>
+          (type === "pointerdown" ? canvas : window).dispatchEvent(
+            new PointerEvent(type, {
+              clientX: x,
+              clientY: y,
+              pointerId: 1,
+              button: type === "pointermove" ? -1 : 0,
+              buttons: type === "pointerup" ? 0 : 1,
+              pointerType: "mouse",
+              bubbles: true,
+              cancelable: true,
+              pressure: 0.5,
+            }),
+          );
+        const works = [];
+        const channel = new MessageChannel();
+        fire("pointerdown", from.x, from.y);
+        for (let i = 1; i < 90; i++) {
+          await frame();
+          const begin = performance.now();
+          fire("pointermove", from.x + i * 3, from.y + Math.sin(i / 9) * 60);
+          await frame();
+          await new Promise((resolve) => {
+            channel.port1.onmessage = resolve;
+            channel.port2.postMessage(0);
+          });
+          works.push(performance.now() - begin - 16.7);
+        }
+        const begin = performance.now();
+        fire("pointerup", from.x + 270, from.y);
+        await frame();
+        const up = performance.now() - begin;
+        app.setState({ selectedElementIds: {} });
+        app.setActiveTool({ type: "hand" });
+        await wait(300);
+        works.sort((a, b) => a - b);
+        const at = (share) =>
+          works[Math.min(works.length - 1, Math.floor(works.length * share))];
+        return `${name.padEnd(17)} ${[0.5, 0.95, 0.99, 1]
+          .map((share) => at(share).toFixed(1).padStart(7))
+          .join(" ")}   end ${up.toFixed(1)}`;
+      };
       return [
         "move         steps  median     95%     99% longest    blur  sharp",
         await measure("pan 25%", pan(0.25, 900)),
         await measure("pan 100%", pan(1, 900)),
         await measure("zoom in", zoomTo(0.1, 1.5), true),
         await measure("zoom out", zoomTo(1.5, 0.1), true),
+        await drag("drag 1", 1, "selection"),
+        await drag("drag 12", 12, "selection"),
+        await drag("draw", 1, "freedraw"),
       ];
     }, Number(args.seconds));
     lines.push(...results);

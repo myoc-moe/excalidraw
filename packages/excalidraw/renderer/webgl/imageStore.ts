@@ -356,7 +356,7 @@ export class ImageStore {
 
   /** Uploads what fits into the frame, and gives the workers new files. Returns
    * whether an image has another texture now. */
-  work(budget: FrameBudget, time: number): boolean {
+  work(budget: FrameBudget, time: number, isMoving: boolean): boolean {
     let isNew = false;
     if (this.fadeEnd && time >= this.fadeEnd) {
       this.fadeEnd = 0;
@@ -433,17 +433,17 @@ export class ImageStore {
       }
     }
 
-    this.startDecodes(time);
+    this.startDecodes(time, isMoving);
     return isNew;
   }
 
-  private startDecodes(time: number) {
+  private startDecodes(time: number, isMoving: boolean) {
     if (this.premultiply === null) {
       return;
     }
     for (const record of this.wanted) {
       if (
-        !this.workers.hasFreeWorker() ||
+        !this.workers.hasFreeWorker(isMoving) ||
         this.waitingBytes > MAX_WAITING_BYTES
       ) {
         return;

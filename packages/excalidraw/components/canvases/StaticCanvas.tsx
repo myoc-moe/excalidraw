@@ -8,7 +8,7 @@ import type {
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
-import { isRenderThrottlingEnabled } from "../../reactUtils";
+import { isRenderThrottlingEnabled, promptUpdates } from "../../reactUtils";
 import { GROUND_CONFIG_KEYS } from "../../renderer/canvasLayers";
 import { createSceneBackend } from "../../renderer/sceneBackend";
 import { renderStaticScene } from "../../renderer/staticScene";
@@ -217,6 +217,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
         canvasLayers.backend?.destroy();
         canvasLayers.setBackend(null);
         setHasBackend(false);
+        promptUpdates.isEnabled = false;
       };
       const backend = createSceneBackend(props.app, useCanvas2D);
       if (backend) {
@@ -225,6 +226,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
         isCanvas2DForced.current = true;
       }
       setHasBackend(!!backend);
+      promptUpdates.isEnabled = !!backend;
     }
 
     renderCanvas();
