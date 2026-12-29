@@ -1,6 +1,6 @@
 import { sceneCoordsToViewportCoords } from "@excalidraw/common";
 
-import { getApp, getDraws, getLook, getWaiting } from "./probe";
+import { getApp, getLook, getWaiting } from "./probe";
 
 import type { Board } from "./board";
 
@@ -16,7 +16,8 @@ export type Feel = {
   sharpAfter: number;
   /** the largest change of the zoom from one frame to the next, as a factor */
   jump: number;
-  /** ms from an event to the end of the frame that shows it, median */
+  /** Frames that go by until an event shows, mean. 0: it is in the frame that the
+   * browser is about to show when the event comes. */
   latency: number;
   longest: number;
 };
@@ -24,8 +25,10 @@ export type Feel = {
 const nextFrame = () =>
   new Promise<number>((resolve) => requestAnimationFrame(resolve));
 
-const median = (values: number[]) =>
-  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+const getView = () => {
+  const { scrollX, scrollY, zoom } = getApp().state;
+  return `${scrollX},${scrollY},${zoom.value}`;
+};
 
 type Step = { at: number; deltaX?: number; deltaY?: number };
 
@@ -65,8 +68,11 @@ const play = async (
     let isMoving = false;
     while (next < steps.length && steps[next].at <= elapsed) {
       const { deltaX = 0, deltaY = 0 } = steps[next];
-      const draws = getDraws();
-      const sent = performance.now();
+      const before = getView();
+      // Not the second event of a slow frame, and not one that only changes where
+      // a zoom goes that is on its way.
+      const isMeasured: boolean =
+        !isMoving && !(app.wheel as unknown as { glide: unknown }).glide;
       target.dispatchEvent(
         new WheelEvent("wheel", {
           ...position,
@@ -79,16 +85,23 @@ const play = async (
       );
       next++;
       isMoving = true;
-      void nextFrame().then(() => {
-        const channel = new MessageChannel();
-        channel.port1.onmessage = () => {
-          if (getDraws() !== draws || !app.canvasLayers.backend) {
-            latencies.push(performance.now() - sent);
+      // the update has to be there before the browser shows the frame
+      if (!isMeasured) {
+        continue;
+      }
+      if (getView() !== before) {
+        latencies.push(0);
+      } else {
+        void (async () => {
+          for (let late = 1; late < 6; late++) {
+            await nextFrame();
+            if (getView() !== before) {
+              latencies.push(late);
+              return;
+            }
           }
-          channel.port1.close();
-        };
-        channel.port2.postMessage(0);
-      });
+        })();
+      }
     }
     const { zoom: now } = app.state;
     jump = Math.max(jump, now.value / zoom, zoom / now.value);
@@ -128,7 +141,9 @@ const play = async (
     missing: mean("missing"),
     sharpAfter: sharpAt,
     jump,
-    latency: median(latencies),
+    latency:
+      latencies.reduce((sum, value) => sum + value, 0) /
+      Math.max(1, latencies.length),
     longest,
   };
 };

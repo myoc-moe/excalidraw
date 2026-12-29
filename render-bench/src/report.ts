@@ -72,8 +72,8 @@ export const getRows = (results: RendererResult[]): [string, ...string[]][] => {
         `${name}: largest step of the zoom between two frames`,
         (r) => `${((r.feel[name].jump - 1) * 100).toFixed(0)}%`,
       ),
-      row(`${name}: from an event to its frame, median`, (r) =>
-        ms(r.feel[name].latency),
+      row(`${name}: frames until an event shows, mean`, (r) =>
+        r.feel[name].latency.toFixed(1),
       ),
       row(`${name}: longest frame`, (r) => ms(r.feel[name].longest)),
     ]),
@@ -140,7 +140,7 @@ const getScores = (results: RendererResult[]): Score[] => {
         r.feel[name].sharpAfter < 0 ? Infinity : r.feel[name].sharpAfter,
       ),
     ]),
-    score("From an event to its frame", "ms", false, (r) =>
+    score("Lag: frames until an event shows", "", false, (r) =>
       mean(feels.map((name) => r.feel[name].latency)),
     ),
     score("Largest step of a wheel zoom", "%", false, (r) =>
@@ -171,13 +171,14 @@ export const getSummary = (results: RendererResult[]) => {
         name,
         cells: values.map((value) =>
           Number.isFinite(value)
-            ? `${value.toFixed(value < 10 ? 1 : 0)} ${unit}`
+            ? `${value.toFixed(value < 10 ? 1 : 0)} ${unit}`.trim()
             : "never",
         ),
         best: values.map((value) =>
           value === best
             ? true
-            : Math.abs(value - best) <= Math.max(Math.abs(best) * TIE, 0.5),
+            : Math.abs(value - best) <=
+              Math.max(Math.abs(best) * TIE, unit ? 0.5 : 0.1),
         ),
       };
     },

@@ -393,8 +393,8 @@ const Page = () => {
                 <h2>{name === "350" ? "350" : "1,000"} images</h2>
                 <p>
                   Plus 150 texts, 150 shapes, 100 strokes and 10 GIFs. About{" "}
-                  {Math.ceil(backends.length * 2.5)} minutes. Do not touch the page
-                  meanwhile.
+                  {Math.ceil(backends.length * 2.5)} minutes. Do not touch the
+                  page meanwhile.
                 </p>
                 <button disabled={!backends.length} onClick={() => run(name)}>
                   Run one round
