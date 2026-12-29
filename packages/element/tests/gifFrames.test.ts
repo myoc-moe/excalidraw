@@ -2,7 +2,7 @@ import { GIF_FRAMES_MAX_BYTES, gifFrames } from "../src/gifFrames";
 import { GifHost } from "../src/gifHost";
 import { configureGifWorkerUrl } from "../src/gifWorkers";
 
-import { encodeGif } from "./encodeGif";
+import { createRandom, encodeGif } from "./encodeGif";
 
 import type { GifDemand } from "../src/gifFrames";
 import type { GifRequest, GifResponse } from "../src/gifHost";
@@ -130,8 +130,9 @@ const play = async (
   gifs: ExcalidrawGifCache[],
   steps: number,
   duration = 4000,
+  start = 0,
 ) => {
-  const frames = gifs.map(() => 0);
+  const frames = gifs.map(() => start);
   const done = gifs.map(() => 0);
   const dueAt = gifs.map(() => performance.now());
   const end = performance.now() + duration;
@@ -235,11 +236,11 @@ it("stays below the limit with more than fits, and plays what it can", async () 
     gifs.push(await gifFrames.open(createGif(1200, 1000, 10)));
   }
   const steps = await play(gifs, 2, 1500);
-  expect(steps.filter((count) => count >= 2).length).toBe(8);
+  expect(steps.filter((count) => count >= 2).length).toBe(6);
   expect(pictures.peak).toBeLessThanOrEqual(GIF_FRAMES_MAX_BYTES);
   // the others show their still image, which is their first frame
   await settle();
-  expect(gifs.filter((gif) => loadedFrames(gif).length).length).toBe(8);
+  expect(gifs.filter((gif) => loadedFrames(gif).length).length).toBe(6);
 });
 
 it.each([
@@ -276,13 +277,89 @@ it.each([
   15_000,
 );
 
+it("plays some when all stand on a later frame", async () => {
+  const gifs = [];
+  for (let index = 0; index < 12; index++) {
+    gifs.push(await gifFrames.open(createGif(1920, 1080, 10)));
+  }
+  const steps = await play(gifs, 3, 1500, 3);
+  expect(steps.filter((count) => count >= 3).length).toBeGreaterThan(0);
+});
+
+it("a GIF whose next frame is not due for long does not stop one that is", async () => {
+  const slow: ExcalidrawGifCache[] = [];
+  for (let index = 0; index < 7; index++) {
+    slow.push(await gifFrames.open(createGif(1681, 1064, 10)));
+  }
+  const fast = await gifFrames.open(createGif(1681, 1064, 10));
+  const show = (frame: number) =>
+    gifFrames.show(owner, [
+      ...slow.map((gif) => at(gif, 1, performance.now() + 60_000)),
+      { ...at(fast, frame), isSelected: true },
+    ]);
+  gifFrames.show(
+    owner,
+    slow.map((gif) => at(gif, 1, performance.now() + 60_000)),
+  );
+  await settle();
+  for (let frame = 1; frame < 5; frame++) {
+    show(frame);
+    await vi.waitFor(() => expect(fast.frames[frame + 1]).toBeDefined(), 2000);
+  }
+});
+
+it("comes to rest, whatever is on screen", async () => {
+  const random = createRandom(5);
+  const pick = (max: number) => Math.floor(random() * max);
+  const mixes = [
+    [
+      [1000, 1048, 5],
+      [2600, 2560, 20],
+    ],
+    ...[2000, 2050, 2100, 2140].map((height) => [
+      [700, 700, 8],
+      [2000, height, 20],
+      [2000, height, 20],
+    ]),
+    ...Array.from({ length: 25 }, () =>
+      Array.from({ length: 1 + pick(10) }, () => [
+        100 + pick(1900),
+        100 + pick(1300),
+        2 + pick(12),
+      ]),
+    ),
+  ];
+  for (const mix of mixes) {
+    const gifs = [];
+    for (const [width, height, count] of mix) {
+      gifs.push(await gifFrames.open(createGif(width, height, count)));
+    }
+    FakeWorker.decoded = [];
+    gifFrames.show(
+      owner,
+      gifs.map((gif) =>
+        random() < 0.7
+          ? at(gif, pick(gif.frames.length))
+          : { gif, shown: [pick(gif.frames.length)], playing: [] },
+      ),
+    );
+    await settle();
+    const frameCount = mix.reduce((sum, [, , count]) => sum + count, 0);
+    expect(FakeWorker.decoded.length).toBeLessThanOrEqual(frameCount);
+    expect(gifFrames.byteLength).toBeLessThanOrEqual(GIF_FRAMES_MAX_BYTES);
+    gifFrames.show(owner, [], new Set());
+    await settle();
+  }
+}, 60_000);
+
 it("steps through one very large GIF", async () => {
   const gif = await gifFrames.open(createGif(3840, 2160, 5));
   for (let frame = 0; frame < 4; frame++) {
     gifFrames.show(owner, [
       {
         gif,
-        shown: [frame, Math.max(frame - 1, 0)],
+        shown: [frame],
+        held: [Math.max(frame - 1, 0)],
         playing: [],
         isSelected: true,
       },

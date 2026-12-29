@@ -74,7 +74,7 @@ export class AppGifPlayback {
       }
       let demand = demands.get(gif);
       if (!demand) {
-        demand = { gif, shown: [], playing: [], isSelected: false };
+        demand = { gif, shown: [], held: [], playing: [], isSelected: false };
         demands.set(gif, demand);
       }
       const frame = this.getFrameOf(element, gif);
@@ -88,7 +88,7 @@ export class AppGifPlayback {
           this.redraw(element);
         }
       } else if (shownFrame !== undefined && gif.frames[shownFrame]) {
-        demand.shown.push(shownFrame);
+        demand.held!.push(shownFrame);
         shownFrames.set(element.id, shownFrame);
       }
       if (element.gifPlayback?.playing) {

@@ -24,6 +24,8 @@ export const configureGifWorkerUrl = (workerUrl: string | undefined) => {
 /** a worker has died: that says nothing about the GIF */
 export class GifWorkerError extends Error {}
 
+const GRACE_TIME = 3_000;
+
 type Port = {
   postMessage: (request: GifRequest) => void;
   terminate: () => void;
@@ -95,14 +97,12 @@ export class GifWorker {
       this.watchTimer = null;
     }
     if (this.pending.size) {
-      const begin = Date.now();
       this.watchTimer = setTimeout(() => {
-        if (Date.now() - begin > TIMEOUT * 1.2) {
-          // the system had stopped the page, and the worker with it
-          this.watch();
-        } else {
+        // when the system or a long task had stopped the page, the answer is
+        // there already and comes in a moment
+        this.watchTimer = setTimeout(() => {
           this.end(new GifWorkerError("The GIF worker does not answer"));
-        }
+        }, GRACE_TIME);
       }, TIMEOUT);
     }
   }
