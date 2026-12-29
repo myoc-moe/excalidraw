@@ -1,6 +1,7 @@
 import { createHash, webcrypto } from "node:crypto";
 
 import {
+  KEYS,
   MIME_TYPES,
   randomId,
   reseed,
@@ -35,6 +36,7 @@ import {
   GlobalTestState,
   render,
   screen,
+  unmountComponent,
   waitFor,
 } from "./test-utils";
 import {
@@ -1704,15 +1706,15 @@ describe("image insertion", () => {
         h.elements.map((el) => (el as ExcalidrawImageElement).thumbHash);
       const areDeleted = () => h.elements.map(({ isDeleted }) => isDeleted);
 
-      /** Holds the last step of the insert, after which nothing changes. */
+      /** Holds the step after the insert. */
       const holdLoads = () => {
         let release = () => {};
         const held = new Promise<void>((resolve) => (release = resolve));
         const app = h.app as any;
-        const updateImageCache = app.updateImageCache;
-        app.updateImageCache = async (...args: unknown[]) => {
+        const start = app.startInsertedImages;
+        app.startInsertedImages = async (images: unknown) => {
+          await start(images);
           await held;
-          return updateImageCache(...args);
         };
         return () => act(async () => release());
       };
@@ -1768,45 +1770,79 @@ describe("image insertion", () => {
         expect(API.getUndoStack()).toHaveLength(1);
       });
 
-      it("keeps a drag during the load, and an undo of it", async () => {
+      it.each(["drag", "arrow key"])(
+        "keeps a move with the %s during the load, and an undo step of it",
+        async (kind) => {
+          const { files } = await setupHook();
+          const release = holdLoads();
+          await insertBy.drop(files);
+          await waitFor(() => expect(h.elements).toHaveLength(2));
+          const [x, y, width, height] = places()[0];
+          const { x: clientX, y: clientY } = sceneCoordsToViewportCoords(
+            { sceneX: x + width / 2, sceneY: y + height / 2 },
+            h.state,
+          );
+          const mouse = new Pointer("mouse");
+          if (kind === "drag") {
+            // the load ends in the middle of the drag
+            mouse.downAt(clientX, clientY);
+            mouse.moveTo(clientX + 40, clientY + 30);
+          } else {
+            Keyboard.keyPress(KEYS.ARROW_RIGHT);
+          }
+          const [movedX, movedY] = places()[0];
+          expect(movedX).not.toBe(x);
+
+          await release();
+          await waitFor(() => expect(thumbHashes()).not.toContain(null));
+          expect(places()[0]).toEqual([movedX, movedY, width, height]);
+          if (kind === "drag") {
+            mouse.moveTo(clientX + 100, clientY + 50);
+            mouse.upAt(clientX + 100, clientY + 50);
+            expect(places()[0]).toEqual([x + 100, y + 50, width, height]);
+            Keyboard.undo();
+            expect(places()[0]).toEqual([x, y, width, height]);
+          } else {
+            // the snapshot does not have the move yet: the next undo step takes it
+            const inSnapshot = h.store.snapshot.elements.get(h.elements[0].id)!;
+            expect(inSnapshot.x).toBe(x);
+          }
+        },
+      );
+
+      it("removes images that do not load, reports them, and loads the file again for a new insert", async () => {
         const { files } = await setupHook();
         const release = holdLoads();
-        await insertBy.drop(files);
-        await waitFor(() => expect(h.elements).toHaveLength(2));
-        const before = places();
-        // the load ends in the middle of the drag
-        const mouse = new Pointer("mouse");
-        const [x, y, width, height] = before[0];
-        const { x: clientX, y: clientY } = sceneCoordsToViewportCoords(
-          { sceneX: x + width / 2, sceneY: y + height / 2 },
-          h.state,
-        );
-        mouse.downAt(clientX, clientY);
-        mouse.moveTo(clientX + 40, clientY + 30);
+        const brokenGif = new File(["malformed-gif"], "broken.gif", {
+          type: MIME_TYPES.gif,
+        });
+        await insertBy.drop([brokenGif, ...files]);
+        await waitFor(() => expect(h.elements).toHaveLength(3));
         await release();
-        await flush();
-        mouse.moveTo(clientX + 100, clientY + 50);
-        mouse.upAt(clientX + 100, clientY + 50);
-        await waitFor(() => expect(thumbHashes()).not.toContain(null));
-        expect(places()[0]).toEqual([x + 100, y + 50, width, height]);
+
+        await waitFor(() => expect(areDeleted()).toEqual([true, false, false]));
+        expect(h.state.errorMessage).toBeTruthy();
+        expect(h.app.imageCache.has("id-broken.gif" as FileId)).toBe(false);
+        expect(thumbHashes().slice(1)).not.toContain(null);
         Keyboard.undo();
-        expect(places()).toEqual(before);
+        expect(areDeleted()).toEqual([true, true, true]);
       });
 
-      it("removes an image that does not load, and reports it", async () => {
+      it("does not insert after the editor has closed", async () => {
         const { files } = await setupHook();
-        const app = h.app as any;
-        const updateImageCache = app.updateImageCache;
-        app.updateImageCache = async (...args: unknown[]) => ({
-          ...(await updateImageCache(...args)),
-          erroredFiles: new Map([["id-deer.png", true]]),
-        });
-        await insertBy.drop(files);
-        await waitFor(() => expect(areDeleted()).toEqual([true, false]));
-        expect(h.state.errorMessage).toBeTruthy();
-        // the undo step still takes back the other one
-        Keyboard.undo();
-        expect(areDeleted()).toEqual([true, true]);
+        let answer = (_: boolean) => {};
+        const { app } = h;
+        const confirm = vi
+          .spyOn(app as any, "confirmInsertFiles")
+          .mockImplementation(
+            () => new Promise<boolean>((resolve) => (answer = resolve)),
+          );
+        const inserted = app.insertImages(files, 0, 0);
+        await waitFor(() => expect(confirm).toHaveBeenCalled());
+        unmountComponent();
+        answer(true);
+        expect(await inserted).toBe(false);
+        expect(Object.keys(app.files)).toHaveLength(0);
       });
     });
 

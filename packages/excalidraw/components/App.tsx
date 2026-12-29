@@ -130,6 +130,8 @@ import {
   isEmbeddableElement,
   isInitializedImageElement,
   createGifPlaybackMetadata,
+  StoreChange,
+  StoreSnapshot,
   isLinearElement,
   isLinearElementType,
   isUsingAdaptiveRadius,
@@ -746,7 +748,10 @@ class App extends React.Component<AppProps, AppState> {
     isOneByOne: () => this.props.imageOptions.decodeOneByOne,
   });
   public canvasLayers = new CanvasLayers({
-    isPointerDown: () => this.isPointerDown(),
+    isPointerDown: () =>
+      this.state.cursorButton === "down" ||
+      gesture.pointers.size > 0 ||
+      this.pan.isActive(),
     requestRepaint: () => this.imagePlaceholderUpdateEmitter.trigger("panEnd"),
   });
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();
@@ -11549,21 +11554,15 @@ class App extends React.Component<AppProps, AppState> {
     };
   };
 
-  private isPointerDown = () =>
-    this.state.cursorButton === "down" ||
-    gesture.pointers.size > 0 ||
-    this.pan.isActive();
-
   /**
-   * MyOC: loads inserted images. A worker decodes them for the screen, and each
-   * one shows as soon as it is ready. An image that does not load is removed again.
-   * Then they get their `thumbHash`, one after the other, because that decodes them
-   * on the main thread.
+   * MyOC: starts to load inserted images. Call it before they are in the scene: a
+   * draw loads what is missing, and each file must load once. A worker decodes them
+   * for the screen, and each one shows as soon as it is ready.
    */
-  private loadInsertedImages = async (
+  private startInsertedImages = (
     images: readonly NonDeleted<InitializedExcalidrawImageElement>[],
-  ) => {
-    const { erroredFiles } = await this.updateImageCache(
+  ) =>
+    this.updateImageCache(
       images.filter(({ fileId }) => {
         const entry = this.imageCache.get(fileId);
         return (
@@ -11572,22 +11571,33 @@ class App extends React.Component<AppProps, AppState> {
         );
       }),
     );
+
+  /**
+   * MyOC: gives inserted images that are loaded their `thumbHash`, one after the
+   * other, because that decodes them on the main thread. An image that does not load
+   * is removed again.
+   */
+  private finishInsertedImages = async (
+    images: readonly NonDeleted<InitializedExcalidrawImageElement>[],
+  ) => {
     const updates = new Map<
       ExcalidrawElement["id"],
       { thumbHash: string | null } | { isDeleted: true }
     >();
+    const failedFiles = new Set<FileId>();
     for (const { id, fileId } of images) {
-      if (this.unmounted) {
-        return;
-      }
-      if (erroredFiles.has(fileId)) {
-        this.reportImageInsertError(new Error(t("errors.imageInsertError")));
-        updates.set(id, { isDeleted: true });
-        continue;
-      }
       try {
         const image = await this.imageCache.get(fileId)?.image;
-        const thumbHash = image ? generateThumbHash(image) : null;
+        if (this.unmounted) {
+          return;
+        }
+        if (
+          !image ||
+          this.imageCache.get(fileId)?.gifDecodeStatus === "error"
+        ) {
+          throw new Error("The image could not be loaded.");
+        }
+        const thumbHash = generateThumbHash(image);
         updates.set(id, { thumbHash });
         this.files = {
           ...this.files,
@@ -11597,33 +11607,59 @@ class App extends React.Component<AppProps, AppState> {
           },
         };
       } catch (error: any) {
+        if (this.unmounted) {
+          return;
+        }
         console.error(error);
+        this.reportImageInsertError(new Error(t("errors.imageInsertError")));
+        updates.set(id, { isDeleted: true });
+        failedFiles.add(fileId);
       }
       // lets the page draw, and answer to the user
       await new Promise((resolve) => setTimeout(resolve));
     }
-    // This change is not undoable, so it takes the scene into the store snapshot. In
-    // the middle of a gesture, an undo of that would go back to here.
-    while (
-      !this.unmounted &&
-      (this.isPointerDown() ||
-        this.state.editingTextElement ||
-        this.state.multiElement)
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
     if (this.unmounted) {
       return;
     }
-    this.updateScene({
-      elements: this.scene.getElementsIncludingDeleted().map((element) => {
-        const update = updates.get(element.id);
-        return update
-          ? newElementWith(element as ExcalidrawImageElement, update)
-          : element;
-      }),
-      captureUpdate: CaptureUpdateAction.NEVER,
+
+    // Not undoable, and only this goes into the store snapshot. The elements can have
+    // other changes that no undo step has yet, e.g. in the middle of a drag.
+    const { snapshot } = this.store;
+    const snapshotElements = new Map(snapshot.elements) as SceneElementsMap;
+    for (const element of this.scene.getElementsIncludingDeleted()) {
+      const update = updates.get(element.id);
+      if (!update) {
+        continue;
+      }
+      // the same object, so that it keeps its bitmap
+      this.scene.mutateElement(element as ExcalidrawImageElement, update, {
+        informMutation: false,
+        isDragging: false,
+      });
+      const inSnapshot = snapshotElements.get(element.id);
+      if (inSnapshot) {
+        snapshotElements.set(
+          element.id,
+          newElementWith(inSnapshot as Ordered<ExcalidrawImageElement>, update),
+        );
+      }
+    }
+    this.store.scheduleMicroAction({
+      action: CaptureUpdateAction.NEVER,
+      change: StoreChange.create(
+        snapshot,
+        StoreSnapshot.create(snapshotElements, snapshot.appState),
+      ),
     });
+    this.scene.replaceAllElements(this.scene.getElementsIncludingDeleted());
+
+    // so that a new insert of the file loads it again
+    for (const element of this.scene.getNonDeletedElements()) {
+      if (isInitializedImageElement(element)) {
+        failedFiles.delete(element.fileId);
+      }
+    }
+    failedFiles.forEach((fileId) => this.imageCache.delete(fileId));
   };
 
   private onImageToolbarButtonClick = async () => {
@@ -11992,6 +12028,9 @@ class App extends React.Component<AppProps, AppState> {
       customData: DragImageMetadata | undefined;
     })[] = [];
     for (const [index, imageFile] of imageFiles.entries()) {
+      if (this.unmounted) {
+        return false;
+      }
       try {
         prepared.push({
           ...(await this.prepareImageFile(imageFile)),
@@ -12011,7 +12050,8 @@ class App extends React.Component<AppProps, AppState> {
         source,
         sceneX,
         sceneY,
-      }))
+      })) ||
+      this.unmounted
     ) {
       this.cursor.reset();
       return false;
@@ -12041,6 +12081,7 @@ class App extends React.Component<AppProps, AppState> {
       50 / this.state.zoom.value,
     ) as NonDeleted<InitializedExcalidrawImageElement>[];
     this.addMissingFiles(prepared.map(({ file }) => file));
+    const loading = this.startInsertedImages(images);
     this.store.scheduleCapture();
     this.insertNewElements(images);
     // one undo step, complete before anything else changes the images
@@ -12056,7 +12097,8 @@ class App extends React.Component<AppProps, AppState> {
       this.actionManager.executeAction(actionFinalize);
     });
 
-    await this.loadInsertedImages(images);
+    await loading;
+    await this.finishInsertedImages(images);
     return true;
   };
 
