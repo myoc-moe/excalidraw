@@ -163,7 +163,7 @@ const getSignature = (element: ExcalidrawElement) => {
 let colorContext: CanvasRenderingContext2D | null = null;
 const colors = new Map<string, readonly number[]>();
 /** with the alpha multiplied in, as the blending needs it */
-const parseColor = (color: string, ownerDocument: Document) => {
+export const parseColor = (color: string, ownerDocument: Document) => {
   let parsed = colors.get(color);
   if (!parsed) {
     if (!colorContext) {

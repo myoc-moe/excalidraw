@@ -10051,7 +10051,7 @@ class App extends React.Component<AppProps, AppState> {
   private onPointerMoveFromPointerDownHandler(
     pointerDownState: PointerDownState,
   ) {
-    return withBatchedUpdatesThrottled((event: PointerEvent) => {
+    return this.throttleGesture((event: PointerEvent) => {
       if (this.state.openDialog?.name === "elementLinkSelector") {
         return;
       }
@@ -10470,7 +10470,7 @@ class App extends React.Component<AppProps, AppState> {
         event,
         pointerDownState,
       );
-    }, this.ownerWindow);
+    });
   }
 
   // Returns whether the pointer move happened over either scrollbar
@@ -12709,6 +12709,14 @@ class App extends React.Component<AppProps, AppState> {
    * after that frame. Not inside an updater of `setState`. */
   public runGestureStep = <T,>(step: () => T): T =>
     this.canvasLayers.backend ? flushSync(step) : step();
+
+  /** SPIKE: the same for a drag, a resize or a stroke */
+  private throttleGesture = (step: (event: PointerEvent) => void) =>
+    withBatchedUpdatesThrottled(
+      step,
+      this.ownerWindow,
+      () => !!this.canvasLayers.backend,
+    );
 
   /** Call it on each step of a zoom gesture, with the viewport position that
    * the gesture zooms around. */

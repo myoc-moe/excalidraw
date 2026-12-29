@@ -158,7 +158,14 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
 
   /** SPIKE */
   renderWithBackend(scene: LayeredSceneRenderConfig) {
-    this.updateGround(scene);
+    this.updateGround(
+      this.backend!.showsDots === undefined
+        ? scene
+        : {
+            ...scene,
+            renderConfig: { ...scene.renderConfig, renderDotGrid: false },
+          },
+    );
     this.backend!.render(scene);
   }
 

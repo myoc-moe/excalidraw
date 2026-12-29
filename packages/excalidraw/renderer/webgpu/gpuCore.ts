@@ -1,6 +1,6 @@
 /// <reference types="@webgpu/types" />
 
-import { DRAW_SHADER, MIPMAP_SHADER, QUAD_FLOATS } from "./shaders";
+import { DOT_SHADER, DRAW_SHADER, MIPMAP_SHADER, QUAD_FLOATS } from "./shaders";
 
 /** One picture in a texture: `layer` of an array that others can share. */
 export type TextureSlot = {
@@ -50,6 +50,9 @@ export class GpuCore {
   private readonly viewBuffer: GPUBuffer;
   private readonly viewGroup: GPUBindGroup;
   private readonly smooth: GPUSampler;
+  private readonly dotPipeline: GPURenderPipeline;
+  private readonly dotBuffer: GPUBuffer;
+  private readonly dotGroup: GPUBindGroup;
   private quadBuffer: GPUBuffer | null = null;
   private bundle: GPURenderBundle | null = null;
   /** textures whose smaller sizes are not made yet */
@@ -98,6 +101,20 @@ export class GpuCore {
           },
         ],
       },
+    });
+    const dotModule = device.createShaderModule({ code: DOT_SHADER });
+    this.dotPipeline = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: dotModule },
+      fragment: { module: dotModule, targets: [{ format: this.format }] },
+    });
+    this.dotBuffer = device.createBuffer({
+      size: 80,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    this.dotGroup = device.createBindGroup({
+      layout: this.dotPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: this.dotBuffer } }],
     });
     this.mipPipeline = device.createComputePipeline({
       layout: "auto",
@@ -261,7 +278,8 @@ export class GpuCore {
     this.drawCalls = runs.length;
   }
 
-  draw(view: ViewUniform) {
+  /** `dots`: see `Dots` in the shader */
+  draw(view: ViewUniform, dots: readonly number[] | null) {
     const { device } = this;
     const { matrix, width, height, px, zoom, frameRadius, frameStroke } = view;
     device.queue.writeBuffer(
@@ -292,6 +310,12 @@ export class GpuCore {
         },
       ],
     });
+    if (dots) {
+      device.queue.writeBuffer(this.dotBuffer, 0, new Float32Array(dots));
+      pass.setPipeline(this.dotPipeline);
+      pass.setBindGroup(0, this.dotGroup);
+      pass.draw(3);
+    }
     if (this.bundle) {
       pass.executeBundles([this.bundle]);
     }

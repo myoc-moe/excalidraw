@@ -3,7 +3,7 @@
  */
 
 import { version as ReactVersion } from "react";
-import { unstable_batchedUpdates } from "react-dom";
+import { flushSync, unstable_batchedUpdates } from "react-dom";
 
 import { throttleRAF } from "@excalidraw/common";
 
@@ -25,10 +25,17 @@ export const withBatchedUpdatesThrottled = <
 >(
   func: Parameters<TFunction>["length"] extends 0 | 1 ? TFunction : never,
   ownerWindow: Window = window,
+  /** SPIKE: whether the updates have to be on the screen in this frame. React
+   * comes to them after it otherwise. */
+  isSync: () => boolean = () => false,
 ) => {
   return throttleRAF<Parameters<TFunction>>(
     // @ts-ignore
     ((event) => {
+      if (isSync()) {
+        flushSync(() => (func as (event: any) => void)(event));
+        return;
+      }
       unstable_batchedUpdates(func, event);
     }) as TFunction,
     ownerWindow,

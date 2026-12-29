@@ -12,6 +12,9 @@ import type { AppClassProperties } from "../types";
  */
 export interface SceneBackend {
   readonly canvas: HTMLCanvasElement;
+  /** Set when it draws the dots too, in place of CSS. A test page can turn them
+   * off. */
+  showsDots?: boolean;
   /** Called with each change of the scene or the view, at most once a frame.
    * The backend decides what to draw, and draws at the latest in the next
    * frame. */

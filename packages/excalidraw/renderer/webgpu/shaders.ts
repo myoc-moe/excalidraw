@@ -167,3 +167,46 @@ export const MIPMAP_SHADER = /* wgsl */ `
   textureStore(target_, id.xy, textureSampleLevel(source, smoothly, uv, 0));
 }
 `;
+
+/** The dots under the elements: the same look as `getDotGridCSS`. */
+export const DOT_SHADER = /* wgsl */ `
+struct Dots {
+  // device px to the scene
+  matrix: vec4f,
+  // the scene at the top left, from a bold dot
+  start: vec2f,
+  // 0 for none
+  step: f32,
+  boldStep: f32,
+  color: vec4f,
+  boldColor: vec4f,
+  // in device px, with the zoom taken out
+  radius: f32,
+  boldRadius: f32,
+  // device px for each scene unit
+  px: f32,
+};
+@group(0) @binding(0) var<uniform> dots: Dots;
+
+@vertex fn vertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(index & 1u) * 4 - 1, f32(index >> 1u) * 4 - 1, 0, 1);
+}
+
+fn getCover(point: vec2f, step: f32, radius: f32) -> f32 {
+  if (step == 0) {
+    return 0;
+  }
+  let toDot = point - round(point / step) * step;
+  return clamp(0.5 + radius - length(toDot) * dots.px, 0, 1);
+}
+
+@fragment fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
+  let point = dots.start + vec2f(
+    dots.matrix.x * position.x + dots.matrix.z * position.y,
+    dots.matrix.y * position.x + dots.matrix.w * position.y,
+  );
+  let small = dots.color * getCover(point, dots.step, dots.radius);
+  let bold = dots.boldColor * getCover(point, dots.boldStep, dots.boldRadius);
+  return bold + small * (1 - bold.a);
+}
+`;

@@ -242,6 +242,10 @@ const shoot = async (name: string, view: View): Promise<Shot> => {
   setView(view);
   await waitUntilQuiet(performance.now(), 20_000);
   const { backend } = app.canvasLayers;
+  if (backend?.showsDots) {
+    // the canvas of Canvas 2D has none
+    backend.showsDots = false;
+  }
   const source = backend?.canvas ?? app.canvas;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(app.state.width * devicePixelRatio);
@@ -254,6 +258,9 @@ const shoot = async (name: string, view: View): Promise<Shot> => {
   context.fillRect(0, 0, canvas.width, canvas.height);
   backend?.flush();
   context.drawImage(source, 0, 0);
+  if (backend?.showsDots === false) {
+    backend.showsDots = true;
+  }
   const images: Shot["images"] = [];
   const elementsMap = app.scene.getNonDeletedElementsMap();
   for (const element of app.scene.getNonDeletedElements()) {

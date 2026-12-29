@@ -15,6 +15,7 @@ import { snapScrollToDevicePixels } from "../helpers";
 import { getViewBounds, getViewMatrix } from "../viewMatrix";
 
 import { DecodeWorkers } from "./decodeWorkers";
+import { getDots } from "./dots";
 import { GpuCore } from "./gpuCore";
 import { FADE_TIME, ImageTextures } from "./imageTextures";
 import { createQuads } from "./quads";
@@ -104,6 +105,7 @@ export class WebGPUScene implements SceneBackend {
   static shrink = 1;
 
   readonly canvas: HTMLCanvasElement;
+  showsDots = true;
   private parts: Parts | null = null;
 
   private restarts = 0;
@@ -465,17 +467,29 @@ export class WebGPUScene implements SceneBackend {
       this.record(start);
     }
 
-    core.draw({
-      matrix: this.getMatrix(appState, scale),
-      width: core.canvas.width * WebGPUScene.shrink,
-      height: core.canvas.height * WebGPUScene.shrink,
-      px,
-      zoom: appState.zoom.value,
-      frameRadius: FRAME_STYLE.radius / appState.zoom.value,
-      frameStroke: FRAME_STYLE.strokeWidth / appState.zoom.value,
-      time: start - this.startTime,
-      fadeTime: FADE_TIME,
-    });
+    const matrix = this.getMatrix(appState, scale);
+    const { origin } = this;
+    const dots =
+      this.showsDots &&
+      getDots(scene, [
+        ...matrix.slice(0, 4),
+        matrix[4] - matrix[0] * origin.x - matrix[2] * origin.y,
+        matrix[5] - matrix[1] * origin.x - matrix[3] * origin.y,
+      ]);
+    core.draw(
+      {
+        matrix,
+        width: core.canvas.width * WebGPUScene.shrink,
+        height: core.canvas.height * WebGPUScene.shrink,
+        px,
+        zoom: appState.zoom.value,
+        frameRadius: FRAME_STYLE.radius / appState.zoom.value,
+        frameStroke: FRAME_STYLE.strokeWidth / appState.zoom.value,
+        time: start - this.startTime,
+        fadeTime: FADE_TIME,
+      },
+      dots || null,
+    );
     this.draws++;
     this.drawnFontVersion = this.fontVersion;
     this.drawTime += performance.now() - start;
