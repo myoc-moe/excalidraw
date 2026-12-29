@@ -177,6 +177,18 @@ export class Atlas {
     };
   }
 
+  /** Gives back the memory of the pages that the last list did not use. */
+  trim(now: number) {
+    this.pages = this.pages.filter((page) => {
+      if (page.lastUse >= now) {
+        return true;
+      }
+      this.empty(page);
+      this.gl.deleteTexture(page.texture);
+      return false;
+    });
+  }
+
   /** The next list has to draw all that is in the view again. */
   clear() {
     this.pages.forEach((page) => this.empty(page));

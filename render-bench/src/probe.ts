@@ -182,6 +182,20 @@ export const hasBlurryImage = (board: Board) =>
       element.type === "image" && (getSharpness(element, board) ?? 1) < 0.5,
   );
 
+/** How much of the detail is missing in the view: 0 when each image has all the
+ * px that it needs, 1 when none has any. */
+export const getBlur = (board: Board) => {
+  const all = getApp().visibleElements.flatMap((element) => {
+    const sharpness =
+      element.type === "image" ? getSharpness(element, board) : undefined;
+    // up to a tenth larger still looks sharp
+    return sharpness === undefined ? [] : [Math.min(1, sharpness * 1.1)];
+  });
+  return all.length
+    ? all.reduce((sum, sharpness) => sum + 1 - sharpness, 0) / all.length
+    : 0;
+};
+
 /** Shares of the area of all elements in the view. */
 export const getLook = (board: Board) => {
   const app = getApp();

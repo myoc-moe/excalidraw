@@ -3,11 +3,13 @@ import {
   COLOR_WHITE,
   FRAME_STYLE,
   IMAGE_PLACEHOLDER_COLOR,
+  isAndroid,
+  isIOS,
   MIME_TYPES,
   THEME,
 } from "@excalidraw/common";
 import {
-  getContainerElement,
+  getBoundTextElement,
   getCornerRadius,
   getElementAbsoluteCoords,
   getElementBounds,
@@ -26,8 +28,8 @@ import {
 import { isRightAngleRads } from "@excalidraw/math";
 
 import type { Bounds } from "@excalidraw/common";
+import type { ElementRenderState } from "@excalidraw/element";
 import type {
-  GifFrame,
   ExcalidrawElement,
   ExcalidrawImageElement,
   FileId,
@@ -40,8 +42,8 @@ import {
   getLinkHandleFromCoords,
 } from "../../components/hyperlink/helpers";
 import { snapScrollToDevicePixels } from "../helpers";
-import { createFrameClipTest } from "../staticScene";
 import { registerSceneBackend } from "../sceneBackend";
+import { createFrameClipTest } from "../staticScene";
 import {
   createGrownViewTest,
   getViewBounds,
@@ -49,84 +51,149 @@ import {
 } from "../viewMatrix";
 
 import { Atlas } from "./atlas";
+import { getDots } from "./dots";
 import { ElementCells, GUTTER } from "./elementCells";
-import { ImageTextures } from "./imageTextures";
+import { FrameBudget } from "./frameBudget";
+import { FADE, ImageStore } from "./imageStore";
 import { FLOATS_PER_QUAD, QUAD, QuadProgram, TEXTURE_SLOTS } from "./program";
 
-import type { SceneBackend, SceneBackendStats } from "../sceneBackend";
 import type { LayeredSceneRenderConfig } from "../../scene/types";
 import type { AppClassProperties } from "../../types";
-
+import type { SceneBackend, SceneBackendStats } from "../sceneBackend";
 import type { Cell } from "./atlas";
-import type { ImageNeed } from "./imageTextures";
+import type { Entry } from "./elementCells";
+import type { ImageRecord } from "./imageStore";
 import type { Batch } from "./program";
 
-/** The list of quads holds what shows in a view that is this many times larger,
- * so that a pan only changes the matrix. */
+const isSmallDevice = isIOS || isAndroid;
+
+/** The list has what shows in a view that is this many times larger. */
 const LIST_GROWTH = 1.6;
-/** The list is made again when a zoom goes further than this: the link icons
- * keep their size on screen, and other resolutions fit better. */
-const LIST_ZOOM = 1.35;
-/** ms to draw elements to the atlas in one frame */
-const CELL_BUDGET = 6;
-/** ms without a change of the view until all may be made sharp */
-const STILL_DELAY = 100;
+/** It is made again when the view has moved by this part of its size, long
+ * before the end of the list comes into view. */
+const LIST_STEP = 0.12;
+/** ms for uploads and new pictures in one frame, while the view moves */
+const MOVE_BUDGET = isSmallDevice ? 4 : 5;
+/** The same when nothing moves: nobody feels a longer frame then. */
+const STILL_BUDGET = 10;
+/** ms without a change of the view until it counts as still */
+const STILL_DELAY = 90;
+/** ms of a still view until larger textures than it needs may go */
+const TRIM_DELAY = 5000;
+/** Images load for where the view will be in this many ms. */
+const LOOK_AHEAD = 250;
+/** The same for images that are not near the view yet. Most files take longer to
+ * decode than a pan takes to reach them. */
+const LOOK_FAR_AHEAD = 900;
+/** How far around a still view images load, in parts of its size. */
+const LOOK_AROUND = 0.6;
 /** ms that a lost context may take to come back */
 const RESTORE_TIMEOUT = 4000;
 
+type RGBA = [number, number, number, number];
+type InitializedImage = NonDeletedExcalidrawElement &
+  ExcalidrawImageElement & { fileId: FileId };
+
+/** What a list needs to know about an element. Stays until the element or
+ * something around it changes. */
+type Node = {
+  element: NonDeletedExcalidrawElement;
+  version: number;
+  /** the text in it, or null */
+  text: NonDeletedExcalidrawElement | null;
+  textVersion: number;
+  epoch: number;
+  override: unknown;
+  isErased: boolean;
+  isSelected: boolean;
+  kind: "image" | "cells" | "frame";
+  /** in the scene, with its offset */
+  bounds: Bounds;
+  state: ElementRenderState;
+  clip: Bounds | null;
+  /** of `cells` */
+  entry: Entry | null;
+  /** of `cells`: the button of a hidden image has the same size at each zoom */
+  zoom: number | null;
+  /** of an image: longest side of all of it in the scene, also what is cropped */
+  span: number;
+  uv: [number, number, number, number];
+  radius: number;
+  hasLink: boolean;
+};
+
 type GifTexture = {
   texture: WebGLTexture;
+  width: number;
+  height: number;
   frame: unknown;
   bytes: number;
   lastUse: number;
 };
 
-/** parsed by the browser */
-type RGBA = [number, number, number, number];
+type List = {
+  batches: Batch[];
+  origin: { x: number; y: number };
+  zoom: number;
+  view: Bounds;
+  /** what is not sharp yet, also outside of the view */
+  unready: { bounds: Bounds; isMissing: boolean }[];
+  /** the elements of GIFs in it */
+  gifs: InitializedImage[];
+};
+
+/** longest and mean ms of a part of the work, for the report */
+class Timer {
+  sum = 0;
+  private count = 0;
+  longest = 0;
+
+  add(start: number) {
+    const ms = performance.now() - start;
+    this.sum += ms;
+    this.count++;
+    this.longest = Math.max(this.longest, ms);
+    return ms;
+  }
+
+  toString() {
+    return `${(this.sum / (this.count || 1)).toFixed(
+      2,
+    )}, longest ${this.longest.toFixed(1)}`;
+  }
+}
 
 class WebGLBackend implements SceneBackend {
   readonly canvas: HTMLCanvasElement;
+  readonly drawsDots = true;
   private readonly gl: WebGL2RenderingContext;
   private readonly window: Window & typeof globalThis;
   private program!: QuadProgram;
-  private images!: ImageTextures;
   private atlas!: Atlas;
   private cells!: ElementCells;
+  private readonly images: ImageStore;
+  private readonly budget = new FrameBudget();
   private gifs = new Map<ExcalidrawElement["id"], GifTexture>();
   private icons = new Map<string, Cell>();
   private iconCanvas: HTMLCanvasElement;
+  private colors = new Map<string, RGBA | null>();
 
   private scene: LayeredSceneRenderConfig | null = null;
   private frameVersion = -1;
-  /** the view that the list was made for */
-  private list: {
-    batches: Batch[];
-    origin: { x: number; y: number };
-    zoom: number;
-    /** the bounds in the scene that the list covers */
-    bounds: Bounds;
-    isExact: boolean;
-    /** what is not sharp yet, also outside of the view */
-    unready: { bounds: Bounds; isMissing: boolean }[];
-  } | null = null;
+  /** all elements in the order in which they are drawn */
+  private nodes: Node[] = [];
+  private nodeOf = new Map<ExcalidrawElement["id"], Node>();
+  /** changes with everything that can change each element */
+  private epoch = 0;
+  private epochInputs: unknown[] = [];
+  private mustSync = true;
+
+  private list: List | null = null;
   private isListOld = true;
   /** counts the lists */
   private now = 0;
   private quads = new Float32Array(FLOATS_PER_QUAD * 512);
   private missing = 0;
-
-  private frameId: number | null = null;
-  private lastDrawFrame: unknown = null;
-  private needsDraw = false;
-  private lastMove = -Infinity;
-  private lastView = "";
-  private stillTimer: number | null = null;
-  private baseTimer: number | null = null;
-  private isLost = false;
-  private restoreTimer: number | null = null;
-  private isDestroyed = false;
-
-  private draws = 0;
   /** how many times the resolution in the atlas is halved, so that what is in
    * the view has room */
   private coarse = 0;
@@ -135,11 +202,34 @@ class WebGLBackend implements SceneBackend {
   /** Pages can be full of cells that nothing uses, between some that are in
    * use. Then all go at once, and one frame draws the view again. */
   private compaction: "no" | "next" | "done" = "no";
-  private lists = 0;
+
+  private frameId: number | null = null;
+  private lastDrawFrame: unknown = null;
+  private needsDraw = false;
+  private view: {
+    key: string;
+    bounds: Bounds;
+    zoom: number;
+    time: number;
+  } | null = null;
+  /** units of the scene for each ms, and the growth of the zoom for each ms */
+  private velocity = { x: 0, y: 0, zoom: 0 };
+  private stillTimer: number | null = null;
+  private restTimer: number | null = null;
+  private isLost = false;
+  private restoreTimer: number | null = null;
+  private isDestroyed = false;
+
+  private draws = 0;
+  /** for the report */
+  private slowFrames: string[] = [];
   private losses = 0;
-  private listMs = 0;
-  private drawMs = 0;
-  private colors = new Map<string, RGBA>();
+  private timers = {
+    frame: new Timer(),
+    sync: new Timer(),
+    list: new Timer(),
+    draw: new Timer(),
+  };
 
   constructor(
     private readonly app: AppClassProperties,
@@ -162,6 +252,13 @@ class WebGLBackend implements SceneBackend {
       throw new Error("no WebGL2");
     }
     this.gl = gl;
+    this.images = new ImageStore(gl, app, {
+      onWork: () => this.schedule(),
+      onNoWorker: () => {
+        console.warn("Excalidraw: no worker for the WebGL renderer");
+        this.window.setTimeout(this.fallBack);
+      },
+    });
     this.start();
     this.canvas.addEventListener("webglcontextlost", this.onLost);
     this.canvas.addEventListener("webglcontextrestored", this.onRestored);
@@ -169,19 +266,13 @@ class WebGLBackend implements SceneBackend {
   }
 
   private start() {
-    const { gl, app } = this;
-    this.program = new QuadProgram(gl);
-    this.images = new ImageTextures(gl, app, {
-      onChange: () => this.schedule(),
-      onNoWorker: () => {
-        console.warn("Excalidraw: no worker for the WebGL renderer");
-        this.window.setTimeout(this.fallBack);
-      },
-    });
-    this.atlas = new Atlas(gl);
-    this.cells = new ElementCells(this.atlas, app.ownerDocument);
-    this.isListOld = true;
+    this.program = new QuadProgram(this.gl);
+    this.atlas = new Atlas(this.gl);
+    this.cells = new ElementCells(this.atlas, this.app.ownerDocument);
     this.list = null;
+    this.isListOld = true;
+    this.mustSync = true;
+    this.epoch++;
   }
 
   private onLost = (event: Event) => {
@@ -189,7 +280,7 @@ class WebGLBackend implements SceneBackend {
     event.preventDefault();
     this.isLost = true;
     this.losses++;
-    this.images.destroy();
+    this.images.lose();
     this.cells.destroy();
     this.gifs.clear();
     this.icons.clear();
@@ -208,9 +299,14 @@ class WebGLBackend implements SceneBackend {
 
   private onFonts = () => {
     this.cells.invalidate();
-    this.isListOld = true;
+    this.epoch++;
+    this.mustSync = true;
     this.schedule();
   };
+
+  // ---------------------------------------------------------------------------
+  // when to work
+  // ---------------------------------------------------------------------------
 
   render(scene: LayeredSceneRenderConfig) {
     const appState = snapScrollToDevicePixels(scene.appState, scene.scale);
@@ -218,21 +314,10 @@ class WebGLBackend implements SceneBackend {
     const { layers } = scene;
     if (layers.frame !== this.frameVersion) {
       this.frameVersion = layers.frame;
-      this.isListOld = true;
+      this.mustSync = true;
       this.needsDraw = true;
     }
-    const view = [
-      getViewMatrix(appState).join(),
-      appState.width,
-      appState.height,
-      scene.scale,
-    ].join();
-    if (view !== this.lastView) {
-      this.lastView = view;
-      this.lastMove = performance.now();
-      this.needsDraw = true;
-      this.startStillTimer();
-    }
+    this.moveView(appState, scene.scale);
     // the first call of a frame draws at once, so that the scene moves in the
     // same frame as the interactive canvas
     const frame = this.app.ownerDocument.timeline?.currentTime;
@@ -244,12 +329,51 @@ class WebGLBackend implements SceneBackend {
     }
   }
 
-  private startStillTimer() {
+  private moveView(
+    appState: LayeredSceneRenderConfig["appState"],
+    scale: number,
+  ) {
+    const key = [
+      getViewMatrix(appState).join(),
+      appState.width,
+      appState.height,
+      scale,
+      // the end of a zoom
+      appState.shouldCacheIgnoreZoom,
+    ].join();
+    const last = this.view;
+    if (last?.key === key) {
+      return;
+    }
+    const time = performance.now();
+    const bounds = getViewBounds(appState);
+    const zoom = appState.zoom.value;
+    const ms = last ? Math.max(4, time - last.time) : Infinity;
+    if (last && ms < 100) {
+      const blend = (old: number, now: number) => old * 0.6 + now * 0.4;
+      const move = (from: number, to: number) => (to - from) / ms;
+      this.velocity = {
+        x: blend(
+          this.velocity.x,
+          move(last.bounds[0] + last.bounds[2], bounds[0] + bounds[2]) / 2,
+        ),
+        y: blend(
+          this.velocity.y,
+          move(last.bounds[1] + last.bounds[3], bounds[1] + bounds[3]) / 2,
+        ),
+        zoom: blend(this.velocity.zoom, Math.log2(zoom / last.zoom) / ms),
+      };
+    } else {
+      this.velocity = { x: 0, y: 0, zoom: 0 };
+    }
+    this.view = { key, bounds, zoom, time };
+    this.needsDraw = true;
     if (this.stillTimer !== null) {
       this.window.clearTimeout(this.stillTimer);
     }
     this.stillTimer = this.window.setTimeout(() => {
       this.stillTimer = null;
+      this.velocity = { x: 0, y: 0, zoom: 0 };
       this.isListOld = true;
       this.schedule();
     }, STILL_DELAY);
@@ -265,12 +389,14 @@ class WebGLBackend implements SceneBackend {
     }
   }
 
+  private isMoving() {
+    return this.stillTimer !== null;
+  }
+
   private isZooming() {
     return (
       !!this.scene?.appState.shouldCacheIgnoreZoom ||
-      (this.stillTimer !== null &&
-        !!this.list &&
-        this.list.zoom !== this.scene?.appState.zoom.value)
+      (this.isMoving() && Math.abs(this.velocity.zoom) > 1e-5)
     );
   }
 
@@ -280,18 +406,54 @@ class WebGLBackend implements SceneBackend {
     if (!scene || this.isLost || this.isDestroyed) {
       return;
     }
+    const start = performance.now();
+    const parts = {
+      sync: this.timers.sync.sum,
+      list: this.timers.list.sum,
+      upload: this.images.stats.uploadMs,
+      thumbnails: this.images.stats.thumbnailMs,
+      cells: this.cells.ms,
+    };
     try {
-      if (this.images.work(this.isZooming())) {
+      this.budget.begin(
+        this.isMoving() || this.app.state.cursorButton === "down"
+          ? MOVE_BUDGET
+          : STILL_BUDGET,
+      );
+      if (this.mustSync) {
+        this.sync(scene);
+      }
+      const time = this.window.performance.now();
+      if (this.images.work(this.budget, time, this.isMoving())) {
         this.isListOld = true;
       }
-      const hadMissingCells = this.updateList(scene);
-      if (this.needsDraw) {
-        this.draw(scene);
+      const hasMore = this.updateList(scene);
+      if (this.updateGifs(scene) || this.images.isFading(time)) {
+        this.needsDraw = true;
       }
-      if (hadMissingCells || this.images.hasWork()) {
+      if (this.needsDraw) {
+        this.draw(scene, time);
+      }
+      if (hasMore || this.images.hasWork() || this.images.isFading(time)) {
         this.schedule();
       } else {
-        this.scheduleBase();
+        this.scheduleRest(0);
+      }
+      const ms = this.timers.frame.add(start);
+      if (ms > 6) {
+        const { sync, list } = this.timers;
+        const { stats } = this.images;
+        this.slowFrames.push(
+          `${ms.toFixed(1)}: sync ${(sync.sum - parts.sync).toFixed(
+            1,
+          )}, list ${(list.sum - parts.list).toFixed(1)} (cells ${(
+            this.cells.ms - parts.cells
+          ).toFixed(1)}), upload ${(stats.uploadMs - parts.upload).toFixed(
+            1,
+          )}, thumbnails ${(stats.thumbnailMs - parts.thumbnails).toFixed(1)}${
+            this.isMoving() ? ", moving" : ""
+          }`,
+        );
       }
     } catch (error) {
       console.error(error);
@@ -299,62 +461,289 @@ class WebGLBackend implements SceneBackend {
     }
   }
 
-  /** Small textures of the images that are not near the view, when there is
-   * nothing else to do. Draws nothing. */
-  private scheduleBase() {
-    if (this.baseTimer !== null) {
-      return;
+  /** Work that draws nothing, when there is nothing else to do. */
+  private scheduleRest(delay: number) {
+    if (this.restTimer !== null) {
+      this.window.clearTimeout(this.restTimer);
     }
-    this.baseTimer = this.window.setTimeout(() => {
-      this.baseTimer = null;
-      if (this.isLost || this.isDestroyed || !this.scene) {
+    this.restTimer = this.window.setTimeout(() => {
+      this.restTimer = null;
+      if (this.isLost || this.isDestroyed || this.isMoving() || !this.view) {
         return;
       }
-      const ids = new Set<FileId>();
-      for (const element of this.scene.elementsMap.values()) {
-        if (isInitializedImageElement(element)) {
-          ids.add(element.fileId);
-        }
+      const time = performance.now();
+      const mayTrim = time - this.view.time > TRIM_DELAY;
+      if (mayTrim) {
+        this.atlas.trim(this.now);
       }
-      if (this.images.prepareBase(ids)) {
-        this.scheduleBase();
+      this.budget.begin(MOVE_BUDGET);
+      const { isNew, more } = this.images.rest(this.budget, time, mayTrim);
+      if (isNew) {
+        this.isListOld = true;
+        this.schedule();
+      } else if (more) {
+        this.scheduleRest(0);
+      } else if (this.images.refine()) {
+        // draws nothing until a sharper picture is there
+        this.schedule();
+      } else if (!mayTrim) {
+        this.scheduleRest(TRIM_DELAY);
       }
-    }, 30);
+    }, delay + 40);
   }
 
+  // ---------------------------------------------------------------------------
+  // elements
+  // ---------------------------------------------------------------------------
+
+  /** Brings the nodes up to date. Only what changed is looked at closely. */
+  private sync(scene: LayeredSceneRenderConfig) {
+    const start = performance.now();
+    this.mustSync = false;
+    const { appState, elementsMap, allElementsMap, renderConfig } = scene;
+    const { elementRenderOverrides, elementsPendingErasure } = renderConfig;
+    // each of them can change what is in it
+    const frames: unknown[] = [];
+    for (const element of elementsMap.values()) {
+      if (isFrameLikeElement(element)) {
+        frames.push(
+          element,
+          element.version,
+          elementRenderOverrides?.get(element.id),
+          elementsPendingErasure.has(element.id),
+        );
+      }
+    }
+    const inputs: unknown[] = [
+      appState.theme,
+      appState.frameRendering,
+      appState.frameToHighlight,
+      appState.frameToHighlight?.version,
+      appState.selectedElementsAreBeingDragged,
+      appState.croppingElementId,
+      // it moves whole groups into a frame
+      appState.frameToHighlight && appState.selectedElementIds,
+      renderConfig.spoiler,
+      renderConfig.embedsValidationStatus.size,
+      renderConfig.renderLinks,
+      renderConfig.scale,
+      ...frames,
+    ];
+    if (
+      inputs.length !== this.epochInputs.length ||
+      inputs.some((input, index) => input !== this.epochInputs[index])
+    ) {
+      this.epochInputs = inputs;
+      this.epoch++;
+    }
+
+    // the elements that are dragged into a frame are drawn above it
+    const order =
+      appState.frameToHighlight && appState.selectedElementsAreBeingDragged
+        ? new Set([...scene.visibleElements, ...elementsMap.values()])
+        : elementsMap.values();
+    const getClipFrame = createFrameClipTest(scene);
+    const nodes: Node[] = [];
+    const onTop: Node[] = [];
+    const nodeOf = new Map<string, Node>();
+    const fileIds = new Set<FileId>();
+    let hasChanged = false;
+    for (const element of order) {
+      if (
+        isTextElement(element) &&
+        element.containerId &&
+        elementsMap.has(element.containerId)
+      ) {
+        // comes with its container
+        continue;
+      }
+      const known = this.nodeOf.get(element.id);
+      const text = element.boundElements?.length
+        ? getBoundTextElement(element, allElementsMap)
+        : null;
+      let node = known;
+      if (
+        !known ||
+        // its button can be under the pointer now
+        known.zoom !== null ||
+        known.element !== element ||
+        known.version !== element.version ||
+        known.epoch !== this.epoch ||
+        known.override !== elementRenderOverrides?.get(element.id) ||
+        known.isErased !== elementsPendingErasure.has(element.id) ||
+        (!!element.link &&
+          known.isSelected !== !!appState.selectedElementIds[element.id]) ||
+        known.text !== text ||
+        known.textVersion !== (text?.version ?? 0)
+      ) {
+        try {
+          node = this.createNode(element, text, scene, getClipFrame);
+          hasChanged = true;
+        } catch (error) {
+          // the other elements still show
+          console.error(error, element.id);
+          continue;
+        }
+      }
+      nodeOf.set(element.id, node!);
+      (isIframeLikeElement(element) ? onTop : nodes).push(node!);
+      if (isInitializedImageElement(element)) {
+        fileIds.add(element.fileId);
+      }
+    }
+    // while a flowchart is made with the keyboard
+    renderConfig.pendingFlowchartNodes?.forEach((element) => {
+      onTop.push(
+        this.createNode(
+          element as NonDeletedExcalidrawElement,
+          null,
+          scene,
+          getClipFrame,
+        ),
+      );
+      hasChanged = true;
+    });
+    nodes.push(...onTop);
+    if (
+      hasChanged ||
+      nodes.length !== this.nodes.length ||
+      nodes.some((node, index) => node !== this.nodes[index])
+    ) {
+      this.isListOld = true;
+    }
+    this.nodes = nodes;
+    this.nodeOf = nodeOf;
+    this.images.sync(fileIds);
+    this.cells.keep(elementsMap);
+    this.timers.sync.add(start);
+  }
+
+  private createNode(
+    element: NonDeletedExcalidrawElement,
+    text: NonDeletedExcalidrawElement | null,
+    scene: LayeredSceneRenderConfig,
+    getClipFrame: ReturnType<typeof createFrameClipTest>,
+  ): Node {
+    const { appState, elementsMap, allElementsMap, renderConfig } = scene;
+    const state = resolveElementRenderState(
+      element,
+      elementsMap,
+      renderConfig,
+      allElementsMap,
+    );
+    const { x, y } = state.offset;
+    const [x1, y1, x2, y2] = getElementBounds(element, allElementsMap);
+    const isFrame = isFrameLikeElement(element);
+    const frame = isFrame ? null : getClipFrame(element, state);
+    const isImage =
+      isInitializedImageElement(element) &&
+      element.status !== "error" &&
+      !isImageSpoilerHidden(element, renderConfig.spoiler);
+    const node: Node = {
+      element,
+      version: element.version,
+      text,
+      textVersion: text?.version ?? 0,
+      epoch: this.epoch,
+      override: renderConfig.elementRenderOverrides?.get(element.id),
+      isErased: renderConfig.elementsPendingErasure.has(element.id),
+      isSelected: !!appState.selectedElementIds[element.id],
+      kind: isFrame ? "frame" : isImage ? "image" : "cells",
+      bounds: [x1 + x, y1 + y, x2 + x, y2 + y],
+      state,
+      clip: frame && [
+        frame.x,
+        frame.y,
+        frame.x + frame.width,
+        frame.y + frame.height,
+      ],
+      entry: null,
+      zoom: null,
+      span: 0,
+      uv: [0, 0, 1, 1],
+      radius: 0,
+      hasLink:
+        !!element.link &&
+        renderConfig.renderLinks !== false &&
+        !appState.selectedElementIds[element.id],
+    };
+    if (isImage) {
+      const { width, height, crop, scale } = element;
+      node.span = Math.max(
+        width * (crop ? crop.naturalWidth / crop.width : 1),
+        height * (crop ? crop.naturalHeight / crop.height : 1),
+      );
+      node.radius = element.roundness
+        ? getCornerRadius(Math.min(width, height), element)
+        : 0;
+      if (crop) {
+        const rect = getImageCropSourceRect(
+          crop,
+          crop.naturalWidth,
+          crop.naturalHeight,
+        );
+        node.uv = [
+          rect.x / crop.naturalWidth,
+          rect.y / crop.naturalHeight,
+          (rect.x + rect.width) / crop.naturalWidth,
+          (rect.y + rect.height) / crop.naturalHeight,
+        ];
+      }
+      const [u1, v1, u2, v2] = node.uv;
+      node.uv = [
+        scale[0] < 0 ? u2 : u1,
+        scale[1] < 0 ? v2 : v1,
+        scale[0] < 0 ? u1 : u2,
+        scale[1] < 0 ? v1 : v2,
+      ];
+    } else if (!isFrame) {
+      this.prepareCells(node, scene);
+    }
+    return node;
+  }
+
+  private prepareCells(node: Node, scene: LayeredSceneRenderConfig) {
+    node.entry = this.cells.prepare(node.element, scene, node.state);
+    node.zoom = isInitializedImageElement(node.element)
+      ? scene.appState.zoom.value
+      : null;
+    const { x, y } = node.state.offset;
+    const [x1, y1, x2, y2] = node.entry.bounds;
+    node.bounds = [x1 + x, y1 + y, x2 + x, y2 + y];
+  }
+
+  // ---------------------------------------------------------------------------
+  // the list
+  // ---------------------------------------------------------------------------
+
   private updateList(scene: LayeredSceneRenderConfig) {
-    const { appState } = scene;
-    const zoom = appState.zoom.value;
     const { list } = this;
-    const view = getViewBounds(appState);
-    const isExact = !this.isZooming();
+    const { bounds, zoom } = this.view!;
+    const stepX = (bounds[2] - bounds[0]) * LIST_STEP;
+    const stepY = (bounds[3] - bounds[1]) * LIST_STEP;
     if (
       list &&
       !this.isListOld &&
-      zoom / list.zoom < LIST_ZOOM &&
-      list.zoom / zoom < LIST_ZOOM &&
-      view[0] >= list.bounds[0] &&
-      view[1] >= list.bounds[1] &&
-      view[2] <= list.bounds[2] &&
-      view[3] <= list.bounds[3]
+      zoom === list.zoom &&
+      Math.abs(bounds[0] - list.view[0]) < stepX &&
+      Math.abs(bounds[1] - list.view[1]) < stepY &&
+      Math.abs(bounds[2] - list.view[2]) < stepX &&
+      Math.abs(bounds[3] - list.view[3]) < stepY
     ) {
       return false;
     }
     const start = performance.now();
-    const hasMore = this.makeList(scene, view, isExact);
-    this.listMs += performance.now() - start;
+    const hasMore = this.makeList(scene);
+    this.timers.list.add(start);
     this.isListOld = hasMore;
     this.needsDraw = true;
     return hasMore;
   }
 
   /** Puts all elements near the view into one list of quads, in their order. */
-  private makeList(
-    scene: LayeredSceneRenderConfig,
-    [viewX1, viewY1, viewX2, viewY2]: Bounds,
-    isExact: boolean,
-  ) {
-    const { appState, elementsMap, allElementsMap, renderConfig } = scene;
+  private makeList(scene: LayeredSceneRenderConfig) {
+    const { appState, elementsMap, renderConfig } = scene;
+    const view = this.view!.bounds;
     const zoom = appState.zoom.value;
     const scale = zoom * scene.scale;
     const now = ++this.now;
@@ -373,71 +762,33 @@ class WebGLBackend implements SceneBackend {
     this.cells.refused = 0;
     this.cells.isFull = false;
     const rastersBefore = this.cells.rasters;
-    this.lists++;
+    const isExact = !this.isZooming();
     const isInView = createGrownViewTest(appState, 1);
     const isNear = createGrownViewTest(appState, LIST_GROWTH);
-    const growX = ((viewX2 - viewX1) * (LIST_GROWTH - 1)) / 2;
-    const growY = ((viewY2 - viewY1) * (LIST_GROWTH - 1)) / 2;
-    const origin = { x: (viewX1 + viewX2) / 2, y: (viewY1 + viewY2) / 2 };
-    const isDark = appState.theme === THEME.DARK;
-    const snap = isRightAngleRads(appState.viewpointRotation);
-
-    type Item = {
-      element: NonDeletedExcalidrawElement;
-      isInView: boolean;
-      bounds: Bounds;
+    const origin = {
+      x: (view[0] + view[2]) / 2,
+      y: (view[1] + view[3]) / 2,
     };
-    const items: Item[] = [];
-    const onTop: Item[] = [];
-    const needs: ImageNeed[] = [];
-    for (const element of elementsMap.values()) {
-      if (
-        isTextElement(element) &&
-        element.containerId &&
-        elementsMap.has(element.containerId)
-      ) {
-        // comes with its container
-        continue;
-      }
-      const offset = renderConfig.elementRenderOverrides?.get(
-        (isTextElement(element) && getContainerElement(element, allElementsMap)
-          ? element.containerId!
-          : element.id) as string,
-      )?.offset;
-      const [x1, y1, x2, y2] = getElementBounds(element, allElementsMap);
-      const { x, y } = offset ?? { x: 0, y: 0 };
-      const bounds: Bounds = [x1 + x, y1 + y, x2 + x, y2 + y];
-      if (!isNear(bounds)) {
-        continue;
-      }
-      const item = { element, bounds, isInView: isInView(bounds) };
-      (isIframeLikeElement(element) ? onTop : items).push(item);
-      if (
-        isInitializedImageElement(element) &&
-        !isImageSpoilerHidden(element, renderConfig.spoiler)
-      ) {
-        needs.push({
-          fileId: element.fileId,
-          size: this.getImageSize(element, scale),
-          isInView: item.isInView,
-          distance: Math.hypot(
-            (bounds[0] + bounds[2]) / 2 - origin.x,
-            (bounds[1] + bounds[3]) / 2 - origin.y,
-          ),
-        });
-      }
-    }
-    this.images.setNeeds(needs, now);
-
-    const all = [...items, ...onTop];
-    const getClipFrame = createFrameClipTest({
-      ...scene,
-      visibleElements: all.map(({ element }) => element),
-    });
+    const width = view[2] - view[0];
+    const height = view[3] - view[1];
+    /** where the view goes, so that images there come first */
+    const limit = (value: number, most: number) =>
+      Math.max(-most, Math.min(most, value));
+    const aheadX = limit(this.velocity.x * LOOK_AHEAD, width * 0.4);
+    const aheadY = limit(this.velocity.y * LOOK_AHEAD, height * 0.4);
+    /** A zoom in needs more px soon, for what is in the middle of it. */
+    const zoomAhead = limit(this.velocity.zoom * LOOK_AHEAD, 1);
+    const isDark = appState.theme === THEME.DARK;
+    const snap = isRightAngleRads(appState.viewpointRotation) && !this.coarse;
+    const placeholder = this.getColor(IMAGE_PLACEHOLDER_COLOR[appState.theme])!;
 
     let count = 0;
     const batches: Batch[] = [];
     let batch: Batch = { start: 0, count: 0, textures: [] };
+    const getSlot = (texture: WebGLTexture) => {
+      const slot = batch.textures.indexOf(texture);
+      return slot < 0 ? batch.textures.push(texture) - 1 : slot;
+    };
     const push = (
       kind: number,
       texture: WebGLTexture | null,
@@ -448,22 +799,23 @@ class WebGLBackend implements SceneBackend {
       angle: number,
       radius: number,
       opacity: number,
-      uv: readonly [number, number, number, number],
+      uv: readonly number[],
       clip: Bounds | null,
       color: RGBA | null,
       isInverted = false,
+      fadeStart = 0,
+      previous: WebGLTexture | null = null,
     ) => {
-      let slot = 0;
-      if (texture) {
-        slot = batch.textures.indexOf(texture);
-        if (slot < 0) {
-          if (batch.textures.length === TEXTURE_SLOTS) {
-            batches.push(batch);
-            batch = { start: count, count: 0, textures: [] };
-          }
-          slot = batch.textures.push(texture) - 1;
-        }
+      const { textures } = batch;
+      const added =
+        (texture && !textures.includes(texture) ? 1 : 0) +
+        (previous && !textures.includes(previous) ? 1 : 0);
+      if (textures.length + added > TEXTURE_SLOTS) {
+        batches.push(batch);
+        batch = { start: count, count: 0, textures: [] };
       }
+      const slot = texture ? getSlot(texture) : 0;
+      const previousSlot = previous ? getSlot(previous) : -1;
       if ((count + 1) * FLOATS_PER_QUAD > this.quads.length) {
         const larger = new Float32Array(this.quads.length * 2);
         larger.set(this.quads);
@@ -475,8 +827,8 @@ class WebGLBackend implements SceneBackend {
       quads[i++] = y - origin.y;
       quads[i++] = halfWidth;
       quads[i++] = halfHeight;
-      quads[i++] = Math.cos(angle);
-      quads[i++] = Math.sin(angle);
+      quads[i++] = angle ? Math.cos(angle) : 1;
+      quads[i++] = angle ? Math.sin(angle) : 0;
       quads[i++] = radius;
       quads[i++] = opacity;
       quads[i++] = uv[0];
@@ -491,298 +843,244 @@ class WebGLBackend implements SceneBackend {
       quads[i++] = kind;
       quads[i++] = isInverted ? 1 : 0;
       quads[i++] = clip ? 1 : 0;
-      quads[i++] = color?.[0] ?? 0;
-      quads[i++] = color?.[1] ?? 0;
-      quads[i++] = color?.[2] ?? 0;
-      quads[i++] = color?.[3] ?? 0;
+      quads[i++] = color ? color[0] : 0;
+      quads[i++] = color ? color[1] : 0;
+      quads[i++] = color ? color[2] : 0;
+      quads[i++] = color ? color[3] : 0;
+      quads[i++] = previousSlot;
+      quads[i++] = fadeStart ? this.toShaderTime(fadeStart) : 0;
+      quads[i++] = 0;
+      quads[i++] = 0;
       count++;
       batch.count++;
     };
 
-    const start = performance.now();
-    let hasDrawn = false;
     let hasMore = false;
     let missing = 0;
-    const unready: { bounds: Bounds; isMissing: boolean }[] = [];
-    /** those in the view come first: a second round makes the others */
-    const canDraw = (isInView: boolean) => () => {
-      if (!isInView && (this.cells.isFull || this.retries || this.coarse)) {
+    const unready: List["unready"] = [];
+    const gifs: InitializedImage[] = [];
+    /** those in the view come first: the next list makes the others */
+    const canDraw = (isInView: boolean, ms: number) => () => {
+      if (
+        !isInView &&
+        (this.cells.isFull || this.retries || this.coarse || this.missing)
+      ) {
+        hasMore ||= this.missing > 0;
         return false;
       }
-      if (
-        (hasDrawn &&
-          performance.now() - start > CELL_BUDGET &&
-          !(isCompacting && isInView)) ||
-        (!isInView && this.missing > 0)
-      ) {
+      if (isCompacting && isInView) {
+        return true;
+      }
+      // one that is only near the view leaves some time for those in it
+      if (!this.budget.has(isInView ? ms : ms + 1.5)) {
         hasMore = true;
         return false;
       }
-      hasDrawn = true;
       return true;
     };
 
-    const pushImage = (
-      element: ExcalidrawImageElement & { fileId: FileId },
-      isInView: boolean,
-      bounds: Bounds,
-      opacity: number,
-      offset: { x: number; y: number },
-      clip: Bounds | null,
-    ) => {
-      const entry = renderConfig.imageCache.get(element.fileId);
-      const gifFrame =
-        entry?.gif &&
-        getGifRenderFrame(
-          element,
-          entry,
-          renderConfig.getGifFrameIndex?.(element),
-        );
-      const x = element.x + element.width / 2 + offset.x;
-      const y = element.y + element.height / 2 + offset.y;
-      const radius = element.roundness
-        ? getCornerRadius(Math.min(element.width, element.height), element)
-        : 0;
-      let texture: WebGLTexture | null = null;
-      if (gifFrame) {
-        texture = this.getGifTexture(element.id, gifFrame);
-      } else {
-        const found = this.images.use(
-          element.fileId,
-          this.getImageSize(element, scale),
-          isInView,
-        );
-        texture = found?.texture ?? null;
-        if (!found?.isSharp && !this.images.hasFailed(element.fileId)) {
-          unready.push({ bounds, isMissing: !found });
-          missing += found || !isInView ? 0 : 1;
+    // images first, because they decide together how many px each can have
+    this.images.startList(now);
+    const near: {
+      node: Node;
+      isInView: boolean;
+      record: ImageRecord | null;
+    }[] = [];
+    const farX = limit(this.velocity.x * LOOK_FAR_AHEAD, width * 1.5);
+    const farY = limit(this.velocity.y * LOOK_FAR_AHEAD, height * 1.5);
+    const around = this.isMoving() ? 0 : LOOK_AROUND;
+    const far: Bounds = [
+      view[0] + Math.min(0, farX) - width * around,
+      view[1] + Math.min(0, farY) - height * around,
+      view[2] + Math.max(0, farX) + width * around,
+      view[3] + Math.max(0, farY) + height * around,
+    ];
+    for (const node of this.nodes) {
+      const { bounds } = node;
+      if (!isNear(bounds)) {
+        if (
+          node.kind === "image" &&
+          bounds[0] < far[2] &&
+          bounds[1] < far[3] &&
+          bounds[2] > far[0] &&
+          bounds[3] > far[1]
+        ) {
+          const record = this.images.get(
+            (node.element as InitializedImage).fileId,
+          );
+          if (record) {
+            const x = ((bounds[0] + bounds[2]) / 2 - origin.x) / width;
+            const y = ((bounds[1] + bounds[3]) / 2 - origin.y) / height;
+            this.images.want(
+              record,
+              node.span * scale,
+              false,
+              3 + Math.hypot(x, y),
+            );
+          }
+        }
+        continue;
+      }
+      const isIn = isInView(node.bounds);
+      let record: ImageRecord | null = null;
+      if (node.kind === "image") {
+        record =
+          this.images.get((node.element as InitializedImage).fileId) ?? null;
+        if (record) {
+          const x = ((bounds[0] + bounds[2]) / 2 - origin.x - aheadX) / width;
+          const y = ((bounds[1] + bounds[3]) / 2 - origin.y - aheadY) / height;
+          const distance = Math.hypot(x, y);
+          const size = node.span * scale;
+          const have = record.current?.size ?? 0;
+          const isAhead = zoomAhead > 0.1 && distance < 0.35;
+          this.images.want(
+            record,
+            isAhead || zoomAhead < 0 ? size * 2 ** zoomAhead : size,
+            isIn,
+            distance +
+              (isIn ? 0 : 2) +
+              // almost sharp ones can wait
+              (have * 1.5 > size ? 1 : 0) -
+              (have ? 0 : 4),
+          );
         }
       }
-      if (!texture) {
-        push(
-          QUAD.solid,
-          null,
-          x,
-          y,
-          element.width / 2,
-          element.height / 2,
-          element.angle,
-          radius,
-          opacity,
-          [0, 0, 1, 1],
-          clip,
-          this.getColor(IMAGE_PLACEHOLDER_COLOR[appState.theme]),
-        );
-        return;
-      }
-      const crop = getImageCropSourceRect(
-        element.crop,
-        element.crop?.naturalWidth ?? 1,
-        element.crop?.naturalHeight ?? 1,
-      );
-      const { naturalWidth = 1, naturalHeight = 1 } = element.crop ?? {};
-      let u1 = crop.x / naturalWidth;
-      let v1 = crop.y / naturalHeight;
-      let u2 = (crop.x + crop.width) / naturalWidth;
-      let v2 = (crop.y + crop.height) / naturalHeight;
-      if (element.scale[0] < 0) {
-        [u1, u2] = [u2, u1];
-      }
-      if (element.scale[1] < 0) {
-        [v1, v2] = [v2, v1];
-      }
-      push(
-        QUAD.image,
-        texture,
-        x,
-        y,
-        element.width / 2,
-        element.height / 2,
-        element.angle,
-        radius,
-        opacity,
-        [u1, v1, u2, v2],
-        clip,
-        null,
-        isDark && entry?.mimeType === MIME_TYPES.svg,
-      );
-    };
+      near.push({ node, isInView: isIn, record });
+    }
+    this.images.endList(isExact);
 
-    for (const { element, isInView, bounds } of all) {
-      try {
-        const state = resolveElementRenderState(
-          element,
-          elementsMap,
-          renderConfig,
-          allElementsMap,
-        );
-        if (isFrameLikeElement(element)) {
-          const { enabled, outline } = appState.frameRendering;
-          if (enabled && outline) {
-            push(
-              QUAD.frame,
-              null,
-              element.x + element.width / 2 + state.offset.x,
-              element.y + element.height / 2 + state.offset.y,
-              element.width / 2,
-              element.height / 2,
-              0,
-              FRAME_STYLE.radius,
-              state.opacity,
-              [0, 0, 1, 1],
-              null,
-              this.getColor(
-                applyDarkModeFilter(FRAME_STYLE.strokeColor, isDark),
-              ),
-            );
-          }
-          continue;
-        }
-        const frame = getClipFrame(element, state);
-        const clip: Bounds | null = frame && [
-          frame.x,
-          frame.y,
-          frame.x + frame.width,
-          frame.y + frame.height,
-        ];
-        if (
-          isInitializedImageElement(element) &&
-          !isImageSpoilerHidden(element, renderConfig.spoiler) &&
-          !this.images.hasFailed(element.fileId) &&
-          element.status !== "error"
-        ) {
-          if (element.id === appState.croppingElementId && element.crop) {
-            pushImage(
-              getUncroppedImageElement(element, elementsMap) as typeof element,
-              isInView,
-              bounds,
-              0.1,
-              state.offset,
-              clip,
-            );
-          }
-          pushImage(
-            element,
-            isInView,
-            bounds,
+    for (const { node, isInView, record } of near) {
+      const { element, state, clip, bounds } = node;
+      if (node.kind === "frame") {
+        const { enabled, outline } = appState.frameRendering;
+        if (enabled && outline) {
+          push(
+            QUAD.frame,
+            null,
+            element.x + element.width / 2 + state.offset.x,
+            element.y + element.height / 2 + state.offset.y,
+            element.width / 2,
+            element.height / 2,
+            0,
+            FRAME_STYLE.radius,
             state.opacity,
-            state.offset,
-            clip,
+            node.uv,
+            null,
+            this.getColor(applyDarkModeFilter(FRAME_STYLE.strokeColor, isDark)),
           );
-        } else {
-          const picture = this.cells.get(element, scene, state, {
-            scale: cellScale,
-            isExact,
-            isNear,
-            isInView,
-            canDraw: canDraw(isInView),
-            snap: snap && !this.coarse,
-            now,
-          });
-          if (!picture.isSharp) {
-            const isMissing = !picture.quads.length;
-            unready.push({ bounds, isMissing });
-            missing += isMissing && isInView ? 1 : 0;
-          }
-          for (const { cell, bounds } of picture.quads) {
-            push(
-              QUAD.cell,
-              cell.page.texture,
-              (bounds[0] + bounds[2]) / 2,
-              (bounds[1] + bounds[3]) / 2,
-              (bounds[2] - bounds[0]) / 2,
-              (bounds[3] - bounds[1]) / 2,
-              0,
-              0,
-              1,
-              this.atlas.getUV(cell, GUTTER),
-              clip,
-              null,
-            );
-          }
         }
+        continue;
+      }
+      if (node.kind === "image" && !record?.hasFailed) {
+        const image = element as InitializedImage;
+        const entry = renderConfig.imageCache.get(image.fileId);
+        const gif = entry?.gif ? this.getGif(image, entry, scene) : null;
+        if (entry?.gif) {
+          gifs.push(image);
+        }
+        const texture = gif?.texture ?? record?.current?.texture ?? null;
+        const isGif = entry?.mimeType === MIME_TYPES.gif;
         if (
-          element.link &&
-          renderConfig.renderLinks !== false &&
-          !appState.selectedElementIds[element.id]
+          !texture ||
+          (!gif && !isGif && record && !this.images.isSharp(record))
         ) {
-          const [x1, y1, x2, y2] = getElementAbsoluteCoords(
-            element,
-            allElementsMap,
-          );
-          const [x, y, width, height] = getLinkHandleFromCoords(
-            [
-              x1 + state.offset.x,
-              y1 + state.offset.y,
-              x2 + state.offset.x,
-              y2 + state.offset.y,
-            ],
-            element.angle,
-            appState,
-          );
-          const cell = this.getIcon(
-            element.link,
-            Math.max(1, Math.floor(width * scale)),
-            scene,
-          );
-          if (cell) {
-            this.atlas.use(cell, now, true);
-            push(
-              QUAD.cell,
-              cell.page.texture,
-              x + width / 2,
-              y + height / 2,
-              width / 2,
-              height / 2,
-              element.angle,
-              0,
-              state.opacity,
-              this.atlas.getUV(cell, GUTTER),
-              null,
-              null,
-            );
-          }
+          unready.push({ bounds, isMissing: !texture });
+          missing += texture || !isInView ? 0 : 1;
         }
-      } catch (error) {
-        // the other elements still show
-        console.error(error, element.id);
+        const pushImage = (
+          image: ExcalidrawImageElement,
+          uv: Node["uv"],
+          opacity: number,
+          radius: number,
+        ) => {
+          let x1 = image.x + state.offset.x;
+          let y1 = image.y + state.offset.y;
+          let x2 = x1 + image.width;
+          let y2 = y1 + image.height;
+          if (snap && isExact && !image.angle) {
+            // edges on whole px are sharp
+            x1 = Math.round(x1 * scale) / scale;
+            y1 = Math.round(y1 * scale) / scale;
+            x2 = Math.max(x1 + 1 / scale, Math.round(x2 * scale) / scale);
+            y2 = Math.max(y1 + 1 / scale, Math.round(y2 * scale) / scale);
+          }
+          push(
+            texture ? QUAD.image : QUAD.solid,
+            texture,
+            (x1 + x2) / 2,
+            (y1 + y2) / 2,
+            (x2 - x1) / 2,
+            (y2 - y1) / 2,
+            image.angle,
+            radius,
+            opacity,
+            uv,
+            clip,
+            placeholder,
+            isDark && entry?.mimeType === MIME_TYPES.svg,
+            gif ? 0 : record?.fadeStart,
+            gif ? null : record?.previous?.texture,
+          );
+        };
+        if (element.id === appState.croppingElementId && image.crop) {
+          const [flipX, flipY] = image.scale;
+          pushImage(
+            getUncroppedImageElement(image, elementsMap),
+            [
+              flipX < 0 ? 1 : 0,
+              flipY < 0 ? 1 : 0,
+              flipX < 0 ? 0 : 1,
+              flipY < 0 ? 0 : 1,
+            ],
+            0.1,
+            0,
+          );
+        }
+        pushImage(image, node.uv, state.opacity, node.radius);
+      } else {
+        if (
+          !node.entry ||
+          // during a zoom, the button grows with its image
+          (isExact && node.zoom !== null && node.zoom !== zoom)
+        ) {
+          this.prepareCells(node, scene);
+        }
+        const picture = this.cells.get(node.entry!, element, scene, state, {
+          scale: cellScale,
+          isExact,
+          isNear,
+          isInView,
+          canDraw: canDraw(isInView, node.entry!.ms),
+          snap,
+          now,
+        });
+        if (!picture.isSharp) {
+          const isMissing = !picture.quads.length;
+          unready.push({ bounds, isMissing });
+          missing += isMissing && isInView ? 1 : 0;
+        }
+        for (const { cell, bounds } of picture.quads) {
+          push(
+            QUAD.cell,
+            cell.page.texture,
+            (bounds[0] + bounds[2]) / 2,
+            (bounds[1] + bounds[3]) / 2,
+            (bounds[2] - bounds[0]) / 2,
+            (bounds[3] - bounds[1]) / 2,
+            0,
+            0,
+            1,
+            this.atlas.getUV(cell, GUTTER),
+            clip,
+            null,
+          );
+        }
+      }
+      if (node.hasLink) {
+        this.pushLink(node, scene, scale, now, push);
       }
     }
-    // while a flowchart is made with the keyboard
-    renderConfig.pendingFlowchartNodes?.forEach((node) => {
-      const element = node as NonDeletedExcalidrawElement;
-      const state = resolveElementRenderState(
-        element,
-        elementsMap,
-        renderConfig,
-        allElementsMap,
-      );
-      const { quads } = this.cells.get(element, scene, state, {
-        scale: cellScale,
-        isExact,
-        isNear,
-        isInView: true,
-        canDraw: canDraw(true),
-        snap: snap && !this.coarse,
-        now,
-      });
-      for (const { cell, bounds } of quads) {
-        push(
-          QUAD.cell,
-          cell.page.texture,
-          (bounds[0] + bounds[2]) / 2,
-          (bounds[1] + bounds[3]) / 2,
-          (bounds[2] - bounds[0]) / 2,
-          (bounds[3] - bounds[1]) / 2,
-          0,
-          0,
-          1,
-          this.atlas.getUV(cell, GUTTER),
-          null,
-          null,
-        );
-      }
-    });
+
     if (this.cells.refused && this.coarse < 4) {
       // pages with pictures of another zoom are free after two more lists
       hasMore = true;
@@ -802,56 +1100,144 @@ class WebGLBackend implements SceneBackend {
       batches: batches.filter(({ count }) => count > 0),
       origin,
       zoom,
-      bounds: [viewX1 - growX, viewY1 - growY, viewX2 + growX, viewY2 + growY],
-      isExact,
+      view,
       unready,
+      gifs,
     };
-    // `hasMore` means that the rest waits for the ones in the view
     this.missing = missing;
-    this.cells.keep(elementsMap);
     this.freeGifs(now);
     return hasMore;
   }
 
-  private getImageSize(
-    { width, height, crop }: ExcalidrawImageElement,
+  private pushLink(
+    { element, state }: Node,
+    scene: LayeredSceneRenderConfig,
     scale: number,
+    now: number,
+    push: (
+      kind: number,
+      texture: WebGLTexture | null,
+      x: number,
+      y: number,
+      halfWidth: number,
+      halfHeight: number,
+      angle: number,
+      radius: number,
+      opacity: number,
+      uv: readonly number[],
+      clip: Bounds | null,
+      color: RGBA | null,
+    ) => void,
   ) {
-    return Math.max(
-      width * scale * (crop ? crop.naturalWidth / crop.width : 1),
-      height * scale * (crop ? crop.naturalHeight / crop.height : 1),
+    const [x1, y1, x2, y2] = getElementAbsoluteCoords(
+      element,
+      scene.allElementsMap,
     );
+    const { offset } = state;
+    const [x, y, width, height] = getLinkHandleFromCoords(
+      [x1 + offset.x, y1 + offset.y, x2 + offset.x, y2 + offset.y],
+      element.angle,
+      scene.appState,
+    );
+    const cell = this.getIcon(
+      element.link!,
+      Math.max(1, Math.floor(width * scale)),
+      scene,
+    );
+    if (cell) {
+      this.atlas.use(cell, now, true);
+      push(
+        QUAD.cell,
+        cell.page.texture,
+        x + width / 2,
+        y + height / 2,
+        width / 2,
+        height / 2,
+        element.angle,
+        0,
+        state.opacity,
+        this.atlas.getUV(cell, GUTTER),
+        null,
+        null,
+      );
+    }
   }
 
-  private getGifTexture(id: string, frame: GifFrame) {
+  // ---------------------------------------------------------------------------
+  // GIFs, icons and colors
+  // ---------------------------------------------------------------------------
+
+  /** Uploads the frames that show now. Returns whether one is new. */
+  private updateGifs(scene: LayeredSceneRenderConfig) {
+    let isNew = false;
+    for (const element of this.list?.gifs ?? []) {
+      const entry = scene.renderConfig.imageCache.get(element.fileId);
+      const before = this.gifs.get(element.id)?.frame;
+      if (entry?.gif) {
+        this.getGif(element, entry, scene);
+      }
+      isNew ||= this.gifs.get(element.id)?.frame !== before;
+      if (!before && this.gifs.has(element.id)) {
+        // its still image showed until now
+        this.isListOld = true;
+        this.schedule();
+      }
+    }
+    return isNew;
+  }
+
+  private getGif(
+    element: InitializedImage,
+    entry: Parameters<typeof getGifRenderFrame>[1],
+    { renderConfig }: LayeredSceneRenderConfig,
+  ): GifTexture | null {
+    const frame = getGifRenderFrame(
+      element,
+      entry,
+      renderConfig.getGifFrameIndex?.(element),
+    );
     const { gl } = this;
-    let gif = this.gifs.get(id);
+    let gif = this.gifs.get(element.id);
+    if (!frame) {
+      if (gif) {
+        gif.lastUse = this.now;
+      }
+      return gif ?? null;
+    }
+    const { width, height } = frame;
+    if (!width || !height) {
+      return gif ?? null;
+    }
+    if (gif && (gif.width !== width || gif.height !== height)) {
+      gl.deleteTexture(gif.texture);
+      gif = undefined;
+    }
     if (!gif) {
       const texture = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, texture);
-      const levels =
-        Math.floor(Math.log2(Math.max(frame.width, frame.height))) + 1;
       gl.texStorage2D(
         gl.TEXTURE_2D,
-        levels,
+        Math.floor(Math.log2(Math.max(width, height))) + 1,
         gl.RGBA8,
-        frame.width,
-        frame.height,
+        width,
+        height,
       );
-      gl.texParameteri(
-        gl.TEXTURE_2D,
-        gl.TEXTURE_MIN_FILTER,
-        gl.LINEAR_MIPMAP_LINEAR,
-      );
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      for (const [name, value] of [
+        [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      ]) {
+        gl.texParameteri(gl.TEXTURE_2D, name, value);
+      }
       gif = {
         texture,
+        width,
+        height,
         frame: null,
-        bytes: Math.ceil((frame.width * frame.height * 16) / 3),
+        bytes: Math.ceil((width * height * 16) / 3),
         lastUse: 0,
       };
-      this.gifs.set(id, gif);
+      this.gifs.set(element.id, gif);
     }
     gif.lastUse = this.now;
     if (gif.frame !== frame) {
@@ -869,7 +1255,7 @@ class WebGLBackend implements SceneBackend {
       );
       gl.generateMipmap(gl.TEXTURE_2D);
     }
-    return gif.texture;
+    return gif;
   }
 
   private freeGifs(now: number) {
@@ -914,43 +1300,76 @@ class WebGLBackend implements SceneBackend {
     );
     if (cell) {
       this.atlas.fill(cell, iconCanvas);
+      if (this.icons.size > 100) {
+        this.icons.clear();
+      }
       this.icons.set(key, cell);
     }
     return cell;
   }
 
-  private getColor(color: string): RGBA {
+  /** premultiplied, or null for one that the browser does not know */
+  private getColor(color: string): RGBA | null {
     let rgba = this.colors.get(color);
-    if (!rgba) {
+    if (rgba === undefined) {
       this.iconCanvas.width = this.iconCanvas.height = 1;
       const context = this.iconCanvas.getContext("2d", {
         willReadFrequently: true,
       })!;
+      context.fillStyle = "#010203";
       context.fillStyle = color;
-      context.fillRect(0, 0, 1, 1);
-      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
-      const alpha = a / 255;
-      rgba = [(r / 255) * alpha, (g / 255) * alpha, (b / 255) * alpha, alpha];
+      if (!color || (context.fillStyle === "#010203" && color !== "#010203")) {
+        rgba = null;
+      } else {
+        // a pixel has too few steps for a color that is almost transparent
+        const parts = /^rgba\((\d+), (\d+), (\d+), ([\d.e-]+)\)$/.exec(
+          context.fillStyle,
+        );
+        if (parts) {
+          const alpha = Number(parts[4]);
+          rgba = [
+            (Number(parts[1]) / 255) * alpha,
+            (Number(parts[2]) / 255) * alpha,
+            (Number(parts[3]) / 255) * alpha,
+            alpha,
+          ];
+        } else {
+          context.fillRect(0, 0, 1, 1);
+          const { data } = context.getImageData(0, 0, 1, 1);
+          rgba = [data[0] / 255, data[1] / 255, data[2] / 255, data[3] / 255];
+        }
+      }
       this.colors.set(color, rgba);
     }
     return rgba;
   }
 
-  private draw({ appState, scale }: LayeredSceneRenderConfig) {
+  // ---------------------------------------------------------------------------
+  // the draw
+  // ---------------------------------------------------------------------------
+
+  /** Small numbers, for the precision of the shader. Never 0. */
+  private toShaderTime(time: number) {
+    return (time % 100_000) + 1;
+  }
+
+  private draw(scene: LayeredSceneRenderConfig, time: number, hasDots = true) {
     const { canvas, list } = this;
     if (!list) {
       return;
     }
     const start = performance.now();
+    const { appState, scale } = scene;
     const width = Math.floor(appState.width * scale);
     const height = Math.floor(appState.height * scale);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
+      canvas.style.width = `${appState.width}px`;
+      canvas.style.height = `${appState.height}px`;
     }
-    canvas.style.width = `${appState.width}px`;
-    canvas.style.height = `${appState.height}px`;
-    const [a, b, c, d, e, f] = getViewMatrix(appState);
+    const matrix = getViewMatrix(appState);
+    const [a, b, c, d, e, f] = matrix;
     const { x, y } = list.origin;
     // CSS px to clip space
     const toX = (2 * scale) / width;
@@ -962,24 +1381,57 @@ class WebGLBackend implements SceneBackend {
         offset: [(a * x + c * y + e) * toX - 1, (b * x + d * y + f) * toY + 1],
         pixel: 1 / (appState.zoom.value * scale),
         css: 1 / appState.zoom.value,
+        time: this.toShaderTime(time),
+        fade: FADE,
       },
       width,
       height,
+      hasDots
+        ? getDots(
+            scene,
+            matrix,
+            height,
+            (color, fallback) =>
+              this.getColor(color) ?? this.getColor(fallback)!,
+          )
+        : null,
     );
     this.needsDraw = false;
     this.draws++;
-    this.drawMs += performance.now() - start;
+    this.timers.draw.add(start);
   }
 
   flush() {
-    if (this.scene && !this.isLost) {
-      this.updateList(this.scene);
-      this.draw(this.scene);
+    const { scene } = this;
+    if (!scene || this.isLost) {
+      return;
     }
+    this.budget.begin(STILL_BUDGET);
+    if (this.mustSync) {
+      this.sync(scene);
+    }
+    this.updateList(scene);
+    this.draw(scene, performance.now(), false);
+    this.draws--;
+    // with the dots again, before the browser shows it
+    this.window.queueMicrotask(() => {
+      if (!this.isDestroyed && !this.isLost) {
+        this.draw(scene, performance.now());
+        this.draws--;
+      }
+    });
+  }
+
+  getSharpness(element: ExcalidrawElement) {
+    const { app } = this;
+    const have = this.cells.getScale(element.id);
+    return have === undefined
+      ? undefined
+      : have / (app.state.zoom.value * app.ownerWindow.devicePixelRatio);
   }
 
   getPictureSize(fileId: FileId) {
-    return this.images.getSize(fileId);
+    return this.images.get(fileId)?.current?.size ?? 0;
   }
 
   getStats(): SceneBackendStats {
@@ -988,37 +1440,47 @@ class WebGLBackend implements SceneBackend {
       gifBytes += bytes;
     }
     const atlasBytes = this.isLost ? 0 : this.atlas.getBytes();
-    const isWaiting =
-      this.isListOld || this.needsDraw || this.stillTimer !== null;
     const isInView = this.scene && createGrownViewTest(this.scene.appState, 1);
     const unready =
       this.list?.unready.filter(({ bounds }) => isInView!(bounds)) ?? [];
+    const isWaiting =
+      this.isListOld ||
+      this.needsDraw ||
+      this.images.hasWork() ||
+      this.isMoving();
+    const { stats } = this.images;
     return {
       draws: this.draws,
       missing: unready.filter(({ isMissing }) => isMissing).length,
-      pending: unready.length || (isWaiting && !this.isMoving() ? 1 : 0),
+      pending: unready.length || (isWaiting ? 1 : 0),
       textureBytes: this.images.getBytes() + atlasBytes + gifBytes,
       bitmapBytes: this.images.getWaitingBytes(),
       extra: {
         "image textures, MB": Math.round(this.images.getBytes() / 2 ** 20),
         "atlas, MB": Math.round(atlasBytes / 2 ** 20),
-        "lists of quads made": this.lists,
-        "ms for one list, mean": (this.listMs / this.lists).toFixed(2),
-        "ms of JavaScript for one draw, mean": (
-          this.drawMs / this.draws
-        ).toFixed(2),
+        "middle copies, files": `${stats.middles}, ${Math.round(
+          this.images.getMiddleBytes() / 1e6,
+        )} MB`,
+        "ms for a frame of the renderer, mean": String(this.timers.frame),
+        "ms to look at the elements, mean": String(this.timers.sync),
+        "ms for a list, mean": String(this.timers.list),
+        "ms of JavaScript for a draw, mean": String(this.timers.draw),
+        "ms to upload 1 MB, mean": `${(
+          stats.uploadMs / (stats.uploadedMB || 1)
+        ).toFixed(2)}, longest upload ${stats.longestUpload.toFixed(1)}`,
+        "MB uploaded": Math.round(stats.uploadedMB),
         "draw calls in the last draw": this.list?.batches.length ?? 0,
-        "files decoded": this.images.decodes,
-        "textures given up": this.images.evictions,
+        "files decoded": `${stats.decodes}, ${stats.fromMiddle} from a middle copy`,
+        "textures made smaller / given up": `${stats.shrunk} / ${stats.dropped}`,
         "elements drawn to the atlas": this.cells.rasters,
         "resolution of the atlas halved, times": this.coarse,
         "lost contexts": this.losses,
+        "slow frames": `${this.slowFrames.length}\n    ${this.slowFrames
+          .sort((a, b) => parseFloat(b) - parseFloat(a))
+          .slice(0, 12)
+          .join("\n    ")}`,
       },
     };
-  }
-
-  private isMoving() {
-    return performance.now() - this.lastMove < STILL_DELAY;
   }
 
   destroy() {
@@ -1026,7 +1488,7 @@ class WebGLBackend implements SceneBackend {
       return;
     }
     this.isDestroyed = true;
-    for (const timer of [this.stillTimer, this.baseTimer, this.restoreTimer]) {
+    for (const timer of [this.stillTimer, this.restTimer, this.restoreTimer]) {
       if (timer !== null) {
         this.window.clearTimeout(timer);
       }
@@ -1040,11 +1502,9 @@ class WebGLBackend implements SceneBackend {
       "loadingdone",
       this.onFonts,
     );
-    if (!this.isLost) {
-      this.images.destroy();
-      this.cells.destroy();
-      this.atlas.destroy();
-    }
+    this.images.destroy();
+    this.cells.destroy();
+    this.atlas.destroy();
     this.iconCanvas.width = 0;
     // Safari keeps the memory of a context until the garbage collector runs
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();

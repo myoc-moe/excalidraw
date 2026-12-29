@@ -7,6 +7,29 @@ import { flushSync, unstable_batchedUpdates } from "react-dom";
 
 import { throttleRAF } from "@excalidraw/common";
 
+/**
+ * SPIKE: React puts off the update of a gesture until after the frame that the
+ * browser is about to show, so each pan, zoom and drag is one frame late. With
+ * this on, the update of a gesture is in that frame. Only for a renderer whose
+ * draw is cheap.
+ */
+export const promptUpdates = { isEnabled: false };
+
+/** frame of the last prompt update: a second one in it would be for nothing */
+let promptFrame: unknown = null;
+
+/** Runs the update of a gesture, so that the next frame on screen has it. */
+export const updatePromptly = (update: () => void) => {
+  const frame =
+    typeof document === "undefined" ? null : document.timeline?.currentTime;
+  if (promptUpdates.isEnabled && (!frame || frame !== promptFrame)) {
+    promptFrame = frame;
+    flushSync(update);
+  } else {
+    unstable_batchedUpdates(update);
+  }
+};
+
 export const withBatchedUpdates = <
   TFunction extends ((event: any) => void) | (() => void),
 >(
@@ -25,18 +48,12 @@ export const withBatchedUpdatesThrottled = <
 >(
   func: Parameters<TFunction>["length"] extends 0 | 1 ? TFunction : never,
   ownerWindow: Window = window,
-  /** SPIKE: whether the updates have to be on the screen in this frame. React
-   * comes to them after it otherwise. */
-  isSync: () => boolean = () => false,
 ) => {
   return throttleRAF<Parameters<TFunction>>(
     // @ts-ignore
     ((event) => {
-      if (isSync()) {
-        flushSync(() => (func as (event: any) => void)(event));
-        return;
-      }
-      unstable_batchedUpdates(func, event);
+      // @ts-ignore
+      updatePromptly(() => func(event));
     }) as TFunction,
     ownerWindow,
   );

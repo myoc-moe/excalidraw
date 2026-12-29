@@ -242,10 +242,6 @@ const shoot = async (name: string, view: View): Promise<Shot> => {
   setView(view);
   await waitUntilQuiet(performance.now(), 20_000);
   const { backend } = app.canvasLayers;
-  if (backend?.showsDots) {
-    // the canvas of Canvas 2D has none
-    backend.showsDots = false;
-  }
   const source = backend?.canvas ?? app.canvas;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(app.state.width * devicePixelRatio);
@@ -258,9 +254,6 @@ const shoot = async (name: string, view: View): Promise<Shot> => {
   context.fillRect(0, 0, canvas.width, canvas.height);
   backend?.flush();
   context.drawImage(source, 0, 0);
-  if (backend?.showsDots === false) {
-    backend.showsDots = true;
-  }
   const images: Shot["images"] = [];
   const elementsMap = app.scene.getNonDeletedElementsMap();
   for (const element of app.scene.getNonDeletedElements()) {
@@ -650,4 +643,39 @@ export const compareShots = async (
     });
   }
   return differences;
+};
+
+/** One result from several rounds of the same renderer: the mean, but of the
+ * longest frames the longest one. */
+export const mergeRounds = (rounds: RendererResult[]): RendererResult => {
+  const merge = (values: any[], key: string): any => {
+    const [first] = values;
+    if (typeof first === "number") {
+      return key === "longest" || key === "jump"
+        ? Math.max(...values)
+        : values.reduce((sum, value) => sum + value, 0) / values.length;
+    }
+    if (first && typeof first === "object" && !Array.isArray(first)) {
+      return Object.fromEntries(
+        Object.keys(first).map((name) => [
+          name,
+          merge(
+            values.map((value) => value[name]),
+            name,
+          ),
+        ]),
+      );
+    }
+    return first;
+  };
+  const last = rounds[rounds.length - 1];
+  return {
+    ...(merge(
+      rounds.map(({ shots, errors, extra, ...rest }) => rest),
+      "",
+    ) as RendererResult),
+    shots: last.shots,
+    extra: last.extra,
+    errors: rounds.flatMap(({ errors }) => errors),
+  };
 };

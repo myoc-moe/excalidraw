@@ -8,7 +8,7 @@ import type {
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
-import { isRenderThrottlingEnabled } from "../../reactUtils";
+import { isRenderThrottlingEnabled, promptUpdates } from "../../reactUtils";
 import { GROUND_CONFIG_KEYS } from "../../renderer/canvasLayers";
 import { createSceneBackend } from "../../renderer/sceneBackend";
 import { renderStaticScene } from "../../renderer/staticScene";
@@ -46,6 +46,22 @@ type StaticCanvasProps = {
   renderConfig: StaticCanvasRenderConfig;
 };
 
+const readGroundColors = (
+  wrapper: HTMLElement,
+  renderConfig: StaticCanvasRenderConfig,
+) => {
+  const style = getComputedStyle(wrapper);
+  const read = (name: string) => style.getPropertyValue(name).trim();
+  return {
+    gridColorBold: read("--color-grid-bold"),
+    gridColorRegular: read("--color-grid-regular"),
+    // MyOC: a color from `dotGrid.style` wins over the CSS vars
+    dotGridColor: renderConfig.dotGridColor || read("--color-dot-grid"),
+    dotGridBoldColor:
+      renderConfig.dotGridBoldColor || read("--color-dot-grid-bold"),
+  };
+};
+
 const StaticCanvas = (props: StaticCanvasProps) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const isComponentMounted = useRef(false);
@@ -57,14 +73,9 @@ const StaticCanvas = (props: StaticCanvasProps) => {
   /** MyOC: see `StaticSceneLayers` */
   const versionRef = useRef({ content: 0, frame: 0 });
   const versionPropsRef = useRef(props);
-  const stylesRef = useRef<{
-    time: number;
-    theme: string;
-    gridColorBold: string;
-    gridColorRegular: string;
-    dotGridColor: string;
-    dotGridBoldColor: string;
-  } | null>(null);
+  const colorsRef = useRef<
+    ({ frame: number } & ReturnType<typeof readGroundColors>) | null
+  >(null);
 
   const renderCanvas = React.useCallback(() => {
     const currentProps = propsRef.current;
@@ -81,33 +92,20 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       return;
     }
 
-    const now = performance.now();
-    if (
-      !stylesRef.current ||
-      // SPIKE: Reading them makes the browser work out all styles. A renderer
-      // that draws each step of a move does not do that for each of them.
-      !currentProps.app.canvasLayers.backend ||
-      now - stylesRef.current.time > 500 ||
-      stylesRef.current.theme !== currentProps.appState.theme
-    ) {
-      const computed = getComputedStyle(wrapper);
-      const read = (name: string) => computed.getPropertyValue(name).trim();
-      stylesRef.current = {
-        time: now,
-        gridColorBold: read("--color-grid-bold"),
-        gridColorRegular: read("--color-grid-regular"),
-        dotGridColor: read("--color-dot-grid"),
-        dotGridBoldColor: read("--color-dot-grid-bold"),
-        theme: currentProps.appState.theme,
+    // SPIKE: they only change with the theme or the host, and reading them on
+    // each step of a pan makes the browser compute the styles again
+    const canReuseColors =
+      !!currentProps.app.canvasLayers.backend &&
+      colorsRef.current?.frame === versionRef.current.frame &&
+      currentProps.appState.theme === versionProps.appState.theme;
+    if (!canReuseColors) {
+      colorsRef.current = {
+        frame: versionRef.current.frame,
+        ...readGroundColors(wrapper, currentProps.renderConfig),
       };
     }
-    const styles = stylesRef.current;
-    const { gridColorBold, gridColorRegular } = styles;
-    // MyOC: a color from `dotGrid.style` wins over the CSS vars
-    const dotGridColor =
-      currentProps.renderConfig.dotGridColor || styles.dotGridColor;
-    const dotGridBoldColor =
-      currentProps.renderConfig.dotGridBoldColor || styles.dotGridBoldColor;
+    const { gridColorBold, gridColorRegular, dotGridColor, dotGridBoldColor } =
+      colorsRef.current!;
 
     const scene: LayeredSceneRenderConfig = {
       canvas: currentProps.canvas,
@@ -219,6 +217,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
         canvasLayers.backend?.destroy();
         canvasLayers.setBackend(null);
         setHasBackend(false);
+        promptUpdates.isEnabled = false;
       };
       const backend = createSceneBackend(props.app, useCanvas2D);
       if (backend) {
@@ -227,6 +226,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
         isCanvas2DForced.current = true;
       }
       setHasBackend(!!backend);
+      promptUpdates.isEnabled = !!backend;
     }
 
     renderCanvas();

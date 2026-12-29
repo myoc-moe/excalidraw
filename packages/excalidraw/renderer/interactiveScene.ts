@@ -2023,6 +2023,36 @@ export const renderImageErrorIcon = (
   context.restore();
 };
 
+/** SPIKE: whether something was drawn since the last clear. A canvas of the size
+ * of the view that is cleared on each step of a pan goes to the screen again,
+ * also when it was empty and stays so. */
+const inkOf = new WeakMap<CanvasRenderingContext2D, { hasInk: boolean }>();
+
+const watchInk = (context: CanvasRenderingContext2D) => {
+  let ink = inkOf.get(context);
+  if (!ink) {
+    const watched = (ink = { hasInk: true });
+    inkOf.set(context, watched);
+    for (const name of [
+      "fill",
+      "stroke",
+      "fillRect",
+      "strokeRect",
+      "fillText",
+      "strokeText",
+      "drawImage",
+      "putImageData",
+    ] as const) {
+      const draw = context[name] as (...args: unknown[]) => void;
+      (context as any)[name] = (...args: unknown[]) => {
+        watched.hasInk = true;
+        draw.apply(context, args);
+      };
+    }
+  }
+  return ink;
+};
+
 const _renderInteractiveScene = ({
   app,
   canvas,
@@ -2054,12 +2084,19 @@ const _renderInteractiveScene = ({
   );
   let nextAnimationState = animationState;
 
+  const ink = app.canvasLayers?.backend
+    ? watchInk(canvas.getContext("2d")!)
+    : null;
   const context = bootstrapCanvas({
     canvas,
     scale,
     normalizedWidth,
     normalizedHeight,
+    isEmpty: ink?.hasInk === false,
   });
+  if (ink) {
+    ink.hasInk = false;
+  }
 
   // Apply zoom and the non-persisted viewpoint transform.
   context.save();

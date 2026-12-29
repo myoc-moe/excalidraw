@@ -109,7 +109,7 @@ export class WebGPUScene implements SceneBackend {
   static shrink = 1;
 
   readonly canvas: HTMLCanvasElement;
-  showsDots = true;
+  readonly drawsDots = true;
   private parts: Parts | null = null;
 
   private restarts = 0;
@@ -241,7 +241,7 @@ export class WebGPUScene implements SceneBackend {
       };
       this.fonts = ownerWindow.document.fonts ?? null;
       this.fonts?.addEventListener?.("loadingdone", this.onFonts);
-      this.flush();
+      this.drawNow(true);
     } catch (error) {
       console.warn("WebGPU:", error);
       if (session === this.session) {
@@ -369,13 +369,23 @@ export class WebGPUScene implements SceneBackend {
       ...scene,
       appState: snapScrollToDevicePixels(scene.appState, scene.scale),
     };
-    this.flush();
+    this.drawNow(true);
   }
 
+  /** The dots are part of the ground, which a reader of the canvas has already. */
   flush() {
+    this.drawNow(false);
+    // the frame that is shown has them
+    this.schedule();
+    this.isFlushed = true;
+  }
+
+  private isFlushed = false;
+
+  private drawNow(hasDots: boolean) {
     if (this.parts && this.scene) {
       this.resizeCanvas(this.scene);
-      this.draw();
+      this.draw(hasDots);
     }
   }
 
@@ -422,6 +432,7 @@ export class WebGPUScene implements SceneBackend {
     const isShown = this.uploadSome(scene);
     if (
       isShown ||
+      this.isFlushed ||
       !this.draws ||
       this.pendingRasters ||
       this.hasMoreNear ||
@@ -472,7 +483,8 @@ export class WebGPUScene implements SceneBackend {
 
   private isFading = false;
 
-  private draw() {
+  private draw(hasDots = true) {
+    this.isFlushed = false;
     const { parts, scene } = this;
     if (!parts || !scene) {
       return;
@@ -516,7 +528,7 @@ export class WebGPUScene implements SceneBackend {
     const matrix = this.getMatrix(appState, scale);
     const { origin } = this;
     const dots =
-      this.showsDots &&
+      hasDots &&
       getDots(scene, [
         ...matrix.slice(0, 4),
         matrix[4] - matrix[0] * origin.x - matrix[2] * origin.y,

@@ -8,12 +8,19 @@ import { configureGifWorkerUrl } from "@excalidraw/element";
 import "./style.css";
 
 import { CANVAS_2D, NEW_BACKENDS, type Backend } from "./backends";
-import { createBoard, type BoardName } from "./board";
+import { createBoard, type Board, type BoardName } from "./board";
 import { createPictures } from "./pictures";
-import { getApp, watchCanvases, watchDraws } from "./probe";
-import { getMachine, getRows, toText, type TestResult } from "./report";
+import { getApp, getBlur, watchCanvases, watchDraws } from "./probe";
+import {
+  getMachine,
+  getRows,
+  getSummary,
+  toText,
+  type TestResult,
+} from "./report";
 import {
   compareShots,
+  mergeRounds,
   openBoard,
   runRenderer,
   sleep,
@@ -56,6 +63,7 @@ const speed = Number(params.get("speed")) || 1;
 
 let pictures: ReturnType<typeof createPictures> | null = null;
 let editorRoot: Root | null = null;
+let handBoard: Board | null = null;
 
 const mountEditor = async (host: HTMLElement, backend: Backend) => {
   setSceneBackend(backend.id);
@@ -68,6 +76,7 @@ const mountEditor = async (host: HTMLElement, backend: Backend) => {
         imageOptions={{ placeholderTransitionDuration: 0 }}
         validateEmbeddable={() => false}
         dotGrid={{ enabled: true }}
+        wheelZoomsOnDefault
       />,
     ),
   );
@@ -82,6 +91,81 @@ type Status =
   | { type: "idle" }
   | { type: "running"; text: string }
   | { type: "hand"; backend: Backend; board: BoardName };
+
+/** The frames of the last two seconds: a number that says more than a feeling. */
+const Meter = () => {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    let frames: [time: number, ms: number][] = [];
+    let last = performance.now();
+    let shown = last;
+    let id = 0;
+    const tick = () => {
+      const now = performance.now();
+      frames.push([now, now - last]);
+      last = now;
+      frames = frames.filter(([time]) => now - time < 2000);
+      if (now - shown > 500) {
+        shown = now;
+        const longest = Math.max(...frames.map(([, ms]) => ms));
+        const memory = getApp().canvasLayers.backend?.getStats().textureBytes;
+        setText(
+          `${Math.round(frames.length / 2)} fps, longest ${Math.round(
+            longest,
+          )} ms${
+            memory === undefined
+              ? ""
+              : `, ${Math.round(memory / 2 ** 20)} MB textures`
+          }`,
+        );
+      }
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <span className="meter">{text}</span>;
+};
+
+const Summary = ({ results }: { results: RendererResult[] }) => {
+  const { rows, wins } = getSummary(results);
+  return (
+    <div className="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th />
+            {results.map(({ label }) => (
+              <th key={label}>{label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <b>Best or equal, of {rows.length}</b>
+            </td>
+            {wins.map((count, index) => (
+              <td key={index}>
+                <b>{count}</b>
+              </td>
+            ))}
+          </tr>
+          {rows.map(({ name, cells, best }) => (
+            <tr key={name}>
+              <td>{name}</td>
+              {cells.map((cell, index) => (
+                <td key={index} className={best[index] ? "best" : ""}>
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
 
 const Page = () => {
   const host = useRef<HTMLDivElement>(null);
@@ -119,15 +203,20 @@ const Page = () => {
     return createBoard(name, await pictures);
   };
 
-  const run = async (name: BoardName, chosen = backends) => {
+  /** Two rounds cancel out who runs first: the second one is in the other order. */
+  const run = async (name: BoardName, chosen = backends, rounds = 1) => {
     setError("");
-    const results: RendererResult[] = [];
+    let results: RendererResult[] = [];
+    const all = new Map<Backend, RendererResult[]>();
     try {
       const board = await getBoard(name);
       const wakeLock = await (navigator as any).wakeLock
         ?.request("screen")
         .catch(() => null);
-      for (const backend of chosen) {
+      const order = Array.from({ length: rounds }, (_, round) =>
+        round % 2 ? [...chosen].reverse() : chosen,
+      ).flat();
+      for (const [index, backend] of order.entries()) {
         const result = await runRenderer({
           board,
           label: backend.label,
@@ -135,7 +224,12 @@ const Page = () => {
           unmount: unmountEditor,
           speed,
           onStep: (step) => {
-            setStatus({ type: "running", text: `${backend.label}: ${step}` });
+            setStatus({
+              type: "running",
+              text: `${index + 1} of ${order.length}, ${
+                backend.label
+              }: ${step}`,
+            });
             store.set({
               step: `${name} images, ${backend.label}, ${step}`,
               done: toText([
@@ -145,7 +239,11 @@ const Page = () => {
             });
           },
         });
-        results.push(result);
+        all.set(backend, [...(all.get(backend) ?? []), result]);
+        results = chosen.flatMap((other) => {
+          const done = all.get(other);
+          return done ? [mergeRounds(done)] : [];
+        });
       }
       wakeLock?.release();
       setStatus({ type: "running", text: "Comparing the pictures" });
@@ -176,6 +274,7 @@ const Page = () => {
   const openByHand = async (name: BoardName, backend: Backend) => {
     unmountEditor();
     const board = await getBoard(name);
+    handBoard = board;
     setStatus({ type: "hand", backend, board: name });
     await mountEditor(host.current!, backend);
     watchDraws();
@@ -190,7 +289,15 @@ const Page = () => {
 
   useEffect(() => {
     // for the script that runs the page
-    (window as any).bench = { run, openByHand, backends, report, getApp };
+    (window as any).bench = {
+      run,
+      openByHand,
+      backends,
+      report,
+      getApp,
+      prepare: getBoard,
+      getBlur: () => (handBoard ? getBlur(handBoard) : 0),
+    };
   });
 
   const copy = async () => {
@@ -233,6 +340,7 @@ const Page = () => {
             >
               Close
             </button>
+            <Meter />
           </div>
         )}
       </div>
@@ -255,6 +363,24 @@ const Page = () => {
                 run here.
               </p>
             ))}
+          <section>
+            <h2>Everything in one run</h2>
+            <p>
+              1,000 images, 150 texts, 150 shapes, 100 strokes and 10 GIFs. Each
+              renderer runs twice, the second time in the other order, so that
+              none gains from its place. About{" "}
+              {Math.ceil(backends.length * 2 * 1.8)} minutes. Keep the page in
+              front and do not touch it. A laptop has to be plugged in.
+            </p>
+            <button
+              className="main"
+              disabled={!backends.length}
+              onClick={() => run("1000", backends, 2)}
+            >
+              Run the full comparison
+            </button>
+          </section>
+          <h2>One round, or by hand</h2>
           <section className="start">
             {(["350", "1000"] as const).map((name) => (
               <div key={name}>
@@ -264,12 +390,8 @@ const Page = () => {
                   {backends.length * 1.5 + 0.5} minutes. Do not touch the page
                   meanwhile.
                 </p>
-                <button
-                  className="main"
-                  disabled={!backends.length}
-                  onClick={() => run(name)}
-                >
-                  Run the test
+                <button disabled={!backends.length} onClick={() => run(name)}>
+                  Run one round
                 </button>
                 <p className="hand">
                   Try it by hand:{" "}
@@ -295,6 +417,8 @@ const Page = () => {
           {tests.map(({ board, results, differences }, index) => (
             <section key={index}>
               <h2>Result, {board} images</h2>
+              <Summary results={results} />
+              <h3>All numbers</h3>
               <div className="scroll">
                 <table>
                   <thead>

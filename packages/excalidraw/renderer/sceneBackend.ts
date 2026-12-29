@@ -12,15 +12,15 @@ import type { AppClassProperties } from "../types";
  */
 export interface SceneBackend {
   readonly canvas: HTMLCanvasElement;
-  /** Set when it draws the dots too, in place of CSS. A test page can turn them
-   * off. */
-  showsDots?: boolean;
   /** Called with each change of the scene or the view, at most once a frame.
    * The backend decides what to draw, and draws at the latest in the next
    * frame. */
   render(scene: LayeredSceneRenderConfig): void;
-  /** Draws now, so that the canvas can be read in the same task. */
+  /** Draws now, so that the canvas can be read in the same task. The dots of the
+   * ground are left out. */
   flush(): void;
+  /** whether it draws the dots of the ground itself */
+  readonly drawsDots?: boolean;
   getStats(): SceneBackendStats;
   /** the longest side of the picture that the image is drawn from now, in px of
    * the whole image. 0 when there is none. For the test page: the same measure

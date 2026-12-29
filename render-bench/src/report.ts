@@ -95,6 +95,101 @@ export const getRows = (results: RendererResult[]): [string, ...string[]][] => {
   ];
 };
 
+type Score = {
+  name: string;
+  unit: string;
+  isHighBest: boolean;
+  get: (result: RendererResult) => number;
+};
+
+/** What a user feels, without the details. */
+const getScores = (results: RendererResult[]): Score[] => {
+  const steps = Object.keys(results[0]?.steps ?? {});
+  const feels = Object.keys(results[0]?.feel ?? {});
+  const mean = (values: number[]) =>
+    values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
+  const score = (
+    name: string,
+    unit: string,
+    isHighBest: boolean,
+    get: Score["get"],
+  ): Score => ({ name, unit, isHighBest, get });
+  return [
+    ...steps.map((step) =>
+      score(
+        `${step}: slowest 1% of the frames`,
+        "fps",
+        true,
+        (r) => r.steps[step].fpsLow,
+      ),
+    ),
+    score("All moves: longest frame", "ms", false, (r) =>
+      Math.max(
+        ...steps.map((step) => r.steps[step].longest),
+        ...feels.map((name) => r.feel[name].longest),
+      ),
+    ),
+    ...feels.flatMap((name) => [
+      score(
+        `${name}: blurry or missing part of the screen`,
+        "%",
+        false,
+        (r) => 100 * (r.feel[name].blurry + r.feel[name].missing),
+      ),
+      score(`${name}: sharp after the end`, "ms", false, (r) =>
+        r.feel[name].sharpAfter < 0 ? Infinity : r.feel[name].sharpAfter,
+      ),
+    ]),
+    score("From an event to its frame", "ms", false, (r) =>
+      mean(feels.map((name) => r.feel[name].latency)),
+    ),
+    score("Largest step of a wheel zoom", "%", false, (r) =>
+      Math.max(...feels.map((name) => 100 * (r.feel[name].jump - 1))),
+    ),
+    score("Open: all sharp", "ms", false, (r) => r.sharp),
+    score(
+      "Most memory for pictures, with image files",
+      "MB",
+      false,
+      (r) => r.peak.pictures + r.peak.originals,
+    ),
+  ];
+};
+
+/** Less than this apart is chance. */
+const TIE = 0.05;
+
+export type SummaryRow = { name: string; cells: string[]; best: boolean[] };
+
+/** The best one of each row, and how many rows each renderer wins. */
+export const getSummary = (results: RendererResult[]) => {
+  const rows: SummaryRow[] = getScores(results).map(
+    ({ name, unit, isHighBest, get }) => {
+      const values = results.map(get);
+      const best = isHighBest ? Math.max(...values) : Math.min(...values);
+      return {
+        name,
+        cells: values.map((value) =>
+          Number.isFinite(value)
+            ? `${value.toFixed(value < 10 ? 1 : 0)} ${unit}`
+            : "never",
+        ),
+        best: values.map((value) =>
+          value === best
+            ? true
+            : Math.abs(value - best) <= Math.max(Math.abs(best) * TIE, 0.5),
+        ),
+      };
+    },
+  );
+  return {
+    rows,
+    wins: results.map(
+      (_, index) => rows.filter(({ best }) => best[index]).length,
+    ),
+  };
+};
+
 export const toText = (tests: TestResult[]) => {
   const machine = getMachine();
   return [
@@ -111,6 +206,21 @@ export const toText = (tests: TestResult[]) => {
         )
         .join(" | ")} |`,
       `| --- |${results.map(() => " ---: |").join("")}`,
+      ...(() => {
+        const { rows, wins } = getSummary(results);
+        return [
+          `| **Best or equal, of ${rows.length}** | ${wins
+            .map((count) => `**${count}**`)
+            .join(" | ")} |`,
+          ...rows.map(
+            ({ name, cells, best }) =>
+              `| ${name} | ${cells
+                .map((cell, index) => (best[index] ? `**${cell}**` : cell))
+                .join(" | ")} |`,
+          ),
+          `| **All numbers** |${results.map(() => " |").join("")}`,
+        ];
+      })(),
       ...getRows(results).map((cells) => `| ${cells.join(" | ")} |`),
       "",
       ...differences.map(
