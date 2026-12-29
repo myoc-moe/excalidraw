@@ -12,16 +12,27 @@ import {
   createLoadedImage,
   FakeImageWorker,
   getJobNames,
+  mockTurnedPhoto,
 } from "./helpers/fakeImageWorker";
 
 import type { ReducedImageRequest } from "../renderer/reducedImages";
 
-const device = vi.hoisted(() => ({ isAndroid: false }));
+const device = vi.hoisted(() => ({
+  isAndroid: false,
+  isIOS: false,
+  isWebKit: false,
+}));
 
 vi.mock("@excalidraw/common", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@excalidraw/common")>()),
   get isAndroid() {
     return device.isAndroid;
+  },
+  get isIOS() {
+    return device.isIOS;
+  },
+  get isWebKit() {
+    return device.isWebKit;
   },
 }));
 
@@ -63,16 +74,16 @@ describe("reduced image level", () => {
 
 describe("reduced image worker", () => {
   const run = async (
-    data: { blob: Blob; steps: readonly unknown[] },
-    decode = () => {},
+    data: { blob: Blob; steps: readonly unknown[]; checks?: unknown[] },
+    decode: (source: unknown) => void = () => {},
   ) => {
     const scope = {
       postMessage: vi.fn(),
       onmessage: async (_: { data: unknown }) => {},
     };
     const bitmaps: { close: () => void }[] = [];
-    const createImageBitmap = vi.fn(async (..._: unknown[]) => {
-      decode();
+    const createImageBitmap = vi.fn(async (...args: unknown[]) => {
+      decode(args[0]);
       bitmaps.push({ close: vi.fn() });
       return bitmaps[bitmaps.length - 1];
     });
@@ -104,6 +115,43 @@ describe("reduced image worker", () => {
     ]);
   });
 
+  it("decodes the checks after the file", async () => {
+    const [file, check] = [new Blob(["pixels"]), new Blob(["check"])];
+    const { scope, createImageBitmap, bitmaps } = await run({
+      blob: file,
+      steps: [{}],
+      checks: [{ blob: check, steps: [{}] }],
+    });
+    expect(createImageBitmap.mock.calls.map(([source]) => source)).toEqual([
+      file,
+      check,
+    ]);
+    expect(scope.postMessage).toHaveBeenCalledWith(
+      { bitmap: bitmaps[0], checks: [bitmaps[1]] },
+      bitmaps,
+    );
+  });
+
+  it("keeps the file when a check fails", async () => {
+    const check = new Blob(["check"]);
+    const { scope, bitmaps } = await run(
+      {
+        blob: new Blob(["pixels"]),
+        steps: [{}],
+        checks: [{ blob: check, steps: [{}] }],
+      },
+      (source) => {
+        if (source === check) {
+          throw new Error("no image");
+        }
+      },
+    );
+    expect(scope.postMessage).toHaveBeenCalledWith(
+      { bitmap: bitmaps[0], checks: [] },
+      [bitmaps[0]],
+    );
+  });
+
   it("reports a file that it cannot decode", async () => {
     const { scope } = await run({ blob: new Blob([]), steps: [{}] }, () => {
       throw new Error("no image");
@@ -125,7 +173,7 @@ describe("reduced images", () => {
     steps: [{}],
   });
   beforeEach(() => {
-    device.isAndroid = false;
+    Object.assign(device, { isAndroid: false, isIOS: false, isWebKit: false });
     FakeImageWorker.install();
     onSettled.mockClear();
     images = new ReducedImages({ window, onSettled });
@@ -165,10 +213,68 @@ describe("reduced images", () => {
     expect(images.has("a")).toBe(true);
   });
 
-  it("decodes two at a time on Android", () => {
-    device.isAndroid = true;
-    images.request(["a", "b", "c"].map(request));
-    expect(getJobNames()).toEqual(["a", "b"]);
+  it.each(["isAndroid", "isIOS"] as const)(
+    "decodes two at a time: %s",
+    (os) => {
+      device[os] = true;
+      images.request(["a", "b", "c"].map(request));
+      expect(getJobNames()).toEqual(["a", "b"]);
+    },
+  );
+
+  it("does not check the rotation of photos in Chromium", () => {
+    images.request([request("a")]);
+    expect(FakeImageWorker.busy[0].job).not.toHaveProperty("checks");
+  });
+
+  describe("on WebKit", () => {
+    beforeEach(() => {
+      device.isWebKit = true;
+      images = new ReducedImages({ window, onSettled });
+    });
+
+    it("checks once that a worker turns photos upright", () => {
+      mockTurnedPhoto({ isUpright: true });
+      images.request(["a", "b", "c", "d"].map(request));
+      const { checks } = FakeImageWorker.busy[0].job!;
+      expect(checks!.map(({ steps }) => steps.length)).toEqual([1, 1, 2]);
+      expect(checks![0].blob.type).toBe("image/jpeg");
+      const copy = FakeImageWorker.busy[0].finish();
+      expect(images.get("a")).toBe(copy);
+      const next = FakeImageWorker.busy.find(
+        ({ job }) => (job!.blob as File).name === "d",
+      )!;
+      expect(next.job).not.toHaveProperty("checks");
+    });
+
+    it.each([
+      ["photos are not turned upright", () => {}],
+      [
+        "the check cannot be decoded",
+        () => (FakeImageWorker.failsChecks = true),
+      ],
+      [
+        "there is no canvas for the check",
+        () =>
+          vi
+            .spyOn(HTMLCanvasElement.prototype, "getContext")
+            .mockReturnValue(null),
+      ],
+    ])("uses no worker when %s", (name, prepare) => {
+      mockTurnedPhoto({ isUpright: name !== "photos are not turned upright" });
+      prepare();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const requests = ["a", "b", "c", "d"].map(request);
+      images.request(requests);
+      const copy = FakeImageWorker.busy[0].finish();
+      expect(copy.close).toHaveBeenCalled();
+      expect(images.has("a")).toBe(false);
+      expect(onSettled.mock.calls.flat().sort()).toEqual(["a", "b", "c", "d"]);
+      expect(images.hasFailed(requests[3].image)).toBe(true);
+      expect(warn.mock.calls.flat().join()).toContain("EXIF");
+      images.request(requests);
+      expect(FakeImageWorker.busy).toHaveLength(0);
+    });
   });
 
   it("gives up on an image that fails, not on the others", () => {

@@ -5,6 +5,7 @@ import { vi } from "vitest";
 export class FakeImageWorker {
   static instances: FakeImageWorker[] = [];
   static failsToStart = false;
+  static failsChecks = false;
 
   /** workers with a job, in the order in which the jobs started */
   static get busy() {
@@ -14,6 +15,7 @@ export class FakeImageWorker {
   static install() {
     this.instances = [];
     this.failsToStart = false;
+    this.failsChecks = false;
     vi.stubGlobal("Worker", FakeImageWorker);
     URL.createObjectURL = vi.fn(() => "blob:worker");
     URL.revokeObjectURL = vi.fn();
@@ -21,7 +23,7 @@ export class FakeImageWorker {
 
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror: (() => void) | null = null;
-  job: { blob: Blob; steps: any[] } | null = null;
+  job: { blob: Blob; steps: any[]; checks?: any[] } | null = null;
   terminate = vi.fn(() => {
     this.job = null;
   });
@@ -33,7 +35,7 @@ export class FakeImageWorker {
     FakeImageWorker.instances.push(this);
   }
 
-  postMessage(job: { blob: Blob; steps: any[] }) {
+  postMessage(job: NonNullable<FakeImageWorker["job"]>) {
     this.job = job;
     // `busy` is in start order
     FakeImageWorker.instances = [
@@ -43,13 +45,18 @@ export class FakeImageWorker {
   }
 
   finish(width = 100, height = 100) {
-    const bitmap = Object.assign(
-      new (ImageBitmap as unknown as {
-        new (width: number, height: number): ImageBitmap;
-      })(width, height),
-      { close: vi.fn() },
-    );
-    this.reply({ bitmap });
+    const createBitmap = (bitmapWidth: number, bitmapHeight: number) =>
+      Object.assign(
+        new (ImageBitmap as unknown as {
+          new (width: number, height: number): ImageBitmap;
+        })(bitmapWidth, bitmapHeight),
+        { close: vi.fn() },
+      );
+    const bitmap = createBitmap(width, height);
+    const checks = this.job!.checks?.filter(
+      () => !FakeImageWorker.failsChecks,
+    ).map(() => createBitmap(4, 8));
+    this.reply({ bitmap, ...(checks && { checks }) });
     return bitmap;
   }
 
@@ -68,6 +75,20 @@ export const createLoadedImage = (width = 4000, height = 3000) =>
     naturalWidth: { value: width },
     naturalHeight: { value: height },
   }) as HTMLImageElement;
+
+/** What a canvas reads from the turned photo that WebKit decodes first: black
+ * at the top, or on the left when the browser does not turn it. */
+export const mockTurnedPhoto = ({ isUpright }: { isUpright: boolean }) =>
+  vi
+    .spyOn(CanvasRenderingContext2D.prototype, "getImageData")
+    .mockImplementation(((_x: number, _y: number, w: number, h: number) => ({
+      data: Uint8ClampedArray.from({ length: w * h * 4 }, (_, index) => {
+        const pixel = Math.floor(index / 4);
+        return (isUpright ? pixel >= (w * h) / 2 : pixel % w >= w / 2)
+          ? 255
+          : 0;
+      }),
+    })) as any);
 
 /** the names of the files that the workers decode now */
 export const getJobNames = () =>

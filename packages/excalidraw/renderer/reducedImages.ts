@@ -1,14 +1,17 @@
-import { isAndroid } from "@excalidraw/common";
+import { isAndroid, isIOS, isWebKit } from "@excalidraw/common";
+
+import { areTurned, createTurnedPhotoJobs } from "./turnedPhotoCheck";
 
 /**
  * MyOC: smaller copies of large images, decoded in workers.
  *
  * Chromium decodes a large image on the main thread when it draws it to a
  * canvas, 45 to 85 ms each. A copy at the size that Chromium would scale from
- * anyway looks the same and draws in a few ms.
+ * anyway looks the same and draws in a few ms. WebKit gets the same copies:
+ * they look a bit different there, but closer to the photo than its own scaling.
  */
 
-type ResizeStep = Readonly<{
+export type ResizeStep = Readonly<{
   /** the size of the source when not set */
   size?: Readonly<{ width: number; height: number }>;
   quality?: "low" | "medium";
@@ -25,7 +28,9 @@ export type ReducedImageRequest = Readonly<{
 
 /** Each worker holds an image at full size for a moment, and phones have the
  * least memory for that. */
-const getWorkerCount = () => (isAndroid ? 2 : 3);
+const getWorkerCount = () => (isAndroid || isIOS ? 2 : 3);
+const NO_WORKER =
+  "no worker could start. A Content-Security-Policy needs `worker-src blob:`";
 /** a worker that takes longer is taken for dead (the system can stop one
  * without an event) */
 const WORKER_TIMEOUT = 10_000;
@@ -92,34 +97,47 @@ export const getReductionSteps = (
   ];
 };
 
-type WorkerRequest = { blob: Blob; steps: readonly ResizeStep[] };
-type WorkerResponse = { bitmap: ImageBitmap } | { error: string };
+export type DecodeJob = { blob: Blob; steps: readonly ResizeStep[] };
+type WorkerRequest = DecodeJob & { checks?: readonly DecodeJob[] };
+type WorkerResponse =
+  | { bitmap: ImageBitmap; checks?: ImageBitmap[] }
+  | { error: string };
 
 /**
  * Text and not a file: a worker file needs a URL that every bundler and shell
  * of a host resolves, and this runs from a `blob:` URL everywhere.
  */
 export const REDUCED_IMAGE_WORKER_SOURCE = `
-self.onmessage = async ({ data: { blob, steps } }) => {
-  try {
-    let bitmap = blob;
-    for (const { size, quality } of steps) {
-      const previous = bitmap;
-      bitmap = await createImageBitmap(
-        previous,
-        size
-          ? {
-              resizeWidth: size.width,
-              resizeHeight: size.height,
-              resizeQuality: quality,
-            }
-          : {},
-      );
-      if (previous.close) {
-        previous.close();
-      }
+const decode = async ({ blob, steps }) => {
+  let bitmap = blob;
+  for (const { size, quality } of steps) {
+    const previous = bitmap;
+    bitmap = await createImageBitmap(
+      previous,
+      size
+        ? {
+            resizeWidth: size.width,
+            resizeHeight: size.height,
+            resizeQuality: quality,
+          }
+        : {},
+    );
+    if (previous.close) {
+      previous.close();
     }
-    self.postMessage({ bitmap }, [bitmap]);
+  }
+  return bitmap;
+};
+self.onmessage = async ({ data }) => {
+  try {
+    const bitmap = await decode(data);
+    if (data.checks) {
+      // not the fault of the file
+      const checks = await Promise.all(data.checks.map(decode)).catch(() => []);
+      self.postMessage({ bitmap, checks }, [bitmap, ...checks]);
+    } else {
+      self.postMessage({ bitmap }, [bitmap]);
+    }
   } catch (error) {
     self.postMessage({ error: String(error) });
   }
@@ -145,6 +163,8 @@ export class ReducedImages {
 
   private failedImages = new WeakSet<HTMLImageElement>();
   private workersFailed = false;
+  /** set while it is not known whether the workers turn photos upright */
+  private checks: readonly DecodeJob[] | undefined;
 
   constructor(
     private readonly options: {
@@ -152,7 +172,11 @@ export class ReducedImages {
       /** a copy is ready, or will never be */
       onSettled: (key: string) => void;
     },
-  ) {}
+  ) {
+    if (isWebKit) {
+      this.checks = createTurnedPhotoJobs(options.window);
+    }
+  }
 
   has(key: string) {
     return this.copies.has(key);
@@ -228,6 +252,7 @@ export class ReducedImages {
       const message: WorkerRequest = {
         blob: request.blob,
         steps: request.steps,
+        ...(this.checks && { checks: this.checks }),
       };
       worker.postMessage(message);
     }
@@ -247,6 +272,16 @@ export class ReducedImages {
           return;
         }
         if ("bitmap" in data) {
+          if (data.checks) {
+            if (!areTurned(data.checks, this.options.window)) {
+              data.bitmap.close();
+              this.giveUpOnWorkers(
+                "a worker did not show that it applies the EXIF rotation of a photo",
+              );
+              return;
+            }
+            this.checks = undefined;
+          }
           this.store(job.request.key, data.bitmap);
         } else {
           this.failedImages.add(job.request.image);
@@ -254,19 +289,18 @@ export class ReducedImages {
         this.settle(worker);
       };
       // the worker catches the errors of its jobs, so it could not start
-      worker.onerror = () => this.giveUpOnWorkers();
+      worker.onerror = () => this.giveUpOnWorkers(NO_WORKER);
       return worker;
     } catch {
-      this.giveUpOnWorkers();
+      this.giveUpOnWorkers(NO_WORKER);
       return null;
     }
   }
 
-  /** e.g. a Content-Security-Policy that denies `blob:` workers */
-  private giveUpOnWorkers() {
+  private giveUpOnWorkers(reason: string) {
     this.workersFailed = true;
     console.warn(
-      "Excalidraw: no worker for images could start, so they are decoded on the main thread. A Content-Security-Policy needs `worker-src blob:`.",
+      `Excalidraw: images are decoded on the main thread, because ${reason}.`,
     );
     const waiting = [
       ...Array.from(this.running.values(), ({ request }) => request),

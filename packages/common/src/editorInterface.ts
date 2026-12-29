@@ -58,6 +58,20 @@ export const isIOS =
   (uaString.includes("Mac") &&
     typeof document !== "undefined" &&
     "ontouchend" in document);
+/** An iPhone that asks for desktop websites says that it is a Mac. Then its
+ * small screen decides: the smallest iPad has 744 px. */
+export const isIPhone =
+  /iPhone|iPod/.test(uaPlatform) ||
+  (isIOS &&
+    typeof window !== "undefined" &&
+    Math.min(window.screen.width, window.screen.height) < 600);
+/**
+ * The engine of Safari and of nearly every browser and app on iOS, which often
+ * have no "Safari" in their user agent. Chromium says "AppleWebKit" too, with a
+ * version that stays at 537.
+ */
+export const isWebKit =
+  !isChrome && Number(/AppleWebKit\/(\d+)/.exec(uaString)?.[1]) >= 600;
 // keeping function so it can be mocked in test
 export const isBrave = () => (ua as any)?.brave?.isBrave?.name === "isBrave";
 

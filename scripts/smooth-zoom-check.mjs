@@ -10,7 +10,9 @@
  * - each step of a move without an overview shows all of the view
  * - the selection and the text editor stay on the scene during a pan
  * - after a zoom, the picture is the one of an editor without the layers: this
- *   build with a user agent that is not Chrome, or the build at `--base <url>`
+ *   build with a user agent of an unknown browser, or the build at `--base <url>`
+ * - the same for the code that runs only in WebKit. This is still Chromium, with
+ *   the user agent of Safari: it says nothing about WebKit itself.
  *
  *   yarn test:zoom [--base http://localhost:3001] [--out dir]
  */
@@ -299,6 +301,7 @@ const LOOKS = {
   grid: { theme: "light", gridModeEnabled: true },
   flipped: { viewpointFlip: { horizontal: true, vertical: false } },
   turned: { viewpointRotation: 0.4 },
+  "slightly turned": { viewpointRotation: 0.08 },
 };
 const DEFAULT_LOOK = {
   ...LOOKS.light,
@@ -385,8 +388,6 @@ try {
     }
   }
 
-  await setView(page, { zoom: 1, ...DEFAULT_LOOK });
-  await settle(page);
   await page.evaluate(() => {
     window.draws = [];
     const context = window.h.app.canvas.getContext("2d");
@@ -397,34 +398,44 @@ try {
     };
   });
   await page.mouse.move(VIEW.width / 2, VIEW.height / 2);
-  await page.keyboard.down("Control");
-  for (let step = 0; step < 20; step++) {
-    await page.mouse.wheel(0, step < 10 ? 20 : -20);
-    await sleep(16);
+  for (const look of ["light", "slightly turned"]) {
+    await setView(page, { zoom: 1, ...DEFAULT_LOOK, ...LOOKS[look] });
+    await settle(page);
+    await page.evaluate(() => {
+      window.draws = [];
+    });
+    await page.keyboard.down("Control");
+    for (let step = 0; step < 20; step++) {
+      await page.mouse.wheel(0, step < 10 ? 20 : -20);
+      await sleep(16);
+    }
+    await page.keyboard.up("Control");
+    await settle(page);
+    const draws = await page.evaluate(() => window.draws);
+    check(
+      `${look}: wheel zoom of 20 steps: scene drawn only at the end`,
+      draws.length > 0 && !draws.includes(true),
+      `${draws.filter(Boolean).length} draws during the zoom, ${
+        draws.filter((isZooming) => !isZooming).length
+      } after it`,
+    );
   }
-  await page.keyboard.up("Control");
-  await settle(page);
-  const draws = await page.evaluate(() => window.draws);
-  check(
-    "wheel zoom of 20 steps: scene drawn only at the end",
-    draws.length > 0 && !draws.includes(true),
-    `${draws.filter(Boolean).length} draws during the zoom, ${
-      draws.filter((isZooming) => !isZooming).length
-    } after it`,
-  );
 
   // The selection and the text editor are not on the scene canvas, so they must
   // move with it.
-  for (const [name, y, prepare] of [
+  const select = () =>
+    page.evaluate(() =>
+      window.h.app.setState({
+        selectedElementIds: { image0: true, below: true },
+      }),
+    );
+  for (const [name, y, prepare, look] of [
+    ["with a selection", 700, select],
     [
-      "with a selection",
+      "with a selection in a slightly turned view",
       700,
-      () =>
-        page.evaluate(() =>
-          window.h.app.setState({
-            selectedElementIds: { image0: true, below: true },
-          }),
-        ),
+      select,
+      LOOKS["slightly turned"],
     ],
     [
       "with an open text editor",
@@ -435,18 +446,23 @@ try {
       },
     ],
   ]) {
-    await setView(page, { zoom: 1, y, ...DEFAULT_LOOK });
+    await setView(page, { zoom: 1, y, ...DEFAULT_LOOK, ...look });
     await prepare();
     await settle(page);
-    await page.evaluate(() => {
+    const panDraws = await page.evaluate(() => {
+      window.draws = [];
       const { app } = window.h;
       for (let step = 0; step < 10; step++) {
         app.viewport.panBy({ x: -12, y: 7 }, { isPanStep: true });
       }
       // the pan must not end while the pictures are taken
       clearTimeout(app.canvasLayers.panEndTimer.id);
+      return new Promise((resolve) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => resolve(window.draws.length)),
+        ),
+      );
     });
-    await nextFrames(page);
     const isMoved = await page
       .locator("canvas.static")
       .evaluate((canvas) => canvas.style.transform !== "");
@@ -462,8 +478,8 @@ try {
     );
     check(
       `pan ${name}: moved like a full redraw`,
-      isMoved && blocks < 0.5,
-      `${blocks.toFixed(2)}% of the blocks differ`,
+      isMoved && panDraws === 0 && blocks < 0.5,
+      `${panDraws} draws, ${blocks.toFixed(2)}% of the blocks differ`,
     );
     await page.keyboard.press("Escape");
     await page.evaluate(() => {
@@ -480,7 +496,7 @@ try {
     overview.clear();
     overview.build = () => {};
   });
-  for (const look of ["light", "flipped", "turned"]) {
+  for (const look of ["light", "flipped", "turned", "slightly turned"]) {
     const settings = { ...DEFAULT_LOOK, ...LOOKS[look] };
     for (const [name, isZoom, getView] of [
       [
@@ -581,6 +597,40 @@ try {
       `${blocks.toFixed(2)}% of the blocks differ`,
     );
   }
+
+  const webKitPath = await openEditor(
+    browser,
+    url,
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+  );
+  for (const [look, zoom] of [
+    ["light", 0.9],
+    ["slightly turned", 0.5],
+  ]) {
+    const view = { zoom, ...DEFAULT_LOOK, ...LOOKS[look] };
+    await Promise.all([setView(webKitPath, view), setView(reference, view)]);
+    await Promise.all([settle(webKitPath), settle(reference)]);
+    const { max } = await compare(
+      page,
+      await takePicture(webKitPath, `webkit ${look}`),
+      await takePicture(reference, `webkit ${look} reference`),
+    );
+    check(
+      `code for WebKit, ${look}: settled like without layers`,
+      max <= 15,
+      `largest difference ${max}`,
+    );
+  }
+  // the zooms above sent images to workers
+  const workers = await webKitPath.evaluate(() => {
+    const { checks, workersFailed } = window.h.app.zoomRedraw.reducedImages;
+    return { isChecked: checks === undefined, workersFailed };
+  });
+  check(
+    "code for WebKit: a worker turned the test photo upright",
+    workers.isChecked && !workers.workersFailed,
+    JSON.stringify(workers),
+  );
 } finally {
   await browser.close();
   server.kill();

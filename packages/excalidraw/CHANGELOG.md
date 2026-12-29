@@ -37,6 +37,8 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
+- MyOC: the smooth zoom and pan and the redraw over several frames (the two entries below) are now also on in WebKit: Safari on iPad, iPhone and Mac, and browsers and apps on iPad and iPhone. Firefox is as before.
+
 - MyOC: after a zoom, the canvas no longer freezes while it redraws the large images that it has shown before. In Chromium browsers (also Electron and the Android WebView), it starts 80 ms after the last zoom step instead of 300 ms, redraws the elements over several frames from the zoom center outwards, and decodes images in `blob:` workers. A host with a Content-Security-Policy needs `worker-src blob:` for the workers. Without it, images are decoded on the main thread, still over several frames. A large image that comes into view for the first time shows its placeholder until a worker has decoded it.
 
 - MyOC: no picture is cut off at the edge of the old view while the view moves (zoom out, pan, viewport animation). When the small picture of the board that fills the edges is not ready, the canvas is drawn with more than the view shows, on a canvas of the same size.

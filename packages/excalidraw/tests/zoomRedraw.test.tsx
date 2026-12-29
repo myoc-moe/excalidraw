@@ -16,6 +16,7 @@ import {
   createLoadedImage,
   FakeImageWorker,
   getJobNames,
+  mockTurnedPhoto,
 } from "./helpers/fakeImageWorker";
 import { Keyboard, Pointer } from "./helpers/ui";
 import {
@@ -31,7 +32,11 @@ import type { DataURL, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
-const browser = vi.hoisted(() => ({ isChrome: true }));
+const browser = vi.hoisted(() => ({
+  isChrome: true,
+  isWebKit: false,
+  isIPhone: false,
+}));
 
 vi.mock("@excalidraw/common", async (importOriginal) => {
   const module = await importOriginal<typeof import("@excalidraw/common")>();
@@ -41,6 +46,12 @@ vi.mock("@excalidraw/common", async (importOriginal) => {
     throttleRAF: mockThrottleRAF,
     get isChrome() {
       return browser.isChrome;
+    },
+    get isWebKit() {
+      return browser.isWebKit;
+    },
+    get isIPhone() {
+      return browser.isIPhone;
     },
   };
 });
@@ -131,7 +142,11 @@ const setupImages = async () => {
 
 describe("redraw after a zoom", () => {
   beforeEach(() => {
-    browser.isChrome = true;
+    Object.assign(browser, {
+      isChrome: true,
+      isWebKit: false,
+      isIPhone: false,
+    });
     FakeImageWorker.install();
   });
 
@@ -662,6 +677,22 @@ describe("redraw after a zoom", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it.each([
+    ["an iPad or a Mac", false],
+    ["an iPhone", true],
+  ])("is on in WebKit on %s", async (_, isIPhone) => {
+    Object.assign(browser, { isChrome: false, isWebKit: true, isIPhone });
+    mockTurnedPhoto({ isUpright: true });
+    await setupImages();
+    expect(h.app.canvasLayers).not.toBeNull();
+    setZoom(0.5);
+    expect(getJobNames()).toHaveLength(3);
+    const [name] = getJobNames();
+    const copy = FakeImageWorker.busy[0].finish();
+    await waitFor(() => expect(zoomOf(name)).toBe(0.5));
+    expect(drawnFrom(name)).toEqual([copy]);
   });
 
   it("MyOC regression: other browsers redraw everything at once after 300 ms", async () => {

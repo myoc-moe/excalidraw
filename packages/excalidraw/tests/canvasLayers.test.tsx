@@ -483,6 +483,47 @@ describe("canvas layers", () => {
     });
   });
 
+  it("moves the drawing of a slightly turned view, and draws once at the end", async () => {
+    await setup();
+    API.setAppState({ viewpointRotation: 0.08 as Radians });
+    makeOverview();
+    const canvas = GlobalTestState.interactiveCanvas;
+    const step = (run: () => void) => {
+      run();
+      act(() => vi.advanceTimersByTime(16));
+      expect(sceneCanvas().style.transform).not.toBe("");
+    };
+    expect(
+      countDraws(() => {
+        for (let index = 0; index < 10; index++) {
+          step(() =>
+            fireEvent.wheel(canvas, {
+              deltaY: 10,
+              ctrlKey: true,
+              clientX: 200,
+              clientY: 100,
+            }),
+          );
+        }
+      }),
+    ).toBe(0);
+    expect(countDraws(() => act(() => vi.advanceTimersByTime(80)))).toBe(1);
+    makeOverview();
+    expect(
+      countDraws(() => {
+        for (let index = 0; index < 10; index++) {
+          step(() =>
+            act(() => {
+              h.app.viewport.panBy({ x: -10, y: 6 }, { isPanStep: true });
+            }),
+          );
+        }
+      }),
+    ).toBe(0);
+    expect(countDraws(() => act(() => vi.advanceTimersByTime(300)))).toBe(1);
+    expect(sceneCanvas().style.transform).toBe("");
+  });
+
   it("moves the drawing with a twist", async () => {
     await setup();
     makeOverview();
@@ -793,6 +834,12 @@ describe("canvas layers", () => {
           nextFrame();
         });
       },
+      "a pinch that also turns the view": () =>
+        Array.from({ length: 15 }, (_, step) => () => {
+          zoomTo(1 - step * 0.03, {
+            viewpointRotation: (h.state.viewpointRotation + 0.02) as Radians,
+          });
+        }),
       "a fast pan": () =>
         Array.from({ length: 12 }, () => () => {
           act(() => {
@@ -804,6 +851,7 @@ describe("canvas layers", () => {
     const views = {
       upright: {},
       turned: { viewpointRotation: 0.5 as Radians },
+      "slightly turned": { viewpointRotation: 0.08 as Radians },
       flipped: { viewpointFlip: { horizontal: true, vertical: false } },
     };
 
