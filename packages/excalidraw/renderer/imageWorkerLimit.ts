@@ -30,8 +30,8 @@ const HIDDEN_FRAME = 1000;
  * less, for good, after a jerky one.
  */
 export class ImageWorkerLimit {
-  readonly maxBytes: number;
-  private readonly start: number;
+  maxBytes: number;
+  private start: number;
   private workers: number;
   private max: number;
   private smoothTime = 0;
@@ -78,6 +78,13 @@ export class ImageWorkerLimit {
   /** A job that fails can mean that no memory is left. */
   onFailedJob() {
     this.workers = this.max = this.start;
+  }
+
+  /** The browser has emptied the pictures of the canvas: one image at a time from
+   * now on. */
+  onLostPictures() {
+    this.workers = this.max = this.start = 1;
+    this.maxBytes /= 2;
   }
 }
 

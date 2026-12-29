@@ -1,5 +1,7 @@
 import { isAndroid, isIOS } from "@excalidraw/common";
 
+import { isImageElement } from "./typeChecks";
+
 import type { ExcalidrawElementWithCanvas } from "./renderElement";
 import type { RenderEnvironment } from "./renderEnvironment";
 import type { ExcalidrawElement } from "./types";
@@ -20,8 +22,25 @@ export const ELEMENT_CANVASES_MAX_BYTES =
 export const IMAGE_CANVAS_MAX_PIXELS =
   isIOS || isAndroid ? 8 * 1024 * 1024 : undefined;
 
-/** A trim looks at all canvases, so it makes room for this many more bytes. */
-const TRIM_STEP = ELEMENT_CANVASES_MAX_BYTES / 16;
+/** The limit is never lower than this, also after losses. */
+const MIN_LIMIT = 32 * 1024 * 1024;
+
+/**
+ * The most pixels that each image can get, so that all together stay within a
+ * total. Those that need less leave the rest to the others.
+ */
+export const getPixelCap = (needs: readonly number[], total: number) => {
+  let rest = total;
+  const sorted = [...needs].sort((a, b) => a - b);
+  for (const [index, need] of sorted.entries()) {
+    const share = rest / (sorted.length - index);
+    if (need > share) {
+      return share;
+    }
+    rest -= need;
+  }
+  return Infinity;
+};
 
 /** longest side of what stays of a dropped canvas, in px (at most 64 KB) */
 export const STAND_IN_SIZE = 128;
@@ -91,7 +110,11 @@ class ElementCanvasCache {
   /** Size of the large canvases. Can be too high, because it still counts
    * those that the garbage collector took since the last trim. */
   private bytes = 0;
-  private trimAbove = ELEMENT_CANVASES_MAX_BYTES;
+  /** lower after the browser has emptied the canvases */
+  private limit = ELEMENT_CANVASES_MAX_BYTES;
+  private trimAbove = this.limit;
+  /** most pixels of the canvas of one image, for what is on screen now */
+  private imagePixelCap = Infinity;
   /** the large canvases that a stand-in has replaced, the oldest first */
   private waiting = new Set<HTMLCanvasElement>();
   private waitingBytes = 0;
@@ -161,6 +184,35 @@ class ElementCanvasCache {
     this.freeWaiting();
   }
 
+  /** most pixels for the canvas of one image */
+  getMaxImagePixels() {
+    return IMAGE_CANVAS_MAX_PIXELS
+      ? Math.min(IMAGE_CANVAS_MAX_PIXELS, this.imagePixelCap)
+      : undefined;
+  }
+
+  /** Call it when the browser has emptied the canvases. No browser tells how
+   * much memory is free, but this shows that it was too little. */
+  clear() {
+    this.limit = this.trimAbove = Math.max(MIN_LIMIT, this.limit / 2);
+    for (const ref of this.large) {
+      const record = ref.deref();
+      if (record) {
+        this.drop(record);
+      }
+    }
+    // the small ones too
+    this.records = new WeakMap();
+    this.freeWaiting();
+  }
+
+  /** Call it when the page goes to the background: shrinks all that the last
+   * draw did not show. */
+  freeUnseen() {
+    this.trim(0);
+    this.freeWaiting();
+  }
+
   private drop(record: CacheRecord) {
     this.records.delete(record.entry.element);
     this.forget(record);
@@ -176,14 +228,14 @@ class ElementCanvasCache {
     }
   }
 
-  /** What waits comes on top of the limit, and is never more than that. Above it,
+  /** What waits comes on top of the limit, and is never more than half. Above it,
    * the oldest are freed at once: a pause of Safari is better than a crash. */
   private freeLater(canvas: HTMLCanvasElement) {
     this.waiting.add(canvas);
     this.waitingBytes += getByteLength(canvas);
     setTimeout(() => this.free(canvas), FREE_DELAY);
     for (const oldest of this.waiting) {
-      if (this.waitingBytes <= ELEMENT_CANVASES_MAX_BYTES) {
+      if (this.waitingBytes <= this.limit / 2) {
         break;
       }
       this.free(oldest);
@@ -204,20 +256,35 @@ class ElementCanvasCache {
 
   /** Call it before each draw of a scene. The canvases of these elements stay
    * until the next draw of a scene, which can be that of another editor. */
-  startDraw(visibleElements: readonly ExcalidrawElement[]) {
+  startDraw(
+    visibleElements: readonly ExcalidrawElement[],
+    /** px of a canvas for each unit of the scene */
+    scale = 1,
+  ) {
     this.draw++;
+    if (IMAGE_CANVAS_MAX_PIXELS) {
+      this.imagePixelCap = getPixelCap(
+        visibleElements
+          .filter(isImageElement)
+          .map(({ width, height }) =>
+            Math.min(width * height * scale * scale, IMAGE_CANVAS_MAX_PIXELS!),
+          ),
+        this.limit / 4,
+      );
+    }
     for (const element of visibleElements) {
       const record = this.records.get(element);
       if (record) {
         record.lastDraw = this.draw;
       }
     }
-    if (this.bytes > ELEMENT_CANVASES_MAX_BYTES) {
+    if (this.bytes > this.limit) {
       this.trim();
     }
   }
 
-  private trim() {
+  /** Looks at all canvases, so it makes room for some more bytes. */
+  private trim(limit = this.limit * (15 / 16)) {
     this.bytes = 0;
     const offScreen: CacheRecord[] = [];
     for (const ref of this.large) {
@@ -236,7 +303,7 @@ class ElementCanvasCache {
         Number(b.isOutdated) - Number(a.isOutdated) || a.lastDraw - b.lastDraw,
     );
     for (const record of offScreen) {
-      if (this.bytes <= ELEMENT_CANVASES_MAX_BYTES - TRIM_STEP) {
+      if (this.bytes <= limit) {
         break;
       }
       if (record.isOutdated) {
@@ -256,10 +323,7 @@ class ElementCanvasCache {
       }
     }
     // what is on screen can be above the limit
-    this.trimAbove = Math.max(
-      ELEMENT_CANVASES_MAX_BYTES,
-      this.bytes + TRIM_STEP,
-    );
+    this.trimAbove = Math.max(this.limit, this.bytes + this.limit / 16);
   }
 }
 

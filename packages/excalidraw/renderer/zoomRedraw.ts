@@ -276,6 +276,14 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     this.zoom = null;
   }
 
+  /** Call it when all pictures are lost. Each large image then waits for a
+   * worker, as if it was never drawn: many of them at once would freeze the
+   * page. */
+  forget() {
+    this.destroy();
+    this.shownImages = new WeakSet();
+  }
+
   private cancel() {
     this.clearRepaintTimer();
     this.reducedImages?.request([]);

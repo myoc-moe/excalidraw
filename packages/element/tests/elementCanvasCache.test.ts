@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import { newElement } from "../src/newElement";
+import { newElement, newImageElement } from "../src/newElement";
 
 import type { ExcalidrawElementWithCanvas } from "../src/renderElement";
 import type { ExcalidrawElement } from "../src/types";
@@ -89,7 +89,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     expect(width).toBe(128);
   });
 
-  it("lets no more than the limit wait to be freed", async () => {
+  it("lets no more than half the limit wait to be freed", async () => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const canvases = Array.from({ length: 8 }, () => {
       const element = createElement();
@@ -98,14 +98,81 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
       cache.set(element, entry);
       return entry.canvas;
     });
-    // two in use, and two of 56 MB that wait
+    // two in use, and one of 56 MB that waits
     expect(canvases.map(({ width }) => width)).toEqual([
-      0, 0, 0, 0, 4096, 4096, 4096, 4096,
+      0, 0, 0, 0, 0, 4096, 4096, 4096,
     ]);
     cache.freeWaiting();
     expect(canvases.map(({ width }) => width)).toEqual([
       0, 0, 0, 0, 0, 0, 4096, 4096,
     ]);
+  });
+
+  it("divides the limit between the images on screen, small ones first", async () => {
+    const { getPixelCap } = await loadCache();
+    expect(getPixelCap([], 100)).toBe(Infinity);
+    expect(getPixelCap([30, 40], 100)).toBe(Infinity);
+    expect(getPixelCap([80, 80], 100)).toBe(50);
+    // 10 and 20 leave 70 for two
+    expect(getPixelCap([200, 10, 80, 20], 100)).toBe(35);
+  });
+
+  it("caps the images on screen only when they need more than the limit", async () => {
+    const { elementWithCanvasCache: cache, ...iPad } = await loadCache({
+      isIOS: true,
+    });
+    const images = Array.from({ length: 8 }, () =>
+      newImageElement({ type: "image", x: 0, y: 0, width: 4000, height: 3000 }),
+    );
+    cache.startDraw(images.slice(0, 4));
+    expect(cache.getMaxImagePixels()).toBe(iPad.IMAGE_CANVAS_MAX_PIXELS);
+    cache.startDraw(images);
+    expect(cache.getMaxImagePixels()! * 4 * 8).toBe(128 * MB);
+    // zoomed out
+    cache.startDraw(images, 0.1);
+    expect(cache.getMaxImagePixels()).toBe(iPad.IMAGE_CANVAS_MAX_PIXELS);
+
+    const desktop = await loadCache();
+    desktop.elementWithCanvasCache.startDraw(images);
+    expect(desktop.elementWithCanvasCache.getMaxImagePixels()).toBeUndefined();
+  });
+
+  it("starts again after a loss, with half the limit", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const [large, small] = [createElement(), createElement()];
+    const { canvas } = createEntry(large);
+    cache.startDraw([large, small]);
+    cache.set(large, { ...createEntry(large), canvas });
+    cache.set(small, createEntry(small, 100, 100));
+    cache.clear();
+    expect(canvas.width).toBe(0);
+    expect([large, small].map((element) => cache.has(element))).toEqual([
+      false,
+      false,
+    ]);
+    // two of 56 MB were within the limit before
+    const [a, b] = [createElement(), createElement()];
+    cache.startDraw([a]);
+    cache.set(a, createEntry(a));
+    cache.startDraw([b]);
+    cache.set(b, createEntry(b));
+    expect(cache.get(a)!.canvas.width).toBe(128);
+  });
+
+  it("frees all that is not on screen for the background", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const [off, on] = [createElement(), createElement()];
+    const offCanvas = createEntry(off).canvas;
+    cache.startDraw([off]);
+    cache.set(off, { ...createEntry(off), canvas: offCanvas });
+    cache.startDraw([on]);
+    cache.set(on, createEntry(on));
+    expect(cache.get(off)!.canvas.width).toBe(4096);
+    cache.freeUnseen();
+    // at once: a timer waits in the background
+    expect(offCanvas.width).toBe(0);
+    expect(cache.get(off)!.canvas.width).toBe(128);
+    expect(cache.get(on)!.canvas.width).toBe(4096);
   });
 
   it("frees the canvases of an editor that closes, also those that wait", async () => {

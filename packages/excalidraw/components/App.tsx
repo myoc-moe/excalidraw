@@ -408,6 +408,7 @@ import { AppDuplicate } from "./App.duplicate";
 import { AppFlowchart } from "./App.flowchart";
 import { AppGifPlayback } from "./App.gif";
 import { AppLateImages } from "./App.lateImages";
+import { AppLostPictures } from "./App.lostPictures";
 import { AppSpoilers } from "./App.spoiler";
 import { AppModifiers } from "./App.modifiers";
 import { AppPan } from "./App.pan";
@@ -788,6 +789,7 @@ class App extends React.Component<AppProps, AppState> {
   public cursor: AppCursor = new AppCursor(this);
   private gifPlayback: AppGifPlayback = new AppGifPlayback(this);
   lateImages: AppLateImages = new AppLateImages(this);
+  private lostPictures: AppLostPictures = new AppLostPictures(this);
   /** MyOC: the view state of spoilered files and the "Show spoiler" button */
   public spoilers: AppSpoilers = new AppSpoilers(this, {
     onChange: (changedFileIds) => {
@@ -3949,6 +3951,7 @@ class App extends React.Component<AppProps, AppState> {
   private addEventListeners() {
     // remove first as we can add event listeners multiple times
     this.removeEventListeners();
+    this.onRemoveEventListenersEmitter.once(this.lostPictures.start());
 
     // -------------------------------------------------------------------------
     //          listeners active even when the editor is non-interactive
@@ -4485,6 +4488,7 @@ class App extends React.Component<AppProps, AppState> {
 
     this.scheduleImageRefresh();
     this.lateImages.schedule();
+    this.lostPictures.schedule();
   };
 
   private onScroll = debounce(() => {

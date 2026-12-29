@@ -43,6 +43,8 @@ Please add the latest change on the top under the correct section.
 
 - MyOC: a zoom in on large photos ends with a shorter freeze on Android phones. There, the editor no longer makes the browser finish each new picture at once.
 
+- MyOC: photos come back by themselves when an iPad has emptied the pictures of the canvas, for example while other apps need the memory. Before, only a reload helped. The images on screen have a memory limit on iOS and Android now, and a page in the background keeps less in memory. New prop `onPicturesLost`.
+
 - MyOC: a board that is closed no longer stays in memory. Its canvases are freed at once, and nothing holds its elements for a minute any more.
 
 - MyOC: a text that gets a Google font has the line height of that font. A text that got the font before its file was read (picked, typed or pasted) kept the line height of the default font (1.25). The picker now stays open until the font is loaded and a paste waits for it, both for at most 2 seconds, so the font and its line height are one undo step. Texts that were saved with the wrong line height keep it until the font is picked again.

@@ -1260,6 +1260,18 @@ export interface ExcalidrawProps {
   /** MyOC: see {@link RereadFile}. A copy and a GIF that is decoded later use it. */
   rereadFile?: RereadFile;
   /**
+   * MyOC: called when the browser has emptied pictures of the canvas and the
+   * editor draws them again, so that the host can count it. Only on iPad and
+   * iPhone.
+   */
+  onPicturesLost?: (lost: {
+    /** images on the screen that were looked at */
+    images: number;
+    emptyImages: number;
+    /** whether the browser emptied all pictures */
+    isAll: boolean;
+  }) => void;
+  /**
    * MyOC: called for each error the editor would show to the user (error
    * dialog or error toast), with a stable code. When it is set, the editor
    * shows no error UI of its own for these errors: the host shows them.
