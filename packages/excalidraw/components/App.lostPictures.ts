@@ -4,91 +4,91 @@ import {
   getInitializedImageElements,
 } from "@excalidraw/element";
 
-import type { ExcalidrawElement } from "@excalidraw/element/types";
-
-import { imageWorkerLimit } from "../renderer/imageWorkerLimit";
-import { PictureCheck } from "../renderer/lostPictures";
+import { MAX_SAMPLES, pictureLoss } from "../renderer/pictureLoss";
 
 import type App from "./App";
 
-/** ms without a change of the canvas before its pictures are looked at */
+/** ms from a change of the canvas to a look at its pictures */
 const REST = 500;
-/** Repairs in `REPAIR_PERIOD` ms. When the browser empties the new pictures too,
- * more of them would only take more memory. */
-const MAX_REPAIRS = 3;
-const REPAIR_PERIOD = 60_000;
+/** ms from one look to the next, e.g. while a GIF plays */
+const CHECK_INTERVAL = 2_000;
+/** ms until an image that is still empty after a new draw is drawn again. It can
+ * be transparent, so twice as long each time, up to `MAX_RETRY_DELAY`. */
+const RETRY_DELAY = 5_000;
+const MAX_RETRY_DELAY = 5 * 60_000;
 
 /**
- * MyOC: draws the board again when the browser has emptied its pictures.
+ * MyOC: brings back photos that the browser has emptied, and keeps less in memory
+ * while the page is in the background.
  *
  * The editor keeps a picture of each element, and copies of photos for each zoom
- * level. When WebKit empties them (see `PictureCheck`), the photos are gone, and
- * no zoom or pan brings them back: the empty pictures count as sharp.
+ * level. When WebKit empties them (see `PictureLoss`), no zoom or pan brings the
+ * photos back: the empty pictures count as sharp.
  */
 export class AppLostPictures {
-  private pictureCheck: PictureCheck | null = null;
   private timer: { id: number; window: Window } | null = null;
-  private repairs: number[] = [];
-  private drawnAgain = new WeakSet<ExcalidrawElement>();
-  /** images that were empty after a repair too: nothing is lost there */
-  private transparent = new WeakSet<ExcalidrawElement>();
+  private lastCheck = -Infinity;
+  /** ids of elements whose picture was empty while the others were not */
+  private emptyImages = new Map<string, { retryAt: number; delay: number }>();
+  /** the first image of the next check, when there are too many for one */
+  private offset = 0;
 
   constructor(private app: App) {}
 
   /** Call it on mount. Returns the function to call on unmount. */
   start() {
-    const { ownerDocument } = this.app;
     if (!isIOS && !isAndroid) {
       return () => {};
     }
+    const { ownerDocument, imagePlaceholderUpdateEmitter } = this.app;
     const onVisibilityChange = () => {
       if (ownerDocument.visibilityState === "hidden") {
-        this.freeUnseen();
+        this.goToBackground();
       } else {
-        this.check();
-        this.app.lateImages.retryNow();
-        this.app.imagePlaceholderUpdateEmitter.trigger("content");
+        this.comeBack();
       }
     };
     ownerDocument.addEventListener(EVENT.VISIBILITY_CHANGE, onVisibilityChange);
-    const stopListening = this.app.imagePlaceholderUpdateEmitter.on(
-      this.schedule,
+    const stopListening = imagePlaceholderUpdateEmitter.on(() =>
+      this.schedule(),
     );
+    const removeEditor = isIOS
+      ? pictureLoss.addEditor(this.drawAgain, ownerDocument)
+      : null;
     return () => {
       ownerDocument.removeEventListener(
         EVENT.VISIBILITY_CHANGE,
         onVisibilityChange,
       );
       stopListening();
+      removeEditor?.();
       this.clearTimer();
-      this.pictureCheck = null;
     };
   }
 
   /** Call it when the canvas may have changed. */
-  schedule = (delay: unknown = REST) => {
-    // only WebKit has emptied pictures of a page that is in front
-    if (!isIOS) {
+  schedule() {
+    const { ownerWindow, ownerDocument } = this.app;
+    if (
+      // only WebKit empties the pictures of a page without an event
+      !isIOS ||
+      this.timer ||
+      ownerDocument.visibilityState === "hidden"
+    ) {
       return;
     }
-    this.pictureCheck ??= new PictureCheck(this.app.ownerDocument);
-    this.clearTimer();
-    const { ownerWindow } = this.app;
     this.timer = {
       window: ownerWindow,
-      id: ownerWindow.setTimeout(
-        () => {
-          this.timer = null;
-          if (this.isBusy()) {
-            this.schedule();
-          } else {
-            this.check();
-          }
-        },
-        typeof delay === "number" ? delay : REST,
-      ),
+      id: ownerWindow.setTimeout(() => {
+        this.timer = null;
+        if (this.isBusy()) {
+          this.schedule();
+        } else {
+          this.check(false);
+        }
+      }, Math.max(REST, this.lastCheck + CHECK_INTERVAL - performance.now())),
     };
-  };
+  }
 
   private clearTimer() {
     if (this.timer) {
@@ -101,68 +101,84 @@ export class AppLostPictures {
     const { state, canvasLayers, zoomRedraw } = this.app;
     return (
       state.shouldCacheIgnoreZoom ||
-      canvasLayers.isPanning() ||
+      state.cursorButton === "down" ||
       !!state.newElement ||
+      !!state.croppingElementId ||
+      canvasLayers.isPanning() ||
       zoomRedraw.hasPending()
     );
   }
 
-  private getShownImages() {
+  /** the images on screen that have a picture */
+  private getImages() {
     const { visibleElements, imageCache } = this.app;
-    return getInitializedImageElements(visibleElements).filter((element) => {
+    return getInitializedImageElements(visibleElements).flatMap((element) => {
       const image = imageCache.get(element.fileId)?.image;
-      return image && !(image instanceof Promise);
+      const entry = elementWithCanvasCache.get(element);
+      return image && entry && !(image instanceof Promise)
+        ? [{ id: element.id, image, entry }]
+        : [];
     });
   }
 
-  private check() {
-    if (!this.pictureCheck) {
-      return;
-    }
-    let result;
-    try {
-      result = this.pictureCheck.find(
-        this.getShownImages().flatMap((element) =>
-          this.transparent.has(element)
-            ? []
-            : elementWithCanvasCache.get(element) ?? [],
-        ),
-      );
-    } catch {
-      // no memory is left for a canvas, and a draw reports that
-      return;
-    }
-    const { checked, empty, isAll } = result;
-    if (!isAll && empty.every(({ element }) => this.drawnAgain.has(element))) {
-      empty.forEach(({ element }) => this.transparent.add(element));
-      return;
-    }
-    const now = performance.now();
-    this.repairs = this.repairs.filter((time) => now - time < REPAIR_PERIOD);
-    if (this.repairs.length >= MAX_REPAIRS) {
-      this.schedule(this.repairs[0] + REPAIR_PERIOD - now);
-      return;
-    }
-    this.repairs.push(now);
-    if (isAll) {
-      // says nothing about the images
-      this.transparent = new WeakSet();
-    } else {
-      empty.forEach(({ element }) => this.drawnAgain.add(element));
-    }
-    this.repair();
-    this.app.props.onPicturesLost?.({
-      images: checked,
-      emptyImages: empty.length,
-      isAll,
-    });
-  }
-
-  /** Draws everything again, from the files. */
-  private repair() {
+  private check(isReturn: boolean) {
     const { app } = this;
-    elementWithCanvasCache.clear();
-    imageWorkerLimit.onLostPictures();
+    const now = performance.now();
+    this.lastCheck = now;
+    const all = this.getImages();
+    this.offset = this.offset < all.length ? this.offset : 0;
+    const images = all.slice(this.offset, this.offset + MAX_SAMPLES);
+    this.offset += MAX_SAMPLES;
+    const result = pictureLoss.check(
+      images.map(({ entry }) => entry.canvas),
+      app.ownerDocument,
+      isReturn,
+    );
+    if (!result) {
+      return;
+    }
+    if (result.loss === "wait") {
+      this.schedule();
+      return;
+    }
+    if (result.loss === "repaired") {
+      app.props.onPicturesLost?.({ images: all.length, isAll: true });
+      return;
+    }
+    let cameBack = 0;
+    let isRedrawNeeded = false;
+    images.forEach(({ id, image, entry }, index) => {
+      const known = this.emptyImages.get(id);
+      if (!result.empty[index]) {
+        if (known) {
+          this.emptyImages.delete(id);
+          cameBack++;
+        }
+        return;
+      }
+      if (known && now < known.retryAt) {
+        return;
+      }
+      const delay = known
+        ? Math.min(2 * known.delay, MAX_RETRY_DELAY)
+        : RETRY_DELAY;
+      this.emptyImages.set(id, { delay, retryAt: now + delay });
+      elementWithCanvasCache.makeOutOfDate(entry);
+      app.zoomRedraw.dropCopies(image);
+      isRedrawNeeded = true;
+    });
+    if (cameBack) {
+      app.props.onPicturesLost?.({ images: cameBack, isAll: false });
+    }
+    if (isRedrawNeeded) {
+      app.imagePlaceholderUpdateEmitter.trigger("content");
+    }
+  }
+
+  /** from the files */
+  private drawAgain = () => {
+    const { app } = this;
+    this.emptyImages.clear();
     app.zoomRedraw.forget();
     app.canvasLayers.reset();
     for (const canvas of [app.canvas, app.interactiveCanvas]) {
@@ -172,18 +188,26 @@ export class AppLostPictures {
         canvas.width = canvas.width;
       }
     }
-    this.pictureCheck!.mark();
     app.lateImages.reload();
     app.scene.triggerUpdate();
     app.imagePlaceholderUpdateEmitter.trigger("content");
-  }
+  };
 
-  /** A page in the background that takes much memory is the first to be
-   * stopped. What the screen shows stays, so that nothing blinks on the way
+  /** A page in the background that takes much memory is the first to be stopped.
+   * The pictures of the last draw stay, so that nothing blinks on the way
    * back. */
-  private freeUnseen() {
+  private goToBackground() {
     this.clearTimer();
     elementWithCanvasCache.freeUnseen();
+    // stops the workers too
     this.app.zoomRedraw.destroy();
+  }
+
+  private comeBack() {
+    if (isIOS) {
+      this.check(true);
+    }
+    this.app.lateImages.retryNow();
+    this.app.imagePlaceholderUpdateEmitter.trigger("content");
   }
 }

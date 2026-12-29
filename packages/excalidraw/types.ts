@@ -1265,9 +1265,9 @@ export interface ExcalidrawProps {
    * iPhone.
    */
   onPicturesLost?: (lost: {
-    /** images on the screen that were looked at */
+    /** images on screen, or those that were empty and came back when not all
+     * pictures were lost */
     images: number;
-    emptyImages: number;
     /** whether the browser emptied all pictures */
     isAll: boolean;
   }) => void;

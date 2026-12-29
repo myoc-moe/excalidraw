@@ -4,7 +4,7 @@ import { isImageElement } from "./typeChecks";
 
 import type { ExcalidrawElementWithCanvas } from "./renderElement";
 import type { RenderEnvironment } from "./renderEnvironment";
-import type { ExcalidrawElement } from "./types";
+import type { ExcalidrawElement, ExcalidrawImageElement } from "./types";
 
 /**
  * WebKit limits the total size of the canvases of a page. Above it, a new
@@ -21,6 +21,8 @@ export const ELEMENT_CANVASES_MAX_BYTES =
  */
 export const IMAGE_CANVAS_MAX_PIXELS =
   isIOS || isAndroid ? 8 * 1024 * 1024 : undefined;
+
+const BYTES_PER_PIXEL = 4;
 
 /** The limit is never lower than this, also after losses. */
 const MIN_LIMIT = 32 * 1024 * 1024;
@@ -51,8 +53,11 @@ export const STAND_IN_SIZE = 128;
  */
 export const FREE_DELAY = 100;
 
+/** of a canvas that is never sharp */
+const NO_ZOOM = 0 as ExcalidrawElementWithCanvas["zoomValue"];
+
 const getByteLength = ({ width, height }: HTMLCanvasElement) =>
-  width * height * 4;
+  width * height * BYTES_PER_PIXEL;
 
 /** Frees the memory now. Else it waits for the garbage collector. */
 export const freeCanvas = (canvas: HTMLCanvasElement) => {
@@ -80,8 +85,7 @@ const createStandIn = ({
   return {
     canvas: standIn,
     scale: scale * ratio,
-    // of no zoom level
-    zoomValue: 0 as ExcalidrawElementWithCanvas["zoomValue"],
+    zoomValue: NO_ZOOM,
   };
 };
 
@@ -91,6 +95,8 @@ type CacheRecord = {
   lastDraw: number;
   /** the element looks different now */
   isOutdated: boolean;
+  /** most pixels that it could get when it was made */
+  pixelCap: number;
   /** null for a canvas that is too small to shrink */
   ref: WeakRef<CacheRecord> | null;
 };
@@ -139,6 +145,7 @@ class ElementCanvasCache {
       entry,
       lastDraw: this.draw,
       isOutdated: false,
+      pixelCap: this.imagePixelCap,
       ref: null,
     };
     this.records.set(element, record);
@@ -191,10 +198,8 @@ class ElementCanvasCache {
       : undefined;
   }
 
-  /** Call it when the browser has emptied the canvases. No browser tells how
-   * much memory is free, but this shows that it was too little. */
+  /** Call it when the browser has emptied the canvases. */
   clear() {
-    this.limit = this.trimAbove = Math.max(MIN_LIMIT, this.limit / 2);
     for (const ref of this.large) {
       const record = ref.deref();
       if (record) {
@@ -204,6 +209,18 @@ class ElementCanvasCache {
     // the small ones too
     this.records = new WeakMap();
     this.freeWaiting();
+  }
+
+  /** Call it when the browser had too little memory. No browser tells how much is
+   * free. The lower limit stays until the page closes. */
+  lowerLimit() {
+    this.limit = this.trimAbove = Math.max(MIN_LIMIT, this.limit / 2);
+  }
+
+  /** The canvas counts as one of another zoom level from now on: it shows until
+   * there is a new one. */
+  makeOutOfDate(entry: ExcalidrawElementWithCanvas) {
+    entry.zoomValue = NO_ZOOM;
   }
 
   /** Call it when the page goes to the background: shrinks all that the last
@@ -259,18 +276,11 @@ class ElementCanvasCache {
   startDraw(
     visibleElements: readonly ExcalidrawElement[],
     /** px of a canvas for each unit of the scene */
-    scale = 1,
+    scale: number,
   ) {
     this.draw++;
     if (IMAGE_CANVAS_MAX_PIXELS) {
-      this.imagePixelCap = getPixelCap(
-        visibleElements
-          .filter(isImageElement)
-          .map(({ width, height }) =>
-            Math.min(width * height * scale * scale, IMAGE_CANVAS_MAX_PIXELS!),
-          ),
-        this.limit / 4,
-      );
+      this.shareLimit(visibleElements.filter(isImageElement), scale);
     }
     for (const element of visibleElements) {
       const record = this.records.get(element);
@@ -281,6 +291,29 @@ class ElementCanvasCache {
     if (this.bytes > this.limit) {
       this.trim();
     }
+  }
+
+  /** Divides the limit between the images on screen, and makes canvases out of
+   * date that got a very different share before. */
+  private shareLimit(images: readonly ExcalidrawImageElement[], scale: number) {
+    const needs = images.map(({ width, height }) =>
+      Math.min(width * height * scale * scale, IMAGE_CANVAS_MAX_PIXELS!),
+    );
+    const cap = getPixelCap(needs, this.limit / BYTES_PER_PIXEL);
+    this.imagePixelCap = cap;
+    images.forEach((image, index) => {
+      const record = this.records.get(image);
+      if (!record) {
+        return;
+      }
+      const need = needs[index];
+      const isTooSmall = record.pixelCap < Math.min(need, cap) / 2;
+      const isTooLarge =
+        Math.min(record.pixelCap, need) > cap * 2 && this.bytes > this.limit;
+      if (isTooSmall || isTooLarge) {
+        this.makeOutOfDate(record.entry);
+      }
+    });
   }
 
   /** Looks at all canvases, so it makes room for some more bytes. */

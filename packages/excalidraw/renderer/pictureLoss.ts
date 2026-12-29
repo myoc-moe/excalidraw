@@ -1,0 +1,149 @@
+import { elementWithCanvasCache, freeCanvas } from "@excalidraw/element";
+
+import { imageWorkerLimit } from "./imageWorkerLimit";
+
+/** px of the picture that is only there to be looked at. A browser can keep a
+ * small one in another kind of memory. */
+const MARKER_SIZE = 256;
+/** px of the copy of each picture that is looked at */
+const SAMPLE_SIZE = 4;
+/** pictures to look at in one go */
+export const MAX_SAMPLES = 64;
+/** ms from one repair to the next. Twice as long each time, up to
+ * `MAX_REPAIR_DELAY`: when the browser empties the new pictures too, more of them
+ * do not help. */
+const REPAIR_DELAY = 2_000;
+const MAX_REPAIR_DELAY = 60_000;
+
+/** Whether each of the samples, next to each other in one row, is transparent. */
+export const getEmptySamples = (data: Uint8ClampedArray, count: number) =>
+  Array.from({ length: count }, (_, index) => {
+    for (let y = 0; y < SAMPLE_SIZE; y++) {
+      for (let x = 0; x < SAMPLE_SIZE; x++) {
+        if (data[((y * count + index) * SAMPLE_SIZE + x) * 4 + 3]) {
+          return false;
+        }
+      }
+    }
+    return true;
+  });
+
+/** Draws all pictures small next to each other and reads them once: a read waits
+ * for the graphics chip, so it must not be one for each picture. */
+const areEmpty = (
+  pictures: readonly HTMLCanvasElement[],
+  document: Document,
+) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = pictures.length * SAMPLE_SIZE;
+  canvas.height = SAMPLE_SIZE;
+  const context = canvas.getContext("2d")!;
+  pictures.forEach((picture, index) => {
+    if (picture.width && picture.height) {
+      context.drawImage(
+        picture,
+        index * SAMPLE_SIZE,
+        0,
+        SAMPLE_SIZE,
+        SAMPLE_SIZE,
+      );
+    }
+  });
+  const { data } = context.getImageData(0, 0, canvas.width, SAMPLE_SIZE);
+  freeCanvas(canvas);
+  return getEmptySamples(data, pictures.length);
+};
+
+/**
+ * MyOC: finds out whether the browser has emptied the pictures of the page.
+ *
+ * WebKit draws in a process of its own. When that process ends, for lack of
+ * memory or while the page is in the background, each canvas and each
+ * `ImageBitmap` is transparent, with no error and no event. One picture that
+ * nothing else uses shows it. All editors share it, because they share the cache
+ * and the limits too.
+ */
+export class PictureLoss {
+  private marker: HTMLCanvasElement | null = null;
+  /** draw everything again */
+  private editors = new Set<() => void>();
+  private nextRepair = -Infinity;
+  private repairDelay = REPAIR_DELAY;
+
+  /** Returns the function to call when the editor closes. */
+  addEditor(drawAgain: () => void, document: Document) {
+    this.editors.add(drawAgain);
+    if (!this.marker) {
+      this.mark(document);
+    }
+    return () => {
+      this.editors.delete(drawAgain);
+    };
+  }
+
+  private mark(document: Document) {
+    if (this.marker) {
+      freeCanvas(this.marker);
+      this.marker = null;
+    }
+    try {
+      const marker = document.createElement("canvas");
+      marker.width = marker.height = MARKER_SIZE;
+      marker.getContext("2d")!.fillRect(0, 0, MARKER_SIZE, MARKER_SIZE);
+      this.marker = marker;
+    } catch {
+      // no memory is left for a canvas: the next check makes it
+    }
+  }
+
+  /**
+   * Looks at the marker and at `pictures`. Repairs a loss of all pictures: each
+   * editor draws again. Returns null when it could not look.
+   */
+  check(
+    pictures: readonly HTMLCanvasElement[],
+    document: Document,
+    /** the page comes back: the reason of a loss is not a lack of memory then */
+    isReturn: boolean,
+  ): {
+    /** which of `pictures` are empty */
+    empty: readonly boolean[];
+    /** "wait": the last repair was a short time ago */
+    loss: "none" | "repaired" | "wait";
+  } | null {
+    if (!this.marker) {
+      this.mark(document);
+      return null;
+    }
+    let isAll: boolean;
+    let empty: boolean[];
+    try {
+      [isAll, ...empty] = areEmpty([this.marker, ...pictures], document);
+    } catch {
+      // no memory is left for a canvas, and a draw reports that
+      return null;
+    }
+    const now = performance.now();
+    if (!isAll) {
+      if (now > this.nextRepair + MAX_REPAIR_DELAY) {
+        this.repairDelay = REPAIR_DELAY;
+      }
+      return { empty, loss: "none" };
+    }
+    if (now < this.nextRepair && !isReturn) {
+      return { empty, loss: "wait" };
+    }
+    this.nextRepair = now + this.repairDelay;
+    this.repairDelay = Math.min(2 * this.repairDelay, MAX_REPAIR_DELAY);
+    elementWithCanvasCache.clear();
+    if (!isReturn) {
+      elementWithCanvasCache.lowerLimit();
+      imageWorkerLimit.onLostPictures();
+    }
+    this.mark(document);
+    this.editors.forEach((drawAgain) => drawAgain());
+    return { empty, loss: "repaired" };
+  }
+}
+
+export const pictureLoss = new PictureLoss();

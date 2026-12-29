@@ -1,13 +1,16 @@
 import { isAndroid, isIOS } from "@excalidraw/common";
 
 const MB = 1024 * 1024;
+/** one photo of 12 megapixels */
+const MIN_BYTES = 48 * MB;
 
 /** The number never goes below `start`. `maxBytes` is for all images that are
  * decoded at the same time: each takes its full size for a moment, 48 MB for a
  * photo of 12 megapixels. */
 const getDeviceLimits = () =>
   isAndroid || isIOS
-    ? { start: 2, max: 4, maxBytes: 240 * MB }
+    ? // two large PNGs at the same time ended a page on an iPad
+      { start: 2, max: 4, maxBytes: (isIOS ? 160 : 240) * MB }
     : { start: 3, max: 8, maxBytes: 768 * MB };
 
 /** ms from one frame to the next, above which a zoom feels jerky: more than two
@@ -84,7 +87,7 @@ export class ImageWorkerLimit {
    * now on. */
   onLostPictures() {
     this.workers = this.max = this.start = 1;
-    this.maxBytes /= 2;
+    this.maxBytes = Math.max(MIN_BYTES, this.maxBytes / 2);
   }
 }
 

@@ -276,6 +276,11 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     this.zoom = null;
   }
 
+  /** Call it when a copy of the image can be empty. */
+  dropCopies(image: HTMLImageElement) {
+    this.reducedImages?.dropCopies(`${this.getImageId(image)}:`);
+  }
+
   /** Call it when all pictures are lost. Each large image then waits for a
    * worker, as if it was never drawn: many of them at once would freeze the
    * page. */
