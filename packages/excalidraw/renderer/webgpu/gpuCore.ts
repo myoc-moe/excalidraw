@@ -132,6 +132,7 @@ export class GpuCore {
       usage:
         GPUTextureUsage.TEXTURE_BINDING |
         GPUTextureUsage.COPY_DST |
+        GPUTextureUsage.COPY_SRC |
         // `copyExternalImageToTexture` needs it
         GPUTextureUsage.RENDER_ATTACHMENT |
         (hasMips ? GPUTextureUsage.STORAGE_BINDING : 0),
@@ -183,6 +184,28 @@ export class GpuCore {
     if (slot.texture.mipLevelCount > 1) {
       this.outdatedMips.push(slot);
     }
+  }
+
+  /** Copies parts of one texture to others, all in one step. */
+  copyParts(
+    source: TextureSlot,
+    parts: readonly {
+      from: { x: number; y: number };
+      to: { x: number; y: number };
+      slot: TextureSlot;
+      width: number;
+      height: number;
+    }[],
+  ) {
+    const encoder = this.device.createCommandEncoder();
+    for (const { from, to, slot, width, height } of parts) {
+      encoder.copyTextureToTexture(
+        { texture: source.texture, origin: [from.x, from.y] },
+        { texture: slot.texture, origin: [to.x, to.y, slot.layer] },
+        [width, height],
+      );
+    }
+    this.device.queue.submit([encoder.finish()]);
   }
 
   /** Call it when the quads or their textures changed. A pan or a zoom does

@@ -122,7 +122,12 @@ export class WebGPUScene implements SceneBackend {
         return;
       }
       if (!adapter || !device) {
-        this.restart();
+        if (this.draws) {
+          this.restart();
+        } else {
+          // it never worked here
+          this.options.fallBack();
+        }
         return;
       }
       device.lost.then(({ reason, message }) => {
@@ -472,6 +477,7 @@ export class WebGPUScene implements SceneBackend {
         );
       }
     }
+    rasters.flush();
     if (rasters.bytes > RASTER_BYTES) {
       rasters.trim(() => true, this.view);
     }

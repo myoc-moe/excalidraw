@@ -33,6 +33,8 @@ export type Raster = {
 /** larger ones are only drawn where the view shows them */
 const MAX_PIXELS = 4 * 1024 * 1024;
 
+const SCRATCH_SIZE = 1024 + 2;
+
 const contains = (outer: Box, inner: Box) =>
   outer[0] <= inner[0] + 1e-3 &&
   outer[1] <= inner[1] + 1e-3 &&
@@ -54,7 +56,19 @@ export class RasterTextures {
   private readonly rasters = new Map<string, Raster>();
   private readonly atlas = new Atlas();
   private readonly pages = new Map<number, TextureSlot>();
+  /** Elements are drawn side by side here, and go to the graphics chip with one
+   * copy for each frame: that copy is what takes long. */
   private scratch: HTMLCanvasElement;
+  private staging: TextureSlot | null = null;
+  private batch: {
+    from: { x: number; y: number };
+    to: { x: number; y: number };
+    slot: TextureSlot;
+    width: number;
+    height: number;
+  }[] = [];
+  /** the next free place in `scratch` */
+  private next = { x: 0, y: 0, rowHeight: 0 };
   /** of the elements. Pages count when they are made. */
   bytes = 0;
   drawCount = 0;
@@ -66,6 +80,11 @@ export class RasterTextures {
     private readonly maxBytes: number,
   ) {
     this.scratch = ownerDocument.createElement("canvas");
+    this.scratch.width = SCRATCH_SIZE;
+    this.scratch.height = SCRATCH_SIZE;
+    // Kept in memory: a canvas on the graphics chip has to be brought from one
+    // API of the browser to the other, which is the slower way.
+    this.scratch.getContext("2d", { willReadFrequently: true });
   }
 
   get(key: string) {
@@ -156,16 +175,30 @@ export class RasterTextures {
     const width = Math.max(1, Math.ceil((box[2] - box[0]) * scale - 1e-4));
     const height = Math.max(1, Math.ceil((box[3] - box[1]) * scale - 1e-4));
 
-    const { scratch } = this;
-    if (scratch.width < width || scratch.height < height) {
-      scratch.width = Math.max(scratch.width, width, 512);
-      scratch.height = Math.max(scratch.height, height, 512);
+    const isShared = width <= MAX_SHARED_SIZE && height <= MAX_SHARED_SIZE;
+    let from = { x: 0, y: 0 };
+    let { scratch } = this;
+    if (isShared) {
+      from = this.findScratchPlace(width + 1, height + 1);
+    } else {
+      scratch = scratch.ownerDocument.createElement("canvas");
+      scratch.width = width;
+      scratch.height = height;
     }
     const context = scratch.getContext("2d")!;
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.clearRect(0, 0, width + 1, height + 1);
     context.save();
-    context.setTransform(scale, 0, 0, scale, -box[0] * scale, -box[1] * scale);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.beginPath();
+    context.rect(from.x, from.y, width, height);
+    context.clip();
+    context.setTransform(
+      scale,
+      0,
+      0,
+      scale,
+      from.x - box[0] * scale,
+      from.y - box[1] * scale,
+    );
     try {
       source.draw(context);
     } finally {
@@ -177,7 +210,7 @@ export class RasterTextures {
     let place: Place | null = null;
     let bytes = 0;
     let uv: Box = [0, 0, 1, 1];
-    if (width <= MAX_SHARED_SIZE && height <= MAX_SHARED_SIZE) {
+    if (isShared) {
       place = this.atlas.allocate(width, height);
       const page = this.pages.get(place.page);
       if (page) {
@@ -198,17 +231,20 @@ export class RasterTextures {
       bytes = getTextureBytes(width, height, 1, false);
       this.bytes += bytes;
     }
-    // the free px around it can have a part of an older one
-    const gap = place ? 1 : 0;
-    this.core.upload(
-      slot,
-      scratch,
-      {
-        width: Math.min(width + gap, scratch.width),
-        height: Math.min(height + gap, scratch.height),
-      },
-      place ?? undefined,
-    );
+    if (place) {
+      // with the free px around it, which can have a part of an older one
+      this.batch.push({
+        from,
+        to: place,
+        slot,
+        width: Math.min(width + 1, PAGE_SIZE - place.x),
+        height: Math.min(height + 1, PAGE_SIZE - place.y),
+      });
+    } else {
+      this.core.upload(slot, scratch, { width, height });
+      scratch.width = 0;
+      scratch.height = 0;
+    }
     this.rasters.set(key, {
       source,
       signature: source.signature,
@@ -222,10 +258,46 @@ export class RasterTextures {
     });
     this.drawCount++;
     this.version++;
-    if (scratch.width * scratch.height > MAX_PIXELS) {
-      scratch.width = 512;
-      scratch.height = 512;
+  }
+
+  private findScratchPlace(width: number, height: number) {
+    const { next } = this;
+    if (next.x + width > SCRATCH_SIZE) {
+      next.x = 0;
+      next.y += next.rowHeight;
+      next.rowHeight = 0;
     }
+    if (next.y + height > SCRATCH_SIZE) {
+      this.flush();
+    }
+    const place = { x: next.x, y: next.y };
+    next.x += width;
+    next.rowHeight = Math.max(next.rowHeight, height);
+    return place;
+  }
+
+  /** Call it before the draw that uses the new textures. */
+  flush() {
+    const { batch, scratch, next } = this;
+    if (batch.length) {
+      this.staging ??= this.core.createTexture(
+        SCRATCH_SIZE,
+        SCRATCH_SIZE,
+        1,
+        false,
+      )[0];
+      this.core.upload(this.staging, scratch, {
+        width: SCRATCH_SIZE,
+        height: Math.min(SCRATCH_SIZE, next.y + next.rowHeight),
+      });
+      this.core.copyParts(this.staging, batch);
+      this.batch = [];
+      const context = scratch.getContext("2d")!;
+      context.clearRect(0, 0, SCRATCH_SIZE, SCRATCH_SIZE);
+    }
+    next.x = 0;
+    next.y = 0;
+    next.rowHeight = 0;
   }
 
   remove(key: string) {
