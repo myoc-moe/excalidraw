@@ -135,7 +135,7 @@ try {
   await page.mouse.up();
   await report("pan with the hand");
   for (let i = 0; i < 40; i++) {
-    await page.mouse.wheel(12, 9);
+    await page.mouse.wheel(12, 0);
     await page.waitForTimeout(37);
   }
   await report("pan with the wheel");

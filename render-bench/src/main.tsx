@@ -69,6 +69,7 @@ const mountEditor = async (host: HTMLElement, backend: Backend) => {
         imageOptions={{ placeholderTransitionDuration: 0 }}
         validateEmbeddable={() => false}
         dotGrid={{ enabled: true }}
+        wheelZoomsOnDefault
       />,
     ),
   );
