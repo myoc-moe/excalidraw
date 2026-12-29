@@ -329,6 +329,32 @@ describe("MyOC regression: buttons on an image with a finger or a pencil on iOS"
       },
     );
 
+    it("does not run after a pinch whose first finger is on a frame name", async () => {
+      await setup();
+      const { point, runs } = addButton();
+      const frame = API.createElement({
+        type: "frame",
+        id: "frame",
+        x: 700,
+        y: 300,
+        width: 200,
+        height: 200,
+      });
+      API.setElements([...h.elements, frame]);
+      const frameName = document.querySelector(".frame-name")!;
+      expect(frameName).not.toBe(null);
+      const onFrameName = { clientX: 710, clientY: 290, pointerId: 1 };
+      fireEvent.pointerDown(frameName, {
+        ...onFrameName,
+        pointerType: "touch",
+      });
+      secondFinger.downAt(point.x, point.y);
+      fireEvent.pointerUp(frameName, { ...onFrameName, pointerType: "touch" });
+      secondFinger.upAt(point.x, point.y);
+      touchEnd();
+      expect(runs()).toBe(0);
+    });
+
     it("does not run after a long press that opened the context menu", async () => {
       await setup();
       const { point, runs } = addButton();

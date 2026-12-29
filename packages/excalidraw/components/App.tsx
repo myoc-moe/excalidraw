@@ -8531,7 +8531,10 @@ class App extends React.Component<AppProps, AppState> {
     this.imageButtonPress =
       isIOS &&
       event.pointerType !== "mouse" &&
-      event.button === POINTER_BUTTON.MAIN
+      event.button === POINTER_BUTTON.MAIN &&
+      // no other finger, also not on a frame name, whose pointer up does not
+      // reach the canvas
+      !gesture.pointers.size
         ? {
             pointerId: event.pointerId,
             clientX: event.clientX,
