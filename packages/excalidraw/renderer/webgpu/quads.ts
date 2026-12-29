@@ -3,6 +3,7 @@ import {
   BOUND_TEXT_PADDING,
   DEFAULT_REDUCED_GLOBAL_ALPHA,
   FRAME_STYLE,
+  IMAGE_PLACEHOLDER_COLOR,
   MIME_TYPES,
   THEME,
 } from "@excalidraw/common";
@@ -16,7 +17,7 @@ import {
   getElementBounds,
   getElementContentKey,
   getElementDrawPadding,
-  getImageCover,
+  getThumbHashColor,
   getRenderElementWithPositionOverride,
   getTargetFrame,
   getUncroppedImageElement,
@@ -598,11 +599,17 @@ export const createQuads = (
   return quads;
 };
 
-/** what an image shows until its first texture is there */
+/** What an image shows until its first texture is there: its own color, so that
+ * the picture comes out of it and not out of a grey box. */
 const getImageColor = (
-  element: ExcalidrawImageElement,
+  { thumbHash }: ExcalidrawImageElement,
   theme: LayeredSceneRenderConfig["renderConfig"]["theme"],
 ) => {
-  const cover = getImageCover({ ...element, thumbHash: null }, theme);
-  return cover.type === "color" ? cover.color : "#888888";
+  const known = thumbHash ? imageColors.get(thumbHash) : undefined;
+  const color = known ?? (thumbHash ? getThumbHashColor(thumbHash) : undefined);
+  if (thumbHash && color && !known) {
+    imageColors.set(thumbHash, color);
+  }
+  return color ?? IMAGE_PLACEHOLDER_COLOR[theme];
 };
+const imageColors = new Map<string, string>();

@@ -354,6 +354,9 @@ export class WebGPUScene implements SceneBackend {
           this.drawTime / Math.max(1, this.draws)
         ).toFixed(2)} ms`,
         "devices lost": this.restarts,
+        "slowest draws": this.slowest
+          .map(({ time, text }) => `${time.toFixed(1)} ms (${text})`)
+          .join("; "),
       },
     };
   }
@@ -397,6 +400,18 @@ export class WebGPUScene implements SceneBackend {
       });
     }
   };
+
+  /** the draws that took the longest, and what they did, for the report */
+  private slowest: { time: number; text: string }[] = [];
+
+  private addSlowest(time: number, getText: () => string) {
+    const { slowest } = this;
+    if (slowest.length < 5 || time > slowest[slowest.length - 1].time) {
+      slowest.push({ time, text: getText() });
+      slowest.sort((a, b) => b.time - a.time);
+      slowest.length = Math.min(5, slowest.length);
+    }
+  }
 
   /** Work that is left, with a draw only when the view shows it. */
   private continue() {
@@ -477,8 +492,11 @@ export class WebGPUScene implements SceneBackend {
     this.motion.update(viewBounds, px, start);
 
     this.build(scene, viewBounds);
+    const built = performance.now();
     this.uploadSome(scene);
+    const uploaded = performance.now();
     const isNew = this.chooseTextures(scene, viewBounds);
+    const chosen = performance.now();
 
     const wasFading = this.isFading;
     this.isFading = start < images.getFadeEnd();
@@ -494,6 +512,7 @@ export class WebGPUScene implements SceneBackend {
       this.record(start);
     }
 
+    const recorded = performance.now();
     const matrix = this.getMatrix(appState, scale);
     const { origin } = this;
     const dots =
@@ -519,7 +538,20 @@ export class WebGPUScene implements SceneBackend {
     );
     this.draws++;
     this.drawnFontVersion = this.fontVersion;
-    this.drawTime += performance.now() - start;
+    const end = performance.now();
+    this.drawTime += end - start;
+    this.addSlowest(end - start, () =>
+      Object.entries({
+        "find changes": built - start,
+        "image uploads": uploaded - built,
+        "texts and shapes": chosen - uploaded,
+        record: recorded - chosen,
+        submit: end - recorded,
+      })
+        .filter(([, time]) => time >= 0.5)
+        .map(([name, time]) => `${name} ${time.toFixed(1)}`)
+        .join(", "),
+    );
     this.scheduleIfNeeded(scene);
   }
 

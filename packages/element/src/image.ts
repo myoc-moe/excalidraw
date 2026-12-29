@@ -7,7 +7,11 @@ import {
   MIME_TYPES,
   SVG_NS,
 } from "@excalidraw/common";
-import { rgbaToThumbHash, thumbHashToRGBA } from "thumbhash";
+import {
+  rgbaToThumbHash,
+  thumbHashToAverageRGBA,
+  thumbHashToRGBA,
+} from "thumbhash";
 
 import type {
   AppClassProperties,
@@ -107,6 +111,19 @@ export const getThumbHashPlaceholder = (thumbHash: string) => {
   } catch (error) {
     invalidThumbHashes.add(thumbHash);
     console.warn("Invalid ThumbHash", error);
+    return null;
+  }
+};
+
+/** SPIKE: the color of an image as a whole, or null */
+export const getThumbHashColor = (thumbHash: string) => {
+  try {
+    const { r, g, b, a } = thumbHashToAverageRGBA(base64ToBytes(thumbHash));
+    const [red, green, blue] = [r, g, b].map((value) =>
+      Math.round(value * 255),
+    );
+    return `rgba(${red}, ${green}, ${blue}, ${a.toFixed(3)})`;
+  } catch {
     return null;
   }
 };
