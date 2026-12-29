@@ -624,7 +624,8 @@ describe("reduced images", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const requests = ["a", "b", "c", "d"].map((name) => request(name));
       images.request(requests);
-      for (let attempt = 1; attempt <= 3; attempt++) {
+      // three workers at the same time are one attempt
+      for (let index = 0; index < 7; index++) {
         expect(warn).not.toHaveBeenCalled();
         const copy = FakeImageWorker.busy[0].finish();
         expect(copy.close).toHaveBeenCalled();
@@ -651,6 +652,18 @@ describe("reduced images", () => {
     FakeImageWorker.busy[0].finish();
     expect(images.has("a")).toBe(true);
     expect(images.has("b")).toBe(true);
+  });
+
+  it("keeps the workers when a check fails after another one passed", () => {
+    device.isChrome = false;
+    images = new ReducedImages({ window, isOneByOne, onSettled });
+    mockTurnedPhoto({ isUpright: true });
+    images.request(["a", "b", "c"].map((name) => request(name)));
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.failsChecks = true;
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.busy[0].finish();
+    expect(["a", "b", "c"].every((name) => images.has(name))).toBe(true);
   });
 
   it("ignores an error of a worker that was stopped", () => {

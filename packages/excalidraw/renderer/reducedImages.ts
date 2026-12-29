@@ -160,7 +160,12 @@ export class ReducedImages {
   private queue: ReducedImageRequest[] = [];
   private running = new Map<
     Worker,
-    { request: ReducedImageRequest; timeout: number }
+    {
+      request: ReducedImageRequest;
+      timeout: number;
+      /** when it started */
+      failedChecks: number;
+    }
   >();
   private workerUrl: string | null = null;
 
@@ -298,6 +303,7 @@ export class ReducedImages {
       const request = this.queue.shift()!;
       this.running.set(worker, {
         request,
+        failedChecks: this.failedChecks,
         timeout: this.options.window.setTimeout(() => {
           if (this.running.size > 1) {
             imageWorkerLimit.onFailedJob();
@@ -334,9 +340,14 @@ export class ReducedImages {
         if (bitmaps.length && bitmaps.length === results.length) {
           const [bitmap, ...checks] = bitmaps;
           if ("checks" in data) {
-            if (!areTurned(checks, this.options.window)) {
+            const isTurned = areTurned(checks, this.options.window);
+            // unless another worker has shown it
+            if (!isTurned && this.checks) {
               bitmap.close();
-              this.failedChecks++;
+              // workers that ran at the same time fail for the same reason
+              if (job.failedChecks === this.failedChecks) {
+                this.failedChecks++;
+              }
               if (this.failedChecks < CHECK_ATTEMPTS) {
                 this.restart(worker);
                 return;
