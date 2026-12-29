@@ -405,6 +405,7 @@ import { AppDrawShape } from "./App.drawshape";
 import { AppDuplicate } from "./App.duplicate";
 import { AppFlowchart } from "./App.flowchart";
 import { AppGifPlayback } from "./App.gif";
+import { AppLateImages } from "./App.lateImages";
 import { AppSpoilers } from "./App.spoiler";
 import { AppModifiers } from "./App.modifiers";
 import { AppPan } from "./App.pan";
@@ -783,6 +784,7 @@ class App extends React.Component<AppProps, AppState> {
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
   private gifPlayback: AppGifPlayback = new AppGifPlayback(this);
+  private lateImages: AppLateImages = new AppLateImages(this);
   /** MyOC: the view state of spoilered files and the "Show spoiler" button */
   public spoilers: AppSpoilers = new AppSpoilers(this, {
     onChange: (changedFileIds) => {
@@ -3889,6 +3891,7 @@ class App extends React.Component<AppProps, AppState> {
     this.renderer = new Renderer(this.scene);
     this.files = {};
     this.imageCache.clear();
+    this.lateImages.stop();
     this.zoomRedraw.destroy();
     this.canvasLayers.reset();
     this.resizeObserver?.disconnect();
@@ -4477,6 +4480,7 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.scheduleImageRefresh();
+    this.lateImages.schedule();
   };
 
   private onScroll = debounce(() => {
@@ -5102,6 +5106,15 @@ class App extends React.Component<AppProps, AppState> {
 
       const { addedFiles } = this.addMissingFiles(files);
 
+      // MyOC: their thumbnail stays, so nothing changes on the canvas
+      for (const fileId of loadedPlaceholderFileIds) {
+        if (this.lateImages.canWait(fileId)) {
+          placeholderFileIds.delete(fileId);
+          delete addedFiles[fileId];
+          this.clearImageLoadingProgress(fileId);
+        }
+      }
+
       this.clearImageShapeCache(addedFiles, loadedPlaceholderFileIds);
       this.scene.triggerUpdate();
 
@@ -5134,6 +5147,7 @@ class App extends React.Component<AppProps, AppState> {
       if (!placeholderFileIds.size) {
         this.addNewImagesToImageCache();
       }
+      this.lateImages.loadNeeded();
     },
   );
 

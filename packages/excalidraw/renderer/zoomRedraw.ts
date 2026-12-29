@@ -469,7 +469,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
 }
 
 /** the size of the whole image on screen, in device pixels */
-const getImageTargetSize = (
+export const getImageTargetSize = (
   { width, height, crop }: ExcalidrawImageElement,
   scale: number,
 ) => ({

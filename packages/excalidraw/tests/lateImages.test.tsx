@@ -1,0 +1,211 @@
+import React from "react";
+import { vi } from "vitest";
+
+import { MIME_TYPES } from "@excalidraw/common";
+
+import type { IMAGE_MIME_TYPES } from "@excalidraw/common";
+import type { ValueOf } from "@excalidraw/common/utility-types";
+import type { FileId } from "@excalidraw/element/types";
+
+import { Excalidraw, exportToCanvas } from "../index";
+
+import { API } from "./helpers/api";
+import { FakeImageWorker } from "./helpers/fakeImageWorker";
+import { act, render, unmountComponent, waitFor } from "./test-utils";
+
+import type { NormalizedZoomValue } from "../types";
+
+const { h } = window;
+
+const THUMBNAIL = { width: 250, height: 188 };
+const ORIGINAL = { width: 4000, height: 3000 };
+const FAR = 10_000;
+
+/** the size of the images that load now */
+let imageSize = ORIGINAL;
+/** how many originals were loaded */
+let originals = 0;
+
+const mockImageLoads = () => {
+  const BaseImage = globalThis.Image;
+  vi.stubGlobal(
+    "Image",
+    class extends BaseImage {
+      constructor() {
+        super();
+        const { width, height } = imageSize;
+        originals += Number(imageSize === ORIGINAL);
+        Object.defineProperties(this, {
+          naturalWidth: { value: width },
+          naturalHeight: { value: height },
+        });
+        queueMicrotask(() => this.onload?.({} as Event));
+      }
+    },
+  );
+};
+
+const createImageElement = (name: string, x: number, width: number) =>
+  API.createElement({
+    type: "image",
+    id: name,
+    fileId: name as FileId,
+    status: "saved",
+    x,
+    y: 0,
+    width,
+    height: (width * 3) / 4,
+  });
+
+const getEntry = (name: string) => h.app.imageCache.get(name as FileId);
+
+/** whether the `<img>` of the original was made */
+const hasOriginal = (name: string) => {
+  const entry = getEntry(name);
+  return !!entry && !entry.isPlaceholder;
+};
+
+const addFile = async (
+  name: string,
+  mimeType: ValueOf<typeof IMAGE_MIME_TYPES> = MIME_TYPES.jpg,
+  content = name,
+) => {
+  imageSize = THUMBNAIL;
+  await h.app.api.addImagePlaceholder(
+    name as FileId,
+    new File(["thumbnail"], name, { type: MIME_TYPES.jpg }),
+  );
+  imageSize = ORIGINAL;
+  await act(async () => {
+    h.app.api.addFiles([
+      {
+        id: name as FileId,
+        fileName: name,
+        mimeType,
+        blob: new Blob([content], { type: mimeType }),
+        created: 1,
+      },
+    ]);
+  });
+};
+
+/** longer than the view must stand still */
+const rest = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, 250)));
+
+describe("original of a photo that has a thumbnail", () => {
+  beforeEach(async () => {
+    FakeImageWorker.install();
+    mockImageLoads();
+    await render(<Excalidraw />);
+    // the editor loads the icons of links
+    originals = 0;
+    API.setAppState({ width: 1000, height: 800, scrollX: 0, scrollY: 0 });
+  });
+
+  afterEach(() => {
+    unmountComponent();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("loads at once when the photo is on screen and larger than its thumbnail", async () => {
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("waits while the thumbnail has enough pixels, and loads after a zoom in", async () => {
+    API.setElements([createImageElement("a", 0, 200)]);
+    await addFile("a");
+    await rest();
+    expect(hasOriginal("a")).toBe(false);
+    // the file is there for an export or a copy
+    expect(h.app.api.getFiles().a).toBeDefined();
+
+    API.setAppState({ zoom: { value: 2 as NormalizedZoomValue } });
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("counts the pixels of the whole photo for a crop", async () => {
+    API.setElements([
+      {
+        ...createImageElement("a", 0, 200),
+        crop: {
+          x: 0,
+          y: 0,
+          width: 1000,
+          height: 750,
+          naturalWidth: 4000,
+          naturalHeight: 3000,
+        },
+      },
+    ]);
+    await addFile("a");
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("waits while the photo is far from the view, and loads when a pan ends near it", async () => {
+    API.setElements([createImageElement("a", FAR, 800)]);
+    await addFile("a");
+    await rest();
+    expect(hasOriginal("a")).toBe(false);
+
+    // less than half a view away
+    API.setAppState({ scrollX: -FAR + 1400 });
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("does not load while the view moves", async () => {
+    API.setElements([createImageElement("a", FAR, 800)]);
+    await addFile("a");
+    for (let step = 0; step < 10; step++) {
+      API.setAppState({ scrollX: -FAR + step });
+      await act(() => new Promise<void>((done) => setTimeout(done, 40)));
+    }
+    expect(hasOriginal("a")).toBe(false);
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("loads for the crop editor at any size", async () => {
+    API.setElements([createImageElement("a", 0, 200)]);
+    await addFile("a");
+    API.setAppState({ croppingElementId: "a" });
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it.each([MIME_TYPES.gif, MIME_TYPES.svg])(
+    "loads at once for %s, at any size and place",
+    async (mimeType) => {
+      API.setElements([createImageElement("a", FAR, 200)]);
+      await addFile("a", mimeType, "<svg xmlns='http://www.w3.org/2000/svg'/>");
+      await waitFor(() => expect(originals).toBe(1));
+      // and only once
+      await rest();
+      expect(originals).toBe(1);
+    },
+  );
+
+  it("loads once", async () => {
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    API.setAppState({ scrollX: -10 });
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+    API.setAppState({ scrollX: 0 });
+    await rest();
+    expect(originals).toBe(1);
+  });
+
+  it("is in an export while the canvas shows the thumbnail", async () => {
+    API.setElements([createImageElement("a", 0, 200)]);
+    await addFile("a");
+    const createObjectURL = vi.spyOn(URL, "createObjectURL");
+    await exportToCanvas({
+      elements: h.app.scene.getNonDeletedElements(),
+      files: h.app.api.getFiles(),
+    });
+    expect(hasOriginal("a")).toBe(false);
+    const blobs = createObjectURL.mock.calls.map(([blob]) => blob as Blob);
+    expect(blobs).toContain(h.app.api.getFiles().a.blob);
+  });
+});
