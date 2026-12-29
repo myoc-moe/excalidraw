@@ -1,9 +1,4 @@
-import {
-  createViewportBoxTest,
-  isAndroid,
-  isIOS,
-  MIME_TYPES,
-} from "@excalidraw/common";
+import { createViewportBoxTest, isIOS, MIME_TYPES } from "@excalidraw/common";
 import {
   elementWithCanvasCache,
   getBinaryFileBlob,
@@ -36,15 +31,12 @@ const MAX_LOADS = 6;
  * the file again */
 const SLOW_LOAD = 3000;
 /** Above this size of their files, originals that are far from the view give way
- * to their thumbnails. Not lower on computers: Chromium takes about 4 ms to clean
- * up each of them, all in one frame. */
-export const MAX_ORIGINAL_BYTES =
-  (isIOS || isAndroid ? 150 : 300) * 1000 * 1000;
+ * to their thumbnails. Chromium cleans up many of them in one frame, which can
+ * take half a second, so it must not happen often there. */
+export const MAX_ORIGINAL_BYTES = (isIOS ? 150 : 300) * 1000 * 1000;
 /** They go until the size is this part of the limit. Else each new photo at the
  * limit would push out another one. */
 const TRIM_TO = 0.75;
-/** photos that go at each look, so that they are not all cleaned up in one frame */
-const MAX_DROPS = 8;
 /** ms until an original that did not load is tried again, while it is needed. Its
  * file can be back then, e.g. after a time offline. Twice as long after each
  * failure, up to `MAX_RETRY_DELAY`. */
@@ -74,8 +66,6 @@ export class AppLateImages {
   private failed = new Map<FileId, { retryAt: number; delay: number }>();
   private timer: number | null = null;
   private retryTimer: number | null = null;
-  /** whether more photos go at the next look */
-  private isTrimming = false;
   /** the window of the timer and the loads */
   private ownerWindow: Window | null = null;
   /** the last view, and how fast it moved to there */
@@ -172,7 +162,6 @@ export class AppLateImages {
     this.leaveWindow();
     this.failed.clear();
     this.originals.clear();
-    this.isTrimming = false;
   };
 
   private leaveWindow() {
@@ -298,23 +287,16 @@ export class AppLateImages {
     for (const original of originals.values()) {
       bytes += original.bytes;
     }
-    if (bytes <= MAX_ORIGINAL_BYTES * (this.isTrimming ? TRIM_TO : 1)) {
-      this.isTrimming = false;
+    if (bytes <= MAX_ORIGINAL_BYTES) {
       return;
     }
     const dropped = new Set<FileId>();
-    this.isTrimming = false;
     for (const [fileId, original] of originals) {
       if (bytes <= MAX_ORIGINAL_BYTES * TRIM_TO) {
         break;
       }
       if (kept.has(fileId)) {
         continue;
-      }
-      if (dropped.size === MAX_DROPS) {
-        this.isTrimming = true;
-        this.schedule();
-        break;
       }
       originals.delete(fileId);
       bytes -= original.bytes;
