@@ -589,8 +589,11 @@ describe("reduced images", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const requests = ["a", "b", "c", "d"].map((name) => request(name));
       images.request(requests);
-      const copy = FakeImageWorker.busy[0].finish();
-      expect(copy.close).toHaveBeenCalled();
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        expect(warn).not.toHaveBeenCalled();
+        const copy = FakeImageWorker.busy[0].finish();
+        expect(copy.close).toHaveBeenCalled();
+      }
       expect(images.has("a")).toBe(false);
       expect(onSettled.mock.calls.flat().sort()).toEqual(["a", "b", "c", "d"]);
       expect(images.hasFailed(requests[3].image)).toBe(true);
@@ -598,6 +601,32 @@ describe("reduced images", () => {
       images.request(requests);
       expect(FakeImageWorker.busy).toHaveLength(0);
     });
+  });
+
+  it("still uses workers when the check of the rotation fails once", () => {
+    device.isChrome = false;
+    images = new ReducedImages({ window, isOneByOne, onSettled });
+    mockTurnedPhoto({ isUpright: true });
+    images.request([request("a"), request("b")]);
+    FakeImageWorker.failsChecks = true;
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.failsChecks = false;
+    expect(getJobNames()).toEqual(["b", "a"]);
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.busy[0].finish();
+    expect(images.has("a")).toBe(true);
+    expect(images.has("b")).toBe(true);
+  });
+
+  it("ignores an error of a worker that was stopped", () => {
+    const next = request("next");
+    images.request([request("a")]);
+    const [stopped] = FakeImageWorker.busy;
+    images.destroy();
+    images.request([next]);
+    stopped.onerror!();
+    expect(images.hasFailed(next.image)).toBe(false);
+    expect(getJobNames()).toEqual(["next"]);
   });
 
   it("gives up on an image that fails, not on the others", () => {

@@ -33,6 +33,9 @@ const NO_WORKER =
 /** a worker that takes longer is taken for dead (the system can stop one
  * without an event) */
 const WORKER_TIMEOUT = 10_000;
+/** the check of the rotation can fail for a moment, e.g. without memory for a
+ * canvas */
+const CHECK_ATTEMPTS = 3;
 export const REDUCED_IMAGES_MAX_BYTES = 48 * 1024 * 1024;
 
 /**
@@ -166,6 +169,7 @@ export class ReducedImages {
   private workersFailed = false;
   /** set while it is not known whether the workers turn photos upright */
   private checks: readonly DecodeJob[] | undefined;
+  private failedChecks = 0;
   private stopWatching: (() => void) | null = null;
 
   constructor(
@@ -329,6 +333,11 @@ export class ReducedImages {
           if ("checks" in data) {
             if (!areTurned(checks, this.options.window)) {
               bitmap.close();
+              this.failedChecks++;
+              if (this.failedChecks < CHECK_ATTEMPTS) {
+                this.restart(worker);
+                return;
+              }
               this.giveUpOnWorkers(
                 "a worker did not show that it applies the EXIF rotation of a photo",
               );
@@ -340,17 +349,20 @@ export class ReducedImages {
         } else {
           bitmaps.forEach((bitmap) => bitmap.close());
           if (this.canRetry(job.request.image)) {
-            this.queue.unshift(job.request);
-            this.stop(worker);
-            this.startJobs();
+            this.restart(worker);
             return;
           }
           this.addFailure(job.request.image);
         }
         this.settle(worker);
       };
-      // the worker catches the errors of its jobs, so it could not start
-      worker.onerror = () => this.giveUpOnWorkers(NO_WORKER);
+      worker.onerror = () => {
+        // The worker catches the errors of its jobs, so it could not start. One
+        // that was stopped says nothing about the others.
+        if (this.running.has(worker)) {
+          this.giveUpOnWorkers(NO_WORKER);
+        }
+      };
       return worker;
     } catch {
       this.giveUpOnWorkers(NO_WORKER);
@@ -392,6 +404,12 @@ export class ReducedImages {
     this.running.delete(worker);
     worker.terminate();
     return request;
+  }
+
+  /** Decodes the image of this worker again, before the ones that wait. */
+  private restart(worker: Worker) {
+    this.queue.unshift(this.stop(worker));
+    this.startJobs();
   }
 
   private settle(worker: Worker) {
