@@ -85,6 +85,41 @@ type Status =
   | { type: "running"; text: string }
   | { type: "hand"; backend: Backend; board: BoardName };
 
+/** The frames of the last two seconds: a number that says more than a feeling. */
+const Meter = () => {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    let frames: [time: number, ms: number][] = [];
+    let last = performance.now();
+    let shown = last;
+    let id = 0;
+    const tick = () => {
+      const now = performance.now();
+      frames.push([now, now - last]);
+      last = now;
+      frames = frames.filter(([time]) => now - time < 2000);
+      if (now - shown > 500) {
+        shown = now;
+        const longest = Math.max(...frames.map(([, ms]) => ms));
+        const memory = getApp().canvasLayers.backend?.getStats().textureBytes;
+        setText(
+          `${Math.round(frames.length / 2)} fps, longest ${Math.round(
+            longest,
+          )} ms${
+            memory === undefined
+              ? ""
+              : `, ${Math.round(memory / 2 ** 20)} MB textures`
+          }`,
+        );
+      }
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <span className="meter">{text}</span>;
+};
+
 const Page = () => {
   const host = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<Status>({ type: "idle" });
@@ -244,6 +279,7 @@ const Page = () => {
             >
               Close
             </button>
+            <Meter />
           </div>
         )}
       </div>

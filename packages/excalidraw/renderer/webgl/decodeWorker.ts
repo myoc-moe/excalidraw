@@ -152,7 +152,7 @@ const resize = async (bitmap, size, isStepwise) => {
 };
 
 const forgetLeft = () => {
-  if (left) {
+  if (left?.timer) {
     clearTimeout(left.timer);
     left.bitmap.close();
     left = null;
@@ -197,12 +197,16 @@ const decode = async ({ id, blob, info, size, stripPixels, wantsMiddle, isStepwi
     });
   }
   if (source !== bitmap) { source.close(); }
-  if (isFull && wantsMiddle && longest > MIDDLE * 1.5) {
-    left = { id, bitmap, isStepwise, isOpaque: info?.type === "image/jpeg", timer: setTimeout(makeMiddle, 40) };
+  const makesMiddle = isFull && wantsMiddle !== "no" && longest > MIDDLE * 1.5;
+  if (makesMiddle) {
+    left = { id, bitmap, isStepwise, isOpaque: info?.type === "image/jpeg", timer: wantsMiddle === "now" ? 0 : setTimeout(makeMiddle, 40) };
   } else {
     bitmap.close();
   }
   self.postMessage({ type: "decoded", id, natural, width, height, strips }, strips.map(({ bitmap }) => bitmap));
+  if (makesMiddle && wantsMiddle === "now") {
+    await makeMiddle();
+  }
 };
 
 self.onmessage = async ({ data }) => {
@@ -237,7 +241,8 @@ export type DecodeJob = {
   /** longest side in px */
   size: number;
   stripPixels: number;
-  wantsMiddle: boolean;
+  /** `idle`: when the worker has nothing else to do after it */
+  wantsMiddle: "no" | "idle" | "now";
   /** not in Chromium, which makes a small picture from all px at once */
   isStepwise: boolean;
 };

@@ -22,10 +22,16 @@ const MAX_MIDDLE_BYTES = (isSmallDevice ? 48 : 192) * MB;
  * than a frame has time. */
 const STRIP_PIXELS = 256 * 1024;
 const MAX_SIZE = 4096;
-/** the smallest size of a texture, for images that are out of view */
-const SMALL_SIZE = 128;
+/** the size of the texture of an image that was out of view for long. It shows
+ * until a better one is there, so that no place is empty. */
+const SMALL_SIZE = 64;
+/** What a still view keeps besides its own images: this many times their size, so
+ * that a short way back needs no decode. */
+const KEEP = 1;
 /** Up to this many times larger than its texture, an image looks sharp. */
 const STRETCH = 1.09;
+/** the same during a zoom, when nobody can see so much detail */
+const ZOOM_STRETCH = 1.4;
 /** ms of the change from a soft picture to a sharp one */
 export const FADE = 140;
 /** a smaller step in size cannot be seen, so it needs no fade */
@@ -50,6 +56,7 @@ export type ImageRecord = {
   /** a smaller file of the same picture */
   middle: Blob | null;
   hasFailed: boolean;
+  decodes: number;
   current: ImageTexture | null;
   /** shows below the current one until the fade ends */
   previous: ImageTexture | null;
@@ -104,6 +111,8 @@ export class ImageStore {
   private bytes = 0;
   private waitingBytes = 0;
   private middleBytes = 0;
+  /** of the images in the view and those around it */
+  private neededBytes = 0;
   /** below 1 when the view needs more than the limit */
   private share = 1;
   /** false during a zoom, when the size on screen changes with each step */
@@ -223,6 +232,7 @@ export class ImageStore {
           natural: Infinity,
           middle: null,
           hasFailed: false,
+          decodes: 0,
           current: null,
           previous: null,
           fadeStart: 0,
@@ -305,11 +315,13 @@ export class ImageStore {
       sum += getNeeded(record);
       record.hasRoom = record.isInView || sum < room;
     }
+    this.neededBytes = Math.min(sum, room);
   }
 
   /** px that the texture should have at least */
   private getMinimum({ need, natural }: ImageRecord) {
-    return Math.min((need * this.share) / STRETCH, natural, MAX_SIZE);
+    const stretch = this.isExact ? STRETCH : ZOOM_STRETCH;
+    return Math.min((need * this.share) / stretch, natural, MAX_SIZE);
   }
 
   isSharp(record: ImageRecord) {
@@ -469,7 +481,8 @@ export class ImageStore {
           ? // the px of the texture are those of the screen
             Math.ceil(this.getPerfect(record))
           : Math.min(
-              roundUp(this.getMinimum(record), 2),
+              // so large that the next steps of the zoom need no other one
+              roundUp(record.need * this.share, 1),
               record.natural,
               MAX_SIZE,
             ),
@@ -488,6 +501,7 @@ export class ImageStore {
         return;
       }
       this.stats.decodes++;
+      record.decodes++;
       this.stats.fromMiddle += isFromMiddle ? 1 : 0;
       this.workers.start(
         {
@@ -498,9 +512,13 @@ export class ImageStore {
           stripPixels: STRIP_PIXELS,
           isStepwise: !isChrome,
           wantsMiddle:
-            !isFromMiddle &&
-            !record.middle &&
-            this.middleBytes < MAX_MIDDLE_BYTES,
+            isFromMiddle ||
+            record.middle ||
+            this.middleBytes >= MAX_MIDDLE_BYTES
+              ? "no"
+              : record.decodes > 1
+              ? "now"
+              : "idle",
         },
         pixels,
       );
@@ -777,6 +795,9 @@ export class ImageStore {
     mayTrim: boolean,
   ): { isNew: boolean; more: boolean } {
     let isNew = false;
+    if (mayTrim) {
+      this.shrinkUnused(this.neededBytes * (1 + KEEP) + 16 * MB);
+    }
     for (const record of this.records.values()) {
       const isUsed = record.lastUse === this.now;
       if (!record.current) {
@@ -791,19 +812,34 @@ export class ImageStore {
         }
       } else if (
         mayTrim &&
+        isUsed &&
         !record.previous &&
-        (isUsed || this.bytes > IMAGE_TEXTURES_MAX_BYTES / 2) &&
-        record.current.size >= (isUsed ? this.getMinimum(record) * 2 : 512)
+        record.current.size >= this.getMinimum(record) * 2
       ) {
         const { current } = record;
-        this.shrink(record, isUsed ? this.getMinimum(record) : 256);
-        isNew ||= isUsed && current !== record.current;
+        this.shrink(record, this.getMinimum(record));
+        isNew ||= current !== record.current;
       }
       if (!budget.has(0.5)) {
         return { isNew, more: true };
       }
     }
     return { isNew, more: false };
+  }
+
+  private shrinkUnused(limit: number) {
+    const unused = Array.from(this.records.values())
+      .filter(
+        ({ current, previous, lastUse }) =>
+          current && !previous && lastUse !== this.now,
+      )
+      .sort((a, b) => a.lastUse - b.lastUse);
+    for (const record of unused) {
+      if (this.bytes <= limit) {
+        return;
+      }
+      this.shrink(record, SMALL_SIZE);
+    }
   }
 
   /** Not every browser premultiplies an `ImageBitmap` when it is asked to. */

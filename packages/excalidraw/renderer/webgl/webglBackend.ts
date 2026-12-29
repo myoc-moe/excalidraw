@@ -473,6 +473,9 @@ class WebGLBackend implements SceneBackend {
       }
       const time = performance.now();
       const mayTrim = time - this.view.time > TRIM_DELAY;
+      if (mayTrim) {
+        this.atlas.trim(this.now);
+      }
       this.budget.begin(MOVE_BUDGET);
       const { isNew, more } = this.images.rest(this.budget, time, mayTrim);
       if (isNew) {

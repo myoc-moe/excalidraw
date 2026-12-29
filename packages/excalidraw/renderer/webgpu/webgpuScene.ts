@@ -48,7 +48,10 @@ const MAX_ORIGIN_DISTANCE = 20_000;
 const RESTART_DELAY = 500;
 const MAX_RESTARTS = 3;
 
-type GifTexture = { slot: TextureSlot; frame: HTMLCanvasElement | ImageBitmap | null };
+type GifTexture = {
+  slot: TextureSlot;
+  frame: HTMLCanvasElement | ImageBitmap | null;
+};
 
 type Parts = {
   core: GpuCore;
