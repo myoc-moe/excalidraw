@@ -76,6 +76,23 @@ describe("MyOC regression: memory of photos on an iPad", () => {
     expect(canvas.width).toBe(0);
   });
 
+  it("frees the canvases of an editor that gets another environment, and at its end", async () => {
+    const createEnvironment = () => ({
+      createCanvas: () => document.createElement("canvas"),
+      createImage: () => new Image(),
+      createPath: (path: string) => new Path2D(path),
+      document,
+    });
+    const release = vi.spyOn(elementWithCanvasCache, "release");
+    const [first, second] = [createEnvironment(), createEnvironment()];
+    const { rerender } = await render(<Excalidraw renderEnvironment={first} />);
+    release.mockClear();
+    rerender(<Excalidraw renderEnvironment={second} />);
+    expect(release.mock.calls).toEqual([[first]]);
+    unmountComponent();
+    expect(release.mock.calls).toEqual([[first], [second]]);
+  });
+
   it("a new element that cannot be drawn does not throw, and leaves no clip", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const canvas = document.createElement("canvas");

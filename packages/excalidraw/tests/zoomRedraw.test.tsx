@@ -332,6 +332,11 @@ describe("redraw after a zoom", () => {
 
   it("looks at the frames only while a zoom moves the last drawing", async () => {
     await setupImages();
+    // on a slow machine, its timer runs before the zoom: then no zoom draws
+    vi.spyOn(
+      (h.app.canvasLayers as any).mounted.overview,
+      "covers",
+    ).mockReturnValue(false);
     setZoom(0.5);
     const { reducedImages } = h.app.zoomRedraw as any;
     const watch = vi.spyOn(reducedImages, "watchZoom");

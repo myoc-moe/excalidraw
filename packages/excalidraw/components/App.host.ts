@@ -1,5 +1,7 @@
 import { isDevEnv, isTestEnv } from "@excalidraw/common";
 
+import { elementWithCanvasCache } from "@excalidraw/element";
+
 import type { RenderEnvironment } from "@excalidraw/element";
 
 import { editorJotaiStore } from "../editor-jotai";
@@ -132,11 +134,26 @@ export class AppHost {
     return this._renderEnvironment;
   }
 
+  /** the one that the canvases of the elements were made with */
+  private syncedEnvironment: RenderEnvironment | null = null;
+
+  private releaseCanvases() {
+    if (this.syncedEnvironment) {
+      elementWithCanvasCache.release(this.syncedEnvironment);
+      this.syncedEnvironment = null;
+    }
+  }
+
   /**
    * Re-primes whatever the render environment owns. Called on mount and on
    * every update, so an environment swap is picked up wherever it happens.
    */
   public sync(prevProps?: AppProps) {
+    const { renderEnvironment } = this;
+    if (this.syncedEnvironment !== renderEnvironment) {
+      this.releaseCanvases();
+      this.syncedEnvironment = renderEnvironment;
+    }
     this.ensureLinkImgDecoding();
     if (prevProps) {
       this.warnOnUnstableRenderEnvironment(prevProps);
@@ -148,6 +165,7 @@ export class AppHost {
    * (soon detached) document/window, or leave a pending tooltip timer around.
    */
   public destroy() {
+    this.releaseCanvases();
     this._destroyed = true;
     hideHyperlinkToolip(this.hyperlinkTooltipOwner);
     this.releaseOwnedInteractionState();
