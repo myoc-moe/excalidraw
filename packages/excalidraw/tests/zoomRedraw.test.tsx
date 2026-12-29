@@ -631,12 +631,25 @@ describe("redraw after a zoom", () => {
       expect(FakeImageWorker.busy).toHaveLength(0);
     });
 
-    it("is drawn at once while it fades in from its thumbnail", async () => {
+    it("shows its thumbnail until a worker has decoded it, with no cross-fade", async () => {
       await setupFarImage();
-      h.app.imageCache.get("far" as FileId)!.transitionStart =
-        performance.now() + 10_000;
+      const thumbnail = createLoadedImage(250, 188);
+      const entry = h.app.imageCache.get("far" as FileId)!;
+      entry.placeholderImage = thumbnail;
+      entry.transitionStart = performance.now() + 10_000;
+      const context = GlobalTestState.canvas.getContext("2d") as any;
+      context.drawImage.mockClear();
       API.setAppState({ scrollX: -4900 });
-      expect(zoomOf("far")).toBe(1);
+      expect(context.drawImage.mock.calls.map(([image]: any) => image)).toEqual(
+        [thumbnail],
+      );
+      expect(zoomOf("far")).toBe(undefined);
+      expect(getJobNames()).toEqual(["far"]);
+
+      const copy = FakeImageWorker.busy[0].finish();
+      await waitFor(() => expect(zoomOf("far")).toBe(1));
+      expect(drawnFrom("far")).toEqual([copy]);
+      expect(entry.transitionStart).toBe(undefined);
     });
   });
 

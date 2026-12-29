@@ -117,7 +117,12 @@ const StaticCanvas = (props: StaticCanvasProps) => {
     const hasActiveTransition =
       transitionDuration > 0 &&
       currentProps.visibleElements.some((element) => {
-        if (element.type !== "image" || !element.fileId) {
+        if (
+          element.type !== "image" ||
+          !element.fileId ||
+          // shows its thumbnail until a worker is done
+          currentProps.renderConfig.zoomRedraw?.isPending(element)
+        ) {
           return false;
         }
         const transitionStart = currentProps.renderConfig.imageCache.get(

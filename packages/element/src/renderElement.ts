@@ -807,7 +807,8 @@ const drawElementOnCanvas = (
             !renderConfig.isExporting &&
             cacheEntry?.transitionStart !== undefined
           ) {
-            if (transitionDuration > 0) {
+            // a reduced copy can be gone in the next frame of a cross-fade
+            if (transitionDuration > 0 && !reducedImage) {
               const transitionProgress = Math.min(
                 1,
                 (performance.now() - cacheEntry.transitionStart) /

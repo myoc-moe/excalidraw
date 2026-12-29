@@ -51,7 +51,8 @@ type Scene = Parameters<ZoomRedrawRenderConfig["prepare"]>[0];
  * decoded on the main thread at once, the other images in workers.
  *
  * A large image that comes into view for the first time is decoded in a worker
- * too, also while the view only moves. It shows its placeholder until then.
+ * too, also while the view only moves. It shows its placeholder or its thumbnail
+ * until then, with no cross-fade: that would decode it on the main thread.
  */
 export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** elements that the scene draws from their old bitmap, or as a placeholder
@@ -333,16 +334,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       return false;
     }
     const request = this.getImageRequest(element, renderConfig, zoom);
-    if (!request || this.shownImages.has(request.image)) {
-      return false;
-    }
-    const { transitionStart } = renderConfig.imageCache.get(element.fileId!)!;
-    return (
-      transitionStart === undefined ||
-      // the cross-fade from a thumbnail draws the image in each frame
-      performance.now() - transitionStart >=
-        (renderConfig.imageTransitionDuration ?? 0)
-    );
+    return !!request && !this.shownImages.has(request.image);
   }
 
   /** Visible elements whose bitmap is only out of date by the zoom level, and
