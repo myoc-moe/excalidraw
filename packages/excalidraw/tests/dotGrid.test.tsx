@@ -1,19 +1,19 @@
 import { vi } from "vitest";
 
 import { THEME, viewportCoordsToSceneCoords } from "@excalidraw/common";
-import { newElement } from "@excalidraw/element";
 
 import type { NonDeletedSceneElementsMap } from "@excalidraw/element/types";
 import type { Radians } from "@excalidraw/math";
 
 import { snapScrollToDevicePixels } from "../renderer/helpers";
+import { Ground } from "../renderer/ground";
 import * as staticSceneModule from "../renderer/staticScene";
-import { exportScene } from "../scene/export";
 import { Excalidraw } from "../index";
 
 import {
   clampDotGridStrength,
   DEFAULT_DOT_GRID_COLORS,
+  getDotGridCSS,
   resolveDotGridStyle,
 } from "../renderer/dotGrid";
 
@@ -31,320 +31,320 @@ vi.mock("../renderer/staticScene", async (importOriginal) => {
   return { ...actual, renderStaticScene: vi.fn(actual.renderStaticScene) };
 });
 
-const { renderGround, renderStaticScene } = staticSceneModule;
+const { renderLineGrid, renderStaticScene } = staticSceneModule;
 
-// MyOC: the canvas dot grid of the static scene. The tests use a mock
-// context. Each layer of dots (regular, then bold every 5th step) is one
-// `CanvasPattern` that fills the viewport once. Most tests turn the bold
-// layer off (`dotGridBoldEvery: 0`) to look at one layer.
+// MyOC: the dots under the scene (CSS) and the line grid (a canvas)
 
-/** the canvas size in css px: it does not change with the zoom */
 const WIDTH = 240;
 const HEIGHT = 120;
 
-const render2d = (
-  opts: {
-    zoom?: number;
-    scale?: number;
-    scrollX?: number;
-    scrollY?: number;
-    viewpointFlip?: ViewpointFlip;
-    viewpointRotation?: Radians;
-  } & Partial<StaticCanvasRenderConfig> = {},
-) => {
-  const scale = opts.scale ?? 1;
-  const canvas = document.createElement("canvas");
-  canvas.width = WIDTH * scale;
-  canvas.height = HEIGHT * scale;
-  const context = canvas.getContext("2d")!;
-  const createPattern = vi.spyOn(context, "createPattern");
-  const fillRect = vi.spyOn(context, "fillRect");
-  const arc = vi.spyOn(context, "arc");
-  const moveTo = vi.spyOn(context, "moveTo");
-  const lineTo = vi.spyOn(context, "lineTo");
-  const transforms: DOMMatrix2DInit[] = [];
-  const alphas: number[] = [];
-  const fillStyles: unknown[] = [];
-  // the flip and the zoom are on the context when the dots are drawn
-  const rectTransforms: DOMMatrix[] = [];
-  fillRect.mockImplementation(() => {
-    rectTransforms.push(context.getTransform());
-    fillStyles.push(context.fillStyle);
-    alphas.push(context.globalAlpha);
-  });
-  createPattern.mockImplementation((...args) => {
-    const pattern = CanvasRenderingContext2D.prototype.createPattern.apply(
-      context,
-      args as never,
-    )!;
-    const setTransform = pattern.setTransform.bind(pattern);
-    pattern.setTransform = (matrix?: DOMMatrix2DInit) => {
-      transforms.push(matrix!);
-      setTransform(matrix);
-    };
-    return pattern;
-  });
+type Options = {
+  zoom?: number;
+  scale?: number;
+  scrollX?: number;
+  scrollY?: number;
+  viewpointFlip?: ViewpointFlip;
+  viewpointRotation?: Radians;
+} & Partial<StaticCanvasRenderConfig>;
 
-  const {
-    zoom,
-    scale: _scale,
+const createGround = ({
+  zoom = 1,
+  scale = 1,
+  scrollX = 0,
+  scrollY = 0,
+  viewpointFlip = { horizontal: false, vertical: false },
+  viewpointRotation = 0 as Radians,
+  ...overrides
+}: Options) => ({
+  scale,
+  appState: {
+    zoom: { value: zoom },
     scrollX,
     scrollY,
+    gridSize: 20,
+    gridStep: 5,
     viewpointFlip,
     viewpointRotation,
-    ...renderConfigOverrides
-  } = opts;
-  // an export draws the scene on one canvas, with nothing below it
-  const draw = renderConfigOverrides.isExporting
-    ? renderStaticScene
-    : renderGround;
-  draw({
-    canvas,
-    rc: {} as any,
-    scale,
-    elementsMap: new Map() as unknown as RenderableElementsMap,
-    allElementsMap: new Map() as unknown as NonDeletedSceneElementsMap,
-    visibleElements: [],
-    // as the editor does for both canvases
-    appState: snapScrollToDevicePixels(
-      {
-        zoom: { value: zoom ?? 1 },
-        scrollX: scrollX ?? 0,
-        scrollY: scrollY ?? 0,
-        gridSize: 20,
-        gridStep: 5,
-        theme: THEME.LIGHT,
-        viewBackgroundColor: "#ffffff",
-        shouldCacheIgnoreZoom: false,
-        viewpointFlip: viewpointFlip ?? { horizontal: false, vertical: false },
-        viewpointRotation: viewpointRotation ?? 0,
-        frameRendering: {
-          enabled: true,
-          outline: true,
-          name: true,
-          clip: true,
-        },
-        selectedElementIds: {},
-        hoveredElementIds: {},
-        width: WIDTH,
-        height: HEIGHT,
-      } as unknown as StaticCanvasAppState,
-      scale,
-    ),
-    renderConfig: {
-      canvasBackgroundColor: "#ffffff",
-      imageCache: new Map(),
-      renderGrid: false,
-      isExporting: false,
-      embedsValidationStatus: new Map(),
-      elementsPendingErasure: new Set(),
-      pendingFlowchartNodes: null,
-      theme: THEME.LIGHT,
-      // one layer of dots 12 units apart, unless a test sets the style
-      dotGridSpacing: 12,
-      dotGridBoldEvery: 0,
-      ...renderConfigOverrides,
-    } as StaticCanvasRenderConfig,
-  });
+    width: WIDTH,
+    height: HEIGHT,
+    offsetLeft: 0,
+    offsetTop: 0,
+  } as unknown as StaticCanvasAppState,
+  renderConfig: {
+    renderDotGrid: true,
+    theme: THEME.LIGHT,
+    ...overrides,
+  } as StaticCanvasRenderConfig,
+});
 
-  /** the fills of the dots (the background fill is `fillRect` too, but the
-   * dots are the ones with a pattern) */
-  const dotFills = fillRect.mock.calls.filter(
-    (_, i) => typeof fillStyles[i] === "object",
-  );
-  const dotAlphas = alphas.filter((_, i) => typeof fillStyles[i] === "object");
-  return {
-    context,
-    createPattern,
-    fillRect,
-    arc,
-    moveTo,
-    lineTo,
-    transforms,
-    alphas: dotAlphas,
-    rectTransforms,
-    dotFills,
-  };
+const getCSS = (options: Options = {}) => {
+  const { appState, scale, renderConfig } = createGround(options);
+  return getDotGridCSS(appState, scale, renderConfig);
 };
 
-describe("canvas dot grid", () => {
-  it("draws the dots when enabled and the line grid is off", () => {
-    const { createPattern, dotFills } = render2d({ renderDotGrid: true });
-    expect(createPattern).toHaveBeenCalledTimes(1);
-    expect(dotFills).toHaveLength(1);
-  });
+const numbers = (text: string) => text.match(/-?[\d.]+(e-?\d+)?/g)!.map(Number);
 
-  it("draws no dots by default", () => {
-    expect(render2d().createPattern).not.toHaveBeenCalled();
-  });
-
-  it("draws no dots while the line grid shows", () => {
-    expect(
-      render2d({ renderDotGrid: true, renderGrid: true }).createPattern,
-    ).not.toHaveBeenCalled();
-  });
-
-  it("draws no dots when the dot grid is off", () => {
-    expect(
-      render2d({ renderDotGrid: false }).createPattern,
-    ).not.toHaveBeenCalled();
-  });
-
-  it("draws no dots when exporting, even with the dot grid on", () => {
-    // `renderStaticScene` has no grid at all: this keeps it out
-    expect(
-      render2d({ renderDotGrid: true, isExporting: true }).createPattern,
-    ).not.toHaveBeenCalled();
-  });
-
-  it("draws no dots in an export", async () => {
-    const createPattern = vi.spyOn(
-      CanvasRenderingContext2D.prototype,
-      "createPattern",
-    );
-    const canvas = await exportScene({
-      type: "canvas",
-      data: {
-        elements: [
-          newElement({
-            type: "rectangle",
-            x: 0,
-            y: 0,
-            width: 100,
-            height: 100,
-          }),
-        ],
+/** the layers of dots, the top one first */
+const getLayers = (options?: Options) => {
+  const css = getCSS(options)!;
+  const [a, b, c, d, e, f] = numbers(css.transform);
+  const images = css.backgroundImage.split(/, (?=radial)/);
+  return css.backgroundSize.split(", ").map((size, i) => {
+    const tile = parseFloat(size);
+    const offset = parseFloat(css.backgroundPosition.split(", ")[i]);
+    return {
+      tile,
+      image: images[i],
+      /** a dot in CSS px from the top left of the view */
+      dotAt: (column: number, row: number) => {
+        const x = offset + tile * (column + 0.5);
+        const y = offset + tile * (row + 0.5);
+        return { x: a * x + c * y + e, y: b * x + d * y + f };
       },
-      config: { canvasBackgroundColor: "#ffffff" },
+      /** the size of a CSS px of the element on the screen */
+      pixel: Math.hypot(a, b),
+    };
+  });
+};
+
+const views: [string, Options][] = [
+  ["upright", {}],
+  ["scrolled", { scrollX: 1234.5, scrollY: -987.6 }],
+  ["far away", { scrollX: -1e6, scrollY: 1e6 }],
+  ["zoomed out", { zoom: 0.43, scrollX: 5, scrollY: -7 }],
+  ["zoomed in", { zoom: 30, scrollX: 5, scrollY: -7 }],
+  ["on a dense screen", { zoom: 1.37, scale: 1.25 }],
+  [
+    "flipped",
+    { scrollX: 7, viewpointFlip: { horizontal: true, vertical: false } },
+  ],
+  [
+    "turned and flipped",
+    {
+      zoom: 1.5,
+      scrollX: 7,
+      scrollY: -13,
+      viewpointFlip: { horizontal: false, vertical: true },
+      viewpointRotation: 0.6 as Radians,
+    },
+  ],
+];
+
+describe("canvas dot grid", () => {
+  describe.each(views)("in a view that is %s", (_, options) => {
+    const { appState } = createGround(options);
+    const toScene = ({ x, y }: { x: number; y: number }) =>
+      viewportCoordsToSceneCoords({ clientX: x, clientY: y }, appState as any);
+
+    it("has a dot each 20 units from scene 0,0, and a bold one each 100", () => {
+      const [bold, regular] = getLayers(options);
+      for (const [layer, step] of [
+        [bold, 100],
+        [regular, 20],
+      ] as const) {
+        const first = toScene(layer.dotAt(0, 0));
+        const next = toScene(layer.dotAt(1, 1));
+        for (const value of [first.x, first.y]) {
+          expect(value / step).toBeCloseTo(Math.round(value / step), 4);
+        }
+        expect(next.x - first.x).toBeCloseTo(step, 4);
+        expect(next.y - first.y).toBeCloseTo(step, 4);
+      }
     });
-    expect(canvas.width).toBeGreaterThan(0);
-    expect(createPattern).not.toHaveBeenCalled();
-    createPattern.mockRestore();
-  });
 
-  it("draws no dots when 12 x zoom is below 6", () => {
-    expect(
-      render2d({ renderDotGrid: true, zoom: 0.49 }).createPattern,
-    ).not.toHaveBeenCalled();
-    expect(
-      render2d({ renderDotGrid: true, zoom: 0.5 }).createPattern,
-    ).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not draw one arc for each dot", () => {
-    // the one dot is in the tile: the scene context gets no arc
-    expect(render2d({ renderDotGrid: true }).arc).not.toHaveBeenCalled();
-  });
-
-  it("draws one path of arcs, not a large tile, at a high zoom", () => {
-    // 12 x 30 = 360 device px is above the 256 px tile limit. The viewport is
-    // 8x4 zoomed units, so only the dot at 0,0 is in it
-    const { createPattern, arc } = render2d({
-      renderDotGrid: true,
-      zoom: 30,
+    it("covers the whole view", () => {
+      const css = getCSS(options)!;
+      const start = toScene(getLayers(options)[0].dotAt(0, 0));
+      const [a, b] = numbers(css.transform);
+      const unitsPerPixel = Math.hypot(a, b) / appState.zoom.value;
+      for (const [x, y] of [
+        [0, 0],
+        [WIDTH, 0],
+        [WIDTH, HEIGHT],
+        [0, HEIGHT],
+      ]) {
+        const corner = toScene({ x, y });
+        expect(corner.x).toBeGreaterThan(start.x);
+        expect(corner.y).toBeGreaterThan(start.y);
+        expect(corner.x - start.x).toBeLessThan(
+          parseFloat(css.width) * unitsPerPixel,
+        );
+        expect(corner.y - start.y).toBeLessThan(
+          parseFloat(css.height) * unitsPerPixel,
+        );
+      }
     });
-    expect(createPattern).not.toHaveBeenCalled();
-    expect(arc).toHaveBeenCalledTimes(1);
-    // the default radius is 1.2 screen px
-    expect(arc.mock.calls[0]).toEqual([0, 0, 1.2 / 30, 0, Math.PI * 2]);
   });
 
-  it("aligns the arcs to scene 0,0 at a high zoom with a scroll", () => {
-    const { arc } = render2d({
-      renderDotGrid: true,
-      zoom: 30,
-      scrollX: 5,
-      scrollY: -7,
-    });
-    // a dot is at x = 5 + 12k and y = -7 + 12k. The viewport is 8x4 zoomed
-    // units: x = -7 and 5, y = -7 only (5 is below the viewport)
-    const centers = arc.mock.calls.map(([x, y]) => [x, y]);
-    expect(centers).toEqual([
-      [-7, -7],
-      [5, -7],
-    ]);
-  });
-
-  it("fills the viewport in zoomed units at zoom 1 and 2", () => {
-    // the canvas is 240x120 at every zoom: the viewport in zoomed units is
-    // 240x120 at zoom 1 and 120x60 at zoom 2
-    for (const zoom of [1, 2]) {
-      const { dotFills, rectTransforms } = render2d({
-        renderDotGrid: true,
-        zoom,
-      });
-      expect(dotFills).toHaveLength(1);
-      expect(dotFills[0]).toEqual([0, 0, WIDTH / zoom, HEIGHT / zoom]);
-      // the context is scaled by zoom
-      expect(rectTransforms[rectTransforms.length - 1].a).toBe(zoom);
+  it("has tiles of whole device pixels, which no browser rounds", () => {
+    for (const scale of [1, 1.25, 2, 3]) {
+      for (const zoom of [0.31, 0.73, 1.37, 2.6]) {
+        for (const { tile } of getLayers({ scale, zoom })) {
+          expect(tile * scale).toBeCloseTo(Math.round(tile * scale), 6);
+        }
+      }
     }
   });
 
-  it("scales the tile to 12 scene units, also at a fractional device scale", () => {
-    // 12 x 1.5 x 1.25 = 22.5 device px: the tile has 23 px, and the matrix
-    // scales it back to 12 units
-    const { transforms } = render2d({
-      renderDotGrid: true,
-      zoom: 1.5,
-      scale: 1.25,
+  it("keeps the size of the dots on the screen at each zoom", () => {
+    for (const zoom of [0.4, 1, 1.37, 12]) {
+      const [bold, regular] = getLayers({ zoom });
+      for (const [{ image, pixel }, radius] of [
+        [bold, 1.5],
+        [regular, 1.2],
+      ] as const) {
+        const [inner, outer] = image.match(/[\d.]+(?=px)/g)!.map(Number);
+        expect(((inner + outer) / 2) * pixel).toBeCloseTo(radius);
+      }
+    }
+  });
+
+  it("keeps only the bold dots when zoomed far out, and then none", () => {
+    // 20 x 0.3 = 6 px still shows
+    expect(getLayers({ zoom: 0.3 })).toHaveLength(2);
+    expect(getLayers({ zoom: 0.29 })).toHaveLength(1);
+    // 100 x 0.05 = 5 px
+    expect(getCSS({ zoom: 0.05 })).toBeNull();
+  });
+
+  it("uses the colors of the theme", () => {
+    for (const theme of [THEME.LIGHT, THEME.DARK]) {
+      const [bold, regular] = getLayers({ theme });
+      expect(bold.image).toContain(DEFAULT_DOT_GRID_COLORS[theme].boldColor);
+      expect(regular.image).toContain(DEFAULT_DOT_GRID_COLORS[theme].color);
+    }
+  });
+
+  it("uses the style of the host", () => {
+    const [bold, regular] = getLayers({
+      dotGridSpacing: 16,
+      dotGridBoldEvery: 4,
+      dotGridRadius: 2,
+      dotGridBoldRadius: 3,
+      dotGridColor: "#ff0000",
+      dotGridBoldColor: "#00ff00",
     });
-    expect(transforms).toHaveLength(1);
-    expect(transforms[0].a).toBeCloseTo(12 / 23);
-    expect(transforms[0].d).toBeCloseTo(12 / 23);
+    expect([regular.tile, bold.tile]).toEqual([16, 64]);
+    expect(regular.image).toBe(
+      "radial-gradient(circle, #ff0000 1.5px, transparent 2.5px)",
+    );
+    expect(bold.image).toBe(
+      "radial-gradient(circle, #00ff00 2.5px, transparent 3.5px)",
+    );
   });
 
-  it("aligns the dots to scene 0,0 and moves them with the scroll", () => {
-    // the dot is at the center of the tile (6 units)
-    const [none] = render2d({ renderDotGrid: true }).transforms;
-    expect([none.e, none.f]).toEqual([-6, -6]);
-    const [moved] = render2d({
-      renderDotGrid: true,
-      scrollX: 5,
-      scrollY: 7,
-    }).transforms;
-    expect([moved.e, moved.f]).toEqual([-1, 1]);
-    // 30 % 12 = 6: one period gives the same dots
-    const [period] = render2d({
-      renderDotGrid: true,
-      scrollX: 24,
-      scrollY: 36,
-    }).transforms;
-    expect([period.e, period.f]).toEqual([-6, -6]);
+  it("has one layer for `boldEvery: 0`", () => {
+    expect(getLayers({ dotGridBoldEvery: 0 })).toHaveLength(1);
   });
 
-  it("keeps the alignment for a negative scroll", () => {
-    // -5 % 12 is -5 in JS: the dots are at -5 + 12 k units (7 mod 12), and
-    // the tile origin is 6 units before the dot
-    const [{ e, f }] = render2d({
-      renderDotGrid: true,
-      scrollX: -5,
-      scrollY: -7,
-    }).transforms;
-    expect([e, f]).toEqual([-11, -13]);
-    expect((e! + 6 + 12 * 10) % 12).toBe(7);
-    expect((f! + 6 + 12 * 10) % 12).toBe(5);
-  });
-
-  it("draws the dots in the flipped coordinates of the viewport", () => {
-    const flip = { horizontal: true, vertical: false };
-    const { dotFills, rectTransforms } = render2d({
-      renderDotGrid: true,
-      viewpointFlip: flip,
+  it("uses the default values for invalid style numbers", () => {
+    const [bold, regular] = getLayers({
+      dotGridSpacing: -4,
+      dotGridBoldEvery: NaN,
     });
-    expect(dotFills).toHaveLength(1);
-    expect(dotFills[0]).toEqual([0, 0, WIDTH, HEIGHT]);
-    // the flip mirrors x and keeps y
-    const matrix = rectTransforms[rectTransforms.length - 1];
-    expect(matrix.a).toBe(-1);
-    expect(matrix.d).toBe(1);
-    expect(matrix.e).toBe(WIDTH);
+    expect([regular.tile, bold.tile]).toEqual([20, 100]);
   });
+
+  it("multiplies the alpha of the colors by the strength", () => {
+    expect(getCSS()!.backgroundImage).not.toContain("color-mix");
+    expect(getLayers({ dotGridStrength: 0.5 })[1].image).toContain(
+      `color-mix(in srgb, ${DEFAULT_DOT_GRID_COLORS.light.color} 50%, transparent)`,
+    );
+    expect(getCSS({ dotGridStrength: 0 })).toBeNull();
+  });
+
+  it("clamps the strength to 0-1", () => {
+    expect(clampDotGridStrength(-3)).toBe(0);
+    expect(clampDotGridStrength(5)).toBe(1);
+    expect(clampDotGridStrength(0.3)).toBe(0.3);
+    expect(clampDotGridStrength(undefined)).toBe(1);
+    expect(clampDotGridStrength(NaN)).toBe(1);
+  });
+});
+
+describe("ground", () => {
+  const update = (
+    ground: Ground,
+    options: Options = {},
+    background?: string,
+  ) => {
+    const config = createGround(options);
+    ground.update(
+      {
+        ...config,
+        appState: {
+          ...config.appState,
+          theme: THEME.LIGHT,
+          viewBackgroundColor: background ?? "#ffffff",
+        } as StaticCanvasAppState,
+      },
+      config.scale,
+    );
+  };
+  const getDots = ({ element }: Ground) => element.children[0] as HTMLElement;
+
+  it("has no canvas while the dots show", () => {
+    const ground = new Ground(document);
+    update(ground);
+    expect(getDots(ground).hidden).toBe(false);
+    expect(ground.element.querySelector("canvas")).toBeNull();
+  });
+
+  it("has a canvas, and no dots, only while the line grid shows", () => {
+    const ground = new Ground(document);
+    update(ground, { renderGrid: true, scale: 2 });
+    const canvas = ground.element.querySelector("canvas")!;
+    expect([canvas.width, canvas.height]).toEqual([WIDTH * 2, HEIGHT * 2]);
+    expect(getDots(ground).hidden).toBe(true);
+
+    update(ground);
+    expect(canvas.width).toBe(0);
+    expect(ground.element.querySelector("canvas")).toBeNull();
+    expect(getDots(ground).hidden).toBe(false);
+  });
+
+  it("shows no dots when they are off", () => {
+    const ground = new Ground(document);
+    update(ground, { renderDotGrid: false });
+    expect(getDots(ground).hidden).toBe(true);
+  });
+
+  it("shows the background color, and white for one that is not valid", () => {
+    const ground = new Ground(document);
+    const { style } = ground.element;
+    update(ground, {}, "#123456");
+    expect(style.backgroundColor).toBe("rgb(18, 52, 86)");
+    update(ground, {}, "transparent");
+    expect(style.backgroundColor).toBe("transparent");
+    update(ground, {}, "0000");
+    expect(style.backgroundColor).toMatch(/^(#ffffff|rgb\(255, 255, 255\))$/);
+  });
+});
+
+describe("line grid", () => {
+  const drawLines = (options: Options) => {
+    const config = createGround(options);
+    const canvas = document.createElement("canvas");
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const context = canvas.getContext("2d")!;
+    const moveTo = vi.spyOn(context, "moveTo");
+    const lineTo = vi.spyOn(context, "lineTo");
+    renderLineGrid({
+      ...config,
+      canvas,
+      appState: snapScrollToDevicePixels(config.appState, 1),
+    });
+    return moveTo.mock.calls.map(([x1, y1], i) => {
+      const [x2, y2] = lineTo.mock.calls[i];
+      return { x1, y1, x2, y2 };
+    });
+  };
 
   it.each([0, 30, 90])(
-    "moves the line grid with the scroll in a view at %s degrees, on the pixel grid only at a right angle",
+    "moves with the scroll in a view at %s degrees, on the pixel grid only at a right angle",
     (degrees) => {
-      const { moveTo, lineTo } = render2d({
-        renderGrid: true,
+      const lines = drawLines({
         scrollX: 7.3,
         scrollY: -13.4,
         viewpointRotation: ((degrees * Math.PI) / 180) as Radians,
@@ -352,95 +352,39 @@ describe("canvas dot grid", () => {
       const modulo = (value: number) => ((value % 20) + 20) % 20;
       // the scroll is on whole pixels at a right angle, and a line covers one
       const [expectedX, expectedY] = degrees === 30 ? [7.3, 6.6] : [7.5, 7.5];
-      moveTo.mock.calls.forEach(([x1, y1], i) => {
-        const [x2] = lineTo.mock.calls[i];
+      for (const { x1, y1, x2 } of lines) {
         if (x1 === x2) {
           expect(modulo(x1)).toBeCloseTo(expectedX);
         } else {
           expect(modulo(y1)).toBeCloseTo(expectedY);
         }
-      });
-      expect(moveTo).toHaveBeenCalled();
+      }
+      expect(lines.length).toBeGreaterThan(0);
     },
   );
 
-  it("keeps an export upright", () => {
-    const { context } = render2d({
-      isExporting: true,
-      viewpointRotation: 0.5 as Radians,
-      viewpointFlip: { horizontal: true, vertical: false },
-    });
-    // the transform that the scene was drawn with
-    const { a, b, c, d } = context.getTransform();
-    expect([a, b, c, d]).toEqual([1, 0, 0, 1]);
-  });
-
-  describe.each([30, 90, -135])("in a view turned by %s degrees", (degrees) => {
-    const view = {
-      viewpointFlip: { horizontal: true, vertical: false },
-      viewpointRotation: ((degrees * Math.PI) / 180) as Radians,
-      scrollX: 7,
-      scrollY: -13,
-    };
-    /** the corners of the canvas in the units that the grids draw in */
-    const getCorners = (zoom: number) =>
-      [
+  it.each([30, 90, -135])(
+    "reaches each corner of a view turned by %s degrees",
+    (degrees) => {
+      const view = {
+        viewpointFlip: { horizontal: true, vertical: false },
+        viewpointRotation: ((degrees * Math.PI) / 180) as Radians,
+      };
+      const lines = drawLines({ scrollX: 7, scrollY: -13, ...view });
+      const vertical = lines.filter((line) => line.x1 === line.x2);
+      const horizontal = lines.filter((line) => line.y1 === line.y2);
+      // the lines are drawn from the scroll, not from scene 0,0
+      const { appState } = createGround(view);
+      for (const [clientX, clientY] of [
         [0, 0],
         [WIDTH, 0],
         [WIDTH, HEIGHT],
         [0, HEIGHT],
-      ].map(([clientX, clientY]) =>
-        viewportCoordsToSceneCoords(
+      ]) {
+        const { x, y } = viewportCoordsToSceneCoords(
           { clientX, clientY },
-          {
-            ...view,
-            zoom: { value: zoom as any },
-            scrollX: 0,
-            scrollY: 0,
-            offsetLeft: 0,
-            offsetTop: 0,
-            width: WIDTH,
-            height: HEIGHT,
-          },
-        ),
-      );
-
-    it("fills all of the canvas with dots", () => {
-      const { dotFills } = render2d({ renderDotGrid: true, ...view });
-      const [x, y, width, height] = dotFills[0] as number[];
-      for (const corner of getCorners(1)) {
-        expect(corner.x).toBeGreaterThanOrEqual(x - 1e-6);
-        expect(corner.x).toBeLessThanOrEqual(x + width + 1e-6);
-        expect(corner.y).toBeGreaterThanOrEqual(y - 1e-6);
-        expect(corner.y).toBeLessThanOrEqual(y + height + 1e-6);
-      }
-    });
-
-    it("draws the single dots of a high zoom up to each corner", () => {
-      const { arc } = render2d({ renderDotGrid: true, zoom: 30, ...view });
-      expect(arc).toHaveBeenCalled();
-      const xs = arc.mock.calls.map(([x]) => x);
-      const ys = arc.mock.calls.map(([, y]) => y);
-      for (const corner of getCorners(30)) {
-        // less than a step (12) from the corner to the outer dots
-        expect(corner.x).toBeGreaterThan(Math.min(...xs) - 1e-6);
-        expect(corner.x).toBeLessThan(Math.max(...xs) + 12);
-        expect(corner.y).toBeGreaterThan(Math.min(...ys) - 1e-6);
-        expect(corner.y).toBeLessThan(Math.max(...ys) + 12);
-      }
-      // still on the lattice of the scroll
-      expect((((xs[0] - 7) % 12) + 12) % 12).toBeCloseTo(0);
-    });
-
-    it("draws the line grid up to each corner", () => {
-      const { moveTo, lineTo } = render2d({ renderGrid: true, ...view });
-      const lines = moveTo.mock.calls.map(([x1, y1], i) => {
-        const [x2, y2] = lineTo.mock.calls[i];
-        return { x1, y1, x2, y2 };
-      });
-      const vertical = lines.filter((line) => line.x1 === line.x2);
-      const horizontal = lines.filter((line) => line.y1 === line.y2);
-      for (const { x, y } of getCorners(1)) {
+          appState as any,
+        );
         // less than a cell (20) from the corner to the outer lines
         expect(x).toBeGreaterThan(Math.min(...vertical.map((l) => l.x1)) - 20);
         expect(x).toBeLessThan(Math.max(...vertical.map((l) => l.x1)) + 20);
@@ -455,122 +399,40 @@ describe("canvas dot grid", () => {
           true,
         );
       }
-    });
-  });
-
-  it("multiplies the alpha of the dot colors by the strength", () => {
-    expect(
-      render2d({ renderDotGrid: true, dotGridStrength: 0.8 }).alphas,
-    ).toEqual([0.8]);
-    // the colors carry the alpha: the default strength keeps it as is
-    expect(render2d({ renderDotGrid: true }).alphas).toEqual([1]);
-  });
-
-  it("clamps the strength to 0-1 and draws nothing at 0", () => {
-    expect(clampDotGridStrength(-3)).toBe(0);
-    expect(clampDotGridStrength(5)).toBe(1);
-    expect(clampDotGridStrength(0.3)).toBe(0.3);
-    expect(clampDotGridStrength(undefined)).toBe(1);
-    expect(clampDotGridStrength(NaN)).toBe(1);
-    expect(
-      render2d({ renderDotGrid: true, dotGridStrength: 9 }).alphas,
-    ).toEqual([1]);
-    expect(
-      render2d({ renderDotGrid: true, dotGridStrength: 0 }).createPattern,
-    ).not.toHaveBeenCalled();
-  });
+    },
+  );
 });
 
-describe("canvas dot grid: the lander's values", () => {
-  /** the lander's values: no spacing or bold step from the test helper */
-  const lander = { dotGridSpacing: undefined, dotGridBoldEvery: undefined };
-
-  it("draws dots every 20 units and bold dots every 100 units", () => {
-    const { transforms, dotFills } = render2d({
-      renderDotGrid: true,
-      ...lander,
+describe("export", () => {
+  const drawExport = (options: Options) => {
+    const config = createGround(options);
+    const canvas = document.createElement("canvas");
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const context = canvas.getContext("2d")!;
+    const moveTo = vi.spyOn(context, "moveTo");
+    renderStaticScene({
+      ...config,
+      canvas,
+      rc: {} as any,
+      elementsMap: new Map() as unknown as RenderableElementsMap,
+      allElementsMap: new Map() as unknown as NonDeletedSceneElementsMap,
+      visibleElements: [],
+      renderConfig: { ...config.renderConfig, isExporting: true },
     });
-    // the regular layer, then the bold layer on top
-    expect(dotFills).toHaveLength(2);
-    expect(transforms[0].a).toBeCloseTo(20 / 20);
-    expect([transforms[0].e, transforms[0].f]).toEqual([-10, -10]);
-    expect(transforms[1].a).toBeCloseTo(100 / 100);
-    expect([transforms[1].e, transforms[1].f]).toEqual([-50, -50]);
-  });
+    return { context, moveTo };
+  };
 
-  it("keeps only the bold dots when zoomed far out", () => {
-    // 20 x 0.2 = 4 px is below 6; 100 x 0.2 = 20 px is not
-    expect(
-      render2d({ renderDotGrid: true, zoom: 0.2, ...lander }).dotFills,
-    ).toHaveLength(1);
-    // 100 x 0.05 = 5 px: no dots at all
-    expect(
-      render2d({ renderDotGrid: true, zoom: 0.05, ...lander }).dotFills,
-    ).toHaveLength(0);
-  });
-
-  it("draws one layer for `boldEvery: 0`", () => {
-    expect(
-      render2d({ renderDotGrid: true, dotGridBoldEvery: 0 }).dotFills,
-    ).toHaveLength(1);
-  });
-
-  it("uses the theme's default colors, with the alpha in the color", () => {
-    const tileColors = (theme: typeof THEME[keyof typeof THEME]) => {
-      const fillStyles: string[] = [];
-      const arc = vi
-        .spyOn(CanvasRenderingContext2D.prototype, "arc")
-        .mockImplementation(function (this: CanvasRenderingContext2D) {
-          fillStyles.push(this.fillStyle as string);
-        });
-      // tiles are cached by size and color: a new size each time
-      render2d({ renderDotGrid: true, theme, ...lander, zoom: 1.37 });
-      arc.mockRestore();
-      return fillStyles;
-    };
-    const normalize = (color: string) => {
-      const context = document.createElement("canvas").getContext("2d")!;
-      context.fillStyle = color;
-      return context.fillStyle;
-    };
-    expect(tileColors(THEME.LIGHT)).toEqual(
-      [
-        DEFAULT_DOT_GRID_COLORS.light.color,
-        DEFAULT_DOT_GRID_COLORS.light.boldColor,
-      ].map(normalize),
-    );
-    expect(tileColors(THEME.DARK)).toEqual(
-      [
-        DEFAULT_DOT_GRID_COLORS.dark.color,
-        DEFAULT_DOT_GRID_COLORS.dark.boldColor,
-      ].map(normalize),
-    );
-  });
-
-  it("draws with the style's spacing, radius and colors", () => {
-    const { transforms, arc } = render2d({
-      renderDotGrid: true,
-      dotGridSpacing: 16,
-      dotGridBoldEvery: 4,
-      dotGridRadius: 2,
-      dotGridBoldRadius: 3,
-      dotGridColor: "#ff0000",
-      dotGridBoldColor: "#00ff00",
+  it("has no grid, and is upright", () => {
+    const { context, moveTo } = drawExport({
+      renderGrid: true,
+      viewpointRotation: 0.5 as Radians,
+      viewpointFlip: { horizontal: true, vertical: false },
     });
-    expect(transforms[0].e).toBe(-8);
-    expect(transforms[1].e).toBe(-32);
-    // the scene context gets no arc: the dots are in the tiles
-    expect(arc).not.toHaveBeenCalled();
-  });
-
-  it("uses the lander's values for invalid style numbers", () => {
-    const { transforms } = render2d({
-      renderDotGrid: true,
-      dotGridSpacing: -4,
-      dotGridBoldEvery: NaN,
-    });
-    expect(transforms[0].e).toBe(-10);
-    expect(transforms[1].e).toBe(-50);
+    expect(moveTo).not.toHaveBeenCalled();
+    // the transform that the scene was drawn with
+    const { a, b, c, d } = context.getTransform();
+    expect([a, b, c, d]).toEqual([1, 0, 0, 1]);
   });
 });
 

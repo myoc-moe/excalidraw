@@ -1,16 +1,19 @@
 import { THEME } from "@excalidraw/common";
-import { getRenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
-import type { Bounds } from "@excalidraw/common";
-import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 import type { Theme } from "@excalidraw/element/types";
+
+import {
+  getViewBounds,
+  getViewMatrix,
+  matrixToCSS,
+  multiplyMatrices,
+} from "./viewMatrix";
 
 import type { StaticCanvasRenderConfig } from "../scene/types";
 import type {
   DotGridStyle,
   DotGridStyleInput,
   StaticCanvasAppState,
-  Zoom,
 } from "../types";
 
 /** MyOC: the dot grid of the floref lander (its Studio canvas ground): a dot
@@ -63,135 +66,40 @@ const positiveOr = (value: number | undefined, fallback: number) =>
     ? (value as number)
     : fallback;
 
-const DOT_TILE_CACHE_LIMIT = 16;
-/** above this tile size (device px) the dots are drawn as arcs: few dots
- * show at that zoom, and a large tile for each zoom frame costs more */
-const DOT_TILE_MAX_SIZE = 256;
-const dotTileCaches = new WeakMap<
-  RenderEnvironment,
-  Map<string, HTMLCanvasElement>
->();
+/** The CSS of the element that shows the dots. */
+export type DotGridCSS = Readonly<{
+  width: string;
+  height: string;
+  transform: string;
+  backgroundImage: string;
+  backgroundSize: string;
+  backgroundPosition: string;
+}>;
 
-/** one dot, centered, on a square tile of whole device pixels */
-const getDotTile = (
-  renderEnvironment: RenderEnvironment,
-  tileSize: number,
-  radius: number,
-  color: string,
-) => {
-  let cache = dotTileCaches.get(renderEnvironment);
-  if (!cache) {
-    cache = new Map();
-    dotTileCaches.set(renderEnvironment, cache);
-  }
-  const key = `${tileSize}|${radius}|${color}`;
-  let tile = cache.get(key);
-  if (!tile) {
-    tile = renderEnvironment.createCanvas();
-    tile.width = tileSize;
-    tile.height = tileSize;
-    const tileContext = tile.getContext("2d");
-    if (tileContext) {
-      tileContext.fillStyle = color;
-      tileContext.beginPath();
-      tileContext.arc(tileSize / 2, tileSize / 2, radius, 0, Math.PI * 2);
-      tileContext.fill();
-    }
-    if (cache.size >= DOT_TILE_CACHE_LIMIT) {
-      cache.clear();
-    }
-    cache.set(key, tile);
-  }
-  return tile;
-};
+/** One dot in the middle of a tile, with an edge of one device pixel. */
+const getDotImage = (radius: number, color: string, edge: number) =>
+  `radial-gradient(circle, ${color} ${Math.max(
+    0,
+    radius - edge / 2,
+  )}px, transparent ${radius + edge / 2}px)`;
 
 /**
- * MyOC: one layer of dots every `step` scene units, aligned to scene 0,0, so
- * they move and scale with pan and zoom. One `CanvasPattern` of a tile with
- * one dot fills the viewport once. At a high zoom (a tile larger than
- * `DOT_TILE_MAX_SIZE`) one path of arcs draws the few visible dots. The
- * context is already scaled by zoom and `scale` (and flipped and turned); the
- * bounds are its visible part in zoomed units. `radius` is in screen px.
+ * MyOC: the canvas dot grid: regular dots every `spacing` units, and bold dots
+ * every `boldEvery`-th step on top (as the lander stacks its two gradients).
+ * When zoomed far out only the bold dots stay. Null when no dots show.
+ *
+ * The browser repeats one tile with one dot, so the dots need no canvas of the
+ * size of the view. The element starts at a dot of scene 0,0's lattice at or
+ * before the view, and has the transform of the scene, so the dots keep to the
+ * scene in a view that is turned or flipped, too.
  */
-const fillDots = (
-  context: CanvasRenderingContext2D,
-  renderEnvironment: RenderEnvironment,
-  step: number,
-  radius: number,
-  color: string,
-  scrollX: number,
-  scrollY: number,
-  zoom: Zoom,
-  scale: number,
-  [minX, minY, maxX, maxY]: Bounds,
-) => {
-  if (step * zoom.value < DOT_GRID_MIN_SCREEN_SPACING) {
-    return;
-  }
-
-  // the tile has a whole number of device pixels, the matrix below scales it
-  // to exactly `step` units
-  const tileSize = Math.max(1, Math.round(step * zoom.value * scale));
-  // a dot is at x = scrollX % step + step * k (and the same for y), in
-  // zoomed units
-  const offsetX = scrollX % step;
-  const offsetY = scrollY % step;
-
-  if (tileSize > DOT_TILE_MAX_SIZE) {
-    const arcRadius = radius / zoom.value;
-    // the first dot at or left of the visible part (and at or above it)
-    const startX = offsetX - step * Math.ceil((offsetX - minX) / step);
-    const startY = offsetY - step * Math.ceil((offsetY - minY) / step);
-    context.fillStyle = color;
-    context.beginPath();
-    for (let y = startY; y <= maxY + arcRadius; y += step) {
-      for (let x = startX; x <= maxX + arcRadius; x += step) {
-        context.moveTo(x + arcRadius, y);
-        context.arc(x, y, arcRadius, 0, Math.PI * 2);
-      }
-    }
-    context.fill();
-    return;
-  }
-
-  const pattern = context.createPattern(
-    getDotTile(renderEnvironment, tileSize, radius * scale, color),
-    "repeat",
-  );
-  if (pattern) {
-    // a plain matrix object is a valid `DOMMatrix2DInit`: this needs no
-    // `DOMMatrix`, which jsdom lacks
-    const unitsPerPixel = step / tileSize;
-    pattern.setTransform({
-      a: unitsPerPixel,
-      b: 0,
-      c: 0,
-      d: unitsPerPixel,
-      // the dot is at the center of the tile
-      e: offsetX - step / 2,
-      f: offsetY - step / 2,
-    });
-    context.fillStyle = pattern;
-    context.fillRect(minX, minY, maxX - minX, maxY - minY);
-  }
-};
-
-/**
- * MyOC: the canvas dot grid: regular dots every `spacing` units, then bold
- * dots every `boldEvery`-th step on top (as the lander stacks its two
- * gradients). When zoomed far out only the bold dots stay.
- */
-export const strokeDotGrid = (
-  context: CanvasRenderingContext2D,
+export const getDotGridCSS = (
   appState: StaticCanvasAppState,
   scale: number,
   renderConfig: StaticCanvasRenderConfig,
-  visibleBounds: Bounds,
-) => {
+): DotGridCSS | null => {
   const strength = clampDotGridStrength(renderConfig.dotGridStrength);
-  if (strength === 0) {
-    return;
-  }
+  const zoom = appState.zoom.value;
   const spacing = positiveOr(
     renderConfig.dotGridSpacing,
     DEFAULT_DOT_GRID_STYLE.spacing,
@@ -201,42 +109,76 @@ export const strokeDotGrid = (
       ? Math.max(0, renderConfig.dotGridBoldEvery as number)
       : DEFAULT_DOT_GRID_STYLE.boldEvery,
   );
-  const defaultColors = DEFAULT_DOT_GRID_COLORS[renderConfig.theme];
-  const renderEnvironment = getRenderEnvironment(
-    renderConfig.renderEnvironment,
-  );
-  const { scrollX, scrollY, zoom } = appState;
+  const period = spacing * Math.max(1, boldEvery);
+  if (strength === 0) {
+    return null;
+  }
 
-  context.save();
-  context.globalAlpha = strength;
-  fillDots(
-    context,
-    renderEnvironment,
-    spacing,
-    positiveOr(renderConfig.dotGridRadius, DEFAULT_DOT_GRID_STYLE.radius),
-    renderConfig.dotGridColor || defaultColors.color,
-    scrollX,
-    scrollY,
-    zoom,
-    scale,
-    visibleBounds,
-  );
+  // A browser can round the size of a tile to whole device pixels, and the
+  // dots would drift from the scene. The tile has such a size already, and the
+  // transform scales it to exactly `spacing` units.
+  const tile = Math.max(1, Math.round(spacing * zoom * scale)) / scale;
+  const unitsPerPixel = spacing / tile;
+  const pixelsPerScreenPixel = 1 / (unitsPerPixel * zoom);
+
+  const defaultColors = DEFAULT_DOT_GRID_COLORS[renderConfig.theme];
+  const dots: { image: string; size: number }[] = [];
+  const addDots = (every: number, radius: number, color: string) => {
+    if (spacing * every * zoom >= DOT_GRID_MIN_SCREEN_SPACING) {
+      dots.push({
+        image: getDotImage(
+          radius * pixelsPerScreenPixel,
+          strength === 1
+            ? color
+            : `color-mix(in srgb, ${color} ${strength * 100}%, transparent)`,
+          pixelsPerScreenPixel / scale,
+        ),
+        size: tile * every,
+      });
+    }
+  };
+  // the first image is on top
   if (boldEvery > 0) {
-    fillDots(
-      context,
-      renderEnvironment,
-      spacing * boldEvery,
+    addDots(
+      boldEvery,
       positiveOr(
         renderConfig.dotGridBoldRadius,
         DEFAULT_DOT_GRID_STYLE.boldRadius,
       ),
       renderConfig.dotGridBoldColor || defaultColors.boldColor,
-      scrollX,
-      scrollY,
-      zoom,
-      scale,
-      visibleBounds,
     );
   }
-  context.restore();
+  addDots(
+    1,
+    positiveOr(renderConfig.dotGridRadius, DEFAULT_DOT_GRID_STYLE.radius),
+    renderConfig.dotGridColor || defaultColors.color,
+  );
+  if (!dots.length) {
+    return null;
+  }
+
+  const [minX, minY, maxX, maxY] = getViewBounds(appState);
+  // one period more: a dot of a neighbour can reach into the view
+  const x = (Math.floor(minX / period) - 1) * period;
+  const y = (Math.floor(minY / period) - 1) * period;
+  return {
+    width: `${(maxX + period - x) / unitsPerPixel}px`,
+    height: `${(maxY + period - y) / unitsPerPixel}px`,
+    transform: matrixToCSS(
+      multiplyMatrices(getViewMatrix(appState), [
+        unitsPerPixel,
+        0,
+        0,
+        unitsPerPixel,
+        x,
+        y,
+      ]),
+    ),
+    backgroundImage: dots.map(({ image }) => image).join(", "),
+    backgroundSize: dots.map(({ size }) => `${size}px ${size}px`).join(", "),
+    // puts the middle of a tile at the start
+    backgroundPosition: dots
+      .map(({ size }) => `${-size / 2}px ${-size / 2}px`)
+      .join(", "),
+  };
 };

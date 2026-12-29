@@ -53,7 +53,6 @@ import {
   getLinkHandleFromCoords,
 } from "../components/hyperlink/helpers";
 
-import { strokeDotGrid } from "./dotGrid";
 import {
   bootstrapCanvas,
   getNormalizedCanvasDimensions,
@@ -357,47 +356,8 @@ const renderLinkIcon = (
   }
 };
 
-/** The grid or the dots, on a context with the transform of the view. */
-const drawGrid = (
-  context: CanvasRenderingContext2D,
-  appState: StaticCanvasAppState,
-  scale: number,
-  renderConfig: StaticCanvasRenderConfig,
-  [normalizedWidth, normalizedHeight]: [number, number],
-) => {
-  const { renderGrid = true } = renderConfig;
-  const visibleBounds = getVisibleContextBounds(
-    appState,
-    normalizedWidth,
-    normalizedHeight,
-  );
-
-  if (renderGrid) {
-    strokeGrid(
-      context,
-      appState.gridSize,
-      appState.gridStep,
-      appState.scrollX,
-      appState.scrollY,
-      appState.zoom,
-      renderConfig.gridColorBold ?? GridLineColor[renderConfig.theme].bold,
-      renderConfig.gridColorRegular ??
-        GridLineColor[renderConfig.theme].regular,
-      visibleBounds,
-      scale,
-      isRightAngleRads(appState.viewpointRotation),
-    );
-  }
-
-  // MyOC: canvas dots (never together with the line grid)
-  if (renderConfig.renderDotGrid && !renderGrid) {
-    strokeDotGrid(context, appState, scale, renderConfig, visibleBounds);
-  }
-};
-
-/** MyOC: only what lies under the elements: the background color and the grid
- * or the dots. See `CanvasLayers`. */
-export const renderGround = ({
+/** MyOC: the line grid, on its own canvas under the elements. See `Ground`. */
+export const renderLineGrid = ({
   canvas,
   scale,
   appState,
@@ -406,17 +366,28 @@ export const renderGround = ({
   StaticSceneRenderConfig,
   "canvas" | "scale" | "appState" | "renderConfig"
 >) => {
-  const size = getNormalizedCanvasDimensions(canvas, scale);
+  const [width, height] = getNormalizedCanvasDimensions(canvas, scale);
   const context = bootstrapCanvas({
     canvas,
     scale,
-    normalizedWidth: size[0],
-    normalizedHeight: size[1],
-    theme: appState.theme,
-    viewBackgroundColor: appState.viewBackgroundColor,
+    normalizedWidth: width,
+    normalizedHeight: height,
+    viewBackgroundColor: "transparent",
   });
   applyViewTransform(context, appState);
-  drawGrid(context, appState, scale, renderConfig, size);
+  strokeGrid(
+    context,
+    appState.gridSize,
+    appState.gridStep,
+    appState.scrollX,
+    appState.scrollY,
+    appState.zoom,
+    renderConfig.gridColorBold ?? GridLineColor[renderConfig.theme].bold,
+    renderConfig.gridColorRegular ?? GridLineColor[renderConfig.theme].regular,
+    getVisibleContextBounds(appState, width, height),
+    scale,
+    isRightAngleRads(appState.viewpointRotation),
+  );
 };
 
 const _renderStaticScene = (scene: StaticSceneRenderConfig) => {

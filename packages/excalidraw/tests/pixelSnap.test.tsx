@@ -387,7 +387,9 @@ describe("grid pixel snap", () => {
   /** the grid is on its own canvas, below the scene */
   const getGridContext = () =>
     (
-      GlobalTestState.canvas.parentElement!.children[0] as HTMLCanvasElement
+      GlobalTestState.canvas.parentElement!.querySelector(
+        ".excalidraw__ground canvas",
+      ) as HTMLCanvasElement
     ).getContext("2d") as any;
   /** the path starts of the grid canvas, in device pixels */
   const getPathStarts = () => {

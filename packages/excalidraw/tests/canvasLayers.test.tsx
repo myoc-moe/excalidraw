@@ -136,7 +136,9 @@ describe("overview area", () => {
 describe("canvas layers", () => {
   const sceneCanvas = () => GlobalTestState.canvas;
   const wrapper = () => sceneCanvas().parentElement!;
-  const ground = () => wrapper().children[0] as HTMLCanvasElement;
+  const ground = () => wrapper().children[0] as HTMLElement;
+  const dots = () => ground().children[0] as HTMLElement;
+  const grid = () => ground().querySelector("canvas");
   const overview = () => wrapper().children[1] as HTMLCanvasElement;
   const contextOf = (canvas: HTMLCanvasElement) =>
     canvas.getContext("2d") as any;
@@ -597,29 +599,32 @@ describe("canvas layers", () => {
     expect(repaint("sharpness")).toBe(0);
   });
 
-  it("draws the background and the dots only on the ground", async () => {
+  it("moves the dots with the view, and not on the scene", async () => {
     await setup();
     contextOf(sceneCanvas()).fillRect.mockClear();
-    contextOf(ground()).fillRect.mockClear();
+    const { transform } = dots().style;
     API.setAppState({ scrollX: 5 });
     expect(contextOf(sceneCanvas()).fillRect).not.toHaveBeenCalled();
-    expect(contextOf(ground()).fillRect).toHaveBeenCalled();
-
-    // an edit does not change it
-    contextOf(ground()).fillRect.mockClear();
-    API.updateElement(h.elements[0], { x: 120 });
-    expect(contextOf(ground()).fillRect).not.toHaveBeenCalled();
+    expect(dots().style.transform).not.toBe(transform);
+    expect(grid()).toBeNull();
   });
 
-  it("draws the dots at a lower resolution during a zoom", async () => {
-    vi.stubGlobal("devicePixelRatio", 3);
+  it("moves the dots on each step of a zoom", async () => {
     await setup();
-    expect(ground().width).toBe(2400);
+    const { transform } = dots().style;
+    expect(countDraws(() => zoomTo(1.1))).toBe(0);
+    expect(dots().style.transform).not.toBe(transform);
+  });
+
+  it("draws the line grid at a lower resolution during a zoom", async () => {
+    vi.stubGlobal("devicePixelRatio", 3);
+    await setup({ gridModeEnabled: true });
+    expect(grid()!.width).toBe(2400);
     zoomTo(1.1);
-    expect(ground().width).toBe(800);
-    expect(ground().style.width).toBe("800px");
+    expect(grid()!.width).toBe(800);
+    expect(grid()!.style.width).toBe("800px");
     endZoom();
-    expect(ground().width).toBe(2400);
+    expect(grid()!.width).toBe(2400);
   });
 
   it("fills the edges from the overview, without the part that the scene covers", async () => {
@@ -1003,7 +1008,7 @@ describe("canvas layers", () => {
     await setup({}, React.StrictMode);
     makeOverview();
     expect(wrapper().children).toHaveLength(3);
-    expect(ground().width).toBe(800);
+    expect(ground().style.width).toBe("800px");
     expect(overview().width).toBeGreaterThan(0);
     expect(countDraws(() => zoomTo(0.5))).toBe(0);
   });
@@ -1072,8 +1077,9 @@ describe("canvas layers", () => {
     zoomTo(2);
     const canvases = collectCanvases();
     h.app.canvasLayers.getColorAt(300, 200);
+    // the background color, then the layers
+    expect(contextOf(canvases[0]).fillRect).toHaveBeenCalledWith(0, 0, 1, 1);
     expect(contextOf(canvases[0]).drawImage.mock.calls).toEqual([
-      [ground(), 300, 200, 1, 1, 0, 0, 1, 1],
       [overview(), expect.any(Number), expect.any(Number), 1, 1, 0, 0, 1, 1],
       // where that point is in the drawing
       [sceneCanvas(), 150, 100, 1, 1, 0, 0, 1, 1],
@@ -1081,10 +1087,10 @@ describe("canvas layers", () => {
   });
 
   it("frees the canvases and the timer on unmount", async () => {
-    await setup();
+    await setup({ gridModeEnabled: true });
     makeOverview();
     API.updateElement(h.elements[0], { x: 120 });
-    const canvases = [ground(), overview()];
+    const canvases = [grid()!, overview()];
     const timers = vi.getTimerCount();
     unmountComponent();
     expect(canvases.map(({ width }) => width)).toEqual([0, 0]);
