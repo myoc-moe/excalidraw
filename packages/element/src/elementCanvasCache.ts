@@ -97,8 +97,8 @@ type CacheRecord = {
   isOutdated: boolean;
   /** most pixels that it could get when it was made */
   pixelCap: number;
-  /** null for a canvas that is too small to shrink */
-  ref: WeakRef<CacheRecord> | null;
+  /** false for a canvas that is too small to shrink */
+  isLarge: boolean;
 };
 
 /**
@@ -110,11 +110,13 @@ type CacheRecord = {
  */
 class ElementCanvasCache {
   private records = new WeakMap<ExcalidrawElement, CacheRecord>();
-  /** The canvases that can shrink. Weak, because an element that is gone must
-   * not keep its canvas. */
-  private large = new Set<WeakRef<CacheRecord>>();
-  /** Size of the large canvases. Can be too high, because it still counts
-   * those that the garbage collector took since the last trim. */
+  /** The canvases that can shrink, by editor and id of the element. Not weak: the
+   * garbage collector takes a record long before the memory of its canvas, and
+   * nothing could free or count that one then. So an element has one canvas, also
+   * when a host replaces its object, and those of elements that are gone count
+   * for the limit until they go. */
+  private large = new Map<RenderEnvironment, Map<string, CacheRecord>>();
+  /** size of the large canvases */
   private bytes = 0;
   /** lower after the browser has emptied the canvases */
   private limit = ELEMENT_CANVASES_MAX_BYTES;
@@ -146,12 +148,22 @@ class ElementCanvasCache {
       lastDraw: this.draw,
       isOutdated: false,
       pixelCap: this.imagePixelCap,
-      ref: null,
+      isLarge: false,
     };
     this.records.set(element, record);
     if (Math.max(entry.canvas.width, entry.canvas.height) > STAND_IN_SIZE) {
-      record.ref = new WeakRef(record);
-      this.large.add(record.ref);
+      let ofEditor = this.large.get(entry.environment);
+      if (!ofEditor) {
+        ofEditor = new Map();
+        this.large.set(entry.environment, ofEditor);
+      }
+      // that of an older object of the same element
+      const replaced = ofEditor.get(element.id);
+      if (replaced) {
+        this.drop(replaced);
+      }
+      record.isLarge = true;
+      ofEditor.set(element.id, record);
       this.bytes += getByteLength(entry.canvas);
       if (this.bytes > this.trimAbove) {
         this.trim();
@@ -190,12 +202,8 @@ class ElementCanvasCache {
   /** Call it when an editor closes. Its canvases would else stay until the
    * garbage collector runs, which does not know how large they are. */
   release(environment: RenderEnvironment) {
-    for (const ref of this.large) {
-      const record = ref.deref();
-      if (record && record.entry.environment === environment) {
-        this.drop(record);
-      }
-    }
+    this.large.get(environment)?.forEach((record) => this.drop(record));
+    this.large.delete(environment);
     this.freeWaiting();
   }
 
@@ -208,11 +216,8 @@ class ElementCanvasCache {
 
   /** Call it when the browser has emptied the canvases. */
   clear() {
-    for (const ref of this.large) {
-      const record = ref.deref();
-      if (record) {
-        this.drop(record);
-      }
+    for (const ofEditor of this.large.values()) {
+      ofEditor.forEach((record) => this.drop(record));
     }
     // the small ones too
     this.records = new WeakMap();
@@ -251,10 +256,11 @@ class ElementCanvasCache {
 
   /** stops counting a large canvas */
   private forget(record: CacheRecord) {
-    if (record.ref) {
-      this.large.delete(record.ref);
-      this.bytes -= getByteLength(record.entry.canvas);
-      record.ref = null;
+    if (record.isLarge) {
+      const { element, environment, canvas } = record.entry;
+      this.large.get(environment)?.delete(element.id);
+      this.bytes -= getByteLength(canvas);
+      record.isLarge = false;
     }
   }
 
@@ -331,17 +337,12 @@ class ElementCanvasCache {
 
   /** Looks at all canvases, so it makes room for some more bytes. */
   private trim(limit = this.limit * (15 / 16)) {
-    this.bytes = 0;
     const offScreen: CacheRecord[] = [];
-    for (const ref of this.large) {
-      const record = ref.deref();
-      if (!record) {
-        this.large.delete(ref);
-        continue;
-      }
-      this.bytes += getByteLength(record.entry.canvas);
-      if (record.lastDraw !== this.draw) {
-        offScreen.push(record);
+    for (const ofEditor of this.large.values()) {
+      for (const record of ofEditor.values()) {
+        if (record.lastDraw !== this.draw) {
+          offScreen.push(record);
+        }
       }
     }
     offScreen.sort(

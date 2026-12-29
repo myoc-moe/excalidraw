@@ -41,6 +41,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.doUnmock("@excalidraw/common");
     vi.resetModules();
   });
@@ -279,6 +280,61 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     expect(widths()).toEqual([4096, 4096, 4096, 4096]);
     cache.startDraw([elements[3]], 1);
     expect(widths()).toEqual([128, 128, 4096, 4096]);
+  });
+
+  it("has one canvas for an element whose object is replaced again and again", async () => {
+    // Safari takes a record of an old object long before its canvas
+    vi.stubGlobal(
+      "WeakRef",
+      class {
+        deref() {
+          return undefined;
+        }
+      },
+    );
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const elements = Array.from({ length: 30 }, createElement);
+    const { environment } = createEntry(elements[0]);
+    const canvases: HTMLCanvasElement[] = [];
+    const getLive = () => canvases.filter(({ width }) => width > 0);
+    for (let round = 0; round < 10; round++) {
+      const copies = elements.map((element) => ({ ...element }));
+      cache.startDraw(copies, 1);
+      for (const copy of copies) {
+        // 1 MB each
+        const entry = { ...createEntry(copy, 512, 512), environment };
+        cache.set(copy, entry);
+        canvases.push(entry.canvas);
+        expect(getLive().length).toBeLessThanOrEqual(30);
+      }
+    }
+    expect(getLive()).toEqual(canvases.slice(-30));
+  });
+
+  it("keeps the canvases of the same element in two editors", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache();
+    const element = createElement();
+    const copy = { ...element };
+    const [first, second] = [createEntry(element), createEntry(copy)];
+    cache.set(element, first);
+    cache.set(copy, second);
+    expect([first.canvas.width, second.canvas.width]).toEqual([4096, 4096]);
+    cache.release(first.environment);
+    expect([first.canvas.width, second.canvas.width]).toEqual([0, 4096]);
+  });
+
+  it("frees the canvases of deleted elements above the limit", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const canvases = Array.from({ length: 6 }, () => {
+      const element = createElement();
+      cache.startDraw([element], 1);
+      const entry = createEntry(element);
+      cache.set(element, entry);
+      return entry.canvas;
+    });
+    vi.runAllTimers();
+    // 56 MB each
+    expect(canvases.filter(({ width }) => width > 0)).toHaveLength(2);
   });
 
   it("frees a canvas that is replaced, and counts it no more", async () => {
