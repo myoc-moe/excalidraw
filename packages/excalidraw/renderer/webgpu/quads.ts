@@ -17,7 +17,6 @@ import {
   getElementContentKey,
   getElementDrawPadding,
   getImageCover,
-  getLoadedThumbnail,
   getRenderElementWithPositionOverride,
   getTargetFrame,
   getUncroppedImageElement,
@@ -65,7 +64,7 @@ export type SceneQuad = {
     key: string;
     blob: Blob;
     /** a small picture of the file that the host gave, if any */
-    thumbnail: HTMLImageElement | null;
+    thumbnail: Blob | null;
     /** the longest side of the whole image, in the scene */
     longest: number;
   } | null;
@@ -418,7 +417,12 @@ export const createQuads = (
       const image = {
         key,
         blob,
-        thumbnail: getLoadedThumbnail(entry) ?? null,
+        thumbnail:
+          // a JPEG has lost the transparency of the file
+          entry?.thumbnailBlob &&
+          (entry.mimeType !== MIME_TYPES.jpg || blob.type === MIME_TYPES.jpg)
+            ? entry.thumbnailBlob
+            : null,
         longest,
       };
       if (crop && element.id === appState.croppingElementId) {

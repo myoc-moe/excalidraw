@@ -57,6 +57,14 @@ const StaticCanvas = (props: StaticCanvasProps) => {
   /** MyOC: see `StaticSceneLayers` */
   const versionRef = useRef({ content: 0, frame: 0 });
   const versionPropsRef = useRef(props);
+  const stylesRef = useRef<{
+    time: number;
+    theme: string;
+    gridColorBold: string;
+    gridColorRegular: string;
+    dotGridColor: string;
+    dotGridBoldColor: string;
+  } | null>(null);
 
   const renderCanvas = React.useCallback(() => {
     const currentProps = propsRef.current;
@@ -73,22 +81,33 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       return;
     }
 
-    const gridColorBold = getComputedStyle(wrapper)
-      .getPropertyValue("--color-grid-bold")
-      .trim();
-    const gridColorRegular = getComputedStyle(wrapper)
-      .getPropertyValue("--color-grid-regular")
-      .trim();
-
+    const now = performance.now();
+    if (
+      !stylesRef.current ||
+      // SPIKE: Reading them makes the browser work out all styles. A renderer
+      // that draws each step of a move does not do that for each of them.
+      !currentProps.app.canvasLayers.backend ||
+      now - stylesRef.current.time > 500 ||
+      stylesRef.current.theme !== currentProps.appState.theme
+    ) {
+      const computed = getComputedStyle(wrapper);
+      const read = (name: string) => computed.getPropertyValue(name).trim();
+      stylesRef.current = {
+        time: now,
+        gridColorBold: read("--color-grid-bold"),
+        gridColorRegular: read("--color-grid-regular"),
+        dotGridColor: read("--color-dot-grid"),
+        dotGridBoldColor: read("--color-dot-grid-bold"),
+        theme: currentProps.appState.theme,
+      };
+    }
+    const styles = stylesRef.current;
+    const { gridColorBold, gridColorRegular } = styles;
     // MyOC: a color from `dotGrid.style` wins over the CSS vars
     const dotGridColor =
-      currentProps.renderConfig.dotGridColor ||
-      getComputedStyle(wrapper).getPropertyValue("--color-dot-grid").trim();
+      currentProps.renderConfig.dotGridColor || styles.dotGridColor;
     const dotGridBoldColor =
-      currentProps.renderConfig.dotGridBoldColor ||
-      getComputedStyle(wrapper)
-        .getPropertyValue("--color-dot-grid-bold")
-        .trim();
+      currentProps.renderConfig.dotGridBoldColor || styles.dotGridBoldColor;
 
     const scene: LayeredSceneRenderConfig = {
       canvas: currentProps.canvas,

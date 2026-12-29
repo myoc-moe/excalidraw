@@ -3913,6 +3913,7 @@ class App extends React.Component<AppProps, AppState> {
     this.lateImages.stop();
     this.zoomRedraw.destroy();
     this.canvasLayers.reset();
+    this.wheel.stop();
     this.canvasLayers.backend?.destroy();
     this.canvasLayers.setBackend(null);
     this.resizeObserver?.disconnect();
@@ -5212,6 +5213,7 @@ class App extends React.Component<AppProps, AppState> {
       });
       const placeholderEntry = {
         image: imagePromise,
+        thumbnailBlob: normalizedFile as Blob,
         mimeType: normalizedFile.type as ValueOf<typeof IMAGE_MIME_TYPES>,
         isPlaceholder: true,
         gifDecodeStatus:
@@ -7734,19 +7736,21 @@ class App extends React.Component<AppProps, AppState> {
       initialZoom * Math.max(0.1, 1 + deltaX / 100),
     );
 
-    this.viewport.translate(
-      (state) => ({
-        ...getViewportForZoomWithScrollConstraints(
-          {
-            viewportX: origin.clientX,
-            viewportY: origin.clientY,
-            nextZoom,
-          },
-          state,
-        ),
-        shouldCacheIgnoreZoom: true,
-      }),
-      { zoomPreConstrained: true },
+    this.runGestureStep(() =>
+      this.viewport.translate(
+        (state) => ({
+          ...getViewportForZoomWithScrollConstraints(
+            {
+              viewportX: origin.clientX,
+              viewportY: origin.clientY,
+              nextZoom,
+            },
+            state,
+          ),
+          shouldCacheIgnoreZoom: true,
+        }),
+        { zoomPreConstrained: true },
+      ),
     );
     this.resetShouldCacheIgnoreZoomDebounced({
       x: origin.clientX,
@@ -9139,7 +9143,7 @@ class App extends React.Component<AppProps, AppState> {
             event[KEYS.CTRL_OR_CMD],
           );
 
-      this.setState((state) => {
+      const update = (state: AppState) => {
         // Preserve any existing screen-space overscroll through the zoom,
         // then apply this frame's pan delta on top. `viewport.translate`
         // rubberband-clamps the combined result against the scroll lock.
@@ -9180,7 +9184,8 @@ class App extends React.Component<AppProps, AppState> {
         );
 
         return null;
-      });
+      };
+      this.runGestureStep(() => this.setState(update));
       if (!this.viewport.isLockedTransitionPending) {
         this.resetShouldCacheIgnoreZoomDebounced(center);
       }
@@ -12698,6 +12703,12 @@ class App extends React.Component<AppProps, AppState> {
       pointersMap: gesture.pointers,
     });
   };
+
+  /** SPIKE: a step of a pan, a zoom or a turn by hand. A renderer that draws
+   * each step does it in the frame of the event then: React would come to it
+   * after that frame. Not inside an updater of `setState`. */
+  public runGestureStep = <T,>(step: () => T): T =>
+    this.canvasLayers.backend ? flushSync(step) : step();
 
   /** Call it on each step of a zoom gesture, with the viewport position that
    * the gesture zooms around. */

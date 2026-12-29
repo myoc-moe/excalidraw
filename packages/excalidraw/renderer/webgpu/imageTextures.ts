@@ -40,18 +40,22 @@ type LevelTexture = { slot: TextureSlot; bytes: number };
 
 export type GpuImage = {
   blob: Blob;
-  thumbnail: HTMLImageElement | null;
-  /** the thumbnail was too small, or could not be used */
-  isThumbnailUsed: boolean;
+  thumbnail: Blob | null;
+  /** the largest size that was asked of the thumbnail */
+  thumbnailLevel: Level;
   /** of the file, as soon as it is decoded */
   size: { width: number; height: number } | null;
   levels: Map<Level, LevelTexture>;
+  /** of the largest one, -1 for none */
+  topRank: number;
   /** the longest side on the screen, in device px */
   wantedSize: number;
   wanted: Level;
   /** the same for what the view is expected to show soon */
   laterSize: number;
   later: Level;
+  /** the same for what is further away: only from the thumbnail */
+  farSize: number;
   /** to the point that the user looks at: the closest loads first */
   distance: number;
   /** the picture that shows below the new one while that fades in. No level: the
@@ -88,6 +92,8 @@ export class ImageTextures {
   private readonly images = new Map<string, GpuImage>();
   private readonly current = new Set<GpuImage>();
   private fadeEnd = 0;
+  /** a load has ended, so another one can start */
+  private hasFreeWorker = false;
   private isZooming = false;
   private readonly free = new Map<Level, TextureSlot[]>();
   private uploads: Upload[] = [];
@@ -105,15 +111,13 @@ export class ImageTextures {
   constructor(
     private readonly core: GpuCore,
     private readonly workers: DecodeWorkers,
+    /** for thumbnails, which must not wait for large files */
+    private readonly thumbnailWorkers: DecodeWorkers,
     private readonly maxBytes: number,
     private readonly onReady: () => void,
   ) {}
 
-  get(
-    key: string,
-    blob: Blob,
-    thumbnail: HTMLImageElement | null = null,
-  ): GpuImage {
+  get(key: string, blob: Blob, thumbnail: Blob | null = null): GpuImage {
     let image = this.images.get(key);
     if (image && image.blob !== blob) {
       // another file: the old picture stays away, it can be a hidden one
@@ -124,13 +128,15 @@ export class ImageTextures {
       image = {
         blob,
         thumbnail,
-        isThumbnailUsed: false,
+        thumbnailLevel: 0,
         size: null,
         levels: new Map(),
+        topRank: -1,
         wantedSize: 0,
         wanted: SMALLEST,
         laterSize: 0,
         later: SMALLEST,
+        farSize: 0,
         distance: Infinity,
         fade: null,
         lastUsed: 0,
@@ -158,6 +164,7 @@ export class ImageTextures {
     for (const image of this.images.values()) {
       image.wantedSize = 0;
       image.laterSize = 0;
+      image.farSize = 0;
       image.distance = Infinity;
       image.isInView = false;
       if (isNewView) {
@@ -172,11 +179,13 @@ export class ImageTextures {
     {
       size,
       laterSize,
+      farSize,
       distance,
-    }: { size: number; laterSize: number; distance: number },
+    }: { size: number; laterSize: number; farSize: number; distance: number },
   ) {
     image.wantedSize = Math.max(image.wantedSize, size);
     image.laterSize = Math.max(image.laterSize, laterSize);
+    image.farSize = Math.max(image.farSize, farSize);
     image.distance = Math.min(image.distance, distance);
     if (size) {
       image.isInView = true;
@@ -240,17 +249,20 @@ export class ImageTextures {
   }
 
   /** A larger one is as good, while there is space for it. */
-  private hasWanted({ levels, wanted, wantedSize, refused }: GpuImage) {
+  private hasWanted({
+    levels,
+    wanted,
+    wantedSize,
+    refused,
+    topRank,
+  }: GpuImage) {
     return (
       levels.has(wanted) ||
       refused === wanted ||
       (this.isZooming &&
-        levels.size > 0 &&
-        [...levels.keys()].some(
-          (level) => getRank(level) >= wantedSize * ZOOM_TOLERANCE,
-        )) ||
-      (this.bytes < this.maxBytes * 0.8 &&
-        [...levels.keys()].some((level) => getRank(level) > getRank(wanted)))
+        topRank >= 0 &&
+        topRank >= wantedSize * ZOOM_TOLERANCE) ||
+      (topRank > getRank(wanted) && this.bytes < this.maxBytes * 0.8)
     );
   }
 
@@ -329,8 +341,13 @@ export class ImageTextures {
 
   /** What to load for the image, and how much it matters: the lowest first. */
   private getLoad(image: GpuImage): { level: Level; rank: number } | null {
-    const { levels, wanted, later, isInView, wantedSize } = image;
-    if (image.isLoading || image.failed) {
+    const { wanted, later, isInView, wantedSize } = image;
+    if (
+      image.isLoading ||
+      image.failed ||
+      // its thumbnail comes first
+      (image.thumbnail && !image.thumbnailLevel)
+    ) {
       return null;
     }
     const best = this.getBest(image);
@@ -350,15 +367,21 @@ export class ImageTextures {
       image.refused !== later &&
       getRank(later) > getRank(SMALLEST) &&
       this.bytes < this.maxBytes * EARLY_SHARE &&
-      ![...levels.keys()].some((level) => getRank(level) >= getRank(later))
+      image.topRank < getRank(later)
     ) {
       return { level: later, rank: 3 };
     }
     return null;
   }
 
+  /** Once for each frame: it looks at every image. */
   private startLoads() {
-    if (!this.workers.idleCount || this.waitingBytes > MAX_WAITING_BYTES) {
+    this.hasFreeWorker = false;
+    if (this.waitingBytes > MAX_WAITING_BYTES) {
+      return;
+    }
+    this.startThumbnails();
+    if (!this.workers.idleCount) {
       return;
     }
     const loads: { image: GpuImage; level: Level; rank: number }[] = [];
@@ -379,9 +402,6 @@ export class ImageTextures {
         return;
       }
       image.isLoading = true;
-      if (this.loadThumbnail(image, level)) {
-        continue;
-      }
       const levels = image.levels.has(SMALLEST) ? [] : [SMALLEST];
       if (!image.levels.has(level) && level !== SMALLEST) {
         levels.push(level);
@@ -394,41 +414,68 @@ export class ImageTextures {
     }
   }
 
-  /** The smallest sizes come from the thumbnail that the browser has loaded:
-   * the file of an image that is far away is not decoded for them. */
-  private loadThumbnail(image: GpuImage, wanted: Level) {
-    const { thumbnail, levels } = image;
-    if (!thumbnail || image.isThumbnailUsed) {
-      return false;
+  /** The smallest sizes come from the thumbnail. That takes a few ms, and the file
+   * of an image that is far away is not decoded for them. */
+  private startThumbnails() {
+    if (!this.thumbnailWorkers.idleCount) {
+      return;
     }
-    image.isThumbnailUsed = true;
-    const { naturalWidth, naturalHeight } = thumbnail;
-    const longest = Math.max(naturalWidth, naturalHeight);
-    const sizes = [SMALLEST, 256, MAX_SHARED_LEVEL].filter(
-      (level) =>
-        !levels.has(level) &&
-        (level === SMALLEST || (level === wanted && longest >= level * 0.8)),
-    );
-    if (!sizes.length) {
-      return false;
+    const waiting: { image: GpuImage; level: Level }[] = [];
+    for (const image of this.images.values()) {
+      if (
+        !image.thumbnail ||
+        image.thumbnailLevel === 256 ||
+        image.isLoading ||
+        image.failed
+      ) {
+        continue;
+      }
+      const size = Math.max(image.wantedSize, image.laterSize, image.farSize);
+      const level = size > SMALLEST * MAX_STRETCH ? 256 : SMALLEST;
+      if (level > image.thumbnailLevel && image.topRank < level) {
+        waiting.push({ image, level });
+      }
     }
-    Promise.all(
-      sizes.map(async (level) => ({
-        level,
-        bitmap: await createImageBitmap(thumbnail, {
-          resizeWidth: level,
-          resizeHeight: level,
-          resizeQuality: "medium",
-        }),
-      })),
-    ).then(
-      (made) => this.addUploads(image, made),
-      () => {
-        image.isLoading = false;
-        this.onReady();
-      },
+    waiting.sort(
+      (a, b) =>
+        Math.sign(a.image.topRank) - Math.sign(b.image.topRank) ||
+        a.image.distance - b.image.distance,
     );
-    return true;
+    for (const { image, level } of waiting) {
+      if (!this.thumbnailWorkers.idleCount) {
+        return;
+      }
+      image.isLoading = true;
+      image.thumbnailLevel = level;
+      this.thumbnailWorkers.run({
+        blob: image.thumbnail!,
+        levels: [SMALLEST, 256].filter(
+          (other) => other <= level && !image.levels.has(other),
+        ),
+        onDone: (result) => {
+          if (result) {
+            this.addUploads(
+              image,
+              result.levels.filter(({ level: made, bitmap }) => {
+                // a thumbnail that is too small is not sharp at this size
+                const isGood =
+                  made === SMALLEST ||
+                  Math.max(result.width, result.height) >= made * 0.7;
+                if (!isGood) {
+                  bitmap.close();
+                }
+                return isGood;
+              }),
+            );
+          }
+          if (!this.uploads.some((upload) => upload.image === image)) {
+            image.isLoading = false;
+          }
+          this.hasFreeWorker = true;
+          this.onReady();
+        },
+      });
+    }
   }
 
   private addUploads(image: GpuImage, levels: Decoded["levels"]) {
@@ -473,12 +520,12 @@ export class ImageTextures {
       }
       this.addUploads(image, result.levels);
     }
-    this.startLoads();
+    this.hasFreeWorker = true;
     this.onReady();
   }
 
   get hasUploads() {
-    return this.uploads.length > 0;
+    return this.uploads.length > 0 || this.hasFreeWorker;
   }
 
   /** Uploads what fits into a frame. Returns whether the view shows some of
@@ -505,6 +552,9 @@ export class ImageTextures {
       }
     }
     if (isDone) {
+      this.hasFreeWorker = true;
+    }
+    if (this.hasFreeWorker) {
       this.startLoads();
     }
     return isShown;
@@ -554,6 +604,7 @@ export class ImageTextures {
     this.core.makeMips(texture.slot);
     const from = this.getBest(image);
     image.levels.set(level, texture);
+    image.topRank = Math.max(image.topRank, getRank(level));
     this.uploadCount++;
     this.version++;
     if (
@@ -649,6 +700,7 @@ export class ImageTextures {
   private dropLevel(image: GpuImage, level: Level) {
     const texture = image.levels.get(level)!;
     image.levels.delete(level);
+    image.topRank = Math.max(-1, ...[...image.levels.keys()].map(getRank));
     if (image.fade?.from === level) {
       image.fade = null;
     }

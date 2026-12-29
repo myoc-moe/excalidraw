@@ -1,6 +1,9 @@
 /// <reference types="@webgpu/types" />
 import { registerSceneBackend } from "@excalidraw/excalidraw/renderer/sceneBackend";
-import { createWebGPUScene } from "@excalidraw/excalidraw/renderer/webgpu/webgpuScene";
+import {
+  createWebGPUScene,
+  WebGPUScene,
+} from "@excalidraw/excalidraw/renderer/webgpu/webgpuScene";
 import {
   hasWebGL2,
   registerWebGLBackend,
@@ -23,6 +26,8 @@ export const CANVAS_2D: Backend = {
   isAvailable: () => true,
 };
 
+WebGPUScene.shrink =
+  Number(new URLSearchParams(location.search).get("shrink")) || 1;
 registerSceneBackend("webgpu", createWebGPUScene);
 registerWebGLBackend();
 

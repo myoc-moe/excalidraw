@@ -48,6 +48,8 @@ const LARGE_TOLERANCE = 0.75;
 /** The image below a resting pointer is loaded for this many times the zoom. */
 const HOVER_ZOOM = 3;
 const HOVER_DELAY = 150;
+/** Thumbnails are ready for this many views on each side. */
+const FAR_VIEWS = 2.5;
 /** GIFs that are not in the view keep their texture up to this size */
 const GIF_BYTES = (IS_MOBILE ? 8 : 32) * MB;
 /** From here on, quads get another origin: 32 bits have too few digits for a
@@ -68,6 +70,7 @@ type Parts = {
   images: ImageTextures;
   rasters: RasterTextures;
   workers: DecodeWorkers;
+  thumbnailWorkers: DecodeWorkers;
   gifs: Map<string, GifTexture>;
   device: string;
 };
@@ -97,6 +100,9 @@ const grow = ([x1, y1, x2, y2]: Box, factor: number): Box => {
  * only writes a matrix. Nothing is drawn at rest.
  */
 export class WebGPUScene implements SceneBackend {
+  /** For measurements with no graphics chip: draws this many times fewer px. */
+  static shrink = 1;
+
   readonly canvas: HTMLCanvasElement;
   private parts: Parts | null = null;
 
@@ -205,11 +211,19 @@ export class WebGPUScene implements SceneBackend {
             ),
         Math.min(device.limits.maxTextureDimension2D, 8192),
       );
+      const thumbnailWorkers = new DecodeWorkers(ownerWindow, 2, 256);
       const { vendor, architecture, description } = adapter.info;
       this.parts = {
         core,
         workers,
-        images: new ImageTextures(core, workers, IMAGE_BYTES, this.schedule),
+        thumbnailWorkers,
+        images: new ImageTextures(
+          core,
+          workers,
+          thumbnailWorkers,
+          IMAGE_BYTES,
+          this.schedule,
+        ),
         rasters: new RasterTextures(core, ownerWindow.document, RASTER_BYTES),
         gifs: new Map(),
         device:
@@ -255,9 +269,10 @@ export class WebGPUScene implements SceneBackend {
     }
     this.fonts?.removeEventListener?.("loadingdone", this.onFonts);
     if (this.parts) {
-      const { core, workers, rasters } = this.parts;
+      const { core, workers, thumbnailWorkers, rasters } = this.parts;
       this.parts = null;
       workers.destroy();
+      thumbnailWorkers.destroy();
       rasters.destroy();
       core.destroy();
     }
@@ -352,8 +367,9 @@ export class WebGPUScene implements SceneBackend {
 
   private resizeCanvas({ appState, scale }: LayeredSceneRenderConfig) {
     const { canvas } = this;
-    const width = Math.max(1, Math.floor(appState.width * scale));
-    const height = Math.max(1, Math.floor(appState.height * scale));
+    const { shrink } = WebGPUScene;
+    const width = Math.max(1, Math.floor((appState.width * scale) / shrink));
+    const height = Math.max(1, Math.floor((appState.height * scale) / shrink));
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -451,8 +467,8 @@ export class WebGPUScene implements SceneBackend {
 
     core.draw({
       matrix: this.getMatrix(appState, scale),
-      width: core.canvas.width,
-      height: core.canvas.height,
+      width: core.canvas.width * WebGPUScene.shrink,
+      height: core.canvas.height * WebGPUScene.shrink,
       px,
       zoom: appState.zoom.value,
       frameRadius: FRAME_STYLE.radius / appState.zoom.value,
@@ -576,6 +592,7 @@ export class WebGPUScene implements SceneBackend {
       bounds: grow(viewBounds, 0.5),
       px,
     };
+    const farBounds = grow(viewBounds, FAR_VIEWS);
     const pointer = isMoving ? null : this.pointer;
     const focus = this.motion.getFocus() ??
       pointer ?? {
@@ -614,7 +631,11 @@ export class WebGPUScene implements SceneBackend {
       const { bounds, image, raster, gif } = quad;
       const isInView = overlaps(bounds, viewBounds);
       const isSoonInView = overlaps(bounds, ahead.bounds);
-      if (!isInView && !isSoonInView) {
+      if (
+        !isInView &&
+        !isSoonInView &&
+        !(image && overlaps(bounds, farBounds))
+      ) {
         continue;
       }
       if (gif && isInView) {
@@ -646,6 +667,7 @@ export class WebGPUScene implements SceneBackend {
             : isSoonInView
             ? image.longest * ahead.px
             : 0,
+          farSize: image.longest * px,
           distance: Math.hypot(
             Math.max(bounds[0] - focus.x, 0, focus.x - bounds[2]),
             Math.max(bounds[1] - focus.y, 0, focus.y - bounds[3]),

@@ -1618,6 +1618,8 @@ export type AppClassProperties = {
       blob?: Blob;
       mimeType: ValueOf<typeof IMAGE_MIME_TYPES>;
       isPlaceholder?: boolean;
+      /** SPIKE: the file of the thumbnail, for a worker */
+      thumbnailBlob?: Blob;
       placeholderImage?: HTMLImageElement;
       transitionStart?: number;
       gifDecodeStatus?: "pending" | "success" | "error" | "deferred";

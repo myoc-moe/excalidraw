@@ -655,12 +655,14 @@ export class AppRotate {
     viewpointRotation: Radians,
     pivot?: ViewPivot | null,
   ) =>
-    this.app.viewport.translate((state) => ({
-      viewpointRotation,
-      ...(pivot
-        ? getScrollForPivot(pivot, { ...state, viewpointRotation })
-        : { scrollX: state.scrollX, scrollY: state.scrollY }),
-    }));
+    this.app.runGestureStep(() =>
+      this.app.viewport.translate((state) => ({
+        viewpointRotation,
+        ...(pivot
+          ? getScrollForPivot(pivot, { ...state, viewpointRotation })
+          : { scrollX: state.scrollX, scrollY: state.scrollY }),
+      })),
+    );
 
   private getRotation = (turn: ViewTurn, isCtrlOrCmd: boolean) =>
     getTurnRotation(
