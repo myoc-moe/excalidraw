@@ -311,6 +311,21 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     expect(getLive()).toEqual(canvases.slice(-30));
   });
 
+  it("keeps the canvases of an embed and its label, which has the same id", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache();
+    const embed = createElement();
+    const label = { ...embed, type: "text" } as unknown as ExcalidrawElement;
+    const { environment } = createEntry(embed);
+    const entries = [embed, label].map((element) => {
+      const entry = { ...createEntry(element, 512, 512), environment };
+      cache.set(element, entry);
+      return entry;
+    });
+    expect(entries.map(({ canvas }) => canvas.width)).toEqual([512, 512]);
+    cache.release(environment);
+    expect(entries.map(({ canvas }) => canvas.width)).toEqual([0, 0]);
+  });
+
   it("keeps the canvases of the same element in two editors", async () => {
     const { elementWithCanvasCache: cache } = await loadCache();
     const element = createElement();

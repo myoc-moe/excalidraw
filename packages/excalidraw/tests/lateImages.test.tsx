@@ -801,6 +801,91 @@ describe("original of a photo that has a thumbnail", () => {
       });
     });
 
+    describe("and one of them has a problem", () => {
+      /** "a" to "c" fill the limit, and "d" is needed more */
+      const showAll = async (...names: string[]) => {
+        API.setElements(
+          names.map((name) =>
+            createImageElement(
+              name,
+              NAMES.indexOf(name) * 3000,
+              name === "d" ? 1600 : 900,
+            ),
+          ),
+        );
+        API.setAppState({
+          zoom: { value: 0.33 as NormalizedZoomValue },
+          width: 4000,
+        });
+      };
+      const lookAgain = async () => {
+        act(() => h.app.lateImages.schedule());
+        await rest();
+      };
+
+      it("does not load a photo of unknown size again and again", async () => {
+        vi.spyOn(Blob.prototype, "size", "get").mockReturnValue(0);
+        // 98 MB each: the first guess is that the fourth one fits
+        imageSize = { width: 10_000, height: 9_800 };
+        // the mock counts only loads at the usual size
+        const loads = vi.spyOn(h.app.renderEnvironment, "createImage");
+        await showAll(...NAMES);
+        await waitFor(() => expect(loaded().length).toBeGreaterThan(2));
+        await rest();
+        await lookAgain();
+        const { length } = loads.mock.calls;
+        const names = loaded();
+        for (let look = 0; look < 4; look++) {
+          await lookAgain();
+        }
+        expect(loads).toHaveBeenCalledTimes(length);
+        expect(loaded()).toEqual(names);
+      });
+
+      it("keeps the others sharp while a file that is gone is tried again", async () => {
+        await showAll("a", "b", "c");
+        await waitFor(() => expect(loaded()).toEqual(["a", "b", "c"]));
+        const held: (() => void)[] = [];
+        heldLoads = held;
+        isOriginalBroken = true;
+        await showAll(...NAMES);
+        await waitFor(() => expect(held).toHaveLength(1));
+        // only "d" is broken
+        isOriginalBroken = false;
+        heldLoads = null;
+        await act(async () => held[0]());
+        await waitFor(() => expect(loaded()).toEqual(["a", "b", "c"]));
+
+        const images = NAMES.map((name) => getEntry(name)!.image);
+        const before = originals;
+        isOriginalBroken = true;
+        for (let retry = 1; retry <= 3; retry++) {
+          const now = performance.now() + 1_000_000;
+          vi.spyOn(performance, "now").mockReturnValue(now);
+          await lookAgain();
+          expect(originals).toBe(before + retry);
+          expect(NAMES.map((name) => getEntry(name)!.image)).toEqual(images);
+        }
+      });
+
+      it("gives the place of a load that does not end to another photo", async () => {
+        const held: (() => void)[] = [];
+        heldLoads = held;
+        await showAll("b", "c", "d");
+        await waitFor(() => expect(held).toHaveLength(3));
+        heldLoads = null;
+        await showAll(...NAMES);
+        await rest();
+        expect(loaded()).toEqual([]);
+        // no other reason to look again than the time
+        await waitFor(() => expect(loaded()).toEqual(["a"]), { timeout: 5000 });
+        await act(async () => held.forEach((load) => load()));
+        await rest();
+        expect(loaded()).toHaveLength(3);
+        expect(loaded()).toContain("d");
+      });
+    });
+
     it("gives a photo that is added again its size, also when it goes back at once", async () => {
       await goTo("b");
       await goTo("c");

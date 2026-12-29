@@ -59,6 +59,9 @@ const NO_ZOOM = 0 as ExcalidrawElementWithCanvas["zoomValue"];
 const getByteLength = ({ width, height }: HTMLCanvasElement) =>
   width * height * BYTES_PER_PIXEL;
 
+/** Two objects with the same id can be in one draw: an embed and its label. */
+const getKey = ({ type, id }: ExcalidrawElement) => `${type}:${id}`;
+
 /** Frees the memory now. Else it waits for the garbage collector. */
 export const freeCanvas = (canvas: HTMLCanvasElement) => {
   canvas.width = 0;
@@ -110,7 +113,7 @@ type CacheRecord = {
  */
 class ElementCanvasCache {
   private records = new WeakMap<ExcalidrawElement, CacheRecord>();
-  /** The canvases that can shrink, by editor and id of the element. Not weak: the
+  /** The canvases that can shrink, by editor, and type and id of the element. Not weak: the
    * garbage collector takes a record long before the memory of its canvas, and
    * nothing could free or count that one then. So an element has one canvas, also
    * when a host replaces its object, and those of elements that are gone count
@@ -152,18 +155,20 @@ class ElementCanvasCache {
     };
     this.records.set(element, record);
     if (Math.max(entry.canvas.width, entry.canvas.height) > STAND_IN_SIZE) {
+      const key = getKey(element);
+      // that of an older object of the same element
+      const replaced = this.large.get(entry.environment)?.get(key);
+      if (replaced) {
+        this.drop(replaced);
+      }
+      record.isLarge = true;
+      // after the drop, which can remove the map
       let ofEditor = this.large.get(entry.environment);
       if (!ofEditor) {
         ofEditor = new Map();
         this.large.set(entry.environment, ofEditor);
       }
-      // that of an older object of the same element
-      const replaced = ofEditor.get(element.id);
-      if (replaced) {
-        this.drop(replaced);
-      }
-      record.isLarge = true;
-      ofEditor.set(element.id, record);
+      ofEditor.set(key, record);
       this.bytes += getByteLength(entry.canvas);
       if (this.bytes > this.trimAbove) {
         this.trim();
@@ -199,11 +204,10 @@ class ElementCanvasCache {
     }
   }
 
-  /** Call it when an editor closes. Its canvases would else stay until the
-   * garbage collector runs, which does not know how large they are. */
+  /** Call it when an editor closes or gets another environment. Its canvases, and
+   * its document with them, would else stay until the limit pushes them out. */
   release(environment: RenderEnvironment) {
     this.large.get(environment)?.forEach((record) => this.drop(record));
-    this.large.delete(environment);
     this.freeWaiting();
   }
 
@@ -258,7 +262,12 @@ class ElementCanvasCache {
   private forget(record: CacheRecord) {
     if (record.isLarge) {
       const { element, environment, canvas } = record.entry;
-      this.large.get(environment)?.delete(element.id);
+      const ofEditor = this.large.get(environment);
+      ofEditor?.delete(getKey(element));
+      if (!ofEditor?.size) {
+        // it holds the document of the editor
+        this.large.delete(environment);
+      }
       this.bytes -= getByteLength(canvas);
       record.isLarge = false;
     }

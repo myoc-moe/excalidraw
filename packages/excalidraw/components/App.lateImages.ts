@@ -43,8 +43,8 @@ const TRIM_TO = 0.75;
 /** For a file whose size is not known: Safari gives 0 for a Blob that it has
  * lost. */
 const UNKNOWN_BYTES = 5_000_000;
-/** An original gives way to that of another photo in the view only when that one
- * is this much less sharp. Else a small zoom could swap them again and again. */
+/** An original, also one that loads, gives way to that of another photo in the
+ * view only when that one is this much less sharp. Else a small zoom could swap them again and again. */
 const KEEP_FACTOR = 1.25;
 /** ms until an original that did not load is tried again, while it is needed. Its
  * file can be back then, e.g. after a time offline. Twice as long after each
@@ -80,6 +80,9 @@ type NeededPhoto = {
   isInView: boolean;
   /** how many times larger it is drawn */
   scale: number;
+  /** Its last load failed, or the load takes long. It can take the place of
+   * another photo only when it has loaded. */
+  isStalled: boolean;
 };
 
 /**
@@ -102,6 +105,10 @@ export class AppLateImages {
     FileId,
     { bytes: number; thumbnailEntry: ImageCacheEntry; image: HTMLImageElement }
   >();
+  /** The size of each file that was loaded once, also after its original has
+   * gone: Safari does not give it for a Blob that it has lost, and a guess that
+   * is too low would load the same photo again and again. */
+  private sizes = new Map<FileId, number>();
   /** They keep their thumbnail. */
   private failed = new Map<FileId, { retryAt: number; delay: number }>();
   private timer: number | null = null;
@@ -218,6 +225,7 @@ export class AppLateImages {
     this.leaveWindow();
     this.failed.clear();
     this.originals.clear();
+    this.sizes.clear();
     this.heldUntil = 0;
   };
 
@@ -234,6 +242,7 @@ export class AppLateImages {
   reload = (delay = 0) => {
     this.heldUntil = performance.now() + delay;
     this.trim(new Set(), 0);
+    this.app.imagePlaceholderUpdateEmitter.trigger();
     this.retryNow();
   };
 
@@ -316,22 +325,31 @@ export class AppLateImages {
           );
       needed.set(fileId, {
         fileId,
-        bytes: original?.bytes || getBinaryFileBlob(file).size || UNKNOWN_BYTES,
+        bytes:
+          this.sizes.get(fileId) ||
+          getBinaryFileBlob(file).size ||
+          UNKNOWN_BYTES,
+        isStalled: this.isStalled(fileId, now),
         isInView: !!other?.isInView || isCropped || isInView(bounds),
         scale: Math.max(other?.scale ?? 0, scale),
       });
     }
-    const chosen = this.choose([...needed.values()]);
-    const missing = chosen.filter(({ fileId }) => !this.originals.has(fileId));
+    const photos = [...needed.values()];
+    const chosen = new Set([
+      ...this.choose(photos),
+      ...this.choose(photos.filter(({ isStalled }) => !isStalled)),
+    ]);
+    const missing = [...chosen].filter(
+      ({ fileId }) => !this.originals.has(fileId),
+    );
     this.trim(
-      new Set(chosen.map(({ fileId }) => fileId)),
+      new Set([...chosen].map(({ fileId }) => fileId)),
       MAX_ORIGINAL_BYTES - missing.reduce((sum, { bytes }) => sum + bytes, 0),
     );
     if (now < this.heldUntil) {
       this.scheduleRetry(this.heldUntil - now);
       return;
     }
-    this.scheduleRetry(retryAt - now);
     let loads = Array.from(this.loading.values()).filter(
       ({ start }) => now - start < SLOW_LOAD,
     ).length;
@@ -347,13 +365,28 @@ export class AppLateImages {
       this.startLoad(fileId);
       loads++;
     }
+    // a load that takes long gives its place to others from then on
+    for (const { start } of this.loading.values()) {
+      if (now - start < SLOW_LOAD) {
+        retryAt = Math.min(retryAt, start + SLOW_LOAD);
+      }
+    }
+    this.scheduleRetry(retryAt - now);
+  }
+
+  private isStalled(fileId: FileId, now: number) {
+    const load = this.loading.get(fileId);
+    return this.failed.has(fileId) || (!!load && now - load.start >= SLOW_LOAD);
   }
 
   /** The photos whose originals fit into the limit, the most needed first: those
    * in the view, and of these the ones that would be the least sharp. */
   private choose(needed: NeededPhoto[]) {
     const weigh = ({ fileId, scale }: NeededPhoto) =>
-      scale * (this.originals.has(fileId) ? KEEP_FACTOR : 1);
+      scale *
+      (this.originals.has(fileId) || this.loading.has(fileId)
+        ? KEEP_FACTOR
+        : 1);
     // no `-` for the scale: it is infinite in the crop editor
     needed.sort(
       (a, b) =>
@@ -432,8 +465,9 @@ export class AppLateImages {
         elementWithCanvasCache.delete(element);
       }
     }
-    // some can be on the screen, e.g. after a zoom out
-    app.imagePlaceholderUpdateEmitter.trigger();
+    // Some can be on the screen, e.g. after a zoom out. A pan goes on with its last
+    // drawing.
+    app.imagePlaceholderUpdateEmitter.trigger("panEnd");
   }
 
   /** Loads the original of a file that still shows its thumbnail. Resolves to
@@ -521,10 +555,12 @@ export class AppLateImages {
       // else something else put another image there
       if (app.imageCache.get(fileId) === thumbnailEntry) {
         app.imageCache.set(fileId, entry);
+        const bytes =
+          // what was read: Safari gives 0 for a Blob that it has lost
+          entry.blob?.size || original.naturalWidth * original.naturalHeight;
+        this.sizes.set(fileId, bytes);
         this.originals.set(fileId, {
-          bytes:
-            // what was read: Safari gives 0 for a Blob that it has lost
-            entry.blob?.size || original.naturalWidth * original.naturalHeight,
+          bytes,
           thumbnailEntry,
           image: original,
         });
