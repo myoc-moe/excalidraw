@@ -411,33 +411,64 @@ describe("FontPicker (upstream)", () => {
       expect(h.state.currentItemFontFamily).not.toBe(FONT_FAMILY["Lilita One"]);
     });
 
-    it("does not pick a font whose drag was cancelled with Escape", async () => {
-      await openFontPicker();
-      const before = h.state.currentItemFontFamily;
-      const row = document.querySelector<HTMLElement>(
-        '.dropdown-menu.fonts [title="Lilita One"]',
-      )!;
+    describe("cancelled with Escape", () => {
       const pointer = { pointerId: 1, button: 0, clientX: 16, clientY: 316 };
-      fireEvent.pointerDown(row, pointer);
-      await new Promise((resolve) => setTimeout(resolve, 120));
-      fireEvent.pointerMove(window, { ...pointer, clientX: 40 });
-      expect(document.body.classList).toContain(
-        "excalidraw-top-picks-dnd-active",
+      let row: HTMLElement;
+
+      beforeEach(async () => {
+        await openFontPicker();
+        row = document.querySelector<HTMLElement>(
+          '.dropdown-menu.fonts [title="Lilita One"]',
+        )!;
+        fireEvent.pointerDown(row, pointer);
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        fireEvent.pointerMove(window, { ...pointer, clientX: 40 });
+        expect(document.body.classList).toContain(
+          "excalidraw-top-picks-dnd-active",
+        );
+        fireEvent.keyDown(window, { key: KEYS.ESCAPE });
+      });
+
+      const expectPick = (isPicked: boolean) =>
+        expect(
+          h.state.currentItemFontFamily === FONT_FAMILY["Lilita One"],
+        ).toBe(isPicked);
+
+      const click = () => {
+        fireEvent.pointerDown(row, pointer);
+        fireEvent.pointerUp(row, pointer);
+        fireEvent.click(row);
+      };
+
+      it("does not pick the font on the release, but on the next click", async () => {
+        fireEvent.pointerUp(row, pointer);
+        fireEvent.click(row);
+        expectPick(false);
+        expect(h.state.openPopup).toBe("fontFamily");
+
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        click();
+        expectPick(true);
+      });
+
+      it("ignores the release of another pointer", async () => {
+        fireEvent.pointerUp(window, { ...pointer, pointerId: 2 });
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        fireEvent.pointerUp(row, pointer);
+        fireEvent.click(row);
+        expectPick(false);
+      });
+
+      it.each(["pointercancel", "a release outside of the window"])(
+        "keeps the next click after %s",
+        (end) => {
+          if (end === "pointercancel") {
+            fireEvent.pointerCancel(window, pointer);
+          }
+          click();
+          expectPick(true);
+        },
       );
-      fireEvent.keyDown(window, { key: KEYS.ESCAPE });
-
-      // released on the same row
-      fireEvent.pointerUp(row, pointer);
-      fireEvent.click(row);
-      expect(h.state.currentItemFontFamily).toBe(before);
-      expect(h.state.openPopup).toBe("fontFamily");
-
-      // the next click counts again
-      await new Promise((resolve) => setTimeout(resolve, 120));
-      fireEvent.pointerDown(row, pointer);
-      fireEvent.pointerUp(row, pointer);
-      fireEvent.click(row);
-      expect(h.state.currentItemFontFamily).toBe(FONT_FAMILY["Lilita One"]);
     });
 
     it("refuses pinning an already pinned font", async () => {

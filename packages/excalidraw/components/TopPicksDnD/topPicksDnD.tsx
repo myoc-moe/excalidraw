@@ -408,6 +408,28 @@ export const useTopPicksDnD = <T,>({
       }, 100);
     };
 
+    /** The pointer is still down after Escape. Its release, on the source, is
+     * not a click. */
+    const suppressClickOfRelease = ({
+      ownerWindow,
+      pointerId,
+    }: Pick<DragSession<T>, "ownerWindow" | "pointerId">) => {
+      // a new press means that the release was missed
+      const events = ["pointerup", "pointercancel", "pointerdown"] as const;
+      const onEnd = (event: PointerEvent) => {
+        if (event.pointerId !== pointerId) {
+          return;
+        }
+        events.forEach((name) =>
+          ownerWindow.removeEventListener(name, onEnd, true),
+        );
+        if (event.type === "pointerup") {
+          suppressNextClick(ownerWindow);
+        }
+      };
+      events.forEach((name) => ownerWindow.addEventListener(name, onEnd, true));
+    };
+
     const removeListeners = () => {
       session?.ownerWindow.removeEventListener(
         "pointermove",
@@ -566,14 +588,8 @@ export const useTopPicksDnD = <T,>({
       if (session?.activated && event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        const { ownerWindow } = session;
+        suppressClickOfRelease(session);
         cancelDrag(true);
-        // the release that is still to come, on the source, is not a click
-        ownerWindow.addEventListener(
-          "pointerup",
-          () => suppressNextClick(ownerWindow),
-          { capture: true, once: true },
-        );
       }
     };
 
