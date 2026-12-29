@@ -24,9 +24,10 @@ import type {
   StaticCanvasRenderConfig,
 } from "@excalidraw/excalidraw/scene/types";
 
+import { elementWithCanvasCache } from "../src/elementCanvasCache";
 import { getThumbHashPlaceholder } from "../src/image";
 import { newImageElement } from "../src/newElement";
-import { elementWithCanvasCache, renderElement } from "../src/renderElement";
+import { renderElement } from "../src/renderElement";
 import { ShapeCache } from "../src/shape";
 import {
   getSpoilerOverlayLayout,

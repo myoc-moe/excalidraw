@@ -12,6 +12,7 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { renderSceneElements } from "./staticScene";
 import {
+  createGrownViewTest,
   getViewBounds,
   invertMatrix,
   isBoxInside,
@@ -267,14 +268,16 @@ export class Overview {
     return !this.picture || this.picture.missing.has(element);
   }
 
-  /** Whether it can fill all that a view shows of the board outside of the
-   * last drawing. */
-  covers(view: Bounds, drawn: DrawnView, scene: LayeredSceneRenderConfig) {
+  /** Whether it can fill all that a view with `growth` times the size shows of
+   * the board outside of the last drawing. */
+  covers(growth: number, drawn: DrawnView, scene: LayeredSceneRenderConfig) {
     const { picture } = this;
+    const { appState, renderConfig } = scene;
     if (picture?.content !== scene.layers.content) {
       return false;
     }
     const { area, board } = picture;
+    const view = growBounds(getViewBounds(appState), growth);
     const x1 = Math.max(view[0], board[0]);
     const y1 = Math.max(view[1], board[1]);
     const x2 = Math.min(view[2], board[2]);
@@ -286,11 +289,11 @@ export class Overview {
     if (!area || !contains(area, [x1, y1, x2, y2])) {
       return false;
     }
-    const { appState, renderConfig } = scene;
+    const isShown = createGrownViewTest(appState, growth);
     for (const element of picture.missing) {
       const bounds = getShownBounds(element, scene);
       if (
-        overlaps(bounds, view) &&
+        isShown(bounds) &&
         !isInDrawing(bounds, drawn) &&
         // the scene would show the same placeholder
         !renderConfig.zoomRedraw?.isNewImage(

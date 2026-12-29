@@ -209,6 +209,18 @@ describe.each([
       expect(isInView(-1500, 340)).toBe(false);
     });
 
+    it("culls what is only in the box around the turned view", () => {
+      // off the corners of the screen, to the side
+      for (const [x, y] of [
+        [830 + 60, 340],
+        [30 - 60, 340],
+        [430, 640 + 60],
+        [430, 40 - 60],
+      ]) {
+        expect(isInView(x, y)).toBe(false);
+      }
+    });
+
     it("finds what the edges of the screen and the padding cut", () => {
       expect(isCompletelyInView(430, 340)).toBe(true);
       expect(isCompletelyInView(250, 160)).toBe(true);

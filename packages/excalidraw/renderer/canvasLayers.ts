@@ -1,11 +1,13 @@
 import { isShallowEqual } from "@excalidraw/common";
+import { elementWithCanvasCache } from "@excalidraw/element";
 
 import type { Bounds } from "@excalidraw/common";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { Ground } from "./ground";
-import { getShownBounds, growBounds, overlaps, Overview } from "./overview";
+import { getShownBounds, growBounds, Overview } from "./overview";
 import {
+  createGrownViewTest,
   getViewBounds,
   getViewMatrix,
   invertMatrix,
@@ -48,6 +50,10 @@ const OVERVIEW_DELAY = 200;
 const GROWTH = 1.3;
 /** The same for a zoom out, which makes the drawing sharper with each step. */
 const ZOOM_OUT_GROWTH = 1.5;
+
+/** A draw that fails is tried again, but not when the last failure is less than
+ * this long ago, in ms: it would go on forever. */
+const RETRY_INTERVAL = 1000;
 
 /** ms after the last step of a pan until the scene is drawn */
 const PAN_END_DELAY = 80;
@@ -105,6 +111,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
   /** where CSS moved the drawing of the scene to */
   private moved: Matrix | null = null;
   private drawnGround: Record<string, unknown> | null = null;
+  private lastFailure = -Infinity;
 
   /** the last scene that was drawn, for the overview */
   private lastScene: LayeredSceneRenderConfig | null = null;
@@ -190,6 +197,16 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     }
   }
 
+  recover() {
+    this.reset();
+    elementWithCanvasCache.freeWaiting();
+    const now = performance.now();
+    if (now - this.lastFailure > RETRY_INTERVAL) {
+      this.options.requestRepaint();
+    }
+    this.lastFailure = now;
+  }
+
   /**
    * Call it before each draw of the scene. Returns null when the scene needs
    * no draw, because its last drawing was moved to the new view.
@@ -217,7 +234,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
         multiplyMatrices(this.drawn.matrix, invertMatrix(matrix)),
         appState,
       ) ||
-        overview.covers(viewBounds, this.drawn, scene))
+        overview.covers(1, this.drawn, scene))
     ) {
       this.clearOverviewTimer();
       this.moveScene(multiplyMatrices(matrix, invertMatrix(this.drawn.matrix)));
@@ -228,7 +245,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     const isSameView =
       !!this.drawn && isShallowEqual(this.drawn.matrix, matrix);
     const view = { matrix, width, height };
-    const growth = this.getGrowth(scene, view, viewBounds);
+    const growth = this.getGrowth(scene, view);
     const bounds = growBounds(viewBounds, growth);
     const shrink: Matrix | null =
       growth > 1
@@ -241,11 +258,13 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
             (height * (1 - 1 / growth)) / 2,
           ]
         : null;
-    const visibleElements = shrink
-      ? Array.from(scene.elementsMap.values()).filter((element) =>
-          overlaps(getShownBounds(element, scene), bounds),
-        )
-      : scene.visibleElements;
+    let { visibleElements } = scene;
+    if (shrink) {
+      const isShown = createGrownViewTest(appState, growth);
+      visibleElements = Array.from(scene.elementsMap.values()).filter(
+        (element) => isShown(getShownBounds(element, scene)),
+      );
+    }
     this.moveScene(shrink && invertMatrix(shrink));
     overview.hide();
     this.drawn = {
@@ -262,11 +281,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
   }
 
   /** How many times the width and the height of the view to draw. */
-  private getGrowth(
-    scene: LayeredSceneRenderConfig,
-    view: DrawnView,
-    viewBounds: Bounds,
-  ) {
+  private getGrowth(scene: LayeredSceneRenderConfig, view: DrawnView) {
     const { zoom, shouldCacheIgnoreZoom, selectedElementsAreBeingDragged } =
       scene.appState;
     if (
@@ -279,13 +294,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     const growth =
       this.drawn && zoom.value < this.drawn.zoom ? ZOOM_OUT_GROWTH : GROWTH;
     // e.g. for a GIF, whose frames draw in the middle of a move
-    return this.mounted!.overview.covers(
-      growBounds(viewBounds, growth),
-      view,
-      scene,
-    )
-      ? 1
-      : growth;
+    return this.mounted!.overview.covers(growth, view, scene) ? 1 : growth;
   }
 
   /** The color `[r, g, b, a]` that shows at a point, in CSS px from the top
@@ -419,7 +428,13 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
           !scene.renderConfig.zoomRedraw?.hasPending() &&
           overview.isStale(scene)
         ) {
-          overview.build(scene);
+          try {
+            overview.build(scene);
+          } catch (error) {
+            // no memory is left for its canvases, and a move works without it
+            console.warn(error);
+            overview.clear();
+          }
         }
       }, OVERVIEW_DELAY),
     };

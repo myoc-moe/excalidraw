@@ -1,6 +1,14 @@
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
 
+const createBitmap = (width: number, height: number) =>
+  Object.assign(
+    new (ImageBitmap as unknown as {
+      new (width: number, height: number): ImageBitmap;
+    })(width, height),
+    { close: vi.fn() },
+  );
+
 /** jsdom has no workers */
 export class FakeImageWorker {
   static instances: FakeImageWorker[] = [];
@@ -45,19 +53,23 @@ export class FakeImageWorker {
   }
 
   finish(width = 100, height = 100) {
-    const createBitmap = (bitmapWidth: number, bitmapHeight: number) =>
-      Object.assign(
-        new (ImageBitmap as unknown as {
-          new (width: number, height: number): ImageBitmap;
-        })(bitmapWidth, bitmapHeight),
-        { close: vi.fn() },
-      );
     const bitmap = createBitmap(width, height);
     const checks = this.job!.checks?.filter(
       () => !FakeImageWorker.failsChecks,
     ).map(() => createBitmap(4, 8));
     this.reply({ bitmap, ...(checks && { checks }) });
     return bitmap;
+  }
+
+  /** as WebKit does: null instead of a bitmap. Returns the checks that worked. */
+  finishWithoutMemory() {
+    const checks = this.job!.checks && [
+      createBitmap(4, 8),
+      createBitmap(4, 8),
+      null,
+    ];
+    this.reply({ bitmap: null, ...(checks && { checks }) });
+    return (checks ?? []).filter((check) => check !== null);
   }
 
   fail() {
