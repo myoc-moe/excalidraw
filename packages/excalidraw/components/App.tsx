@@ -11488,27 +11488,19 @@ class App extends React.Component<AppProps, AppState> {
             this.imagePlaceholderUpdateEmitter.trigger();
           }
 
-          await this.lateImages.waitFor(fileId);
-          const cacheEntry = this.imageCache.get(fileId);
           // MyOC: the size of the element comes from the original
-          if (!cacheEntry || cacheEntry.isPlaceholder) {
+          if ((await this.lateImages.loadNow(fileId)) === false) {
+            throw new Error("The original of the image could not be loaded.");
+          }
+
+          if (!this.imageCache.get(fileId)) {
             if (!isGif) {
               this.addNewImagesToImageCache();
             }
 
-            const { erroredFiles } = await this.updateImageCache(
-              [initializedImageElement],
-              cacheEntry
-                ? // the file that the editor has can be gone from the disk
-                  {
-                    [fileId]: {
-                      ...this.files[fileId],
-                      blob: imageFile,
-                      dataURL: undefined,
-                    },
-                  }
-                : this.files,
-            );
+            const { erroredFiles } = await this.updateImageCache([
+              initializedImageElement,
+            ]);
 
             if (erroredFiles.size) {
               throw new Error("Image cache update resulted with an error.");

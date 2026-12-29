@@ -250,6 +250,22 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
+  it("tries again while the user only looks at the board", async () => {
+    isOriginalBroken = true;
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(originals).toBe(1));
+    await rest();
+    isOriginalBroken = false;
+    // the clock goes on, and nothing else happens
+    const { lateImages } = h.app as any;
+    expect(lateImages.retryTimer).not.toBe(null);
+    const now = performance.now();
+    vi.spyOn(performance, "now").mockReturnValue(now + 11_000);
+    lateImages.scheduleRetry(0);
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
   it("does not draw the scene again for each original that loads during a pan", async () => {
     const names = Array.from({ length: 6 }, (_, index) => `p${index}`);
     API.setElements(names.map((name) => createImageElement(name, 0, 800)));
@@ -289,11 +305,13 @@ describe("original of a photo that has a thumbnail", () => {
         300,
       );
     });
-    // the user gives the file again, so the stored one is not needed
     const added = h.elements.find(({ id }) => id !== "a")!;
     expect(added).toEqual(expect.objectContaining({ fileId: "a" }));
     // half of the view
     expect(added.height).toBe(400);
+    // from the file that the editor has: the user can change the other one
+    expect(getEntry("a")!.blob).toBe(h.app.api.getFiles().a.blob);
+    expect(originals).toBe(1);
   });
 
   it("has no cross-fade in the crop editor", async () => {
@@ -497,7 +515,7 @@ describe("original of a photo that has a thumbnail", () => {
     });
 
     it("goes back to the thumbnail for the photos that were near the view the longest ago", async () => {
-      const thumbnail = getEntry("a")!.image;
+      const thumbnail = getEntry("c")!.image;
       await goTo("a");
       await goTo("b");
       await goTo("c");
@@ -510,21 +528,53 @@ describe("original of a photo that has a thumbnail", () => {
       expect(h.app.api.getFiles().b).toBeDefined();
       await goTo("b");
       expect(loaded()).toContain("b");
-      expect(getEntry("c")!.isPlaceholder).toBe(true);
-      expect(thumbnail).toBeInstanceOf(HTMLImageElement);
+      expect(getEntry("c")!.image).toBe(thumbnail);
     });
 
-    it("keeps a photo that is selected or in the crop editor", async () => {
-      await goTo("a");
-      await goTo("b");
+    it("keeps a photo in the crop editor, but not those that are only selected", async () => {
       API.setAppState({
-        selectedElementIds: { a: true },
-        croppingElementId: "b",
+        selectedElementIds: Object.fromEntries(
+          NAMES.map((name) => [name, true as const]),
+        ),
       });
+      await goTo("a");
+      API.setAppState({ croppingElementId: "a" });
+      await goTo("b");
       await goTo("c");
       await goTo("d");
-      expect(loaded()).toEqual(expect.arrayContaining(["a", "b", "d"]));
-      expect(hasOriginal("c")).toBe(false);
+      expect(loaded()).toEqual(["a", "d"]);
+    });
+
+    it("keeps a photo that came back into the view just before a load ends", async () => {
+      await goTo("a");
+      await goTo("b");
+      await goTo("c");
+      const held: (() => void)[] = [];
+      heldLoads = held;
+      API.setAppState({ scrollX: -3 * 3000 });
+      await waitFor(() => expect(held).toHaveLength(1));
+      // "a" was near the view the longest ago. The last step is a slow one.
+      API.setAppState({ scrollX: -10 });
+      API.setAppState({ scrollX: 0 });
+      await act(async () => held[0]());
+      expect(hasOriginal("d")).toBe(true);
+      expect(hasOriginal("a")).toBe(true);
+      await rest();
+      expect(loaded()).toContain("a");
+    });
+
+    it("still counts them after a change of the owner window", async () => {
+      await goTo("a");
+      await goTo("b");
+      const popOut = Object.create(window, {
+        setTimeout: { value: window.setTimeout.bind(window) },
+        clearTimeout: { value: window.clearTimeout.bind(window) },
+        devicePixelRatio: { value: 1 },
+      });
+      vi.spyOn(h.app, "ownerWindow", "get").mockReturnValue(popOut);
+      await goTo("c");
+      await goTo("d");
+      expect(loaded()).toEqual(["c", "d"]);
     });
 
     it("keeps all that are near the view", async () => {

@@ -448,6 +448,15 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     };
   }
 
+  /** Call it for an image that is not drawn any more: nothing can use its reduced
+   * copies again. */
+  forgetImage(image: HTMLImageElement) {
+    const id = this.imageIds.get(image);
+    if (id !== undefined) {
+      this.reducedImages?.forget(`${id}:`);
+    }
+  }
+
   private getImageId(image: HTMLImageElement) {
     let id = this.imageIds.get(image);
     if (id === undefined) {

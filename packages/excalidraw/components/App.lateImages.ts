@@ -43,9 +43,13 @@ export const MAX_ORIGINAL_BYTES =
 /** They go until the size is this part of the limit. Else each new photo at the
  * limit would push out another one. */
 const TRIM_TO = 0.75;
-/** ms until an original that did not load is tried again, if it is still needed.
- * Its file can be back then, e.g. after a time offline. */
-const RETRY_AFTER = 10_000;
+/** photos that go at each look, so that they are not all cleaned up in one frame */
+const MAX_DROPS = 8;
+/** ms until an original that did not load is tried again, while it is needed. Its
+ * file can be back then, e.g. after a time offline. Twice as long after each
+ * failure, up to `MAX_RETRY_DELAY`. */
+const RETRY_DELAY = 10_000;
+const MAX_RETRY_DELAY = 5 * 60_000;
 
 /**
  * MyOC: loads the original of a photo only when its thumbnail has too few pixels
@@ -66,13 +70,12 @@ export class AppLateImages {
     FileId,
     { bytes: number; thumbnailEntry: ImageCacheEntry; image: HTMLImageElement }
   >();
-  /** files that were near the screen at the last look, or are in use */
-  private kept = new Set<FileId>();
-  /** when they failed. They keep their thumbnail. */
-  private failed = new Map<FileId, number>();
+  /** They keep their thumbnail. */
+  private failed = new Map<FileId, { retryAt: number; delay: number }>();
   private timer: number | null = null;
-  /** whether more originals wait for a load to end */
-  private isFull = false;
+  private retryTimer: number | null = null;
+  /** whether more photos go at the next look */
+  private isTrimming = false;
   /** the window of the timer and the loads */
   private ownerWindow: Window | null = null;
   /** the last view, and how fast it moved to there */
@@ -98,7 +101,7 @@ export class AppLateImages {
     const { ownerWindow } = this.app;
     if (this.ownerWindow !== ownerWindow) {
       // the last one can be closed, and then nothing in it ends
-      this.stop();
+      this.leaveWindow();
       this.ownerWindow = ownerWindow;
     }
     this.updateView();
@@ -166,18 +169,24 @@ export class AppLateImages {
   }
 
   stop = () => {
-    if (this.timer !== null) {
-      this.ownerWindow?.clearTimeout(this.timer);
-      this.timer = null;
-    }
-    this.ownerWindow = null;
-    this.isFull = false;
-    this.view = null;
-    this.loading.clear();
+    this.leaveWindow();
     this.failed.clear();
     this.originals.clear();
-    this.kept.clear();
+    this.isTrimming = false;
   };
+
+  private leaveWindow() {
+    for (const timer of [this.timer, this.retryTimer]) {
+      if (timer !== null) {
+        this.ownerWindow?.clearTimeout(timer);
+      }
+    }
+    this.timer = null;
+    this.retryTimer = null;
+    this.ownerWindow = null;
+    this.view = null;
+    this.loading.clear();
+  }
 
   private loadNeeded() {
     const { state, scene, ownerWindow, files, imageCache } = this.app;
@@ -199,7 +208,9 @@ export class AppLateImages {
     const now = performance.now();
     const inView = new Set<FileId>();
     const near = new Set<FileId>();
-    this.kept.clear();
+    /** originals that must stay */
+    const kept = new Set<FileId>();
+    let retryAt = Infinity;
     for (const element of getInitializedImageElements(
       scene.getNonDeletedElements(),
     )) {
@@ -207,20 +218,15 @@ export class AppLateImages {
       const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
       const { x, y } = this.app.elementRenderOffsets.get(id) ?? { x: 0, y: 0 };
       const bounds = [x1 + x, y1 + y, x2 + x, y2 + y] as const;
-      if (
-        isNear(bounds) ||
-        id === state.croppingElementId ||
-        state.selectedElementIds[id]
-      ) {
-        this.kept.add(fileId);
+      if (isNear(bounds) || id === state.croppingElementId) {
+        kept.add(fileId);
       }
       const thumbnail = getLoadedThumbnail(imageCache.get(fileId));
       if (
         !thumbnail ||
         !files[fileId] ||
         !this.canWait(files[fileId]) ||
-        this.loading.has(fileId) ||
-        now - (this.failed.get(fileId) ?? -Infinity) < RETRY_AFTER
+        this.loading.has(fileId)
       ) {
         continue;
       }
@@ -228,65 +234,94 @@ export class AppLateImages {
         element,
         zoom.value * ownerWindow.devicePixelRatio,
       );
-      // the crop editor draws the image at its full size
-      if (id === state.croppingElementId) {
-        inView.add(fileId);
-      } else if (
+      const isNeeded =
+        // the crop editor draws the image at its full size
+        id === state.croppingElementId ||
         // the sides of a thumbnail are rounded
-        (target.width > thumbnail.naturalWidth + 1 ||
+        ((target.width > thumbnail.naturalWidth + 1 ||
           target.height > thumbnail.naturalHeight + 1) &&
-        isNear(bounds)
-      ) {
-        (isInView(bounds) ? inView : near).add(fileId);
+          isNear(bounds));
+      if (!isNeeded) {
+        continue;
+      }
+      const failure = this.failed.get(fileId);
+      if (failure && failure.retryAt > now) {
+        retryAt = Math.min(retryAt, failure.retryAt);
+      } else {
+        (isInView(bounds) || id === state.croppingElementId
+          ? inView
+          : near
+        ).add(fileId);
       }
     }
-    this.trim();
-    this.isFull = false;
+    this.scheduleRetry(retryAt - now);
+    this.trim(kept);
     let loads = Array.from(this.loading.values()).filter(
       ({ start }) => now - start < SLOW_LOAD,
     ).length;
     for (const fileId of new Set([...inView, ...near])) {
       if (loads >= MAX_LOADS) {
-        this.isFull = true;
-        // for loads that take too long
+        // the end of a load looks again too, but a load can take too long
         this.schedule();
         break;
       }
-      this.loading.set(fileId, { start: now, done: this.load(fileId) });
+      this.startLoad(fileId);
       loads++;
     }
   }
 
+  /** A user who only looks at the board gives no other reason to look again. */
+  private scheduleRetry(delay: number) {
+    if (this.retryTimer !== null) {
+      this.ownerWindow!.clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    if (delay < Infinity) {
+      this.retryTimer = this.ownerWindow!.setTimeout(() => {
+        this.retryTimer = null;
+        this.schedule();
+      }, delay);
+    }
+  }
+
   /** Puts thumbnails back for originals that are far from the view. */
-  private trim() {
-    const { app } = this;
-    for (const fileId of this.kept) {
-      const original = this.originals.get(fileId);
+  private trim(kept: ReadonlySet<FileId>) {
+    const { app, originals } = this;
+    for (const fileId of kept) {
+      const original = originals.get(fileId);
       if (original) {
-        this.originals.delete(fileId);
-        this.originals.set(fileId, original);
+        originals.delete(fileId);
+        originals.set(fileId, original);
       }
     }
     let bytes = 0;
-    for (const original of this.originals.values()) {
+    for (const original of originals.values()) {
       bytes += original.bytes;
     }
-    if (bytes <= MAX_ORIGINAL_BYTES) {
+    if (bytes <= MAX_ORIGINAL_BYTES * (this.isTrimming ? TRIM_TO : 1)) {
+      this.isTrimming = false;
       return;
     }
     const dropped = new Set<FileId>();
-    for (const [fileId, original] of this.originals) {
+    this.isTrimming = false;
+    for (const [fileId, original] of originals) {
       if (bytes <= MAX_ORIGINAL_BYTES * TRIM_TO) {
         break;
       }
-      if (this.kept.has(fileId)) {
+      if (kept.has(fileId)) {
         continue;
       }
-      this.originals.delete(fileId);
+      if (dropped.size === MAX_DROPS) {
+        this.isTrimming = true;
+        this.schedule();
+        break;
+      }
+      originals.delete(fileId);
       bytes -= original.bytes;
       // else something else put another image there
       if (app.imageCache.get(fileId)?.image === original.image) {
         app.imageCache.set(fileId, original.thumbnailEntry);
+        app.zoomRedraw.forgetImage(original.image);
         dropped.add(fileId);
       }
     }
@@ -303,8 +338,26 @@ export class AppLateImages {
     }
   }
 
-  /** resolves when no load of the file runs */
-  waitFor = (fileId: FileId) => this.loading.get(fileId)?.done;
+  /** Loads the original of a file that still shows its thumbnail. Resolves to
+   * whether it is there, or to `null` for a file that does not load late. */
+  loadNow = async (fileId: FileId): Promise<boolean | null> => {
+    const file = this.app.files[fileId];
+    if (!this.loading.has(fileId)) {
+      if (!file || !this.canWait(file)) {
+        return null;
+      }
+      this.startLoad(fileId);
+    }
+    await this.loading.get(fileId)!.done;
+    return !getLoadedThumbnail(this.app.imageCache.get(fileId));
+  };
+
+  private startLoad(fileId: FileId) {
+    this.loading.set(fileId, {
+      start: performance.now(),
+      done: this.load(fileId),
+    });
+  }
 
   private async load(fileId: FileId) {
     const { app } = this;
@@ -325,7 +378,11 @@ export class AppLateImages {
       // else it was added again meanwhile, and that load worked
       app.imageCache.get(fileId)?.image instanceof Promise
     ) {
-      this.failed.set(fileId, performance.now());
+      const delay = Math.min(
+        (this.failed.get(fileId)?.delay ?? RETRY_DELAY / 2) * 2,
+        MAX_RETRY_DELAY,
+      );
+      this.failed.set(fileId, { delay, retryAt: performance.now() + delay });
       app.imageCache.set(fileId, thumbnailEntry);
     } else {
       this.failed.delete(fileId);
@@ -352,13 +409,9 @@ export class AppLateImages {
     }
     // A pan goes on with its last drawing: this only sends the photo to a worker.
     app.imagePlaceholderUpdateEmitter.trigger("panEnd");
-    // while the view moves, `kept` is out of date
+    // else the next look comes when it rests
     if (!this.isMoving()) {
-      if (this.isFull) {
-        this.loadNeeded();
-      } else {
-        this.trim();
-      }
+      this.loadNeeded();
     }
   }
 }

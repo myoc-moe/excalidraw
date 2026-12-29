@@ -1405,17 +1405,17 @@ export const renderElement = (
 
   const isDrawnDirectly =
     renderConfig.isExporting ||
-    (isThumbnail(element, renderConfig, appState) &&
-      renderConfig.getMissingBitmapMode?.(element) !== "withhold") ||
-    (!!renderConfig.getMissingBitmapMode &&
-      !isFrameLikeElement(element) &&
-      getElementCanvasStatus(
-        element,
-        allElementsMap,
-        renderConfig,
-        appState,
-      ) === "outdated" &&
-      renderConfig.getMissingBitmapMode(element) === "direct");
+    (!renderConfig.getMissingBitmapMode
+      ? isThumbnail(element, renderConfig, appState)
+      : !isFrameLikeElement(element) &&
+        (isThumbnail(element, renderConfig, appState) ||
+          getElementCanvasStatus(
+            element,
+            allElementsMap,
+            renderConfig,
+            appState,
+          ) === "outdated") &&
+        renderConfig.getMissingBitmapMode(element) === "direct");
 
   context.save();
   context.globalAlpha =

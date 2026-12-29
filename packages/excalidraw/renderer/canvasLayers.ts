@@ -430,6 +430,9 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
         ) {
           try {
             overview.build(scene);
+            if (overview.isPartial) {
+              this.startOverviewTimer(ownerWindow);
+            }
           } catch (error) {
             // no memory is left for its canvases, and a move works without it
             console.warn(error);

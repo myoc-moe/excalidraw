@@ -256,6 +256,17 @@ export class ReducedImages {
     this.stopWatching = null;
   }
 
+  /** drops the copies whose key starts with this */
+  forget(prefix: string) {
+    for (const [key, copy] of this.copies) {
+      if (key.startsWith(prefix)) {
+        this.copies.delete(key);
+        this.bytes -= getByteLength(copy);
+        copy.close();
+      }
+    }
+  }
+
   destroy() {
     this.ignoreFrames();
     this.queue = [];
