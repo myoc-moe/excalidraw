@@ -260,6 +260,112 @@ describe("groups", () => {
     expect(getGroupSizes(run(settleGroups, arranged))).toEqual([6, 6, 6]);
   });
 
+  describe("on random boards of scattered groups", () => {
+    const GAP = 16;
+    const GROUP_GAP = 80;
+
+    /** Groups of 2 to 8 images, with more space between them than inside. */
+    const createScatteredGroups = (seed: number, count: number) => {
+      const random = createRandom(seed * 31 + count);
+      const side = 900 * Math.sqrt(count);
+      const groups: LayoutRect[][] = [];
+      while (groups.length < count) {
+        const columns = 1 + Math.floor(random() * 4);
+        const cell = 120 + random() * 120;
+        const [left, top] = [random() * side * 1.3, random() * side];
+        const group = Array.from(
+          { length: 2 + Math.floor(random() * 7) },
+          (_, index) => ({
+            x: left + (index % columns) * cell,
+            y: top + Math.floor(index / columns) * cell,
+            w: (cell - 20) * (0.8 + random() * 0.2),
+            h: (cell - 20) * (0.8 + random() * 0.2),
+          }),
+        );
+        const bounds = getRectBounds(group);
+        if (
+          groups.every(
+            (other) => getClearance(bounds, getRectBounds(other)) >= 160,
+          )
+        ) {
+          groups.push(group);
+        }
+      }
+      return groups;
+    };
+
+    const getGroupBounds = (
+      groups: readonly LayoutRect[][],
+      rects: readonly LayoutRect[],
+    ) => {
+      let start = 0;
+      return groups.map((group) =>
+        getRectBounds(rects.slice(start, (start += group.length))),
+      );
+    };
+
+    it.each([
+      [3, null],
+      [6, null],
+      [9, null],
+      [3, 16 / 9],
+      [6, 16 / 9],
+      [9, 16 / 9],
+    ])("keeps %i groups on their sides, shape %s", (count, aspectRatio) => {
+      for (let seed = 0; seed < 20; seed++) {
+        const groups = createScatteredGroups(seed, count);
+        const board = groups.flat();
+        expect(getGroupSizes(board).length).toBe(count);
+        const result = run(settleGroups, board, { gap: GAP, aspectRatio });
+        const before = getGroupBounds(groups, board);
+        const after = getGroupBounds(groups, result);
+
+        // every clear left/right and above/below relation still holds
+        expect(getOrderKept(before, after)).toBe(1);
+        expect(getSmallestClearance(after)).toBeGreaterThan(GROUP_GAP - 0.001);
+
+        for (let a = 0; a < count; a++) {
+          for (let b = a + 1; b < count; b++) {
+            const [oldA, oldB, newA, newB] = [
+              before[a],
+              before[b],
+              after[a],
+              after[b],
+            ];
+            const gapX = (p: LayoutRect, q: LayoutRect) =>
+              Math.max(q.x - p.x - p.w, p.x - q.x - q.w);
+            const gapY = (p: LayoutRect, q: LayoutRect) =>
+              Math.max(q.y - p.y - p.h, p.y - q.y - q.h);
+            // side by side stays side by side, and stacked stays stacked
+            if (gapY(oldA, oldB) < 0) {
+              expect(gapX(newA, newB)).toBeGreaterThan(GROUP_GAP - 0.001);
+            }
+            if (gapX(oldA, oldB) < 0) {
+              expect(gapY(newA, newB)).toBeGreaterThan(GROUP_GAP - 0.001);
+            }
+          }
+        }
+      }
+    });
+  });
+
+  it("keeps groups lined up in a column when a second run follows", () => {
+    // the columns share a center, so rounding must not decide their order
+    const columns = [
+      ...createCluster(0, 0),
+      ...createCluster(0, 700),
+      ...createCluster(1000, 0),
+      ...createCluster(1000, 900),
+    ];
+    const arranged = run(settleGroups, columns);
+    expect(arranged[6].x).toBeCloseTo(arranged[0].x, 3);
+    expect(arranged[18].x).toBeCloseTo(arranged[12].x, 3);
+    run(settleGroups, arranged).forEach((rect, index) => {
+      expect(rect.x).toBeCloseTo(arranged[index].x, 1);
+      expect(rect.y).toBeCloseTo(arranged[index].y, 1);
+    });
+  });
+
   it("keeps the groups when the gap changes", () => {
     const arranged = run(settleGroups, board);
     for (const gap of [0, 10, 16, 24]) {

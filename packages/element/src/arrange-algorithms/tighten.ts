@@ -5,19 +5,11 @@ import {
   keepCenter,
   pickLayout,
   slideTogether,
+  SIDE_BY_SIDE_BIASES,
   type LayoutOptions,
   type LayoutPosition,
   type LayoutRect,
 } from "./layout";
-
-/**
- * How much more a pair counts as side by side than as stacked. Above 1 the
- * result gets wider, below 1 it gets taller.
- */
-const SIDE_BY_SIDE_BIASES = Array.from(
-  { length: 13 },
-  (_, index) => 2 ** ((index - 6) / 1.5),
-);
 
 /**
  * Slides the rects together and tries to keep each pair on the sides they are

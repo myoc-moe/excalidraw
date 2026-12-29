@@ -13,13 +13,13 @@ export type LayoutOptions = {
   aspectRatio: number | null;
 };
 
-type Axis = "x" | "y";
+export type Axis = "x" | "y";
 
 /** Rounding errors below this do not count as an overlap. */
 export const EPSILON = 1e-6;
 
 /** Moves below this are not visible to a user. */
-const MOVE_TOLERANCE = 0.01;
+export const MOVE_TOLERANCE = 0.01;
 
 const SHAPE_WEIGHT = 1.2;
 
@@ -38,6 +38,15 @@ const MAX_ARRANGED_SHAPE_ERROR = 0.15;
 const MAX_SLIDE_PASSES = 20;
 
 const MAX_SPREAD = 2;
+
+/**
+ * How much more a pair counts as side by side than as stacked. Above 1 the
+ * result gets wider, below 1 it gets taller.
+ */
+export const SIDE_BY_SIDE_BIASES = Array.from(
+  { length: 13 },
+  (_, index) => 2 ** ((index - 6) / 1.5),
+);
 
 export const getRectBounds = (rects: readonly LayoutRect[]) => {
   let minX = Infinity;
@@ -97,10 +106,10 @@ export const keepCenter = (
   return after.map(({ x, y }) => ({ x: x + offsetX, y: y + offsetY }));
 };
 
-const overlapsOnX = (a: LayoutRect, b: LayoutRect) =>
+export const overlapsOnX = (a: LayoutRect, b: LayoutRect) =>
   a.x < b.x + b.w - EPSILON && b.x < a.x + a.w - EPSILON;
 
-const overlapsOnY = (a: LayoutRect, b: LayoutRect) =>
+export const overlapsOnY = (a: LayoutRect, b: LayoutRect) =>
   a.y < b.y + b.h - EPSILON && b.y < a.y + a.h - EPSILON;
 
 export const rectsOverlap = (a: LayoutRect, b: LayoutRect) =>
@@ -189,7 +198,7 @@ export const slideTogether = (
 };
 
 /** Whether both layouts are the same, apart from where they are on the canvas. */
-const isSameLayout = (
+export const isSameLayout = (
   a: readonly LayoutPosition[],
   b: readonly LayoutPosition[],
 ) =>
