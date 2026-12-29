@@ -70,6 +70,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
+import { updateLineHeightOnFontLoad } from "../fonts/redrawTextOnFontLoad";
 import { withBatchedUpdates } from "../reactUtils";
 import { SnapCache, snapResizingElements } from "../snapping";
 import {
@@ -1189,6 +1190,10 @@ export class AppText {
         element,
         arrowEndpointBinding.fixedPoint,
       );
+    }
+
+    if (!existingTextElement) {
+      updateLineHeightOnFontLoad(this.app, [element]);
     }
 
     // A nearby container only skips drag sizing when the text binds to it.
