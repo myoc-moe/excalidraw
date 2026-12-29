@@ -333,6 +333,8 @@ export class AppLateImages {
         element.fileId &&
         dropped.has(element.fileId)
       ) {
+        // for a bitmap on the screen, which `delete` keeps
+        elementWithCanvasCache.invalidate(element);
         elementWithCanvasCache.delete(element);
       }
     }
