@@ -308,7 +308,7 @@ export class AppClipboard {
     }
 
     // ------------------- Text -------------------
-    await this.addTextFromPaste(data.text, isPlainPaste);
+    void this.addTextFromPaste(data.text, isPlainPaste);
   }
 
   /**
@@ -547,7 +547,7 @@ export class AppClipboard {
       const textNodes = mixedContent.filter((node) => node.type === "text");
       if (textNodes.length) {
         this.app.leaveViewModeForInsert(exitViewMode);
-        await this.addTextFromPaste(
+        void this.addTextFromPaste(
           textNodes.map((node) => node.value).join("\n\n"),
           isPlainPaste,
         );

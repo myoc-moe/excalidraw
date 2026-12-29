@@ -12,7 +12,10 @@ import {
 } from "@excalidraw/common";
 
 import type { GoogleFontFamily } from "@excalidraw/common";
-import type { ExcalidrawTextElement } from "@excalidraw/element/types";
+import type {
+  ExcalidrawTextElement,
+  NonDeleted,
+} from "@excalidraw/element/types";
 
 import { createRedoAction, createUndoAction } from "../actions/actionHistory";
 import { createPasteEvent } from "../clipboard";
@@ -337,6 +340,50 @@ describe("line height of a Google font", () => {
     expect(API.getSelectedElement().id).toBe(other.id);
   });
 
+  it("does not replace the font of a later pick, after a new selection", async () => {
+    addSelectedText();
+    const text = h.elements[0] as NonDeleted<ExcalidrawTextElement>;
+    await pick(family);
+    await setPickerOpen(false);
+    API.clearSelection();
+    await settle();
+    API.setSelectedElements([text]);
+    await settle();
+    await pick(FONT_FAMILY.Nunito);
+
+    serveFontFile();
+    await settle();
+
+    expect(getLineHeight(family)).toBe(fontLineHeight);
+    expectText(FONT_FAMILY.Nunito, FALLBACK_LINE_HEIGHT);
+  });
+
+  it("does nothing for a text that is deleted before the font loads", async () => {
+    addSelectedText();
+    await pick(family);
+    await setPickerOpen(false);
+    act(() => Keyboard.keyPress(KEYS.DELETE));
+    await settle();
+    expect(texts()).toHaveLength(0);
+
+    serveFontFile();
+    await settle();
+    expect(h.state.currentItemFontFamily).not.toBe(family);
+
+    undo();
+    expectText(FONT_FAMILY.Excalifont, FALLBACK_LINE_HEIGHT);
+  });
+
+  it("does not take back characters that are typed before the picker closes", async () => {
+    addSelectedText();
+    await setPickerOpen(true);
+    API.updateElement(texts()[0], { originalText: "Typed", text: "Typed" });
+
+    await setPickerOpen(false);
+
+    expect(texts()[0].originalText).toBe("Typed");
+  });
+
   it("does not hold up a pick for the text to come", async () => {
     Keyboard.keyPress(KEYS.T);
     await pick(family);
@@ -469,6 +516,8 @@ describe("line height of a Google font", () => {
     mouse.clickAt(100, 100);
     const editor = await getTextEditor();
     updateTextEditor(editor, "Typed");
+    // the editor listens to pointers a moment after it opened
+    await settle();
     // as a pointer does: the editor submits if it loses the focus otherwise
     for (const testId of [
       "font-family-show-fonts",
@@ -480,6 +529,7 @@ describe("line height of a Google font", () => {
       fireEvent.pointerUp(button, { button: 0 });
       await settle();
     }
+    expect(editor.isConnected).toBe(true);
     updateTextEditor(editor, "Typed more");
     editor.setSelectionRange(7, 7);
 
@@ -492,29 +542,38 @@ describe("line height of a Google font", () => {
     expect(editor.selectionStart).toBe(7);
   });
 
-  it("leaves a gesture one undo step when a font loads during it", async () => {
-    setCurrentFont();
-    Keyboard.keyPress(KEYS.T);
-    mouse.clickAt(100, 100);
-    const editor = await getTextEditor();
-    updateTextEditor(editor, "Typed");
-    Keyboard.exitTextEditor(editor);
-    await settle();
+  it.each(["new text", "pick"])(
+    "leaves a gesture one undo step when the font of a %s loads during it",
+    async (change) => {
+      if (change === "pick") {
+        addSelectedText();
+        await pick(family);
+        await setPickerOpen(false);
+      } else {
+        setCurrentFont();
+        Keyboard.keyPress(KEYS.T);
+        mouse.clickAt(100, 100);
+        const editor = await getTextEditor();
+        updateTextEditor(editor, "Typed");
+        Keyboard.exitTextEditor(editor);
+      }
+      await settle();
 
-    Keyboard.keyPress(KEYS.R);
-    mouse.downAt(200, 200);
-    mouse.moveTo(240, 240);
-    serveFontFile();
-    await settle();
-    expectText(family, fontLineHeight);
-    mouse.moveTo(300, 300);
-    mouse.upAt(300, 300);
-    await settle();
-    expect(rectangles()[0].width).toBe(100);
+      Keyboard.keyPress(KEYS.R);
+      mouse.downAt(200, 200);
+      mouse.moveTo(240, 240);
+      serveFontFile();
+      await settle();
+      expectText(family, fontLineHeight);
+      mouse.moveTo(300, 300);
+      mouse.upAt(300, 300);
+      await settle();
+      expect(rectangles()[0].width).toBe(100);
 
-    undo();
-    expect(rectangles()).toHaveLength(0);
-  });
+      undo();
+      expect(rectangles()).toHaveLength(0);
+    },
+  );
 
   it.each(["before", "after"])(
     "is set for a new text that is submitted %s the font loads",

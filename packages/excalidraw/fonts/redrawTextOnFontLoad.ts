@@ -10,14 +10,21 @@ import { Fonts } from "./Fonts";
 
 import type { AppClassProperties } from "../types";
 
+/** Whether a capture now would split the undo step of a gesture. */
+export const isGestureActive = ({ state }: AppClassProperties) =>
+  !!state.newElement ||
+  !!state.multiElement ||
+  !!state.resizingElement ||
+  state.isResizing ||
+  state.isRotating ||
+  state.selectedElementsAreBeingDragged ||
+  !!state.selectedLinearElement?.isDragging;
+
 /** Whether a change now is no part of an edit or gesture that goes on. */
-const isIdle = ({ state }: AppClassProperties) =>
-  !state.editingTextElement &&
-  !state.newElement &&
-  !state.multiElement &&
-  !state.resizingElement &&
-  !state.selectedElementsAreBeingDragged &&
-  !state.currentHoveredFontFamily;
+const isIdle = (app: AppClassProperties) =>
+  !isGestureActive(app) &&
+  !app.state.editingTextElement &&
+  !app.state.currentHoveredFontFamily;
 
 /**
  * Loads a font for texts that have it already, then lays them out again. A

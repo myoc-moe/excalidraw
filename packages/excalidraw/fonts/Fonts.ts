@@ -166,6 +166,9 @@ export class Fonts {
   private readonly ownerDocument: Document;
   private readonly loadedFonts = new Set<string>();
 
+  /** the latest pick of each text that waits for its font */
+  public readonly pendingPicks = new Map<ExcalidrawTextElement["id"], object>();
+
   constructor(scene: Scene, ownerDocument: Document = document) {
     this.scene = scene;
     this.ownerDocument = ownerDocument;

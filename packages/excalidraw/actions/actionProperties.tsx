@@ -17,6 +17,7 @@ import {
   arrayToMap,
   getFontFamilyString,
   getLineHeight,
+  isShallowEqual,
   isTransparent,
   getStrokeWidthByKey,
   reduceToCommonValue,
@@ -113,7 +114,10 @@ import {
   mapPickedFontFamily,
 } from "../components/FontPicker/FontWeightPicker";
 import { formatGoogleFontId, parseGoogleFontId } from "../fonts/googleFonts";
-import { redrawTextOnFontLoad } from "../fonts/redrawTextOnFontLoad";
+import {
+  isGestureActive,
+  redrawTextOnFontLoad,
+} from "../fonts/redrawTextOnFontLoad";
 import { IconPicker } from "../components/IconPicker";
 import { Range } from "../components/Range";
 import {
@@ -186,12 +190,7 @@ import {
 } from "./colorTargets";
 import { register } from "./register";
 
-import type {
-  AppClassProperties,
-  AppState,
-  UIAppState,
-  Primitive,
-} from "../types";
+import type { AppClassProperties, AppState, Primitive } from "../types";
 import type { ActionResult } from "./types";
 
 const FONT_SIZE_RELATIVE_INCREASE_STEP = 0.1;
@@ -1193,26 +1192,14 @@ const readFontSelection = (
   };
 };
 
-type PendingFontPick = Pick<
-  UIAppState,
-  "selectedElementIds" | "editingTextElement"
-> & { isCancelled: boolean };
-
-const hasSameTarget = (
-  pick: PendingFontPick,
-  { selectedElementIds, editingTextElement }: UIAppState,
-) =>
-  pick.selectedElementIds === selectedElementIds &&
-  pick.editingTextElement?.id === editingTextElement?.id;
-
 /**
  * Applies a picked font once its line height is known: a Google font's is read
  * from the font file. So the font and the layout it gives are one change, and
  * one undo step.
  */
 const useFontPick = (app: AppClassProperties) => {
-  const pendingPick = useRef<PendingFontPick | null>(null);
   const isMounted = useRef(false);
+  const { pendingPicks } = app.fonts;
 
   useEffect(() => {
     isMounted.current = true;
@@ -1221,69 +1208,84 @@ const useFontPick = (app: AppClassProperties) => {
     };
   }, []);
 
+  const getTextIds = () => {
+    const { selectedElementIds, editingTextElement } = app.state;
+    const ids = app.scene
+      .getSelectedElements({
+        selectedElementIds,
+        includeBoundTextElement: true,
+      })
+      .filter(isTextElement)
+      .map(({ id }) => id);
+    return editingTextElement && !ids.includes(editingTextElement.id)
+      ? [...ids, editingTextElement.id]
+      : ids;
+  };
+
   /** whether a pick for the selected texts waits for its font */
-  const isPickPending = () =>
-    !!pendingPick.current && hasSameTarget(pendingPick.current, app.state);
+  const isPickPending = () => getTextIds().some((id) => pendingPicks.has(id));
 
   const pickFont = async (
     fontFamily: FontFamilyValues,
     /** applies the font to the selected texts */
     apply: () => void,
   ) => {
-    if (pendingPick.current && isPickPending()) {
-      pendingPick.current.isCancelled = true;
-    }
-    pendingPick.current = null;
+    const textIds = getTextIds();
+    // the latest pick of a text wins
+    textIds.forEach((id) => pendingPicks.delete(id));
 
-    const { selectedElementIds, editingTextElement } = app.state;
-    const editedText =
-      editingTextElement && app.scene.getElement(editingTextElement.id);
-    const texts = [
-      ...app.scene.getSelectedElements({
-        selectedElementIds,
-        includeBoundTextElement: true,
-      }),
-      ...(editedText ? [editedText] : []),
-    ].filter(isTextElement);
-
-    if (Fonts.hasMetrics(fontFamily) || !texts.length) {
+    if (Fonts.hasMetrics(fontFamily) || !textIds.length) {
       apply();
       return;
     }
 
-    const pick = { selectedElementIds, editingTextElement, isCancelled: false };
-    pendingPick.current = pick;
+    const pick = {};
+    textIds.forEach((id) => pendingPicks.set(id, pick));
     await app.fonts.waitForMetrics(
       fontFamily,
-      texts.map((text) => text.originalText).join("") ||
-        Fonts.PREWARM_CHARACTERS,
+      textIds
+        .map((id) => app.scene.getElement(id))
+        .map((text) => (text && isTextElement(text) ? text.originalText : ""))
+        .join("") || Fonts.PREWARM_CHARACTERS,
     );
-    if (pendingPick.current === pick) {
-      pendingPick.current = null;
-    }
 
-    if (pick.isCancelled) {
-      return;
-    }
-    if (isMounted.current && hasSameTarget(pick, app.state)) {
+    const targetIds = textIds.filter((id) => pendingPicks.get(id) === pick);
+    targetIds.forEach((id) => pendingPicks.delete(id));
+
+    if (
+      isMounted.current &&
+      targetIds.length === textIds.length &&
+      isShallowEqual(targetIds, getTextIds())
+    ) {
       apply();
       return;
     }
+
     // the user went on meanwhile: the font is still for the texts it was
     // picked for
+    const targets = targetIds.filter((id) =>
+      app.scene.getNonDeletedElement(id),
+    );
+    if (!targets.length) {
+      return;
+    }
+    const result = actionChangeFontFamily.perform(
+      app.scene.getElementsIncludingDeleted(),
+      app.state,
+      {
+        currentItemFontFamily: fontFamily,
+        currentHoveredFontFamily: null,
+        targetElementIds: Object.fromEntries(
+          targets.map((id) => [id, true as const]),
+        ),
+      },
+      app,
+    ) as Exclude<ActionResult, false>;
     app.syncActionResult(
-      actionChangeFontFamily.perform(
-        app.scene.getElementsIncludingDeleted(),
-        app.state,
-        {
-          currentItemFontFamily: fontFamily,
-          currentHoveredFontFamily: null,
-          targetElementIds: Object.fromEntries(
-            texts.map(({ id }) => [id, true as const]),
-          ),
-        },
-        app,
-      ) as ActionResult,
+      isGestureActive(app)
+        ? // captured with the gesture
+          { ...result, captureUpdate: CaptureUpdateAction.EVENTUALLY }
+        : result,
     );
   };
 
@@ -1313,9 +1315,22 @@ export const actionChangeFontFamily = register<{
         (element) => {
           const cachedElement = cachedElements?.get(element.id);
           if (cachedElement) {
-            const newElement = newElementWith(element, {
-              ...cachedElement,
-            } as ElementUpdate<NonDeletedExcalidrawElement>);
+            // a text that is edited may have got new characters since
+            const isTypedOn =
+              isTextElement(element) &&
+              isTextElement(cachedElement) &&
+              element.originalText !== cachedElement.originalText;
+            const newElement = newElementWith(
+              element,
+              (isTypedOn
+                ? {
+                    fontFamily: cachedElement.fontFamily,
+                    lineHeight: cachedElement.lineHeight,
+                  }
+                : {
+                    ...cachedElement,
+                  }) as ElementUpdate<NonDeletedExcalidrawElement>,
+            );
 
             return newElement;
           }
