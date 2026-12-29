@@ -135,7 +135,11 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
 
     if (appState.shouldCacheIgnoreZoom) {
       this.cancel();
-      this.reducedImages?.watchZoom();
+      if (isDrawn) {
+        this.reducedImages?.ignoreFrames();
+      } else {
+        this.reducedImages?.watchZoom();
+      }
       // a new image waits for the end of the zoom
       for (const element of scene.visibleElements) {
         if (this.isNewImage(element, renderConfig, zoom)) {

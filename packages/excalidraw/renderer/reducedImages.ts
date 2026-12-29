@@ -1,4 +1,4 @@
-import { isAndroid, isChrome, isIOS } from "@excalidraw/common";
+import { isChrome } from "@excalidraw/common";
 
 import { imageWorkerLimit, watchFrames } from "./imageWorkerLimit";
 import { areTurned, createTurnedPhotoJobs } from "./turnedPhotoCheck";
@@ -27,11 +27,6 @@ export type ReducedImageRequest = Readonly<{
   blob: Blob;
   steps: readonly ResizeStep[];
 }>;
-
-/** What one editor decodes at the same time: each worker holds an image at full
- * size for a moment. Phones and iPads have the least memory: four images of 12
- * megapixels fit, and the copies that the view has not drawn yet. */
-const PHONE_MAX_BYTES = 240 * 1024 * 1024;
 
 const NO_WORKER =
   "no worker could start. A Content-Security-Policy needs `worker-src blob:`";
@@ -172,6 +167,8 @@ export class ReducedImages {
   /** set while it is not known whether the workers turn photos upright */
   private checks: readonly DecodeJob[] | undefined;
   private stopWatching: (() => void) | null = null;
+  /** a zoom changes the number of workers once */
+  private hasLearned = false;
 
   constructor(
     private readonly options: {
@@ -222,12 +219,12 @@ export class ReducedImages {
     this.startJobs();
   }
 
-  /** Call it for each step of a zoom. It only moves the last drawing, so frames
-   * that take long come from the workers. */
+  /** Call it for each step of a zoom that only moves the last drawing: frames
+   * that take long come from the workers then. */
   watchZoom() {
     if (
       this.stopWatching ||
-      imageWorkerLimit.isFixed() ||
+      this.hasLearned ||
       this.options.isOneByOne() ||
       // fewer workers do not show whether one more is too many
       this.running.size !== imageWorkerLimit.get()
@@ -240,17 +237,23 @@ export class ReducedImages {
       (result) => {
         this.stopWatching = null;
         if (result) {
+          this.hasLearned = true;
           imageWorkerLimit.onZoom(result);
         }
       },
     );
   }
 
-  /** The redraw after a zoom takes long too, and says nothing about the
-   * workers. */
-  endZoom() {
+  /** Call it before each draw of the scene, which takes long too and says
+   * nothing about the workers. */
+  ignoreFrames() {
     this.stopWatching?.();
     this.stopWatching = null;
+  }
+
+  endZoom() {
+    this.ignoreFrames();
+    this.hasLearned = false;
   }
 
   destroy() {
@@ -271,18 +274,18 @@ export class ReducedImages {
     this.needed = new Set();
   }
 
-  /** One image can always start, however large it is. */
+  /** One image can always start, however large it is. The copies that the view
+   * has not drawn yet count too. */
   private canStart({ image }: ReducedImageRequest) {
     if (!this.running.size) {
       return true;
     }
     const maxWorkers = this.options.isOneByOne() ? 1 : imageWorkerLimit.get();
-    const maxBytes = isAndroid || isIOS ? PHONE_MAX_BYTES : Infinity;
     let bytes = this.bytes + getDecodedByteLength(image);
     for (const { request } of this.running.values()) {
       bytes += getDecodedByteLength(request.image);
     }
-    return this.running.size < maxWorkers && bytes <= maxBytes;
+    return this.running.size < maxWorkers && bytes <= imageWorkerLimit.maxBytes;
   }
 
   private startJobs() {
@@ -377,7 +380,6 @@ export class ReducedImages {
 
   private addFailure(image: HTMLImageElement) {
     this.failedImages.add(image);
-    imageWorkerLimit.onFailedJob();
   }
 
   private giveUpOnWorkers(reason: string) {

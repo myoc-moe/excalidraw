@@ -224,16 +224,23 @@ describe("reduced images", () => {
     expect(images.has("a")).toBe(true);
   });
 
-  describe("on phones and iPads", () => {
-    const NAMES = ["a", "b", "c", "d", "e", "f"];
+  describe("number of workers", () => {
+    const NAMES = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    /** the page opens on this device */
+    const open = (os: "isAndroid" | "isIOS" | null) => {
+      Object.assign(device, { isAndroid: false, isIOS: false });
+      if (os) {
+        device[os] = true;
+      }
+      Object.assign(imageWorkerLimit, new ImageWorkerLimit());
+    };
     let now = 0;
     let nextFrame: (() => void) | null = null;
 
     beforeEach(() => {
-      device.isIOS = true;
+      open("isIOS");
       now = 0;
       nextFrame = null;
-      vi.spyOn(performance, "now").mockImplementation(() => now);
       vi.spyOn(window, "requestAnimationFrame").mockImplementation(
         (callback) => {
           nextFrame = () => callback(now);
@@ -253,19 +260,24 @@ describe("reduced images", () => {
       }
     };
 
+    const runFrame = () => {
+      const run = nextFrame;
+      nextFrame = null;
+      run?.();
+    };
+
     /** a zoom while the workers decode, which are done before its last frame */
     const zoom = (frames: number[]) => {
       images.request([]);
       images.watchZoom();
-      nextFrame?.();
+      runFrame();
       frames.forEach((duration, index) => {
         if (index === frames.length - 1) {
           finishAll();
         }
         now += duration;
-        const run = nextFrame;
-        nextFrame = null;
-        run?.();
+        images.watchZoom();
+        runFrame();
       });
       images.endZoom();
     };
@@ -282,7 +294,7 @@ describe("reduced images", () => {
     it.each(["isAndroid", "isIOS"] as const)(
       "starts with two at a time: %s",
       (os) => {
-        Object.assign(device, { isAndroid: false, isIOS: false, [os]: true });
+        open(os);
         // says nothing about how fast it is
         vi.stubGlobal("navigator", {
           ...window.navigator,
@@ -300,6 +312,34 @@ describe("reduced images", () => {
         zoom(SMOOTH);
       }
       expect(counts).toEqual([2, 3, 4, 4]);
+    });
+
+    it("starts with three on a computer, and goes up to eight", () => {
+      open(null);
+      const counts = [];
+      for (let index = 0; index < 7; index++) {
+        counts.push(getWorkerCount());
+        zoom(SMOOTH);
+      }
+      expect(counts).toEqual([3, 4, 5, 6, 7, 8, 8]);
+    });
+
+    it("goes down to two on a slow computer", () => {
+      open(null);
+      getWorkerCount();
+      zoom(JERKY);
+      expect(getWorkerCount()).toBe(2);
+      zoom(JERKY);
+      expect(getWorkerCount()).toBe(2);
+    });
+
+    it("limits the memory of very large photos on a computer", () => {
+      open(null);
+      // 432 MB each
+      images.request(
+        ["a", "b"].map((name) => request(name, size(12_000, 9_000))),
+      );
+      expect(getJobNames()).toEqual(["a"]);
     });
 
     it("goes back after a jerky zoom, and does not try that number again", () => {
@@ -320,7 +360,55 @@ describe("reduced images", () => {
       expect(getWorkerCount()).toBe(2);
     });
 
-    it("learns nothing from a zoom with few frames", () => {
+    it.each([
+      // one frame of a 60 Hz screen is missing
+      [33.4, 3],
+      [36, 2],
+    ])("a frame of %f ms leads to %i", (duration, count) => {
+      getWorkerCount();
+      zoom([17, 17, duration, 17, 17, 17]);
+      zoom([]);
+      expect(getWorkerCount()).toBe(count);
+      // 3 only when it can still go up
+      getWorkerCount();
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(count === 3 ? 4 : 2);
+    });
+
+    it("goes one back for a zoom with several jerky frames", () => {
+      learnFour();
+      requestAll();
+      images.request([]);
+      images.watchZoom();
+      runFrame();
+      now += 50;
+      runFrame();
+      // as many as the new number still run
+      FakeImageWorker.busy[0].finish();
+      images.watchZoom();
+      expect(nextFrame).toBeNull();
+      images.endZoom();
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("learns nothing from a page that was hidden", () => {
+      getWorkerCount();
+      zoom([17, 5000]);
+      getWorkerCount();
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("learns nothing from a photo that failed alone", () => {
+      open(null);
+      images.request([request("a")]);
+      FakeImageWorker.busy[0].fail();
+      getWorkerCount();
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(4);
+    });
+
+    it("learns nothing from a short zoom", () => {
       getWorkerCount();
       zoom([17, 17]);
       expect(getWorkerCount()).toBe(2);
@@ -407,6 +495,15 @@ describe("reduced images", () => {
       },
     );
 
+    it("goes back to three on a computer after a job that failed", () => {
+      open(null);
+      getWorkerCount();
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(4);
+      FakeImageWorker.busy[0].fail();
+      expect(getWorkerCount()).toBe(3);
+    });
+
     it("counts the copies that the view has not drawn", () => {
       learnFour();
       const large = request("large", size(5000, 4000));
@@ -422,12 +519,6 @@ describe("reduced images", () => {
       FakeImageWorker.busy[0].finish();
       expect(getJobNames()).toEqual(["c", "d", "large"]);
     });
-  });
-
-  it("decodes one at a time on a computer when the host asks for it", () => {
-    isOneByOne.mockReturnValue(true);
-    images.request(["a", "b"].map((name) => request(name)));
-    expect(getJobNames()).toEqual(["a"]);
   });
 
   it("does not check the rotation of photos in Chromium", () => {

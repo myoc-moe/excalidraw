@@ -14,6 +14,10 @@ import type { ValueOf } from "@excalidraw/common/utility-types";
 import type { FileId, ImageCrop } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
+import {
+  ImageWorkerLimit,
+  imageWorkerLimit,
+} from "../renderer/imageWorkerLimit";
 
 import { API } from "./helpers/api";
 import {
@@ -137,6 +141,8 @@ const setupImages = async () => {
 describe("redraw after a zoom", () => {
   beforeEach(() => {
     browser.isChrome = true;
+    // it lives as long as the page
+    Object.assign(imageWorkerLimit, new ImageWorkerLimit());
     FakeImageWorker.install();
   });
 
@@ -298,12 +304,20 @@ describe("redraw after a zoom", () => {
     const watch = vi.spyOn(reducedImages, "watchZoom");
     const end = vi.spyOn(reducedImages, "endZoom");
     API.setAppState({
-      zoom: { value: 0.4 as NormalizedZoomValue },
+      zoom: { value: 0.55 as NormalizedZoomValue },
       shouldCacheIgnoreZoom: true,
     });
     expect(watch).toHaveBeenCalled();
     expect(end).not.toHaveBeenCalled();
     watch.mockClear();
+    // so far out that the scene is drawn again
+    const ignore = vi.spyOn(reducedImages, "ignoreFrames");
+    API.setAppState({
+      zoom: { value: 0.1 as NormalizedZoomValue },
+      shouldCacheIgnoreZoom: true,
+    });
+    expect(ignore).toHaveBeenCalled();
+    expect(watch).not.toHaveBeenCalled();
     setZoom(0.4);
     expect(end).toHaveBeenCalled();
     expect(watch).not.toHaveBeenCalled();
