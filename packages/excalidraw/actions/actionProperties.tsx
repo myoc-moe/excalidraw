@@ -17,6 +17,7 @@ import {
   arrayToMap,
   getFontFamilyString,
   getLineHeight,
+  isGoogleFontFamily,
   isTransparent,
   getStrokeWidthByKey,
   reduceToCommonValue,
@@ -113,7 +114,6 @@ import {
   mapPickedFontFamily,
 } from "../components/FontPicker/FontWeightPicker";
 import { formatGoogleFontId, parseGoogleFontId } from "../fonts/googleFonts";
-import { redrawTextOnFontLoad } from "../fonts/redrawTextOnFontLoad";
 import { IconPicker } from "../components/IconPicker";
 import { Range } from "../components/Range";
 import {
@@ -186,7 +186,12 @@ import {
 } from "./colorTargets";
 import { register } from "./register";
 
-import type { AppClassProperties, AppState, Primitive } from "../types";
+import type {
+  AppClassProperties,
+  AppState,
+  UIAppState,
+  Primitive,
+} from "../types";
 
 const FONT_SIZE_RELATIVE_INCREASE_STEP = 0.1;
 
@@ -1185,6 +1190,42 @@ const readFontSelection = (
   };
 };
 
+/**
+ * Applies a picked font once its line height is known: a Google font's is read
+ * from the font file. So the font and the layout it gives are one change, and
+ * one undo step. A font that fails to load is applied as well.
+ *
+ * Another pick or selection before that cancels the pick.
+ */
+const useFontPick = (app: AppClassProperties, appState: UIAppState) => {
+  const latestPick = useRef(0);
+
+  useEffect(
+    () => () => {
+      latestPick.current++;
+    },
+    [appState.selectedElementIds, appState.editingTextElement?.id],
+  );
+
+  return (fontFamily: FontFamilyValues, apply: () => void) => {
+    const pick = ++latestPick.current;
+    if (Fonts.hasMetrics(fontFamily)) {
+      apply();
+      return;
+    }
+    app.fonts
+      .loadFontFamily(fontFamily, parseGoogleFontId(fontFamily)?.family ?? "")
+      .catch((error) => {
+        console.error("Failed to load selected font", error);
+      })
+      .then(() => {
+        if (latestPick.current === pick) {
+          apply();
+        }
+      });
+  };
+};
+
 export const actionChangeFontFamily = register<{
   currentItemFontFamily: any;
   currentHoveredFontFamily: any;
@@ -1201,16 +1242,7 @@ export const actionChangeFontFamily = register<{
         appState,
         (element) => {
           const cachedElement = cachedElements?.get(element.id);
-          if (
-            cachedElement &&
-            // nothing to reset if the font is the same; the cached text may be
-            // from before the font loaded, with another line height
-            !(
-              isTextElement(cachedElement) &&
-              isTextElement(element) &&
-              cachedElement.fontFamily === element.fontFamily
-            )
-          ) {
+          if (cachedElement) {
             const newElement = newElementWith(element, {
               ...cachedElement,
             } as ElementUpdate<NonDeletedExcalidrawElement>);
@@ -1379,11 +1411,42 @@ export const actionChangeFontFamily = register<{
         }
       } else {
         // otherwise try to load all font faces for the given chars and redraw elements once our font faces loaded
-        void redrawTextOnFontLoad(
-          app,
-          nextFontFamily,
-          Array.from(elementContainerMapping.keys()),
-        );
+        app.fonts
+          .loadFontFamily(nextFontFamily, chars)
+          .then(() => {
+            for (const [element, container] of elementContainerMapping) {
+              // use latest element state to ensure we don't have closure over an old instance in order to avoid possible race conditions (i.e. font faces load out-of-order while rapidly switching fonts)
+              let latestElement = app.scene.getElement(element.id);
+              const latestContainer = container
+                ? app.scene.getElement(container.id)
+                : null;
+
+              if (latestElement) {
+                if (
+                  isGoogleFontFamily(nextFontFamily!) &&
+                  isTextElement(latestElement) &&
+                  latestElement.fontFamily === nextFontFamily
+                ) {
+                  app.scene.mutateElement(latestElement, {
+                    lineHeight: getLineHeight(nextFontFamily!),
+                  });
+                  latestElement =
+                    app.scene.getElement(element.id) ?? latestElement;
+                }
+
+                // trigger async redraw
+                redrawTextBoundingBox(
+                  latestElement as ExcalidrawTextElement,
+                  latestContainer,
+                  app.scene,
+                  app.renderEnvironment,
+                );
+              }
+            }
+          })
+          .catch((error) => {
+            console.error("Failed to load selected font", error);
+          });
       }
     }
 
@@ -1398,6 +1461,7 @@ export const actionChangeFontFamily = register<{
     // relying on state batching as multiple `FontPicker` handlers could be called in rapid succession and we want to combine them
     const [batchedData, setBatchedData] = useState<ChangeFontFamilyData>({});
     const isUnmounted = useRef(true);
+    const pickFont = useFontPick(app, appState);
     const { stylesPanelMode, isCompact } = getStylesPanelInfo(app);
 
     const selection = useMemo(() => {
@@ -1478,18 +1542,20 @@ export const actionChangeFontFamily = register<{
           onTopPicksChange={(fontTopPicks) => updateData({ fontTopPicks })}
           onSelect={(pickedFontFamily) => {
             const fontFamily = mapPicked(pickedFontFamily);
-            withCaretPositionPreservation(
-              () => {
-                setBatchedData({
-                  openPopup: null,
-                  currentHoveredFontFamily: null,
-                  currentItemFontFamily: fontFamily,
-                });
-                // defensive clear so immediate close won't abuse the cached elements
-                cachedElementsRef.current.clear();
-              },
-              isCompact,
-              !!appState.editingTextElement,
+            pickFont(fontFamily, () =>
+              withCaretPositionPreservation(
+                () => {
+                  setBatchedData({
+                    openPopup: null,
+                    currentHoveredFontFamily: null,
+                    currentItemFontFamily: fontFamily,
+                  });
+                  // defensive clear so immediate close won't abuse the cached elements
+                  cachedElementsRef.current.clear();
+                },
+                isCompact,
+                !!appState.editingTextElement,
+              ),
             );
           }}
           onHover={(fontFamily) => {
@@ -1580,16 +1646,13 @@ export const actionChangeFontFamily = register<{
               selectedWeight={selectedWeight}
               onEditWeights={googleFonts?.onEditWeights}
               onSelect={(weight) => {
-                withCaretPositionPreservation(
-                  () =>
-                    setBatchedData({
-                      currentItemFontFamily: formatGoogleFontId(
-                        weightFamily,
-                        weight,
-                      ),
-                    }),
-                  isCompact,
-                  !!appState.editingTextElement,
+                const fontFamily = formatGoogleFontId(weightFamily, weight);
+                pickFont(fontFamily, () =>
+                  withCaretPositionPreservation(
+                    () => setBatchedData({ currentItemFontFamily: fontFamily }),
+                    isCompact,
+                    !!appState.editingTextElement,
+                  ),
                 );
               }}
             />
@@ -1611,6 +1674,7 @@ export const actionChangeFontWeight = register<FontFamilyValues>({
     ),
   PanelComponent: ({ elements, appState, updateData, app, data }) => {
     const { isCompact } = getStylesPanelInfo(app);
+    const pickFont = useFontPick(app, appState);
     const { googleFonts } = useAppProps();
     const { family, weights, selectedWeight } = getGoogleFontWeightRow(
       readFontSelection(
@@ -1632,14 +1696,17 @@ export const actionChangeFontWeight = register<FontFamilyValues>({
         family={family}
         weights={weights}
         selectedWeight={selectedWeight}
-        onSelect={(weight) =>
-          withCaretPositionPreservation(
-            () => updateData(formatGoogleFontId(family, weight)),
-            isCompact,
-            !!appState.editingTextElement,
-            data?.onPreventClose,
-          )
-        }
+        onSelect={(weight) => {
+          const fontFamily = formatGoogleFontId(family, weight);
+          pickFont(fontFamily, () =>
+            withCaretPositionPreservation(
+              () => updateData(fontFamily),
+              isCompact,
+              !!appState.editingTextElement,
+              data?.onPreventClose,
+            ),
+          );
+        }}
       />
     );
   },

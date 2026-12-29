@@ -1246,19 +1246,6 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
         );
 
         if (
-          isTextElement(prevElement) &&
-          isTextElement(nextElement) &&
-          prevElement.fontFamily !== nextElement.fontFamily
-        ) {
-          // these go with the font, also if they are the same for now: a font
-          // that is still loading changes them later, outside of this delta
-          for (const key of ["lineHeight", "width", "height"] as const) {
-            Object.assign(delta.deleted, { [key]: prevElement[key] });
-            Object.assign(delta.inserted, { [key]: nextElement[key] });
-          }
-        }
-
-        if (
           // making sure we don't get here some non-boolean values (i.e. undefined, null, etc.)
           typeof prevElement.isDeleted === "boolean" &&
           typeof nextElement.isDeleted === "boolean" &&

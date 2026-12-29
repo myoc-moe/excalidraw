@@ -50,6 +50,7 @@ import {
   isStickyNoteElement,
   isTextBindableContainer,
   isTextElement,
+  redrawTextBoundingBox,
   isValidTextContainer,
   makeNextSelectedElementIds,
   newElementWith,
@@ -71,7 +72,6 @@ import type {
 
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { Fonts } from "../fonts";
-import { redrawTextOnFontLoad } from "../fonts/redrawTextOnFontLoad";
 import { withBatchedUpdates } from "../reactUtils";
 import { SnapCache, snapResizingElements } from "../snapping";
 import {
@@ -1193,8 +1193,8 @@ export class AppText {
       );
     }
 
-    if (!existingTextElement && !Fonts.hasMetrics(fontFamily)) {
-      void redrawTextOnFontLoad(this.app, fontFamily, [element]);
+    if (!existingTextElement) {
+      void this.redrawOnFontLoad(element);
     }
 
     // A nearby container only skips drag sizing when the text binds to it.
@@ -1213,6 +1213,50 @@ export class AppText {
       });
     }
   };
+
+  /**
+   * Gives a text that was created before its Google font loaded the line height
+   * of that font, which is read from the font file.
+   */
+  public async redrawOnFontLoad({
+    id,
+    fontFamily,
+    originalText,
+  }: ExcalidrawTextElement) {
+    if (Fonts.hasMetrics(fontFamily)) {
+      return;
+    }
+    // a text that was just created is empty: any letters load the font
+    await this.app.fonts.loadFontFamily(
+      fontFamily,
+      originalText || "Excalidraw",
+    );
+
+    const element = this.app.scene.getNonDeletedElement(id);
+    if (
+      !element ||
+      !isTextElement(element) ||
+      element.fontFamily !== fontFamily ||
+      !Fonts.hasMetrics(fontFamily)
+    ) {
+      return;
+    }
+
+    const { editingTextElement, newElement } = this.app.state;
+    if (editingTextElement?.id !== id && newElement?.id !== id) {
+      // else it is captured on submit, with the text
+      this.app.store.scheduleCapture();
+    }
+    this.app.scene.mutateElement(element, {
+      lineHeight: getLineHeight(fontFamily),
+    });
+    redrawTextBoundingBox(
+      element,
+      this.app.scene.getContainerElement(element),
+      this.app.scene,
+      this.app.renderEnvironment,
+    );
+  }
 
   getTextWysiwygSnappedToCenterPosition(
     x: number,

@@ -175,27 +175,6 @@ export class Store {
   }
 
   /**
-   * Schedules an update of these elements in the snapshot, for a late addition
-   * to a change that is captured already (e.g. once a font has loaded). No undo
-   * step will have it, and other changes that aren't captured yet stay so.
-   */
-  public scheduleElementsUpdate(elements: readonly OrderedExcalidrawElement[]) {
-    const nextElements = new Map(this.snapshot.elements) as SceneElementsMap;
-    for (const element of elements) {
-      // the scene may mutate its elements
-      nextElements.set(element.id, deepCopyElement(element));
-    }
-
-    this.scheduleMicroAction({
-      action: CaptureUpdateAction.NEVER,
-      change: StoreChange.create(
-        this.snapshot,
-        StoreSnapshot.create(nextElements, this.snapshot.appState),
-      ),
-    });
-  }
-
-  /**
    * Performs the incoming `CaptureUpdateAction` and emits the corresponding `StoreIncrement`.
    * Emits `DurableStoreIncrement` when action is "capture", emits `EphemeralStoreIncrement` otherwise.
    *
