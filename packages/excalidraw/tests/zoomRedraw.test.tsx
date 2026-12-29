@@ -871,6 +871,44 @@ describe("redraw after a zoom", () => {
     }
   });
 
+  it.each(["cancel", "third finger", "blur"])(
+    "ends a pinch also after this: %s",
+    async (end) => {
+      await setup();
+      const canvas = GlobalTestState.interactiveCanvas;
+      const finger = (pointerId: number, clientX: number) => ({
+        pointerType: "touch",
+        pointerId,
+        clientX,
+        clientY: 10,
+      });
+      vi.useFakeTimers();
+      try {
+        fireEvent.pointerDown(canvas, finger(1, 600));
+        fireEvent.pointerDown(canvas, finger(2, 700));
+        fireEvent.pointerMove(canvas, finger(2, 710));
+        expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+        if (end === "cancel") {
+          fireEvent.pointerCancel(canvas, finger(1, 600));
+          act(() => vi.advanceTimersByTime(80));
+        } else {
+          if (end === "blur") {
+            fireEvent.blur(window);
+          } else {
+            fireEvent.pointerDown(canvas, finger(3, 650));
+          }
+          act(() => vi.advanceTimersByTime(680));
+        }
+        expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+        for (const pointerId of [1, 2, 3]) {
+          fireEvent.pointerUp(canvas, finger(pointerId, 600));
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("is on in other browsers, and checks the rotation of photos only once", async () => {
     browser.isChrome = false;
     mockTurnedPhoto({ isUpright: true });
