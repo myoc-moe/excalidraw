@@ -1,0 +1,126 @@
+#!/usr/bin/env node
+/**
+ * Runs the test page in Chromium, and writes the report and the pictures.
+ *
+ *   npx vite build --config render-bench/vite.config.mts
+ *   node render-bench/run.mjs [--board 350] [--speed 1] [--only 0,1]
+ *     [--out dir] [--width 1180 --height 820 --dpr 2]
+ *
+ * With no graphics chip, the numbers are those of a software renderer.
+ */
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+import { chromium } from "playwright";
+
+const { values: args } = parseArgs({
+  options: {
+    board: { type: "string", default: "350" },
+    speed: { type: "string", default: "1" },
+    /** places in the list of renderers, the last one is Canvas 2D */
+    only: { type: "string" },
+    out: { type: "string", default: "render-bench/out" },
+    width: { type: "string", default: "1180" },
+    height: { type: "string", default: "820" },
+    dpr: { type: "string", default: "1" },
+  },
+});
+const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), "dist");
+const TYPES = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+};
+const server = http.createServer((request, response) => {
+  const name = new URL(request.url, "http://x").pathname;
+  const file = path.join(dist, name === "/" ? "index.html" : name);
+  if (!file.startsWith(dist) || !fs.existsSync(file)) {
+    response.writeHead(404).end();
+    return;
+  }
+  response.writeHead(200, {
+    "content-type": TYPES[path.extname(file)] ?? "application/octet-stream",
+  });
+  fs.createReadStream(file).pipe(response);
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const browser = await chromium.launch({
+  // the browser of a cloud session, if it is there
+  ...(fs.existsSync("/opt/pw-browsers/chromium") && {
+    executablePath: "/opt/pw-browsers/chromium",
+  }),
+  args: [
+    "--enable-unsafe-webgpu",
+    "--use-webgpu-adapter=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--js-flags=--expose-gc",
+  ],
+});
+try {
+  const page = await browser.newPage({
+    viewport: { width: Number(args.width), height: Number(args.height) },
+    deviceScaleFactor: Number(args.dpr),
+  });
+  page.on("pageerror", (error) => console.log("page error:", error.message));
+  page.on("console", (message) => {
+    if (["error", "warning"].includes(message.type())) {
+      console.log(message.type(), message.text().slice(0, 300));
+    }
+  });
+  const { port } = server.address();
+  await page.goto(`http://127.0.0.1:${port}/?speed=${args.speed}`);
+  await page.waitForFunction(() => window.bench?.backends.length);
+  await page.evaluate(
+    ([board, only]) => {
+      const { run, backends } = window.bench;
+      run(board, only ? only.split(",").map((i) => backends[i]) : backends);
+    },
+    [args.board, args.only],
+  );
+  await page.waitForFunction(() => window.benchDone, null, {
+    timeout: 20 * 60_000,
+    polling: 500,
+  });
+  await page.waitForTimeout(300);
+  fs.mkdirSync(args.out, { recursive: true });
+  const report = await page.evaluate(() => window.bench.report);
+  console.log(report);
+  const error = await page
+    .$eval("pre.warning", (e) => e.textContent)
+    .catch(() => null);
+  if (error) {
+    console.log("FAILED", error);
+  }
+  fs.writeFileSync(path.join(args.out, `report-${args.board}.md`), report);
+  const pictures = await page.$$eval(".shots img", (images) =>
+    Promise.all(
+      images.map(async (image) => {
+        const blob = await (await fetch(image.src)).blob();
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(",")[1]);
+          reader.readAsDataURL(blob);
+        });
+      }),
+    ),
+  );
+  pictures.forEach((data, index) =>
+    fs.writeFileSync(
+      path.join(
+        args.out,
+        `${args.board}-${Math.floor(index / 3)}-${
+          ["old", "new", "diff"][index % 3]
+        }.png`,
+      ),
+      Buffer.from(data, "base64"),
+    ),
+  );
+} finally {
+  await browser.close();
+  server.close();
+}
