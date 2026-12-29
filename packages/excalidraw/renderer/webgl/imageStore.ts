@@ -30,7 +30,7 @@ const KEEP = 1;
 /** Up to this many times larger than its texture, an image looks sharp. */
 const STRETCH = 1.09;
 /** the same during a zoom, when nobody can see so much detail */
-const ZOOM_STRETCH = 1.4;
+const ZOOM_STRETCH = 1.25;
 /** ms of the change from a soft picture to a sharp one */
 export const FADE = 140;
 /** a smaller step in size cannot be seen, so it needs no fade */

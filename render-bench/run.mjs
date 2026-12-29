@@ -34,6 +34,9 @@ const { values: args } = parseArgs({
     shrink: { type: "string", default: "1" },
     part: { type: "string", default: "" },
     window: { type: "boolean", default: false },
+    /** WebGL draws nothing: else the software renderer takes the processor that
+     * the workers need, and nothing gets sharp in time */
+    nodraw: { type: "boolean", default: false },
     /** the limits that the editor has on an iPad, not its speed */
     ipad: { type: "boolean", default: false },
   },
@@ -97,6 +100,13 @@ try {
       console.log(message.type(), message.text().slice(0, 300));
     }
   });
+  if (args.nodraw) {
+    await page.addInitScript(() => {
+      const { prototype } = WebGL2RenderingContext;
+      prototype.drawArraysInstanced = () => {};
+      prototype.drawArrays = () => {};
+    });
+  }
   const { port } = server.address();
   await page.goto(
     `http://127.0.0.1:${port}/?speed=${args.speed}&part=${args.part}&shrink=${args.shrink}`,

@@ -216,7 +216,8 @@ export class ElementCells {
 
     let raster = entry.rasters.find((raster) => raster.scale === target);
     const isGoodEnough = (raster: Raster) =>
-      raster.scale >= scale / 2.01 && raster.scale <= scale * 2.01;
+      // never stretched by much, and not so large that lines flicker
+      raster.scale >= scale / 1.1 && raster.scale <= scale * 2.01;
     if (!raster && !isExact) {
       raster = entry.rasters.find(isGoodEnough);
     }

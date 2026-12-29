@@ -46,6 +46,7 @@ import {
 import { snapScrollToDevicePixels } from "../helpers";
 import { registerSceneBackend } from "../sceneBackend";
 import { createFrameClipTest } from "../staticScene";
+import { ViewMotion } from "../webgpu/viewMotion";
 import {
   createGrownViewTest,
   getViewBounds,
@@ -236,6 +237,7 @@ class WebGLBackend implements SceneBackend {
   } | null = null;
   /** units of the scene for each ms, and the growth of the zoom for each ms */
   private velocity = { x: 0, y: 0, zoom: 0 };
+  private motion = new ViewMotion();
   private stillTimer: number | null = null;
   private restTimer: number | null = null;
   private isLost = false;
@@ -391,12 +393,14 @@ class WebGLBackend implements SceneBackend {
       this.velocity = { x: 0, y: 0, zoom: 0 };
     }
     this.view = { key, bounds, zoom, time };
+    this.motion.update(bounds, zoom, time);
     this.needsDraw = true;
     if (this.stillTimer !== null) {
       this.window.clearTimeout(this.stillTimer);
     }
     this.stillTimer = this.window.setTimeout(() => {
       this.stillTimer = null;
+      this.motion.stop();
       this.velocity = { x: 0, y: 0, zoom: 0 };
       this.isListOld = true;
       this.schedule();
@@ -809,8 +813,17 @@ class WebGLBackend implements SceneBackend {
       Math.max(-most, Math.min(most, value));
     const aheadX = limit(this.velocity.x * LOOK_AHEAD, width * 0.4);
     const aheadY = limit(this.velocity.y * LOOK_AHEAD, height * 0.4);
-    /** A zoom in needs more px soon, for what is in the middle of it. */
-    const zoomAhead = limit(this.velocity.zoom * LOOK_AHEAD, 1);
+    /** In a zoom: what the view shows soon, and how large. An image loads at that
+     * size at once, and not at each size on the way. */
+    const soon = isExact ? null : this.motion.getAhead();
+    const soonScale = soon ? soon.px * scene.scale : scale;
+    const isZoomIn = soonScale > scale * 1.05;
+    const isSoon = (bounds: Bounds) =>
+      !!soon &&
+      bounds[0] < soon.bounds[2] &&
+      bounds[1] < soon.bounds[3] &&
+      bounds[2] > soon.bounds[0] &&
+      bounds[3] > soon.bounds[1];
     const isDark = appState.theme === THEME.DARK;
     const snap = isRightAngleRads(appState.viewpointRotation) && !this.coarse;
     const placeholder = this.getColor(IMAGE_PLACEHOLDER_COLOR[appState.theme])!;
@@ -928,10 +941,18 @@ class WebGLBackend implements SceneBackend {
     const farY = limit(this.velocity.y * LOOK_FAR_AHEAD, height * 1.5);
     const around = this.isMoving() ? 0 : LOOK_AROUND;
     const far: Bounds = [
-      view[0] + Math.min(0, farX) - width * around,
-      view[1] + Math.min(0, farY) - height * around,
-      view[2] + Math.max(0, farX) + width * around,
-      view[3] + Math.max(0, farY) + height * around,
+      Math.min(view[0], soon?.bounds[0] ?? Infinity) +
+        Math.min(0, farX) -
+        width * around,
+      Math.min(view[1], soon?.bounds[1] ?? Infinity) +
+        Math.min(0, farY) -
+        height * around,
+      Math.max(view[2], soon?.bounds[2] ?? -Infinity) +
+        Math.max(0, farX) +
+        width * around,
+      Math.max(view[3], soon?.bounds[3] ?? -Infinity) +
+        Math.max(0, farY) +
+        height * around,
     ];
     for (const node of this.nodes) {
       const { bounds } = node;
@@ -951,7 +972,7 @@ class WebGLBackend implements SceneBackend {
             const y = ((bounds[1] + bounds[3]) / 2 - origin.y) / height;
             this.images.want(
               record,
-              node.span * scale,
+              node.span * Math.min(scale, soonScale),
               false,
               3 + Math.hypot(x, y),
             );
@@ -970,12 +991,13 @@ class WebGLBackend implements SceneBackend {
           const distance = Math.hypot(x, y);
           const size = node.span * scale;
           const have = record.current?.size ?? 0;
-          const isAhead = zoomAhead > 0.1 && distance < 0.35;
           this.images.want(
             record,
-            isAhead || zoomAhead < 0 ? size * 2 ** zoomAhead : size,
+            // in a zoom in, the others leave the view soon
+            isZoomIn && !isSoon(bounds) ? size : node.span * soonScale,
             isIn,
             distance +
+              (isZoomIn && !isSoon(bounds) ? 2 : 0) +
               (isIn ? 0 : 2) +
               // almost sharp ones can wait
               (have * 1.5 > size ? 1 : 0) -
