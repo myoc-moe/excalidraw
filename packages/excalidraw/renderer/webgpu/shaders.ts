@@ -47,7 +47,8 @@ struct Quad {
   @location(5) hole: vec4f,
   @location(6) color: vec4f,
   // px for each scene unit that a raster was drawn at; the time when it starts to
-  // fade in, or 0
+  // fade in, or 0; for photos, what to do with the part in 'color': 1 leaves it
+  // out, 2 shows only it, with a texture that has nothing else
   @location(7) extra: vec4f,
 };
 struct Varying {
@@ -61,6 +62,7 @@ struct Varying {
   @location(6) @interpolate(flat) hole: vec4f,
   @location(7) @interpolate(flat) color: vec4f,
   @location(8) @interpolate(flat) shown: f32,
+  @location(9) @interpolate(flat) part: f32,
 };
 
 fn toDevice(scene: vec2f) -> vec2f {
@@ -109,6 +111,7 @@ fn toDevice(scene: vec2f) -> vec2f {
   out.clip = quad.clip;
   out.hole = quad.hole;
   out.color = quad.color;
+  out.part = quad.extra.z;
   out.shown = select(
     clamp((view.time - quad.extra.y) / view.fadeTime, 0, 1),
     1,
@@ -130,7 +133,9 @@ fn getCover(distance: f32) -> f32 {
 @fragment fn fragment(in: Varying) -> @location(0) vec4f {
   let kind = u32(in.style.w);
   // The bias makes up for the blur between two of the smaller sizes.
-  let texel = textureSampleBias(pictures, smoothly, in.uv, u32(in.style.z), -0.5);
+  let inPart = (in.uv - in.color.xy) / max(in.color.zw - in.color.xy, vec2f(1e-6));
+  let uv = select(in.uv, inPart, in.part == 2);
+  let texel = textureSampleBias(pictures, smoothly, uv, u32(in.style.z), -0.5);
   var color = texel;
   var cover = 1.0;
   if (kind == ${QuadKind.frame}u) {
@@ -142,6 +147,10 @@ fn getCover(distance: f32) -> f32 {
     cover = getCover(getDistance(in.local, in.half, in.style.x));
   } else if (kind == ${QuadKind.image}u) {
     cover = getCover(getDistance(in.local, in.half, in.style.x));
+    let isInPart = all(inPart >= vec2f(0)) && all(inPart < vec2f(1));
+    if ((in.part == 1 && isInPart) || (in.part == 2 && !isInPart)) {
+      cover = 0;
+    }
   }
   if (in.clip.z > 0) {
     cover *= getCover(getDistance(in.scene - in.clip.xy, in.clip.zw, view.frameRadius));

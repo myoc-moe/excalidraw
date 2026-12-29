@@ -14,7 +14,7 @@ import type { ExcalidrawElement, GifFrame } from "@excalidraw/element/types";
 import { snapScrollToDevicePixels } from "../helpers";
 import { getViewBounds, getViewMatrix } from "../viewMatrix";
 
-import { DecodeWorkers } from "./decodeWorkers";
+import { DecodeWorkers, PartWorker } from "./decodeWorkers";
 import { getDots } from "./dots";
 import { GpuCore } from "./gpuCore";
 import { FADE_TIME, ImageTextures } from "./imageTextures";
@@ -42,7 +42,7 @@ const IMAGE_BYTES = (IS_MOBILE ? 96 : 192) * MB;
 const RASTER_BYTES = (IS_MOBILE ? 48 : 96) * MB;
 /** ms of a frame to draw elements for the textures. A frame of a fast screen has
  * 6 ms. */
-const RASTER_TIME = { moving: 2, movingNeeded: 4, resting: 8 };
+const RASTER_TIME = { moving: 1.5, movingNeeded: 3, resting: 5 };
 /** An element that is redrawn for each step of a zoom, because it is too large
  * for more, waits until it has less than this part of its px. */
 const LARGE_TOLERANCE = 0.75;
@@ -51,6 +51,9 @@ const HOVER_ZOOM = 3;
 const HOVER_DELAY = 150;
 /** Thumbnails are ready for this many views on each side. */
 const FAR_VIEWS = 2.5;
+/** ms of the frames that all these limits are for */
+const FAST_FRAME = 8;
+const MAX_SLOWNESS = 10;
 /** GIFs that are not in the view keep their texture up to this size */
 const GIF_BYTES = (IS_MOBILE ? 8 : 32) * MB;
 /** From here on, quads get another origin: 32 bits have too few digits for a
@@ -72,6 +75,7 @@ type Parts = {
   rasters: RasterTextures;
   workers: DecodeWorkers;
   thumbnailWorkers: DecodeWorkers;
+  partWorker: PartWorker;
   gifs: Map<string, GifTexture>;
   device: string;
 };
@@ -214,15 +218,18 @@ export class WebGPUScene implements SceneBackend {
         Math.min(device.limits.maxTextureDimension2D, 8192),
       );
       const thumbnailWorkers = new DecodeWorkers(ownerWindow, 2, 256);
+      const partWorker = new PartWorker(ownerWindow);
       const { vendor, architecture, description } = adapter.info;
       this.parts = {
         core,
         workers,
         thumbnailWorkers,
+        partWorker,
         images: new ImageTextures(
           core,
           workers,
           thumbnailWorkers,
+          partWorker,
           IMAGE_BYTES,
           this.schedule,
         ),
@@ -271,10 +278,12 @@ export class WebGPUScene implements SceneBackend {
     }
     this.fonts?.removeEventListener?.("loadingdone", this.onFonts);
     if (this.parts) {
-      const { core, workers, thumbnailWorkers, rasters } = this.parts;
+      const { core, workers, thumbnailWorkers, partWorker, rasters } =
+        this.parts;
       this.parts = null;
       workers.destroy();
       thumbnailWorkers.destroy();
+      partWorker.destroy();
       rasters.destroy();
       core.destroy();
     }
@@ -412,6 +421,15 @@ export class WebGPUScene implements SceneBackend {
     }
   }
 
+  /** How many times longer than on a fast screen the last frames took. The work
+   * for the next frames is limited by time: with few frames, each can do more. */
+  private getSlowness() {
+    return Math.min(MAX_SLOWNESS, Math.max(1, this.frameTime / FAST_FRAME));
+  }
+
+  private frameTime = 0;
+  private lastDraw = 0;
+
   /** at most once for each frame, also when the editor draws in it too */
   private uploadSome(scene: LayeredSceneRenderConfig) {
     const now = performance.now();
@@ -419,7 +437,10 @@ export class WebGPUScene implements SceneBackend {
       return false;
     }
     this.lastUpload = now;
-    return this.parts!.images.uploadSome(this.isMoving(scene));
+    return this.parts!.images.uploadSome(
+      this.isMoving(scene),
+      this.getSlowness(),
+    );
   }
 
   private scheduleIfNeeded(scene: LayeredSceneRenderConfig) {
@@ -447,6 +468,12 @@ export class WebGPUScene implements SceneBackend {
     const viewBounds = getViewBounds(appState) as Box;
     const px = appState.zoom.value * scale;
     this.view++;
+    const sinceLast = start - this.lastDraw;
+    this.lastDraw = start;
+    // a longer one was a rest
+    if (sinceLast > 3 && sinceLast < 400) {
+      this.frameTime = this.frameTime * 0.8 + sinceLast * 0.2;
+    }
     this.motion.update(viewBounds, px, start);
 
     this.build(scene, viewBounds);
@@ -674,7 +701,12 @@ export class WebGPUScene implements SceneBackend {
           pointer.x < bounds[2] &&
           pointer.y > bounds[1] &&
           pointer.y < bounds[3];
-        images.want(images.get(image.key, image.blob, image.thumbnail), {
+        const texture = images.get(image.key, image.blob, image.thumbnail);
+        images.want(texture, {
+          part:
+            isInView && images.needsDetail(texture, image.longest * px)
+              ? this.getShownPart(quad, viewBounds)
+              : null,
           size: isInView ? image.longest * px : 0,
           laterSize: isHovered
             ? image.longest * px * HOVER_ZOOM
@@ -756,11 +788,13 @@ export class WebGPUScene implements SceneBackend {
     for (const job of jobs) {
       const { quad, rank } = job;
       const time = performance.now() - start;
-      const limit = !isMoving
-        ? RASTER_TIME.resting
-        : rank < 2
-        ? RASTER_TIME.movingNeeded
-        : RASTER_TIME.moving;
+      const limit =
+        this.getSlowness() *
+        (!isMoving
+          ? RASTER_TIME.resting
+          : rank < 2
+          ? RASTER_TIME.movingNeeded
+          : RASTER_TIME.moving);
       const isAhead = rank === 3;
       if (time >= limit && !(rank === 0 && !isMoving)) {
         this.missingRasters += rank === 1 ? 1 : 0;
@@ -854,6 +888,20 @@ export class WebGPUScene implements SceneBackend {
     return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   }
 
+  /** what the view shows of an image, from 0 to 1 */
+  private getShownPart(quad: SceneQuad, viewBounds: Box): Box {
+    const [, , , , , , halfWidth, halfHeight, u1, v1, u2, v2] = quad.floats;
+    const [x1, y1, x2, y2] = this.getShown(quad, viewBounds);
+    const toPart = (value: number, half: number, from: number, to: number) =>
+      from + Math.min(1, Math.max(0, value / half / 2 + 0.5)) * (to - from);
+    return [
+      toPart(x1, halfWidth, u1, u2),
+      toPart(y1, halfHeight, v1, v2),
+      toPart(x2, halfWidth, u1, u2),
+      toPart(y2, halfHeight, v1, v2),
+    ];
+  }
+
   private updateGif(
     { renderConfig }: LayeredSceneRenderConfig,
     gif: NonNullable<SceneQuad["gif"]>,
@@ -895,7 +943,7 @@ export class WebGPUScene implements SceneBackend {
   private record(now: number) {
     const { core, images, gifs } = this.parts!;
     // an image that fades in lies on the picture that it replaces
-    const floats = new Float32Array(this.quads.length * 2 * QUAD_FLOATS);
+    const floats = new Float32Array(this.quads.length * 3 * QUAD_FLOATS);
     const runs: Run[] = [];
     const { origin } = this;
     let count = 0;
@@ -904,6 +952,8 @@ export class WebGPUScene implements SceneBackend {
       slot: TextureSlot,
       kind: number,
       fadeStart = 0,
+      /** see `extra` in the shader */
+      part?: { box: Box; mode: 1 | 2 },
     ) => {
       const target = floats.subarray(
         count * QUAD_FLOATS,
@@ -937,6 +987,10 @@ export class WebGPUScene implements SceneBackend {
       target[14] = slot.layer;
       target[15] = kind;
       target[29] = fadeStart;
+      if (part) {
+        target.set(part.box, 24);
+        target[30] = part.mode;
+      }
       const last = runs[runs.length - 1];
       if (last?.group === slot.group) {
         last.count++;
@@ -961,7 +1015,24 @@ export class WebGPUScene implements SceneBackend {
           push(quad, fade.slot, kind);
         }
         if (slot) {
-          push(quad, slot, kind, fade ? fade.start - this.startTime : 0);
+          const { detail } = image;
+          const isFading = !!detail && now < detail.start + FADE_TIME;
+          push(
+            quad,
+            slot,
+            kind,
+            fade ? fade.start - this.startTime : 0,
+            detail && !isFading ? { box: detail.part, mode: 1 } : undefined,
+          );
+          if (detail) {
+            push(
+              quad,
+              detail.slot,
+              kind,
+              isFading ? detail.start - this.startTime : 0,
+              { box: detail.part, mode: 2 },
+            );
+          }
         }
       } else if (quad.raster) {
         if (quad.chosen && !quad.chosen.isGone) {

@@ -1,13 +1,32 @@
 import { MAX_SHARED_LEVEL } from "./decodeWorkers";
 import { getTextureBytes } from "./gpuCore";
 
-import type { Decoded, DecodeWorkers, Level } from "./decodeWorkers";
+import type {
+  Decoded,
+  DecodedPart,
+  DecodeWorkers,
+  Level,
+  Part,
+  PartWorker,
+} from "./decodeWorkers";
 import type { GpuCore, TextureSlot } from "./gpuCore";
 
 /** The smallest one stays for every image, so that none is ever missing: 22 KB
  * each, 22 MB for 1,000 images. */
 const SMALLEST = 64;
-const LEVELS: readonly Level[] = [SMALLEST, 256, MAX_SHARED_LEVEL, 1024, 2048];
+const MAX_LEVEL = 2048;
+/** the most photos that show a part with all px at the same time */
+const MAX_DETAILS = 4;
+/** A part is this much larger than what shows, on each side, for the next steps
+ * of a pan. */
+const DETAIL_MARGIN = 0.25;
+const LEVELS: readonly Level[] = [
+  SMALLEST,
+  256,
+  MAX_SHARED_LEVEL,
+  1024,
+  MAX_LEVEL,
+];
 /** how many images share a texture */
 const SHARED_LAYERS: Record<number, number> = {
   [SMALLEST]: 128,
@@ -56,6 +75,10 @@ export type GpuImage = {
   later: Level;
   /** the same for what is further away: only from the thumbnail */
   farSize: number;
+  /** What the view shows of it, when that needs more px than the largest size of
+   * the whole image has. */
+  neededPart: Part | null;
+  detail: Detail | null;
   /** to the point that the user looks at: the closest loads first */
   distance: number;
   /** the picture that shows below the new one while that fades in. No level: the
@@ -71,6 +94,16 @@ export type GpuImage = {
   refused: Level | null;
 };
 
+/** A part of a photo with all of its px. */
+type Detail = {
+  slot: TextureSlot;
+  part: Part;
+  /** px that the longest side of the whole image has at this size */
+  density: number;
+  bytes: number;
+  start: number;
+};
+
 type Upload = {
   image: GpuImage;
   level: Level;
@@ -79,6 +112,7 @@ type Upload = {
   texture: LevelTexture | null;
   /** how many rows are there */
   rows: number;
+  detail: Pick<Detail, "part" | "density"> | null;
 };
 
 /** Full size counts as larger than each other one. */
@@ -113,6 +147,7 @@ export class ImageTextures {
     private readonly workers: DecodeWorkers,
     /** for thumbnails, which must not wait for large files */
     private readonly thumbnailWorkers: DecodeWorkers,
+    private readonly partWorker: PartWorker,
     private readonly maxBytes: number,
     private readonly onReady: () => void,
   ) {}
@@ -137,6 +172,8 @@ export class ImageTextures {
         laterSize: 0,
         later: SMALLEST,
         farSize: 0,
+        neededPart: null,
+        detail: null,
         distance: Infinity,
         fade: null,
         lastUsed: 0,
@@ -165,6 +202,7 @@ export class ImageTextures {
       image.wantedSize = 0;
       image.laterSize = 0;
       image.farSize = 0;
+      image.neededPart = null;
       image.distance = Infinity;
       image.isInView = false;
       if (isNewView) {
@@ -181,12 +219,32 @@ export class ImageTextures {
       laterSize,
       farSize,
       distance,
-    }: { size: number; laterSize: number; farSize: number; distance: number },
+      part,
+    }: {
+      size: number;
+      laterSize: number;
+      farSize: number;
+      distance: number;
+      /** what the view shows of the image */
+      part: Part | null;
+    },
   ) {
     image.wantedSize = Math.max(image.wantedSize, size);
     image.laterSize = Math.max(image.laterSize, laterSize);
     image.farSize = Math.max(image.farSize, farSize);
     image.distance = Math.min(image.distance, distance);
+    if (part) {
+      // the same photo can be in the view twice
+      const old = image.neededPart;
+      image.neededPart = old
+        ? [
+            Math.min(old[0], part[0]),
+            Math.min(old[1], part[1]),
+            Math.max(old[2], part[2]),
+            Math.max(old[3], part[3]),
+          ]
+        : part;
+    }
     if (size) {
       image.isInView = true;
       image.lastUsed = this.view;
@@ -219,6 +277,107 @@ export class ImageTextures {
       }
     }
     this.startLoads();
+    this.updateDetails();
+  }
+
+  /** Whether a size on the screen needs a part with all px. */
+  needsDetail({ size: file }: GpuImage, size: number) {
+    return (
+      size > MAX_LEVEL * MAX_STRETCH &&
+      !!file &&
+      Math.max(file.width, file.height) > MAX_LEVEL
+    );
+  }
+
+  private getDensity(image: GpuImage) {
+    return Math.min(
+      image.wantedSize,
+      Math.max(image.size!.width, image.size!.height),
+    );
+  }
+
+  private hasDetail(image: GpuImage) {
+    const { detail, neededPart: part } = image;
+    return (
+      !!detail &&
+      !!part &&
+      detail.density >=
+        this.getDensity(image) * (this.isZooming ? ZOOM_TOLERANCE : 0.95) &&
+      detail.part[0] <= part[0] + 1e-4 &&
+      detail.part[1] <= part[1] + 1e-4 &&
+      detail.part[2] >= part[2] - 1e-4 &&
+      detail.part[3] >= part[3] - 1e-4
+    );
+  }
+
+  private getDetailed() {
+    return [...this.current]
+      .filter(({ neededPart, failed }) => neededPart && !failed)
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, MAX_DETAILS);
+  }
+
+  private updateDetails() {
+    const needed = this.getDetailed();
+    for (const image of this.current) {
+      if (image.detail && !needed.includes(image)) {
+        this.dropDetail(image);
+      }
+    }
+    if (this.partWorker.isBusy || this.uploads.some(({ detail }) => detail)) {
+      return;
+    }
+    const image = needed.find((candidate) => !this.hasDetail(candidate));
+    if (!image) {
+      return;
+    }
+    const [x1, y1, x2, y2] = image.neededPart!;
+    const marginX = (x2 - x1) * DETAIL_MARGIN;
+    const marginY = (y2 - y1) * DETAIL_MARGIN;
+    const density = this.getDensity(image);
+    this.partWorker.run(
+      image.blob,
+      [
+        Math.max(0, x1 - marginX),
+        Math.max(0, y1 - marginY),
+        Math.min(1, x2 + marginX),
+        Math.min(1, y2 + marginY),
+      ],
+      density,
+      (result) => {
+        if (result) {
+          this.addDetail(image, result, density);
+        }
+        this.onReady();
+      },
+    );
+  }
+
+  private addDetail(
+    image: GpuImage,
+    { bitmap, part }: DecodedPart,
+    density: number,
+  ) {
+    const bytes = getTextureBytes(bitmap.width, bitmap.height, 1, false);
+    this.waitingBytes += bytes;
+    this.uploads.unshift({
+      image,
+      level: 0,
+      bitmap,
+      bytes,
+      texture: null,
+      rows: 0,
+      detail: { part, density },
+    });
+  }
+
+  private dropDetail(image: GpuImage) {
+    if (image.detail) {
+      this.core.destroyTexture(image.detail.slot);
+      this.bytes -= image.detail.bytes;
+      image.detail = null;
+      this.version++;
+    }
   }
 
   private getSmallestBytes() {
@@ -235,7 +394,8 @@ export class ImageTextures {
       : Infinity;
     return (
       LEVELS.find((level) => level * MAX_STRETCH >= size && level < longest) ??
-      0
+      // see `Detail`
+      (longest > MAX_LEVEL ? MAX_LEVEL : 0)
     );
   }
 
@@ -317,7 +477,9 @@ export class ImageTextures {
         : Infinity;
       size = Math.max(size, level || full);
     }
-    return size;
+    return image?.detail && this.hasDetail(image)
+      ? Math.max(size, image.detail.density)
+      : size;
   }
 
   /** Images in the view with nothing to show. */
@@ -336,7 +498,10 @@ export class ImageTextures {
       count +=
         image.isInView && !image.failed && !this.hasWanted(image) ? 1 : 0;
     }
-    return count;
+    return (
+      count +
+      this.getDetailed().filter((image) => !this.hasDetail(image)).length
+    );
   }
 
   /** What to load for the image, and how much it matters: the lowest first. */
@@ -489,6 +654,7 @@ export class ImageTextures {
         bytes,
         texture: null,
         rows: 0,
+        detail: null,
       });
     }
     // what the view waits for first
@@ -496,6 +662,7 @@ export class ImageTextures {
       (a, b) =>
         // one that has begun holds its texture already
         b.rows - a.rows ||
+        Number(!!b.detail) - Number(!!a.detail) ||
         Number(b.image.isInView) - Number(a.image.isInView) ||
         a.image.distance - b.image.distance,
     );
@@ -530,9 +697,14 @@ export class ImageTextures {
 
   /** Uploads what fits into a frame. Returns whether the view shows some of
    * it. */
-  uploadSome(isMoving: boolean) {
+  uploadSome(
+    isMoving: boolean,
+    /** how many times longer than on a fast screen a frame takes */
+    slowness: number,
+  ) {
     let isShown = false;
-    const limit = UPLOAD_LIMITS[isMoving ? "moving" : "resting"];
+    const base = UPLOAD_LIMITS[isMoving ? "moving" : "resting"];
+    const limit = { bytes: base.bytes * slowness, time: base.time * slowness };
     const start = performance.now();
     let bytes = 0;
     let isDone = false;
@@ -565,10 +737,16 @@ export class ImageTextures {
     const { image, level, bitmap } = upload;
     const { width, height } = bitmap;
     if (!upload.texture) {
-      const isCurrent = this.current.has(image) && !image.levels.has(level);
-      upload.texture = isCurrent ? this.allocate(level, width, height) : null;
+      const isCurrent = upload.detail
+        ? this.current.has(image) && !!image.neededPart
+        : this.current.has(image) && !image.levels.has(level);
+      upload.texture = !isCurrent
+        ? null
+        : upload.detail
+        ? this.allocateDetail(width, height)
+        : this.allocate(level, width, height);
       if (!upload.texture) {
-        if (isCurrent) {
+        if (isCurrent && !upload.detail) {
           // no space is left: what it has must do
           image.refused = level;
         }
@@ -587,10 +765,20 @@ export class ImageTextures {
     return rows * width * 4;
   }
 
-  private finishUpload({ image, level, bitmap, bytes, texture }: Upload) {
+  private finishUpload({
+    image,
+    level,
+    bitmap,
+    bytes,
+    texture,
+    detail,
+  }: Upload) {
     this.waitingBytes -= bytes;
     bitmap.close();
-    if (!this.uploads.some((other) => other.image === image)) {
+    if (
+      !detail &&
+      !this.uploads.some((other) => other.image === image && !other.detail)
+    ) {
       image.isLoading = false;
     }
     if (!texture) {
@@ -599,6 +787,22 @@ export class ImageTextures {
     if (!this.current.has(image)) {
       // the image has gone meanwhile
       this.freeTexture(level, texture);
+      return;
+    }
+    if (detail) {
+      const hadDetail = !!image.detail;
+      this.dropDetail(image);
+      const start = performance.now();
+      image.detail = {
+        ...texture,
+        ...detail,
+        // the next part of the same photo looks the same where they overlap
+        start: hadDetail ? 0 : start,
+      };
+      if (!hadDetail) {
+        this.fadeEnd = Math.max(this.fadeEnd, start + FADE_TIME);
+      }
+      this.version++;
       return;
     }
     this.core.makeMips(texture.slot);
@@ -617,6 +821,16 @@ export class ImageTextures {
       image.fade = { from: image.fade ? image.fade.from : from, start };
       this.fadeEnd = Math.max(this.fadeEnd, start + FADE_TIME);
     }
+  }
+
+  private allocateDetail(width: number, height: number): LevelTexture {
+    const bytes = getTextureBytes(width, height, 1, false);
+    // It is what the user looks at, and there are only a few: it comes in any
+    // case.
+    this.makeSpace(bytes);
+    const [slot] = this.core.createTexture(width, height, 1, false);
+    this.bytes += bytes;
+    return { slot, bytes };
   }
 
   private allocate(
@@ -738,6 +952,7 @@ export class ImageTextures {
     const image = this.images.get(key)!;
     this.images.delete(key);
     this.current.delete(image);
+    this.dropDetail(image);
     for (const level of [...image.levels.keys()]) {
       this.dropLevel(image, level);
     }
