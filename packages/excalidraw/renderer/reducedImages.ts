@@ -1,5 +1,6 @@
-import { isAndroid, isChrome, isIOS } from "@excalidraw/common";
+import { isChrome } from "@excalidraw/common";
 
+import { imageWorkerLimit, watchFrames } from "./imageWorkerLimit";
 import { areTurned, createTurnedPhotoJobs } from "./turnedPhotoCheck";
 
 /**
@@ -27,34 +28,14 @@ export type ReducedImageRequest = Readonly<{
   steps: readonly ResizeStep[];
 }>;
 
-/** Phones and iPads have the least memory: four images of 12 megapixels fit, and
- * the copies that the view has not drawn yet. */
-const PHONE_MAX_BYTES = 240 * 1024 * 1024;
-
-/**
- * How much one editor decodes at the same time. Each worker holds an image at
- * full size for a moment. Only Chromium tells how much memory a device has.
- */
-const getDecodeLimits = (
-  {
-    deviceMemory = 0,
-    hardwareConcurrency,
-  }: Navigator & { deviceMemory?: number },
-  hasFailedJob: boolean,
-) => {
-  if (!isAndroid && !isIOS) {
-    return { workers: 3, bytes: Infinity };
-  }
-  const isStrong =
-    isAndroid && deviceMemory >= 8 && hardwareConcurrency >= 8 && !hasFailedJob;
-  return { workers: isStrong ? 4 : 2, bytes: PHONE_MAX_BYTES };
-};
-
 const NO_WORKER =
   "no worker could start. A Content-Security-Policy needs `worker-src blob:`";
 /** a worker that takes longer is taken for dead (the system can stop one
  * without an event) */
 const WORKER_TIMEOUT = 10_000;
+/** the check of the rotation can fail for a moment, e.g. without memory for a
+ * canvas */
+const CHECK_ATTEMPTS = 3;
 export const REDUCED_IMAGES_MAX_BYTES = 48 * 1024 * 1024;
 
 /**
@@ -179,21 +160,28 @@ export class ReducedImages {
   private queue: ReducedImageRequest[] = [];
   private running = new Map<
     Worker,
-    { request: ReducedImageRequest; timeout: number }
+    {
+      request: ReducedImageRequest;
+      timeout: number;
+      /** when it started */
+      failedChecks: number;
+    }
   >();
   private workerUrl: string | null = null;
 
   private failedImages = new WeakSet<HTMLImageElement>();
   private retriedImages = new WeakSet<HTMLImageElement>();
-  /** A failed job can mean that no memory is left. */
-  private hasFailedJob = false;
   private workersFailed = false;
   /** set while it is not known whether the workers turn photos upright */
   private checks: readonly DecodeJob[] | undefined;
+  private failedChecks = 0;
+  private stopWatching: (() => void) | null = null;
 
   constructor(
     private readonly options: {
       window: Window & typeof globalThis;
+      /** whether the user wants the least work at the same time */
+      isOneByOne: () => boolean;
       /** a copy is ready, or will never be */
       onSettled: (key: string) => void;
     },
@@ -238,7 +226,38 @@ export class ReducedImages {
     this.startJobs();
   }
 
+  /** Call it for each step of a zoom that only moves the last drawing: frames
+   * that take long come from the workers then. */
+  watchZoom() {
+    if (
+      this.stopWatching ||
+      // fewer workers do not show whether one more is too many
+      this.running.size !== imageWorkerLimit.get()
+    ) {
+      return;
+    }
+    this.stopWatching = watchFrames(this.options.window, (frame) => {
+      const isLast = !this.running.size;
+      // after a step down, the jobs above the new number still end
+      if (this.running.size <= imageWorkerLimit.get()) {
+        imageWorkerLimit.addFrame({ ...frame, isLast });
+      }
+      if (isLast) {
+        this.stopWatching = null;
+      }
+      return !isLast;
+    });
+  }
+
+  /** Call it before each draw of the scene, which takes long too and says
+   * nothing about the workers. */
+  ignoreFrames() {
+    this.stopWatching?.();
+    this.stopWatching = null;
+  }
+
   destroy() {
+    this.ignoreFrames();
     this.queue = [];
     for (const [worker, { timeout }] of this.running) {
       this.options.window.clearTimeout(timeout);
@@ -255,20 +274,18 @@ export class ReducedImages {
     this.needed = new Set();
   }
 
-  /** One image can always start, however large it is. */
+  /** One image can always start, however large it is. The copies that are kept
+   * count too. */
   private canStart({ image }: ReducedImageRequest) {
     if (!this.running.size) {
       return true;
     }
-    const limits = getDecodeLimits(
-      this.options.window.navigator,
-      this.hasFailedJob,
-    );
+    const maxWorkers = this.options.isOneByOne() ? 1 : imageWorkerLimit.get();
     let bytes = this.bytes + getDecodedByteLength(image);
     for (const { request } of this.running.values()) {
       bytes += getDecodedByteLength(request.image);
     }
-    return this.running.size < limits.workers && bytes <= limits.bytes;
+    return this.running.size < maxWorkers && bytes <= imageWorkerLimit.maxBytes;
   }
 
   private startJobs() {
@@ -286,7 +303,11 @@ export class ReducedImages {
       const request = this.queue.shift()!;
       this.running.set(worker, {
         request,
+        failedChecks: this.failedChecks,
         timeout: this.options.window.setTimeout(() => {
+          if (this.running.size > 1) {
+            imageWorkerLimit.onFailedJob();
+          }
           this.addFailure(request.image);
           this.settle(worker);
         }, WORKER_TIMEOUT),
@@ -319,8 +340,18 @@ export class ReducedImages {
         if (bitmaps.length && bitmaps.length === results.length) {
           const [bitmap, ...checks] = bitmaps;
           if ("checks" in data) {
-            if (!areTurned(checks, this.options.window)) {
+            const isTurned = areTurned(checks, this.options.window);
+            // unless another worker has shown it
+            if (!isTurned && this.checks) {
               bitmap.close();
+              // workers that ran at the same time fail for the same reason
+              if (job.failedChecks === this.failedChecks) {
+                this.failedChecks++;
+              }
+              if (this.failedChecks < CHECK_ATTEMPTS) {
+                this.restart(worker);
+                return;
+              }
               this.giveUpOnWorkers(
                 "a worker did not show that it applies the EXIF rotation of a photo",
               );
@@ -332,17 +363,20 @@ export class ReducedImages {
         } else {
           bitmaps.forEach((bitmap) => bitmap.close());
           if (this.canRetry(job.request.image)) {
-            this.queue.unshift(job.request);
-            this.stop(worker);
-            this.startJobs();
+            this.restart(worker);
             return;
           }
           this.addFailure(job.request.image);
         }
         this.settle(worker);
       };
-      // the worker catches the errors of its jobs, so it could not start
-      worker.onerror = () => this.giveUpOnWorkers(NO_WORKER);
+      worker.onerror = () => {
+        // The worker catches the errors of its jobs, so it could not start. One
+        // that was stopped says nothing about the others.
+        if (this.running.has(worker)) {
+          this.giveUpOnWorkers(NO_WORKER);
+        }
+      };
       return worker;
     } catch {
       this.giveUpOnWorkers(NO_WORKER);
@@ -357,13 +391,12 @@ export class ReducedImages {
       return false;
     }
     this.retriedImages.add(image);
-    this.hasFailedJob = true;
+    imageWorkerLimit.onFailedJob();
     return true;
   }
 
   private addFailure(image: HTMLImageElement) {
     this.failedImages.add(image);
-    this.hasFailedJob = true;
   }
 
   private giveUpOnWorkers(reason: string) {
@@ -385,6 +418,12 @@ export class ReducedImages {
     this.running.delete(worker);
     worker.terminate();
     return request;
+  }
+
+  /** Decodes the image of this worker again, before the ones that wait. */
+  private restart(worker: Worker) {
+    this.queue.unshift(this.stop(worker));
+    this.startJobs();
   }
 
   private settle(worker: Worker) {

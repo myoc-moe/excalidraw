@@ -14,6 +14,10 @@ import type { ValueOf } from "@excalidraw/common/utility-types";
 import type { FileId, ImageCrop } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
+import {
+  ImageWorkerLimit,
+  imageWorkerLimit,
+} from "../renderer/imageWorkerLimit";
 
 import { API } from "./helpers/api";
 import {
@@ -137,6 +141,8 @@ const setupImages = async () => {
 describe("redraw after a zoom", () => {
   beforeEach(() => {
     browser.isChrome = true;
+    // it lives as long as the page
+    Object.assign(imageWorkerLimit, new ImageWorkerLimit());
     FakeImageWorker.install();
   });
 
@@ -289,6 +295,39 @@ describe("redraw after a zoom", () => {
     expect(blobs).toContain(h.app.files.near.blob);
     expect(blobs).toContain(h.app.files.blob.blob);
     expect(blobs).toContain(h.app.files.text.blob);
+  });
+
+  it("looks at the frames only while a zoom moves the last drawing", async () => {
+    await setupImages();
+    setZoom(0.5);
+    const { reducedImages } = h.app.zoomRedraw as any;
+    const watch = vi.spyOn(reducedImages, "watchZoom");
+    const ignore = vi.spyOn(reducedImages, "ignoreFrames");
+    const zoomTo = (zoom: number, isMoving: boolean) => {
+      watch.mockClear();
+      ignore.mockClear();
+      API.setAppState({
+        zoom: { value: zoom as NormalizedZoomValue },
+        shouldCacheIgnoreZoom: isMoving,
+      });
+      return [watch, ignore].map((spy) => spy.mock.calls.length > 0);
+    };
+    expect(zoomTo(0.55, true)).toEqual([true, false]);
+    // so far out that the scene is drawn again
+    expect(zoomTo(0.1, true)).toEqual([false, true]);
+    expect(zoomTo(0.1, false)).toEqual([false, true]);
+  });
+
+  it("decodes one image at a time when the host asks for it", async () => {
+    await setupImages();
+    GlobalTestState.renderResult.rerender(
+      <Excalidraw
+        handleKeyboardGlobally
+        imageOptions={{ decodeOneByOne: true }}
+      />,
+    );
+    setZoom(0.5);
+    expect(FakeImageWorker.busy).toHaveLength(1);
   });
 
   it("drops the waiting jobs when a new zoom starts", async () => {

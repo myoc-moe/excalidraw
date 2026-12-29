@@ -87,6 +87,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       getWindow: () => Window & typeof globalThis;
       /** draws the scene in the next frame */
       requestRepaint: () => void;
+      isOneByOne: () => boolean;
     },
   ) {}
 
@@ -134,6 +135,11 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
 
     if (appState.shouldCacheIgnoreZoom) {
       this.cancel();
+      if (isDrawn) {
+        this.reducedImages?.ignoreFrames();
+      } else {
+        this.reducedImages?.watchZoom();
+      }
       // a new image waits for the end of the zoom
       for (const element of scene.visibleElements) {
         if (this.isNewImage(element, renderConfig, zoom)) {
@@ -142,6 +148,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       }
       return;
     }
+    this.reducedImages?.ignoreFrames();
 
     const isNewZoom = this.zoom !== zoom;
     if (isNewZoom || this.nextZoomCenter) {
@@ -273,6 +280,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       this.window = window;
       this.reducedImages = new ReducedImages({
         window,
+        isOneByOne: this.options.isOneByOne,
         onSettled: this.onImageSettled,
       });
     }
