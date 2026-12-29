@@ -142,7 +142,8 @@ export const getDotGridCSS = (
     );
   };
   const getLength = (min: number, max: number) =>
-    Math.ceil((max - min + startStep) / unitsPerPixel) + 2;
+    // a rounding error must not change the size on a step of a pan
+    Math.ceil((max - min + startStep) / unitsPerPixel - 1e-6) + 2;
   const startX = getStart(minX);
   const startY = getStart(minY);
 
@@ -232,7 +233,7 @@ export const getDotGridCSS = (
     ),
     // Its own layer in a turned view: the graphics chip turns the picture of the
     // dots. Safari on an iPad paints them at an angle else, on each step of a
-    // zoom, at 17 frames a second in place of 54.
+    // zoom, at 17 frames a second in place of 58.
     willChange:
       appState.viewpointRotation &&
       !isRightAngleRads(appState.viewpointRotation)

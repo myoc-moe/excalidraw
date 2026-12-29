@@ -91,6 +91,9 @@ class ElementCanvasCache {
    * those that the garbage collector took since the last trim. */
   private bytes = 0;
   private trimAbove = ELEMENT_CANVASES_MAX_BYTES;
+  /** the large canvases that a stand-in has replaced, the oldest first */
+  private waiting = new Set<HTMLCanvasElement>();
+  private waitingBytes = 0;
   /** number of the current draw of a scene */
   private draw = 0;
 
@@ -149,6 +152,31 @@ class ElementCanvasCache {
     }
   }
 
+  /** What waits comes on top of the limit, and is never more than that. */
+  private freeLater(canvas: HTMLCanvasElement) {
+    this.waiting.add(canvas);
+    this.waitingBytes += getByteLength(canvas);
+    setTimeout(() => this.free(canvas), FREE_DELAY);
+    for (const oldest of this.waiting) {
+      if (this.waitingBytes <= ELEMENT_CANVASES_MAX_BYTES) {
+        break;
+      }
+      this.free(oldest);
+    }
+  }
+
+  private free(canvas: HTMLCanvasElement) {
+    if (this.waiting.delete(canvas)) {
+      this.waitingBytes -= getByteLength(canvas);
+      freeCanvas(canvas);
+    }
+  }
+
+  /** Call it when no memory is left for a canvas. */
+  freeWaiting() {
+    this.waiting.forEach((canvas) => this.free(canvas));
+  }
+
   /** Call it before each draw of a scene. The canvases of these elements stay
    * until the next draw of a scene, which can be that of another editor. */
   startDraw(visibleElements: readonly ExcalidrawElement[]) {
@@ -194,11 +222,12 @@ class ElementCanvasCache {
         const { canvas } = record.entry;
         const standIn = createStandIn(record.entry);
         this.forget(record);
-        setTimeout(() => freeCanvas(canvas), FREE_DELAY);
+        this.freeLater(canvas);
         Object.assign(record.entry, standIn);
       } catch {
         // no memory is left for a canvas
         this.drop(record);
+        this.freeWaiting();
       }
     }
     // what is on screen can be above the limit

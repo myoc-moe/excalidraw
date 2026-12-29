@@ -89,6 +89,25 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     expect(width).toBe(128);
   });
 
+  it("lets no more than the limit wait to be freed", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const canvases = Array.from({ length: 8 }, () => {
+      const element = createElement();
+      const entry = createEntry(element);
+      cache.startDraw([element]);
+      cache.set(element, entry);
+      return entry.canvas;
+    });
+    // two in use, and two of 56 MB that wait
+    expect(canvases.map(({ width }) => width)).toEqual([
+      0, 0, 0, 0, 4096, 4096, 4096, 4096,
+    ]);
+    cache.freeWaiting();
+    expect(canvases.map(({ width }) => width)).toEqual([
+      0, 0, 0, 0, 0, 0, 4096, 4096,
+    ]);
+  });
+
   it("frees an outdated canvas before it shrinks a good one", async () => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
     const [good, outdated, next] = Array.from({ length: 3 }, createElement);

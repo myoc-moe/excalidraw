@@ -49,6 +49,8 @@ type Options = {
   scale?: number;
   scrollX?: number;
   scrollY?: number;
+  width?: number;
+  height?: number;
   viewpointFlip?: ViewpointFlip;
   viewpointRotation?: Radians;
 } & Partial<StaticCanvasRenderConfig>;
@@ -58,6 +60,8 @@ const createGround = ({
   scale = 1,
   scrollX = 0,
   scrollY = 0,
+  width = WIDTH,
+  height = HEIGHT,
   viewpointFlip = { horizontal: false, vertical: false },
   viewpointRotation = 0 as Radians,
   ...overrides
@@ -71,8 +75,8 @@ const createGround = ({
     gridStep: 5,
     viewpointFlip,
     viewpointRotation,
-    width: WIDTH,
-    height: HEIGHT,
+    width,
+    height,
     offsetLeft: 0,
     offsetTop: 0,
   } as unknown as StaticCanvasAppState,
@@ -276,10 +280,24 @@ describe("canvas dot grid", () => {
     }
   });
 
-  it("changes only the transform on most steps of a pan", () => {
-    for (const viewpointRotation of [0, 0.35] as Radians[]) {
+  it.each([
+    [0, 1.3],
+    [0.35, 1.3],
+    [Math.PI / 2, 1.25],
+    [Math.PI / 2, 0.7],
+  ])(
+    "changes only the transform on most steps of a pan: %s rad, zoom %s",
+    (angle, zoom) => {
+      const viewpointRotation = angle as Radians;
       const steps = Array.from({ length: 128 }, (_, i) =>
-        getCSS({ zoom: 1.3, scale: 2, scrollX: i / 1.3, viewpointRotation }),
+        getCSS({
+          zoom,
+          scale: 2,
+          scrollX: i / zoom,
+          viewpointRotation,
+          width: 1180,
+          height: 628,
+        }),
       );
       const paints = steps.filter((css, i) => {
         const { transform: _, ...rest } = css!;
@@ -287,8 +305,8 @@ describe("canvas dot grid", () => {
         return JSON.stringify(rest) !== JSON.stringify(previous);
       });
       expect(paints.length).toBeLessThanOrEqual(8);
-    }
-  });
+    },
+  );
 
   it("MyOC regression: has its own layer only in a view that is turned by no right angle", () => {
     const layerAt = (degrees: number) =>

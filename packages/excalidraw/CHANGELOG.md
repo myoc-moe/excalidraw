@@ -37,7 +37,7 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
-- MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. A move over large photos no longer pauses for half a second in Safari.
+- MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. `isElementInViewBounds` is gone: use `createViewportBoxTest` with `getElementBounds`. A move over large photos no longer pauses for half a second in Safari.
 
 - MyOC: limit the memory of the element canvases, lower on iOS and Android. A board with hundreds of large photos no longer loses photos or crashes on an iPad. Canvases of elements that are off screen shrink to a small copy, and a draw that fails no longer throws in a React effect.
 
