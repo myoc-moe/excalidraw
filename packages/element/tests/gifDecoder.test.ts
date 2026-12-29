@@ -182,6 +182,23 @@ it("shows what a broken file still has", async () => {
   }
 });
 
+it("does not give a broken frame the memory that it asks for", async () => {
+  const grow = vi.spyOn(WebAssembly.Memory.prototype, "grow");
+  const file = encodeGif({
+    width: 10,
+    height: 10,
+    palette: PALETTE,
+    frames: [fill(10, 10, 1), fill(10, 10, 2)],
+  });
+  // the size of the second frame
+  const second = file.lastIndexOf(0x2c);
+  file.set([0x20, 0x4e, 0x20, 0x4e], second + 5);
+  const { decoder } = await open(file);
+  const first = (await decoder.decode(0, ONE)).slice();
+  expect(isSame(await decoder.decode(1, ONE), first)).toBe(true);
+  expect(grow).not.toHaveBeenCalled();
+});
+
 it("reads a large file in parts", async () => {
   // 40 frames of 100 KB
   let seed = 1;

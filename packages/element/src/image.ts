@@ -247,9 +247,7 @@ export const updateImageCache = async ({
 
               let image: HTMLImageElement | Promise<HTMLImageElement> =
                 imagePromise;
-              let gif:
-                | Awaited<ReturnType<typeof gifFrames.open>>
-                | undefined;
+              let gif: Awaited<ReturnType<typeof gifFrames.open>> | undefined;
               let gifDecodeStatus: "success" | "error" | "deferred" | undefined;
               let failed = false;
 

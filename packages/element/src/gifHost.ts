@@ -24,9 +24,14 @@ export type GifFrameData = ImageBitmap | { pixels: ArrayBuffer };
 export type GifResponse = { requestId: number } & (
   | { type: "index"; index: GifIndex }
   | { type: "frame"; data: GifFrameData }
+  /** it still works on it */
+  | { type: "progress" }
   | { type: "done" }
   | { type: "error"; message: string }
 );
+
+/** ms between two signs of life */
+const PROGRESS_INTERVAL = 1_000;
 
 /**
  * MyOC: the side of the decoder that runs in a worker. It does one thing after the
@@ -44,7 +49,14 @@ export class GifHost {
     this.last = this.last.then(async () => {
       const { requestId } = request;
       try {
-        const [result, transfer] = await this.run(request);
+        let last = performance.now();
+        const [result, transfer] = await this.run(request, () => {
+          const now = performance.now();
+          if (now - last > PROGRESS_INTERVAL) {
+            last = now;
+            this.respond({ requestId, type: "progress" }, []);
+          }
+        });
         this.respond({ requestId, ...result } as GifResponse, transfer);
       } catch (error) {
         this.respond(
@@ -65,9 +77,15 @@ export class GifHost {
     this.gifs.clear();
   }
 
-  private async run(request: GifRequest): Promise<[object, Transferable[]]> {
+  private async run(
+    request: GifRequest,
+    onProgress: () => void,
+  ): Promise<[object, Transferable[]]> {
     if (request.type === "index") {
-      return [{ type: "index", index: await readGifIndex(request.blob) }, []];
+      return [
+        { type: "index", index: await readGifIndex(request.blob, onProgress) },
+        [],
+      ];
     }
     const { gifId } = request;
     if (request.type === "close") {
@@ -88,7 +106,11 @@ export class GifHost {
     if (!gif) {
       throw new Error("The worker does not have this GIF");
     }
-    const pixels = await gif.decoder.decode(request.frame, request.limit);
+    const pixels = await gif.decoder.decode(
+      request.frame,
+      request.limit,
+      onProgress,
+    );
     const data = await toFrameData(pixels, gif.index);
     return [{ type: "frame", data }, ["pixels" in data ? data.pixels : data]];
   }

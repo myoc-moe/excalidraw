@@ -1,7 +1,8 @@
 import { isAndroid, isIOS } from "@excalidraw/common";
 
 import { getGifDelays } from "./gifDecoder";
-import { GifWorker } from "./gifWorkers";
+import { GifWorker, GifWorkerError } from "./gifWorkers";
+import { getRenderEnvironment } from "./renderEnvironment";
 
 import type { GifIndex, GifPictureLimit } from "./gifDecoder";
 import type { GifFrameData } from "./gifHost";
@@ -30,6 +31,10 @@ const MAX_KEPT_PICTURES = 8;
 /** ms until a GIF that could not be read is read again: twice as long each time */
 const RETRY_DELAY = 1_000;
 const MAX_RETRY_DELAY = 30_000;
+/** how often an export tries to read a GIF, and `open` after a worker has died */
+const MAX_LOAD_ATTEMPTS = 3;
+/** ms that a host has to give a file again */
+const REREAD_TIMEOUT = 10_000;
 
 /** Requests that a worker can have at once. The page answers late when it draws,
  * and a worker with only one would wait for it after each frame. */
@@ -116,7 +121,7 @@ const toFrame = (data: GifFrameData, { width, height }: GifIndex): GifFrame => {
   if (!("pixels" in data)) {
     return data;
   }
-  const canvas = document.createElement("canvas");
+  const canvas = getRenderEnvironment().createCanvas();
   canvas.width = width;
   canvas.height = height;
   canvas
@@ -148,10 +153,15 @@ class GifFrames {
   private nextId = 1;
   private plans = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryTimerAt = Infinity;
   /** `load` waits for these */
   private waiting = new Set<() => void>();
   private openingCount = 0;
   private opening: { start: (worker: GifWorker) => void }[] = [];
+
+  /** Goes up when the browser has emptied the frames, and what was drawn with
+   * them. */
+  generation = 0;
 
   /** size of all frames, in bytes */
   get byteLength() {
@@ -165,27 +175,7 @@ class GifFrames {
     /** gives the file again when it cannot be read any more */
     rereadBlob?: GifRecord["rereadBlob"],
   ): Promise<ExcalidrawGifCache> {
-    this.openingCount++;
-    const index = await new Promise<GifIndex>((resolve, reject) => {
-      this.opening.push({
-        start: (worker) => {
-          worker
-            .request({ type: "index", blob })
-            .finally(() => {
-              this.openingCount--;
-              this.releaseWorker(worker);
-              this.pump();
-            })
-            .then((response) => {
-              if (response.type === "index") {
-                resolve(response.index);
-              }
-            })
-            .catch(reject);
-        },
-      });
-      this.pump();
-    });
+    const index = await this.readIndex(blob);
     const { width, height, frameCount } = index;
     const gif: ExcalidrawGifCache = {
       frames: Array.from({ length: frameCount }, () => undefined),
@@ -215,6 +205,46 @@ class GifFrames {
       limit: { moving: 0, kept: 0 },
     });
     return gif;
+  }
+
+  private async readIndex(blob: Blob) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.requestIndex(blob);
+      } catch (error) {
+        // the GIF can be fine when its worker has died, e.g. of another one
+        if (
+          !(error instanceof GifWorkerError) ||
+          attempt === MAX_LOAD_ATTEMPTS
+        ) {
+          throw error;
+        }
+      }
+    }
+  }
+
+  private requestIndex(blob: Blob) {
+    this.openingCount++;
+    return new Promise<GifIndex>((resolve, reject) => {
+      this.opening.push({
+        start: (worker) => {
+          worker
+            .request({ type: "index", blob })
+            .finally(() => {
+              this.openingCount--;
+              this.releaseWorker(worker);
+              this.pump();
+            })
+            .then((response) => {
+              if (response.type === "index") {
+                resolve(response.index);
+              }
+            })
+            .catch(reject);
+        },
+      });
+      this.pump();
+    });
   }
 
   /**
@@ -272,6 +302,7 @@ class GifFrames {
   /** Call it when the browser has emptied the frames. They load again after
    * `delay` ms. */
   forget(owner: GifFramesOwner, delay: number) {
+    this.generation++;
     for (const record of this.active) {
       if (record.owner === owner) {
         this.dropFrames(record, () => true);
@@ -321,7 +352,7 @@ class GifFrames {
         const record = this.records.get(gif);
         return (
           !record ||
-          record.failures > 0 ||
+          record.failures >= MAX_LOAD_ATTEMPTS ||
           shown.every((frame) => gif.frames[frame] || !(frame in gif.frames))
         );
       });
@@ -373,7 +404,17 @@ class GifFrames {
           this.getPictureBytes(a) - this.getPictureBytes(b) ||
           a.id - b.id,
       );
-    let rest = this.limit;
+    // Room for one decoder stays free, so that each frame on screen can load, and
+    // the next frames share it: with little memory, each GIF gets its next frame
+    // when it is due.
+    let rest =
+      this.limit -
+      Math.max(
+        0,
+        ...visible.map((it) =>
+          this.getDecoderBytes(it, { moving: 1, kept: 0 }),
+        ),
+      );
     const take = (bytes: number, isForced = false) => {
       if (bytes > rest && !isForced) {
         return false;
@@ -382,60 +423,74 @@ class GifFrames {
       return true;
     };
 
-    // the frames on screen
+    // The frames on screen. The still image shows the first frame too, so a GIF
+    // that plays needs that one only together with a decoder.
     for (const record of visible) {
       record.wanted = new Set();
       record.isAllWanted = false;
       record.limit = { moving: 0, kept: 0 };
-      const { shown, isExport } = record.demand!;
+      const { shown, playing, isExport } = record.demand!;
       for (const frame of shown) {
         if (
           frame in record.gif.frames &&
+          (frame || !playing.length) &&
           !record.wanted.has(frame) &&
           take(this.getPictureBytes(record), isExport)
         ) {
           record.wanted.add(frame);
         }
       }
-      record.shownCount = record.wanted.size;
     }
 
-    // Decoders. Room for one more stays, and all share it: with little memory,
-    // each GIF gets its next frame when it is due. One without a decoder loads its
-    // frame there, and then stands still.
-    const largest =
-      DECODER_PICTURES *
-      Math.max(0, ...visible.map((it) => this.getPictureBytes(it)));
-    rest -= largest;
+    // Decoders of those that play or that the user works with. A GIF that gets
+    // none stands still.
     const isComplete = ({ gif, readers }: GifRecord) =>
       !readers.size && !gif.frames.includes(undefined);
     for (const record of visible) {
-      const { playing, isExport, isSelected } = record.demand!;
-      if (isComplete(record)) {
+      const { shown, playing, isSelected } = record.demand!;
+      const isFirstNeeded = playing.length > 0 && shown.includes(0);
+      const pictureBytes = isFirstNeeded ? this.getPictureBytes(record) : 0;
+      const canShow = isFirstNeeded || record.wanted.size > 0;
+      if (record.index.frameCount < 2 || !canShow) {
         continue;
       }
-      const isMissing = [...record.wanted].some(
-        (frame) => !record.gif.frames[frame],
-      );
-      const needs =
-        record.index.frameCount > 1 && record.shownCount ? playing.length : 0;
+      if (isComplete(record)) {
+        if (isFirstNeeded && take(pictureBytes)) {
+          record.wanted.add(0);
+        }
+        continue;
+      }
       const moving = Math.max(
         // the reader goes its own way
-        needs + (record.readers.size ? 1 : 0),
+        playing.length + (record.readers.size ? 1 : 0),
         // the user can go to the next frame at any time
-        isMissing || (isSelected && record.index.frameCount > 1) ? 1 : 0,
+        isSelected ? 1 : 0,
       );
       for (let count = moving; count > 0; count--) {
         const limit = { moving: count, kept: 0 };
-        if (
-          take(this.getDecoderBytes(record, limit), isExport && count === 1)
-        ) {
+        if (take(this.getDecoderBytes(record, limit) + pictureBytes)) {
           record.limit = limit;
+          if (isFirstNeeded) {
+            record.wanted.add(0);
+          }
           break;
         }
       }
     }
-    rest += largest;
+
+    // Frames that are on their way need a decoder only once. Those that get none
+    // here load one after the other, in the room that stays free.
+    for (const record of visible) {
+      record.shownCount = record.wanted.size;
+      const limit = { moving: 1, kept: 0 };
+      if (
+        !record.limit.moving &&
+        [...record.wanted].some((frame) => !record.gif.frames[frame]) &&
+        take(this.getDecoderBytes(record, limit))
+      ) {
+        record.limit = limit;
+      }
+    }
 
     // the next frame of each, and then one more
     const ahead: { record: GifRecord; frame: number }[] = [];
@@ -634,6 +689,21 @@ class GifFrames {
     return false;
   }
 
+  /** whether this many more bytes fit after the GIFs on screen have shown the
+   * next frames that they have, and all that is under way has ended */
+  private willHaveRoom(needed: number) {
+    let bytes = this.bytes;
+    for (const record of this.active) {
+      if (record.isLoading || record.isClosing) {
+        return true;
+      }
+      const loaded = record.gif.frames.filter(Boolean).length;
+      bytes -=
+        Math.max(loaded - record.shownCount, 0) * this.getPictureBytes(record);
+    }
+    return bytes + needed <= this.limit;
+  }
+
   // ---------------------------------------------------------------------------
   // workers
   // ---------------------------------------------------------------------------
@@ -719,18 +789,23 @@ class GifFrames {
         !this.makeRoom(needed) &&
         !(record.demand?.isExport && rank === Rank.shown)
       ) {
-        isShownWaiting ||= rank === Rank.shown;
+        isShownWaiting ||= rank === Rank.shown && this.willHaveRoom(needed);
         // it can be a new one
         this.releaseWorker(worker);
         continue;
       }
       this.decode(record, worker, frame, limit, needed);
     }
-    if (retryAt < Infinity && this.retryTimer === null) {
+    if (retryAt < this.retryTimerAt) {
+      if (this.retryTimer) {
+        clearTimeout(this.retryTimer);
+      }
+      this.retryTimerAt = retryAt;
       this.retryTimer = setTimeout(() => {
         this.retryTimer = null;
+        this.retryTimerAt = Infinity;
         this.pump();
-      }, retryAt - now);
+      }, Math.max(retryAt - now, 0) + 1);
     }
   }
 
@@ -851,7 +926,14 @@ class GifFrames {
     record.failures++;
     try {
       // it is still loading, so nothing else reads it now
-      const blob = record.demand && (await record.rereadBlob?.());
+      const blob =
+        record.demand &&
+        (await Promise.race([
+          record.rereadBlob?.(),
+          new Promise<null>((resolve) =>
+            setTimeout(() => resolve(null), REREAD_TIMEOUT),
+          ),
+        ]));
       if (blob) {
         record.blob = blob;
       }

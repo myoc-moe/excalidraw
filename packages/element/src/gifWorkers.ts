@@ -6,9 +6,9 @@ const GIF_WORKER_FILENAME = "gif.worker.js";
 /** ms until a worker that has nothing to do ends. The memory of its
  * WebAssembly never gets smaller. */
 const IDLE_TIME = 2_000;
-/** a worker that takes longer is taken for dead: the system can stop one
- * without an event */
-const TIMEOUT = 30_000;
+/** a worker that says nothing for so long is taken for dead: the system can stop
+ * one without an event */
+const TIMEOUT = 20_000;
 
 // The element package build emits gif.worker.js alongside index.js. Apps can
 // still provide a bundler-resolved worker URL when their setup needs one.
@@ -20,6 +20,9 @@ let gifWorkerUrl: string | undefined = new URL(
 export const configureGifWorkerUrl = (workerUrl: string | undefined) => {
   gifWorkerUrl = workerUrl;
 };
+
+/** a worker has died: that says nothing about the GIF */
+export class GifWorkerError extends Error {}
 
 type Port = {
   postMessage: (request: GifRequest) => void;
@@ -40,10 +43,10 @@ export class GifWorker {
     {
       resolve: (response: GifResponse) => void;
       reject: (error: Error) => void;
-      timer: ReturnType<typeof setTimeout>;
     }
   >();
   private nextRequestId = 1;
+  private watchTimer: ReturnType<typeof setTimeout> | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -60,19 +63,15 @@ export class GifWorker {
     this.keep();
     const requestId = this.nextRequestId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(requestId, {
-        resolve,
-        reject,
-        timer: setTimeout(
-          () => this.end(new Error("The GIF worker does not answer")),
-          TIMEOUT,
-        ),
-      });
+      this.pending.set(requestId, { resolve, reject });
+      if (!this.watchTimer) {
+        this.watch();
+      }
       try {
         this.port ??= this.start();
         this.port.postMessage({ ...request, requestId } as GifRequest);
       } catch (error) {
-        this.end(error as Error);
+        this.end(new GifWorkerError(String(error)));
       }
     });
   }
@@ -89,15 +88,34 @@ export class GifWorker {
     }
   }
 
-  end(error = new Error("The GIF worker has ended")) {
+  /** Ends it when nothing comes for too long. */
+  private watch() {
+    if (this.watchTimer) {
+      clearTimeout(this.watchTimer);
+      this.watchTimer = null;
+    }
+    if (this.pending.size) {
+      const begin = Date.now();
+      this.watchTimer = setTimeout(() => {
+        if (Date.now() - begin > TIMEOUT * 1.2) {
+          // the system had stopped the page, and the worker with it
+          this.watch();
+        } else {
+          this.end(new GifWorkerError("The GIF worker does not answer"));
+        }
+      }, TIMEOUT);
+    }
+  }
+
+  end(error = new GifWorkerError("The GIF worker has ended")) {
     this.keep();
     this.port?.terminate();
     this.port = null;
     const pending = [...this.pending.values()];
     this.pending.clear();
+    this.watch();
     this.onEnd(this);
-    for (const { reject, timer } of pending) {
-      clearTimeout(timer);
+    for (const { reject } of pending) {
       reject(error);
     }
   }
@@ -110,8 +128,12 @@ export class GifWorker {
       }
       return;
     }
+    if (response.type === "progress") {
+      this.watch();
+      return;
+    }
     this.pending.delete(response.requestId);
-    clearTimeout(request.timer);
+    this.watch();
     if (response.type === "error") {
       request.reject(new Error(response.message));
     } else {
@@ -131,9 +153,11 @@ export class GifWorker {
     worker.onmessage = (event: MessageEvent<GifResponse>) =>
       this.onResponse(event.data);
     worker.onerror = (event) =>
-      this.end(new Error(event.message || "The GIF worker failed"));
+      this.end(new GifWorkerError(event.message || "The GIF worker failed"));
     worker.onmessageerror = () =>
-      this.end(new Error("The GIF worker gave an unreadable response"));
+      this.end(
+        new GifWorkerError("The GIF worker gave an unreadable response"),
+      );
     return worker;
   }
 }

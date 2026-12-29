@@ -23,6 +23,8 @@ import { renderImageErrorIcon } from "../renderer/interactiveScene";
 
 import { createPasteEvent } from "../clipboard";
 
+import { encodeGif } from "../../element/tests/encodeGif";
+
 import { API } from "./helpers/api";
 import { mockMultipleHTMLImageElements } from "./helpers/mocks";
 import { UI } from "./helpers/ui";
@@ -38,7 +40,6 @@ import {
   DEER_IMAGE_DIMENSIONS,
   SMILEY_IMAGE_DIMENSIONS,
 } from "./fixtures/constants";
-import { encodeGif } from "../../element/tests/encodeGif";
 
 import { INITIALIZED_IMAGE_PROPS } from "./helpers/constants";
 

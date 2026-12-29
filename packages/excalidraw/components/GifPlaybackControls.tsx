@@ -48,7 +48,16 @@ const GIF_FRAME_GALLERY_PICTURE_SIZE = { width: 72, height: 56 };
 /** A frame as large as the gallery shows it. A copy of the whole frame would take
  * as much memory as the GIF. */
 const GifGalleryPicture = React.memo(
-  ({ gif, frameIndex }: { gif: ExcalidrawGifCache; frameIndex: number }) => {
+  ({
+    gif,
+    frameIndex,
+    generation,
+  }: {
+    gif: ExcalidrawGifCache;
+    frameIndex: number;
+    /** draws again when the browser has emptied the pictures */
+    generation: number;
+  }) => {
     const canvasRef = React.useRef<HTMLCanvasElement>(null);
 
     React.useEffect(
@@ -77,7 +86,8 @@ const GifGalleryPicture = React.memo(
             context.drawImage(frame, 0, 0, canvas.width, canvas.height);
           }
         }),
-      [gif, frameIndex],
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [gif, frameIndex, generation],
     );
 
     return <canvas ref={canvasRef} width={1} height={1} />;
@@ -637,7 +647,11 @@ export const GifPlaybackControls = ({
                     onClick={() => commitFrame(index)}
                     title={`Frame ${index + 1}`}
                   >
-                    <GifGalleryPicture gif={gif} frameIndex={index} />
+                    <GifGalleryPicture
+                      gif={gif}
+                      frameIndex={index}
+                      generation={gifFrames.generation}
+                    />
                     <span>{index + 1}</span>
                   </button>
                 );

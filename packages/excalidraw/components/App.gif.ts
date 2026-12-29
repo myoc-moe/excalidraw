@@ -77,11 +77,16 @@ export class AppGifPlayback {
         demand = { gif, shown: [], playing: [], isSelected: false };
         demands.set(gif, demand);
       }
-      const frame = this.getFrameIndex(element) ?? 0;
+      const frame = this.getFrameOf(element, gif);
       demand.shown.push(frame);
       const shownFrame = this.shownFrames.get(element.id);
       if (gif.frames[frame]) {
         shownFrames.set(element.id, frame);
+        // the still image is the same as the first frame
+        if (shownFrame !== frame && (frame || shownFrame !== undefined)) {
+          // it came while the element was out of view
+          this.redraw(element);
+        }
       } else if (shownFrame !== undefined && gif.frames[shownFrame]) {
         demand.shown.push(shownFrame);
         shownFrames.set(element.id, shownFrame);
@@ -104,26 +109,29 @@ export class AppGifPlayback {
   /** a frame that was asked for has come */
   onGifFrame = (gif: ExcalidrawGifCache, frame: number) => {
     const { app } = this;
-    let isShown = false;
-    let isPlaying = false;
     for (const element of this.getPlayableElements()) {
       if (
         app.imageCache.get(element.fileId)?.gif === gif &&
-        (this.getFrameIndex(element) ?? 0) === frame &&
+        this.getFrameOf(element, gif) === frame &&
         this.shownFrames.get(element.id) !== frame
       ) {
         this.shownFrames.set(element.id, frame);
-        ShapeCache.delete(element);
-        isShown = true;
-        isPlaying ||= !!element.gifPlayback?.playing;
+        this.redraw(element);
       }
     }
-    if (isShown) {
-      app.imagePlaceholderUpdateEmitter.trigger(
-        isPlaying ? "frame" : "content",
-      );
-    }
   };
+
+  private redraw(element: ExcalidrawImageElement) {
+    ShapeCache.delete(element);
+    this.app.imagePlaceholderUpdateEmitter.trigger(
+      element.gifPlayback?.playing ? "frame" : "content",
+    );
+  }
+
+  /** the frame that should show: a host can give a number past the end */
+  private getFrameOf(element: ExcalidrawImageElement, gif: ExcalidrawGifCache) {
+    return Math.min(this.getFrameIndex(element) ?? 0, gif.frames.length - 1);
+  }
 
   /** The browser has emptied all pictures. The still images show until the
       frames are there again. */
@@ -136,16 +144,17 @@ export class AppGifPlayback {
   goToBackground = () => {
     const elements = this.getPlayableElements();
     this.isInBackground = true;
-    gifFrames.show(
-      this,
-      elements.flatMap((element) => {
-        const gif = this.app.imageCache.get(element.fileId)?.gif;
-        const frame = this.shownFrames.get(element.id);
-        return gif && frame !== undefined
-          ? [{ gif, shown: [frame], playing: [] }]
-          : [];
-      }),
-    );
+    const demands = new Map<ExcalidrawGifCache, GifDemand>();
+    for (const element of elements) {
+      const gif = this.app.imageCache.get(element.fileId)?.gif;
+      const frame = this.shownFrames.get(element.id);
+      if (gif && frame !== undefined) {
+        const demand = demands.get(gif) ?? { gif, shown: [], playing: [] };
+        demand.shown.push(frame);
+        demands.set(gif, demand);
+      }
+    }
+    gifFrames.show(this, [...demands.values()]);
     gifFrames.freeUnseen();
   };
 
@@ -193,11 +202,14 @@ export class AppGifPlayback {
 
   /** the frame to draw: the one before, while a new one is on its way */
   getShownFrameIndex = (element: ExcalidrawImageElement) => {
-    const frame = this.getFrameIndex(element);
     const gif = element.fileId && this.app.imageCache.get(element.fileId)?.gif;
-    return gif && !gif.frames[frame ?? 0]
-      ? this.shownFrames.get(element.id) ?? frame
-      : frame;
+    if (!gif) {
+      return this.getFrameIndex(element);
+    }
+    const frame = this.getFrameOf(element, gif);
+    return gif.frames[frame]
+      ? frame
+      : this.shownFrames.get(element.id) ?? frame;
   };
 
   setFrameIndex = (element: ExcalidrawImageElement, frameIndex: number) => {
@@ -308,7 +320,7 @@ export class AppGifPlayback {
       shouldContinue = true;
 
       const runtimeState = this.runtimeState.get(element.id) ?? {
-        frameIndex: element.gifPlayback.frameIndex,
+        frameIndex: this.getFrameOf(element, gif),
         lastFrameTime: now,
       };
       this.runtimeState.set(element.id, runtimeState);

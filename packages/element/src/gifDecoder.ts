@@ -56,7 +56,7 @@ class GifReader {
   private bytes = new Uint8Array(0);
   private start = 0;
 
-  constructor(private blob: Blob) {}
+  constructor(private blob: Blob, private onRead?: () => void) {}
 
   get size() {
     return this.blob.size;
@@ -80,6 +80,7 @@ class GifReader {
       await this.blob.slice(offset, end).arrayBuffer(),
     );
     this.start = offset;
+    this.onRead?.();
     return this.bytes;
   }
 
@@ -117,8 +118,11 @@ const readPalette = (bytes: Uint8Array, size: number) => {
 };
 
 /** Finds the frames of the file, without decoding them. */
-export const readGifIndex = async (blob: Blob): Promise<GifIndex> => {
-  const reader = new GifReader(blob);
+export const readGifIndex = async (
+  blob: Blob,
+  onProgress?: () => void,
+): Promise<GifIndex> => {
+  const reader = new GifReader(blob, onProgress);
   try {
     const index = await scan(reader);
     const unpack = await loadUnpacker();
@@ -228,11 +232,12 @@ const scan = async (reader: GifReader): Promise<GifIndex> => {
       delay = 0;
       disposal = 0;
       transparent = -1;
-    } else if (block[0] === 0x3b) {
-      break;
-    } else {
-      // no known block starts here
+    } else if (block[0] === 0) {
+      // some files have more ends of a block than they need
       position++;
+    } else {
+      // the end, or a broken file
+      break;
     }
   }
 
@@ -318,6 +323,9 @@ const loadUnpacker = () => {
   return unpacker;
 };
 
+/** A frame can be larger than the GIF, but not much. In pixels. */
+const MIN_BOX_LIMIT = 1024 * 1024;
+
 /** a GIF file with this frame alone, and two colors: the caller has the real
  * ones */
 const unpackFrame = (
@@ -329,6 +337,10 @@ const unpackFrame = (
   const { width, height } = index;
   const boxWidth = get(index, frame, Field.width);
   const boxHeight = get(index, frame, Field.height);
+  if (boxWidth * boxHeight > Math.max(2 * width * height, MIN_BOX_LIMIT)) {
+    // a broken file: it would need memory that nobody counts
+    return null;
+  }
   return unpack(
     [
       // prettier-ignore
@@ -411,7 +423,7 @@ export class GifDecoder {
   }
 
   /** The pixels of the GIF at `frame`, RGBA. They change with the next call. */
-  async decode(frame: number, limit: GifPictureLimit) {
+  async decode(frame: number, limit: GifPictureLimit, onProgress?: () => void) {
     if (!(frame >= 0 && frame < this.index.frameCount)) {
       throw new RangeError(`The GIF has no frame ${frame}`);
     }
@@ -447,6 +459,7 @@ export class GifDecoder {
       const next = picture.frame < from ? from : picture.frame + 1;
       try {
         await this.draw(picture, next);
+        onProgress?.();
       } catch (error) {
         // it can have a part of the frame
         picture.frame = -1;

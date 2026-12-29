@@ -151,6 +151,35 @@ describe("GIFs on the canvas", () => {
     expect(onDraw).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a frame that came while the GIF was out of view", async () => {
+    await setup();
+    const gif = createHeldGif(5);
+    setGif(gif);
+    API.setElements([createElement({ playing: false, frameIndex: 4 })]);
+    await wait(20);
+    API.setAppState({ scrollX: 5000 });
+    await wait(20);
+    gif.frames[4] = createFrame();
+    act(() => h.app.gifPlayback.onGifFrame(gif, 4));
+
+    const drawImage = vi.spyOn(CanvasRenderingContext2D.prototype, "drawImage");
+    API.setAppState({ scrollX: 0 });
+    await wait(50);
+    expect(drawImage.mock.calls.map(([source]) => source)).toContain(
+      gif.frames[4],
+    );
+  });
+
+  it("plays a GIF whose frame number is past the end", async () => {
+    await setup();
+    const gif = createHeldGif(3);
+    gif.frames = [0, 1, 2].map(createFrame);
+    setGif(gif);
+    API.setElements([createElement({ frameIndex: 99 })]);
+    await wait(150);
+    expect(h.app.getGifPlaybackFrameIndex(getElement())).toBeLessThan(3);
+  });
+
   it("frees the frames when the editor closes", async () => {
     configureGifWorkerUrl(undefined);
     await setup();

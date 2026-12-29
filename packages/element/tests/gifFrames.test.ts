@@ -80,13 +80,19 @@ class FakeWorker {
 }
 
 /** a GIF whose frames are as large as told, with small files */
-const createGif = (width: number, height: number, frameCount: number) =>
+const createGif = (
+  width: number,
+  height: number,
+  frameCount: number,
+  hasPrevious = false,
+) =>
   new Blob([
     encodeGif({
       width,
       height,
       palette: [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255],
       frames: Array.from({ length: frameCount }, (_, index) => ({
+        disposal: hasPrevious && index ? 3 : 0,
         width: index ? 4 : width,
         height: index ? 4 : height,
         colors: new Uint8Array(index ? 16 : width * height).fill(index % 4),
@@ -120,11 +126,15 @@ const at = (
 });
 
 /** plays all of them, each as soon as its next frame is there */
-const play = async (gifs: ExcalidrawGifCache[], steps: number) => {
+const play = async (
+  gifs: ExcalidrawGifCache[],
+  steps: number,
+  duration = 4000,
+) => {
   const frames = gifs.map(() => 0);
   const done = gifs.map(() => 0);
   const dueAt = gifs.map(() => performance.now());
-  const end = performance.now() + 4000;
+  const end = performance.now() + duration;
   while (Math.min(...done) < steps && performance.now() < end) {
     gifs.forEach((gif, index) => {
       const next = (frames[index] + 1) % gif.frames.length;
@@ -224,18 +234,94 @@ it("stays below the limit with more than fits, and plays what it can", async () 
   for (let index = 0; index < 15; index++) {
     gifs.push(await gifFrames.open(createGif(1200, 1000, 10)));
   }
-  const steps = await play(gifs, 2);
-  expect(steps.filter((count) => count >= 2).length).toBeGreaterThan(0);
+  const steps = await play(gifs, 2, 1500);
+  expect(steps.filter((count) => count >= 2).length).toBe(8);
   expect(pictures.peak).toBeLessThanOrEqual(GIF_FRAMES_MAX_BYTES);
-  // each shows the right frame, or can
+  // the others show their still image, which is their first frame
   await settle();
-  expect(gifs.filter((gif) => loadedFrames(gif).length).length).toBe(15);
+  expect(gifs.filter((gif) => loadedFrames(gif).length).length).toBe(8);
+});
+
+it.each([
+  [
+    "10 of 1080p and 5 small ones",
+    [...Array(10).fill([1920, 1080]), ...Array(5).fill([300, 300])],
+    false,
+  ],
+  [
+    "11 of 1080p and 5 small ones",
+    [...Array(11).fill([1920, 1080]), ...Array(5).fill([300, 300])],
+    false,
+  ],
+  ["20 of 1200 x 1000", Array(20).fill([1200, 1000]), false],
+  ["52 of 800 x 600", Array(52).fill([800, 600]), false],
+  [
+    "5 of 1080p that go back to an older frame",
+    Array(5).fill([1920, 1080]),
+    true,
+  ],
+])(
+  "never stops all GIFs: %s",
+  async (_, sizes, hasPrevious) => {
+    const gifs = [];
+    for (const [width, height] of sizes as [number, number][]) {
+      gifs.push(
+        await gifFrames.open(createGif(width, height, 10, hasPrevious)),
+      );
+    }
+    const steps = await play(gifs, 3, 1500);
+    expect(steps.filter((count) => count >= 3).length).toBeGreaterThan(0);
+    expect(pictures.peak).toBeLessThanOrEqual(GIF_FRAMES_MAX_BYTES);
+  },
+  15_000,
+);
+
+it("steps through one very large GIF", async () => {
+  const gif = await gifFrames.open(createGif(3840, 2160, 5));
+  for (let frame = 0; frame < 4; frame++) {
+    gifFrames.show(owner, [
+      {
+        gif,
+        shown: [frame, Math.max(frame - 1, 0)],
+        playing: [],
+        isSelected: true,
+      },
+    ]);
+    await vi.waitFor(() => expect(gif.frames[frame]).toBeDefined(), 2000);
+  }
+});
+
+it("loads the other GIFs in time when one fails again and again", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const blob = createGif(300, 300, 5);
+  const [bad, good] = [
+    await gifFrames.open(blob),
+    await gifFrames.open(createGif(300, 300, 5)),
+  ];
+  Object.defineProperty(blob, "slice", {
+    value: () => {
+      throw new Error("NotFoundError");
+    },
+  });
+  gifFrames.show(owner, [at(bad, 0), at(good, 0)]);
+  await settle();
+  gifFrames.forget(owner, 100);
+  expect(loadedFrames(good)).toEqual([]);
+  await wait(300);
+  expect(loadedFrames(good).length).toBeGreaterThan(0);
+});
+
+it("opens a GIF whose worker dies on the way", async () => {
+  FakeWorker.isFailing = true;
+  const promise = gifFrames.open(createGif(100, 100, 3));
+  FakeWorker.isFailing = false;
+  expect((await promise).frames).toHaveLength(3);
 });
 
 it("frees the GIFs out of view when others need the room", async () => {
   const [far, near] = [
     await gifFrames.open(createGif(1000, 1000, 100)),
-    await gifFrames.open(createGif(2800, 2000, 100)),
+    await gifFrames.open(createGif(3000, 2200, 100)),
   ];
   await play([far], 2);
   await settle();
@@ -246,7 +332,7 @@ it("frees the GIFs out of view when others need the room", async () => {
   await play([near], 2);
   await settle();
   expect(loadedFrames(far)).toEqual([]);
-  expect(loadedFrames(near)).toHaveLength(3);
+  expect(loadedFrames(near)).toHaveLength(2);
 });
 
 it("plays two elements with one file at different frames", async () => {

@@ -7,6 +7,8 @@
  * to compare with. Says nothing about WebKit itself.
  *
  *   yarn test:gif-memory [--root <other checkout>] [--desktop] [--only big]
+ *
+ * With `--file some.gif`, it compares that GIF with its first frame as a PNG.
  */
 
 import { execFileSync, spawn } from "node:child_process";
@@ -26,6 +28,7 @@ const { values: args } = parseArgs({
     // the limits of a computer. Else those of an iPad
     desktop: { type: "boolean", default: false },
     only: { type: "string" },
+    file: { type: "string" },
   },
 });
 
@@ -35,33 +38,58 @@ const MB = 1024 * 1024;
 /** more than any iPad gives a page */
 const STOP_ABOVE = 6144;
 
-const SCENARIOS = {
-  // no GIF: what the editor and the still images need
-  still1: { count: 1, width: 960, height: 540, frames: 1 },
-  big: { count: 1, width: 960, height: 540, frames: 230 },
-  still15: { count: 15, width: 500, height: 500, frames: 1 },
-  gifs5: { count: 5, width: 500, height: 500, frames: 40 },
-  gifs15: { count: 15, width: 500, height: 500, frames: 40 },
-};
+const SCENARIOS = args.file
+  ? {
+      still: { count: 1, frames: 1, isFile: true },
+      gif: { count: 1, frames: 2, isFile: true },
+      // the GIF is on the board, but out of view
+      gifAway: { count: 1, frames: 2, isFile: true, isAway: true },
+    }
+  : {
+      // no GIF: what the editor and the still images need
+      still1: { count: 1, width: 960, height: 540, frames: 1 },
+      big: { count: 1, width: 960, height: 540, frames: 230 },
+      still15: { count: 15, width: 500, height: 500, frames: 1 },
+      gifs5: { count: 5, width: 500, height: 500, frames: 40 },
+      gifs15: { count: 15, width: 500, height: 500, frames: 40 },
+    };
 
 const setup = async ({ root, scenario }) => {
   const { restoreElements } = await import(
     `/@fs${root}/packages/excalidraw/index.tsx`
   );
   const { createMovingGif } = window.encodeGif;
-  const { count, width, height, frames } = scenario;
+  const { count, frames } = scenario;
+  let { width, height } = scenario;
+  let ownBlob;
+  if (scenario.isFile) {
+    ownBlob = await (await fetch("/own.gif")).blob();
+    const bitmap = await createImageBitmap(ownBlob);
+    ({ width, height } = bitmap);
+    if (frames === 1) {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+      ownBlob = await new Promise((resolve) => canvas.toBlob(resolve));
+      canvas.width = 0;
+    }
+    bitmap.close();
+  }
   const files = [];
   const elements = [];
   const columns = Math.ceil(Math.sqrt(count));
   let fileSize = 0;
   for (let index = 0; index < count; index++) {
-    const blob = new Blob(createMovingGif(width, height, frames, index), {
-      type: "image/gif",
-    });
+    const blob =
+      ownBlob ??
+      new Blob(createMovingGif(width, height, frames, index), {
+        type: "image/gif",
+      });
     fileSize = blob.size;
     files.push({
       id: `file${index}`,
-      mimeType: "image/gif",
+      mimeType: blob.type,
       blob,
       created: 1,
     });
@@ -72,8 +100,8 @@ const setup = async ({ root, scenario }) => {
       status: "saved",
       x: (index % columns) * 260,
       y: Math.floor(index / columns) * 200,
-      width: 240,
-      height: (240 * height) / width,
+      width: count === 1 ? width : 240,
+      height: count === 1 ? height : (240 * height) / width,
       gifPlayback: { frameIndex: 0, speed: 1, playing: frames > 1 },
     });
   }
@@ -164,8 +192,8 @@ const server = spawn(
   },
 );
 
-/** memory of a process and all that it started, in MB: shared pages count once */
-const getMemoryOf = (main) => {
+/** a process and all that it started */
+const getTree = (main) => {
   const tree = [main];
   const all = execFileSync("ps", ["-eo", "pid,ppid"], { encoding: "utf8" })
     .split("\n")
@@ -173,8 +201,13 @@ const getMemoryOf = (main) => {
   for (const pid of tree) {
     tree.push(...all.filter((it) => it[1] === pid).map((it) => it[0]));
   }
+  return tree;
+};
+
+/** memory of a process and all that it started, in MB: shared pages count once */
+const getMemoryOf = (main) => {
   let kilobytes = 0;
-  for (const pid of tree) {
+  for (const pid of getTree(main)) {
     try {
       const rollup = fs.readFileSync(`/proc/${pid}/smaps_rollup`, "utf8");
       kilobytes += Number(/^Pss:\s+(\d+)/m.exec(rollup)?.[1] ?? 0);
@@ -183,6 +216,23 @@ const getMemoryOf = (main) => {
     }
   }
   return Math.round(kilobytes / 1024);
+};
+
+/** ms of CPU time that a process and all that it started have used */
+const getCpuOf = (main) => {
+  const [ticks] = getTree(main).reduce(
+    ([sum], pid) => {
+      try {
+        const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+        const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+        return [sum + Number(fields[11]) + Number(fields[12])];
+      } catch {
+        return [sum];
+      }
+    },
+    [0],
+  );
+  return ticks * 10;
 };
 
 // in the page as a script: another checkout does not have it
@@ -234,6 +284,11 @@ try {
     });
     await page.goto(url);
     await page.waitForFunction(() => window.h?.app?.api);
+    if (args.file) {
+      await page.route("**/own.gif", (route) =>
+        route.fulfill({ path: args.file, contentType: "image/gif" }),
+      );
+    }
     await page.addScriptTag({ content: encoder.outputFiles[0].text });
     const fileMB = await page.evaluate(setup, {
       root: ROOT,
@@ -256,11 +311,21 @@ try {
           ? await page.evaluate(() => window.start())
           : await page.evaluate(() => void window.start());
       await sleep(2000);
+      if (scenario.isAway) {
+        await page.evaluate(() =>
+          window.h.app.api.updateScene({ appState: { scrollX: 20_000 } }),
+        );
+        await sleep(1000);
+      }
+      const cpuBefore = getCpuOf(main);
+      await sleep(3000);
+      const cpu = Math.round((getCpuOf(main) - cpuBefore) / 3 / 10);
       const playing = await page.evaluate(() => window.measure(3000, false));
       const panning = await page.evaluate(() => window.measure(3000, true));
       results[name] = {
         fileMB,
         playsAfter,
+        cpuPercent: cpu,
         memoryPeak: peak - before,
         memoryPlaying: getMemory() - before,
         frames: Math.round(
