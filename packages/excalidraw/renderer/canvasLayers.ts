@@ -299,8 +299,14 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
 
   /** The color `[r, g, b, a]` that shows at a point, in CSS px from the top
    * left of the editor. */
-  getColorAt(x: number, y: number): Uint8ClampedArray {
-    const { ground, overview, scene } = this.mounted!;
+  getColorAt(
+    x: number,
+    y: number,
+    /** MyOC spike: the canvas that shows the scene, if it is another one */
+    gpuCanvas?: HTMLCanvasElement | null,
+  ): Uint8ClampedArray {
+    const { ground, overview } = this.mounted!;
+    const scene = gpuCanvas ?? this.mounted!.scene;
     const layers: [HTMLCanvasElement, Matrix][] = [
       [scene, this.moved ?? IDENTITY],
     ];
@@ -344,11 +350,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     style.imageRendering = matrix ? "auto" : "";
   }
 
-  private updateGround({
-    appState,
-    scale,
-    renderConfig,
-  }: LayeredSceneRenderConfig) {
+  updateGround({ appState, scale, renderConfig }: LayeredSceneRenderConfig) {
     const { width, height, theme, viewBackgroundColor } = appState;
     const { renderGrid, renderDotGrid } = renderConfig;
     // Lines at full resolution on each step are what makes a phone stutter.
@@ -382,8 +384,11 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     if (this.drawnGround && isShallowEqual(this.drawnGround, next)) {
       return;
     }
+    if (!this.mounted) {
+      return;
+    }
     this.drawnGround = next;
-    this.mounted!.ground.update({ appState, scale, renderConfig }, gridScale);
+    this.mounted.ground.update({ appState, scale, renderConfig }, gridScale);
   }
 
   private clearOverviewTimer() {

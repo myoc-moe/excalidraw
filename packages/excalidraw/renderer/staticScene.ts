@@ -398,6 +398,18 @@ export const renderLineGrid = ({
  * the app down. WebKit throws when no memory is left for a canvas. */
 const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
   try {
+    const { gpu, layers } = scene;
+    if (gpu && layers && !scene.renderConfig.isExporting) {
+      const layered = {
+        ...scene,
+        layers,
+        appState: snapScrollToDevicePixels(scene.appState, scene.scale),
+      };
+      if (gpu.render(layered)) {
+        layers.canvasLayers.updateGround(layered);
+        return;
+      }
+    }
     drawStaticScene(scene);
   } catch (error) {
     if (scene.renderConfig.isExporting) {

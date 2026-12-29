@@ -383,6 +383,8 @@ import { getActionShortcut } from "../actions/shortcuts";
 import { getImageStatusOverlayPosition } from "../renderer/interactiveScene";
 import { resolveDotGridStyle } from "../renderer/dotGrid";
 import { CanvasLayers } from "../renderer/canvasLayers";
+import { getRequestedRenderer } from "../renderer/sceneRenderer";
+import { WebGPUScene } from "../renderer/webgpu/webgpuScene";
 import { ZoomRedraw } from "../renderer/zoomRedraw";
 
 import {
@@ -492,6 +494,7 @@ import type {
   UIControl,
 } from "../types";
 import type { ToolbarToolType } from "./Tools";
+import type { SceneRenderer } from "../renderer/sceneRenderer";
 import type { StaticCanvasRepaint } from "./canvases/StaticCanvas";
 import type { BindingId } from "../keymap";
 import type { RoughCanvas } from "roughjs/bin/canvas";
@@ -748,6 +751,8 @@ class App extends React.Component<AppProps, AppState> {
       this.pan.isActive(),
     requestRepaint: () => this.imagePlaceholderUpdateEmitter.trigger("panEnd"),
   });
+  /** MyOC spike: draws the scene in place of Canvas 2D, when it can */
+  public sceneRenderer: SceneRenderer | null = null;
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();
   /**
    * Indicates whether the embeddable's url has been validated for rendering.
@@ -1243,6 +1248,19 @@ class App extends React.Component<AppProps, AppState> {
 
     this.canvas = this.ownerDocument.createElement("canvas");
     this.rc = rough.canvas(this.canvas);
+    if (getRequestedRenderer(this.ownerWindow) === "webgpu") {
+      this.sceneRenderer = new WebGPUScene({
+        ownerWindow: this.ownerWindow as Window & typeof globalThis,
+        sceneCanvas: this.canvas,
+        getFiles: () => this.files,
+        isPanning: () => this.canvasLayers.isPanning(),
+        requestRepaint: () => {
+          // the next draw is on another canvas
+          this.canvasLayers.reset();
+          this.imagePlaceholderUpdateEmitter.trigger();
+        },
+      });
+    }
     this.renderer = new Renderer(this.scene);
     this.visibleElements = [];
 
@@ -2469,8 +2487,8 @@ class App extends React.Component<AppProps, AppState> {
       if (
         !isElementInViewport(
           getRenderElementWithPositionOverride(f, renderState.offset),
-          this.canvas.width / this.ownerWindow.devicePixelRatio,
-          this.canvas.height / this.ownerWindow.devicePixelRatio,
+          this.state.width,
+          this.state.height,
           this.state,
           this.scene.getNonDeletedElementsMap(),
         )
@@ -3911,6 +3929,7 @@ class App extends React.Component<AppProps, AppState> {
     this.lateImages.stop();
     this.zoomRedraw.destroy();
     this.canvasLayers.reset();
+    this.sceneRenderer?.destroy();
     this.resizeObserver?.disconnect();
     this.unmounted = true;
     this.text.destroy();

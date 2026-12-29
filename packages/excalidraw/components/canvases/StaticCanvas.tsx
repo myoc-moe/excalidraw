@@ -108,6 +108,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
           canvasLayers: currentProps.app.canvasLayers,
           ...versionRef.current,
         },
+        gpu: currentProps.app.sceneRenderer,
       },
       isRenderThrottlingEnabled(),
     );
@@ -154,9 +155,19 @@ const StaticCanvas = (props: StaticCanvasProps) => {
   useEffect(() => {
     props.canvas.style.width = `${props.appState.width}px`;
     props.canvas.style.height = `${props.appState.height}px`;
+    if (props.app.sceneRenderer?.getStats().device) {
+      // it is not shown, so it needs no memory
+      return;
+    }
     props.canvas.width = props.appState.width * props.scale;
     props.canvas.height = props.appState.height * props.scale;
-  }, [props.appState.height, props.appState.width, props.canvas, props.scale]);
+  }, [
+    props.appState.height,
+    props.appState.width,
+    props.canvas,
+    props.scale,
+    props.app,
+  ]);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;

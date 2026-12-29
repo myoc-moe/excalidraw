@@ -112,6 +112,7 @@ export const EyeDropper: React.FC<{
       const pixel = app.canvasLayers.getColorAt(
         clientX - appState.offsetLeft,
         clientY - appState.offsetTop,
+        app.sceneRenderer?.getCanvas(),
       );
 
       return rgbToHex(pixel[0], pixel[1], pixel[2]);
@@ -241,6 +242,7 @@ export const EyeDropper: React.FC<{
     stableProps,
     app.canvas,
     app.canvasLayers,
+    app.sceneRenderer,
     eyeDropperContainer,
     colorPickerType,
     excalidrawContainer,

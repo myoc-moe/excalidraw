@@ -155,17 +155,15 @@ describe("multi-window editors", () => {
       "getContext",
       {
         value(this: HTMLCanvasElement, contextType: string) {
-          const context = mainGetContext.call(this, contextType);
+          const context = (mainGetContext as Function).call(
+            this,
+            contextType,
+          ) as CanvasRenderingContext2D | null;
           if (context) {
-            (context as CanvasRenderingContext2D).drawImage = () => undefined;
+            context.drawImage = () => undefined;
             // the same for the canvas dot grid's pattern tiles (MyOC)
-            const createPattern = (
-              context as CanvasRenderingContext2D
-            ).createPattern.bind(context);
-            (context as CanvasRenderingContext2D).createPattern = (
-              image,
-              repetition,
-            ) =>
+            const createPattern = context.createPattern.bind(context);
+            context.createPattern = (image, repetition) =>
               createPattern(
                 image instanceof ownerWindow.HTMLCanvasElement
                   ? patternStandIn

@@ -459,6 +459,49 @@ const generateElementCanvas = (
   };
 };
 
+/** MyOC spike: how far an element can draw outside of its box, in scene units */
+export const getElementDrawPadding = (element: ExcalidrawElement) =>
+  getCanvasPadding(element);
+
+/** MyOC spike: what `drawElementContent` shows besides the element itself */
+export const getElementContentKey = (
+  element: ExcalidrawElement,
+  renderConfig: StaticCanvasRenderConfig,
+) => getSpoilerOverlayKey(getSpoilerOverlay(element, renderConfig));
+
+/** MyOC spike: draws an element with no angle and no flip, for a renderer that
+ * keeps the result. The middle of the element is at 0, 0. */
+export const drawElementContent = (
+  element: NonDeletedExcalidrawElement,
+  elementsMap: ElementsMap,
+  context: CanvasRenderingContext2D,
+  renderConfig: StaticCanvasRenderConfig,
+  zoom: number,
+) => {
+  const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
+  const isLine = isLinearElement(element) || isFreeDrawElement(element);
+  context.translate(
+    -(x2 - x1) / 2 + (isLine ? element.x - x1 : 0),
+    -(y2 - y1) / 2 + (isLine ? element.y - y1 : 0),
+  );
+  drawElementOnCanvas(
+    element,
+    rough.canvas(context.canvas),
+    context,
+    renderConfig,
+  );
+  const overlay = getSpoilerOverlay(element, renderConfig);
+  if (overlay) {
+    drawSpoilerOverlay(overlay.element, context, {
+      zoom,
+      label: overlay.label,
+      hovered: overlay.hovered,
+      flipped: overlay.flipped,
+      view: overlay.view,
+    });
+  }
+};
+
 export const DEFAULT_LINK_SIZE = 14;
 
 const IMAGE_PLACEHOLDER_SRC = `data:${MIME_TYPES.svg},${encodeURIComponent(
