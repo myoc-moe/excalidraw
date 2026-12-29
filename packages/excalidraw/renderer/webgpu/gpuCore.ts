@@ -289,7 +289,8 @@ export class GpuCore {
       this.isDestroyed = true;
       this.bundle = null;
       this.context.unconfigure();
-      // frees all of its textures and buffers
+      // frees all of its textures and buffers. The canvas stays, for the next
+      // device.
       this.device.destroy();
     }
   }

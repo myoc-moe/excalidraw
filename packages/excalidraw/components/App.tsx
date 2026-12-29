@@ -2469,8 +2469,9 @@ class App extends React.Component<AppProps, AppState> {
       if (
         !isElementInViewport(
           getRenderElementWithPositionOverride(f, renderState.offset),
-          this.canvas.width / this.ownerWindow.devicePixelRatio,
-          this.canvas.height / this.ownerWindow.devicePixelRatio,
+          // not of the canvas: with a `SceneBackend` it is empty
+          this.state.width,
+          this.state.height,
           this.state,
           this.scene.getNonDeletedElementsMap(),
         )

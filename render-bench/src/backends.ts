@@ -1,3 +1,7 @@
+/// <reference types="@webgpu/types" />
+import { registerSceneBackend } from "@excalidraw/excalidraw/renderer/sceneBackend";
+import { createWebGPUScene } from "@excalidraw/excalidraw/renderer/webgpu/webgpuScene";
+
 /**
  * The renderers that the page can test, besides Canvas 2D. The branch of each
  * spike registers its own here with `registerSceneBackend`.
@@ -15,4 +19,18 @@ export const CANVAS_2D: Backend = {
   isAvailable: () => true,
 };
 
-export const NEW_BACKENDS: Backend[] = [];
+registerSceneBackend("webgpu", createWebGPUScene);
+
+export const NEW_BACKENDS: Backend[] = [
+  {
+    id: "webgpu",
+    label: "WebGPU",
+    isAvailable: async () => {
+      try {
+        return !!(await navigator.gpu?.requestAdapter());
+      } catch {
+        return false;
+      }
+    },
+  },
+];

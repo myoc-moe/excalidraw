@@ -56,7 +56,8 @@ export class ImageTextures {
   private readonly images = new Map<string, GpuImage>();
   private readonly free = new Map<Level, TextureSlot[]>();
   private uploads: Upload[] = [];
-  private waitingBytes = 0;
+  /** of the bitmaps */
+  waitingBytes = 0;
   private view = 0;
   /** of all textures here. The shared ones count when they are made. */
   bytes = 0;
@@ -201,16 +202,21 @@ export class ImageTextures {
     return best === null ? null : image.levels.get(best)!.slot;
   }
 
-  /** The images that wait for the size that the view needs. */
-  getPending() {
+  /** Images in the view with nothing to show. */
+  getMissing() {
     let count = 0;
     for (const image of this.images.values()) {
-      if (
-        !image.failed &&
-        (!this.hasWanted(image) || !image.levels.has(SMALLEST))
-      ) {
-        count++;
-      }
+      count += image.isInView && !image.levels.size ? 1 : 0;
+    }
+    return count;
+  }
+
+  /** Images in the view that are not as sharp as they will get. */
+  getPendingInView() {
+    let count = 0;
+    for (const image of this.images.values()) {
+      count +=
+        image.isInView && !image.failed && !this.hasWanted(image) ? 1 : 0;
     }
     return count;
   }

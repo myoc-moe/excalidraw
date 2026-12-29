@@ -6,6 +6,7 @@ import { isRightAngleRads } from "@excalidraw/math";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { snapScrollToDevicePixels } from "../helpers";
 import { getViewBounds, getViewMatrix } from "../viewMatrix";
 
 import { DecodeWorkers } from "./decodeWorkers";
@@ -19,7 +20,11 @@ import type { Run, TextureSlot } from "./gpuCore";
 import type { GpuImage } from "./imageTextures";
 import type { SceneQuad } from "./quads";
 import type { Box } from "./rasterTextures";
-import type { SceneRenderer, SceneRendererStats } from "../sceneRenderer";
+import type {
+  SceneBackend,
+  SceneBackendFactory,
+  SceneBackendStats,
+} from "../sceneBackend";
 import type { LayeredSceneRenderConfig } from "../../scene/types";
 import type { BinaryFiles } from "../../types";
 
@@ -37,7 +42,7 @@ const RASTER_TIME = 8;
 const MAX_ORIGIN_DISTANCE = 20_000;
 /** ms until a device is asked for again */
 const RESTART_DELAY = 500;
-const MAX_RESTARTS = 5;
+const MAX_RESTARTS = 3;
 
 type GifTexture = { slot: TextureSlot; frame: HTMLCanvasElement | null };
 
@@ -52,12 +57,10 @@ type Parts = {
 
 type Options = {
   ownerWindow: Window & typeof globalThis;
-  /** the one of Canvas 2D */
-  sceneCanvas: HTMLCanvasElement;
   getFiles: () => BinaryFiles;
   isPanning: () => boolean;
-  /** Draws again, with whatever can draw now. */
-  requestRepaint: () => void;
+  /** Canvas 2D has to draw from now on. */
+  fallBack: () => void;
 };
 
 const overlaps = (a: Box, b: Box) =>
@@ -74,10 +77,10 @@ const grow = ([x1, y1, x2, y2]: Box, factor: number): Box => {
  * texture. The quads of the whole scene are recorded once, so a pan or a zoom
  * only writes a matrix. Nothing is drawn at rest.
  */
-export class WebGPUScene implements SceneRenderer {
-  readonly name = "webgpu";
+export class WebGPUScene implements SceneBackend {
+  readonly canvas: HTMLCanvasElement;
   private parts: Parts | null = null;
-  private state: "off" | "starting" | "on" | "failed" = "off";
+
   private restarts = 0;
   /** a device that comes later than this belongs to an editor that has gone */
   private session = 0;
@@ -97,24 +100,29 @@ export class WebGPUScene implements SceneRenderer {
   private draws = 0;
   private drawTime = 0;
   private pendingRasters = 0;
+  private missingRasters = 0;
 
-  constructor(private readonly options: Options) {}
+  constructor(private readonly options: Options) {
+    this.canvas = options.ownerWindow.document.createElement("canvas");
+    this.canvas.className = "excalidraw__canvas static";
+    this.start();
+  }
 
   /** ------------------------------ life ------------------------------- */
 
   private async start() {
     const { ownerWindow } = this.options;
     const session = ++this.session;
-    this.state = "starting";
     try {
       const { gpu } = ownerWindow.navigator;
       const adapter = await gpu?.requestAdapter();
       const device = await adapter?.requestDevice();
-      if (!gpu || !adapter || !device || session !== this.session) {
+      if (session !== this.session) {
         device?.destroy();
-        if (session === this.session) {
-          this.state = "failed";
-        }
+        return;
+      }
+      if (!adapter || !device) {
+        this.restart();
         return;
       }
       device.lost.then(({ reason, message }) => {
@@ -128,9 +136,7 @@ export class WebGPUScene implements SceneRenderer {
       device.onuncapturederror = ({ error }) =>
         console.error("WebGPU:", error.message);
 
-      const canvas = ownerWindow.document.createElement("canvas");
-      canvas.className = "excalidraw__canvas static";
-      const core = new GpuCore(device, canvas, gpu);
+      const core = new GpuCore(device, this.canvas, gpu);
       const workers = new DecodeWorkers(
         ownerWindow,
         IS_MOBILE ? 2 : Math.min(4, ownerWindow.navigator.hardwareConcurrency),
@@ -149,12 +155,12 @@ export class WebGPUScene implements SceneRenderer {
       };
       this.fonts = ownerWindow.document.fonts ?? null;
       this.fonts?.addEventListener?.("loadingdone", this.onFonts);
-      this.state = "on";
-      this.options.requestRepaint();
+      this.flush();
     } catch (error) {
-      console.warn("WebGPU is not used:", error);
-      this.release();
-      this.state = "failed";
+      console.warn("WebGPU:", error);
+      if (session === this.session) {
+        this.restart();
+      }
     }
   }
 
@@ -163,25 +169,25 @@ export class WebGPUScene implements SceneRenderer {
     this.schedule();
   };
 
-  /** Canvas 2D draws until there is a new device. */
+  /** The first try is at once. When no device comes, Canvas 2D draws. */
   private restart() {
     this.release();
-    this.state = "failed";
     const session = ++this.session;
-    if (this.restarts++ < MAX_RESTARTS) {
-      this.options.ownerWindow.setTimeout(() => {
-        if (session === this.session) {
-          this.start();
-        }
-      }, RESTART_DELAY);
+    const delay = this.restarts * RESTART_DELAY;
+    if (this.restarts++ >= MAX_RESTARTS) {
+      this.options.fallBack();
+      return;
     }
-    this.options.requestRepaint();
+    this.options.ownerWindow.setTimeout(() => {
+      if (session === this.session) {
+        this.start();
+      }
+    }, delay);
   }
 
   private release() {
-    const { ownerWindow, sceneCanvas } = this.options;
     if (this.frame !== null) {
-      ownerWindow.cancelAnimationFrame(this.frame);
+      this.options.ownerWindow.cancelAnimationFrame(this.frame);
       this.frame = null;
     }
     this.fonts?.removeEventListener?.("loadingdone", this.onFonts);
@@ -190,27 +196,19 @@ export class WebGPUScene implements SceneRenderer {
       this.parts = null;
       workers.destroy();
       rasters.destroy();
-      (core.canvas as HTMLCanvasElement).remove();
       core.destroy();
     }
     this.quads = [];
     this.builtFor = [];
     this.recordedVersion = "";
-    if (this.scene) {
-      const { appState, scale } = this.scene;
-      sceneCanvas.style.display = "";
-      sceneCanvas.width = appState.width * scale;
-      sceneCanvas.height = appState.height * scale;
-    }
   }
 
-  /** The next `render` starts again: React's strict mode mounts twice. */
   destroy() {
     this.session++;
     this.release();
     this.scene = null;
-    this.state = "off";
-    this.restarts = 0;
+    this.canvas.width = 0;
+    this.canvas.height = 0;
   }
 
   /** for a test of a lost device */
@@ -218,57 +216,47 @@ export class WebGPUScene implements SceneRenderer {
     this.parts?.core.device.destroy();
   }
 
-  getStats(): SceneRendererStats {
-    const { core, images, device } = this.parts ?? {};
+  getStats(): SceneBackendStats {
+    const { core, images, rasters, device } = this.parts ?? {};
     return {
       draws: this.draws,
-      drawCalls: core?.drawCalls ?? 0,
+      missing: images ? images.getMissing() + this.missingRasters : 1,
+      pending: images ? images.getPendingInView() + this.pendingRasters : 1,
       textureBytes: core?.bytes ?? 0,
-      textureLimitBytes: IMAGE_BYTES + RASTER_BYTES,
-      pending: (images?.getPending() ?? 0) + this.pendingRasters,
-      uploads: images?.uploadCount ?? 0,
-      drawTime: this.drawTime,
-      device: device ?? "",
+      bitmapBytes: images?.waitingBytes ?? 0,
+      extra: {
+        device: device ?? "none",
+        "texture limit": `${(IMAGE_BYTES + RASTER_BYTES) / MB} MB`,
+        "draw calls": core?.drawCalls ?? 0,
+        "image uploads": images?.uploadCount ?? 0,
+        "elements drawn with Canvas 2D": rasters?.drawCount ?? 0,
+        "main thread per draw": `${(
+          this.drawTime / Math.max(1, this.draws)
+        ).toFixed(2)} ms`,
+        "devices lost": this.restarts,
+      },
     };
-  }
-
-  getCanvas() {
-    if (!this.parts || !this.scene) {
-      return null;
-    }
-    // its picture is only there in the task that drew it
-    this.draw();
-    return this.parts.core.canvas as HTMLCanvasElement;
   }
 
   /** ----------------------------- drawing ------------------------------ */
 
   render(scene: LayeredSceneRenderConfig) {
-    if (this.state === "off") {
-      this.start();
-    }
-    if (!this.parts) {
-      this.scene = scene;
-      return false;
-    }
-    this.scene = scene;
-    this.mountCanvas(scene);
-    this.draw();
-    return true;
+    this.scene = {
+      ...scene,
+      appState: snapScrollToDevicePixels(scene.appState, scene.scale),
+    };
+    this.flush();
   }
 
-  private mountCanvas({
-    canvas: sceneCanvas,
-    appState,
-    scale,
-  }: LayeredSceneRenderConfig) {
-    const canvas = this.parts!.core.canvas as HTMLCanvasElement;
-    if (canvas.parentElement !== sceneCanvas.parentElement) {
-      sceneCanvas.before(canvas);
-      sceneCanvas.style.display = "none";
-      sceneCanvas.width = 1;
-      sceneCanvas.height = 1;
+  flush() {
+    if (this.parts && this.scene) {
+      this.resizeCanvas(this.scene);
+      this.draw();
     }
+  }
+
+  private resizeCanvas({ appState, scale }: LayeredSceneRenderConfig) {
+    const { canvas } = this;
     const width = Math.max(1, Math.floor(appState.width * scale));
     const height = Math.max(1, Math.floor(appState.height * scale));
     if (canvas.width !== width || canvas.height !== height) {
@@ -428,6 +416,7 @@ export class WebGPUScene implements SceneRenderer {
     const seenGifs = new Set<string>();
     let isGifNew = false;
     this.pendingRasters = 0;
+    this.missingRasters = 0;
 
     images.startView();
     for (const quad of this.quads) {
@@ -465,6 +454,7 @@ export class WebGPUScene implements SceneRenderer {
           this.drawRaster(quad, rasterScale, shown);
         } else if (status === "none") {
           this.pendingRasters++;
+          this.missingRasters++;
         }
       }
     }
@@ -641,3 +631,15 @@ export class WebGPUScene implements SceneRenderer {
     return this.parts!.images.get(key, blob);
   }
 }
+
+/** Null when the browser has no WebGPU at all. It can still fail later, and
+ * then calls `fallBack`. */
+export const createWebGPUScene: SceneBackendFactory = (app, fallBack) =>
+  app.ownerWindow.navigator.gpu
+    ? new WebGPUScene({
+        ownerWindow: app.ownerWindow as Window & typeof globalThis,
+        getFiles: () => app.files,
+        isPanning: () => app.canvasLayers.isPanning(),
+        fallBack,
+      })
+    : null;
