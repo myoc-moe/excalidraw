@@ -243,19 +243,22 @@ describe("reduced images", () => {
       expect(getJobNames()).toEqual(NAMES.slice(0, count));
     });
 
-    it("decodes a very large photo alone", () => {
-      setDevice("isAndroid", 8);
-      images.request([
-        request("a"),
-        request("huge", size(12_000, 9_000)),
-        request("b"),
-      ]);
-      expect(getJobNames()).toEqual(["a"]);
-      FakeImageWorker.busy[0].finish();
-      expect(getJobNames()).toEqual(["huge"]);
-      FakeImageWorker.busy[0].finish();
-      expect(getJobNames()).toEqual(["b"]);
-    });
+    it.each<Parameters<typeof setDevice>>([["isAndroid", 8], ["isIOS"]])(
+      "decodes a very large photo alone: %s",
+      (...options) => {
+        setDevice(...options);
+        images.request([
+          request("a"),
+          request("huge", size(12_000, 9_000)),
+          request("b"),
+        ]);
+        expect(getJobNames()).toEqual(["a"]);
+        FakeImageWorker.busy[0].finish();
+        expect(getJobNames()).toEqual(["huge"]);
+        FakeImageWorker.busy[0].finish();
+        expect(getJobNames()).toEqual(["b"]);
+      },
+    );
 
     it.each(["fail", "finishWithoutMemory"] as const)(
       "a strong phone goes back to two after a job that failed: %s",
@@ -267,9 +270,26 @@ describe("reduced images", () => {
         FakeImageWorker.busy[0].finish();
         expect(getJobNames()).toEqual(["c", "d"]);
         FakeImageWorker.busy[0].finish();
-        expect(getJobNames()).toEqual(["d", "e"]);
+        // it was the memory: once more
+        expect(getJobNames()).toEqual(["d", "a"]);
       },
     );
+
+    it("counts the copies that the view has not drawn", () => {
+      setDevice("isAndroid", 8);
+      const large = request("large", size(5000, 4000));
+      images.request([
+        ...["a", "b", "c", "d"].map((name) => request(name)),
+        large,
+      ]);
+      // of full size
+      FakeImageWorker.busy[0].finish(4000, 3000);
+      expect(getJobNames()).toEqual(["b", "c", "d"]);
+      // the view drew "a", and it is dropped for the next copy
+      images.setNeeded(new Set(["b", "c", "d", "large"]));
+      FakeImageWorker.busy[0].finish();
+      expect(getJobNames()).toEqual(["c", "d", "large"]);
+    });
   });
 
   it("does not check the rotation of photos in Chromium", () => {
@@ -331,6 +351,11 @@ describe("reduced images", () => {
     const [bad, good] = [request("bad"), request("good")];
     images.request([bad, good]);
     FakeImageWorker.busy[0].fail();
+    // the other job can have taken the memory
+    expect(onSettled).not.toHaveBeenCalled();
+    expect(images.hasFailed(bad.image)).toBe(false);
+    expect(getJobNames()).toEqual(["good", "bad"]);
+    FakeImageWorker.busy[1].fail();
     expect(onSettled).toHaveBeenCalledWith("bad");
     expect(images.hasFailed(bad.image)).toBe(true);
     expect(images.hasFailed(good.image)).toBe(false);
@@ -349,6 +374,8 @@ describe("reduced images", () => {
       const [worker] = FakeImageWorker.busy;
       const checks = worker.finishWithoutMemory();
       expect(worker.terminate).toHaveBeenCalled();
+      expect(getJobNames()).toEqual(["b", "c", "a"]);
+      FakeImageWorker.busy[2].finishWithoutMemory();
       expect(onSettled).toHaveBeenCalledWith("a");
       expect(images.has("a")).toBe(false);
       expect(images.hasFailed(requests[0].image)).toBe(true);

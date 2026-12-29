@@ -39,7 +39,7 @@ Please add the latest change on the top under the correct section.
 
 - MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. `isElementInViewBounds` is gone: use `createViewportBoxTest` with `getElementBounds`. A move over large photos no longer pauses for half a second in Safari.
 
-- MyOC: an Android phone with 8 GB of memory and 8 cores decodes four large images at the same time instead of two. Phones and iPads decode at most 200 MB at the same time. The image nearest to the zoom center is decoded in a worker too, so a zoom ends with a shorter freeze.
+- MyOC: an Android phone with 8 GB of memory and 8 cores decodes four large images at the same time instead of two. Phones and iPads hold at most 240 MB of decoded images at the same time in one editor, or one image. An image whose worker fails while others run is tried once more. The image nearest to the zoom center is decoded in a worker too, so a zoom out ends with a shorter freeze.
 
 - MyOC: limit the memory of the element canvases, lower on iOS and Android. A board with hundreds of large photos no longer loses photos or crashes on an iPad. Canvases of elements that are off screen shrink to a small copy, and a draw that fails no longer throws in a React effect.
 

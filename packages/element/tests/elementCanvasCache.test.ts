@@ -190,6 +190,15 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     ],
   ])("forgets a canvas when the small one %s", async (_, getContext) => {
     const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const canvases = Array.from({ length: 3 }, () => {
+      const element = createElement();
+      const other = createEntry(element);
+      cache.startDraw([element]);
+      cache.set(element, other);
+      return other.canvas;
+    });
+    // the first has a small copy, and waits to be freed
+    expect(canvases[0].width).toBe(4096);
     const [a, b] = [createElement(), createElement()];
     const entry = createEntry(a);
     const { canvas } = entry;
@@ -202,5 +211,7 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     cache.set(b, createEntry(b, 8192, 4096));
     expect(cache.has(a)).toBe(false);
     expect(canvas.width).toBe(0);
+    // frees all that it can, before the delay
+    expect(canvases.map(({ width }) => width)).toEqual([0, 0, 0]);
   });
 });

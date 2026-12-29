@@ -367,6 +367,9 @@ describe("redraw after a zoom", () => {
     setZoom(0.5);
     const failed = getJobNames()[0];
     FakeImageWorker.busy[0].fail();
+    // the second try
+    expect(getJobNames()[2]).toBe(failed);
+    FakeImageWorker.busy[2].fail();
     await waitFor(() => expect(zoomOf(failed)).toBe(0.5));
     expect(drawnFrom(failed)).toEqual([images["abcde".indexOf(failed)]]);
   });

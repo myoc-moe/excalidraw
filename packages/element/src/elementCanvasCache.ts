@@ -152,7 +152,8 @@ class ElementCanvasCache {
     }
   }
 
-  /** What waits comes on top of the limit, and is never more than that. */
+  /** What waits comes on top of the limit, and is never more than that. Above it,
+   * the oldest are freed at once: a pause of Safari is better than a crash. */
   private freeLater(canvas: HTMLCanvasElement) {
     this.waiting.add(canvas);
     this.waitingBytes += getByteLength(canvas);
