@@ -2,8 +2,9 @@ import { isAndroid, isIOS } from "@excalidraw/common";
 
 const MB = 1024 * 1024;
 
-/** The number never goes below `start`. `maxBytes` is for all images that are decoded at the same time: each takes its
- * full size for a moment, 48 MB for a photo of 12 megapixels. */
+/** The number never goes below `start`. `maxBytes` is for all images that are
+ * decoded at the same time: each takes its full size for a moment, 48 MB for a
+ * photo of 12 megapixels. */
 const getDeviceLimits = () =>
   isAndroid || isIOS
     ? { start: 2, max: 4, maxBytes: 240 * MB }
