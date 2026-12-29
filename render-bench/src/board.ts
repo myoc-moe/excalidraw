@@ -15,6 +15,8 @@ export type Board = {
   files: BinaryFileData[];
   thumbnails: { id: string; file: File }[];
   spoilerIds: string[];
+  /** longest side of each file, in px */
+  sizes: Map<string, number>;
   /** size of the grid in the scene */
   width: number;
   height: number;
@@ -56,7 +58,9 @@ export const createBoard = (
     updated: 1,
   });
 
+  const sizes: Board["sizes"] = new Map();
   const addFile = (id: string, picture: Picture) => {
+    sizes.set(id, Math.max(picture.width, picture.height));
     const own = new Uint8Array(16);
     crypto.getRandomValues(own);
     files.push({
@@ -259,6 +263,7 @@ export const createBoard = (
     elements: restoreElements(elements as any, null) as ExcalidrawElement[],
     files,
     thumbnails,
+    sizes,
     spoilerIds,
     width: columns * CELL.width,
     height: rows * CELL.height,

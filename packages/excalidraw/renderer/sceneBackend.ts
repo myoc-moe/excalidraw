@@ -1,3 +1,5 @@
+import type { FileId } from "@excalidraw/element/types";
+
 import type { LayeredSceneRenderConfig } from "../scene/types";
 import type { AppClassProperties } from "../types";
 
@@ -17,6 +19,10 @@ export interface SceneBackend {
   /** Draws now, so that the canvas can be read in the same task. */
   flush(): void;
   getStats(): SceneBackendStats;
+  /** the longest side of the picture that the image is drawn from now, in px of
+   * the whole image. 0 when there is none. For the test page: the same measure
+   * for each renderer. */
+  getPictureSize?(fileId: FileId): number;
   destroy(): void;
 }
 

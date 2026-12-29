@@ -101,8 +101,12 @@ const Page = () => {
     ).then((available) => setBackends([...available.flat(), CANVAS_2D]));
   }, []);
 
+  const missing = backends.length
+    ? NEW_BACKENDS.filter(({ id }) => backends.every((b) => b.id !== id))
+    : [];
   const report =
     toText(tests) +
+    missing.map(({ label }) => `\n\n${label}: missing here`).join("") +
     (lost ? `\n\nThe page died before, in: ${lost.step}\n${lost.done}` : "");
 
   const getBoard = async (name: BoardName) => {
@@ -147,10 +151,15 @@ const Page = () => {
       setStatus({ type: "running", text: "Comparing the pictures" });
       await sleep(50);
       const old = results[results.length - 1];
-      const differences =
-        results.length > 1
-          ? await compareShots(old.shots, results[0].shots)
-          : [];
+      const differences: TestResult["differences"] = [];
+      for (const result of results.slice(0, -1)) {
+        for (const difference of await compareShots(old.shots, result.shots)) {
+          differences.push({
+            ...difference,
+            name: `${result.label}, ${difference.name}`,
+          });
+        }
+      }
       setTests((tests) => [...tests, { board: name, results, differences }]);
       (window as any).benchDone = true;
     } catch (error: any) {
@@ -237,6 +246,15 @@ const Page = () => {
               path. All pictures are made on this device.
             </p>
           </header>
+          {backends.length > 0 &&
+            NEW_BACKENDS.filter(({ id }) =>
+              backends.every((backend) => backend.id !== id),
+            ).map(({ id, label }) => (
+              <p key={id} className="warning">
+                {label} is missing in this browser. Only the other renderers can
+                run here.
+              </p>
+            ))}
           <section className="start">
             {(["350", "1000"] as const).map((name) => (
               <div key={name}>

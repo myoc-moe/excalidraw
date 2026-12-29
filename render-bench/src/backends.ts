@@ -1,3 +1,6 @@
+/// <reference types="@webgpu/types" />
+import { registerSceneBackend } from "@excalidraw/excalidraw/renderer/sceneBackend";
+import { createWebGPUScene } from "@excalidraw/excalidraw/renderer/webgpu/webgpuScene";
 import {
   hasWebGL2,
   registerWebGLBackend,
@@ -20,8 +23,20 @@ export const CANVAS_2D: Backend = {
   isAvailable: () => true,
 };
 
+registerSceneBackend("webgpu", createWebGPUScene);
 registerWebGLBackend();
 
 export const NEW_BACKENDS: Backend[] = [
+  {
+    id: "webgpu",
+    label: "WebGPU",
+    isAvailable: async () => {
+      try {
+        return !!(await navigator.gpu?.requestAdapter());
+      } catch {
+        return false;
+      }
+    },
+  },
   { id: "webgl", label: "WebGL (new)", isAvailable: hasWebGL2 },
 ];

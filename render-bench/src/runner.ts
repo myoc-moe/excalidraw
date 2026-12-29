@@ -13,6 +13,7 @@ import {
   getDraws,
   getMemory,
   getWaiting,
+  hasBlurryImage,
   watchDraws,
   type Memory,
 } from "./probe";
@@ -35,7 +36,7 @@ export type Motion = {
   work: number;
   workHigh: number;
   draws: number;
-  /** share of the frames with an image that was missing or soft */
+  /** share of the frames with an image that was missing or blurry */
   waiting: number;
   memory: Memory;
 };
@@ -111,7 +112,13 @@ const waitUntilQuiet = async (start: number, max = 30_000) => {
   return max;
 };
 
-type View = { zoom: number; x: number; y: number };
+type View = {
+  zoom: number;
+  x: number;
+  y: number;
+  /** of the view, in radians. Not set: it stays. */
+  rotation?: number;
+};
 
 /** `x`, `y` in the scene is the middle of the view */
 const toScroll = ({ zoom, x, y }: View) => {
@@ -129,9 +136,10 @@ const setView = (view: View) =>
 /** Moves the view along a path for some time, as the wheel does it. A slow
  * renderer shows fewer steps of the same path. */
 const move = async (
+  board: Board,
   seconds: number,
   path: (progress: number) => View,
-  isZoom: boolean,
+  kind: "pan" | "zoom" | "rotate",
 ): Promise<Motion> => {
   const app = getApp();
   setView(path(0));
@@ -157,8 +165,15 @@ const move = async (
     // after the frame is made
     channel.port2.postMessage(0);
     flushSync(() => {
-      const scroll = toScroll(path(progress));
-      if (isZoom) {
+      const view = path(progress);
+      const scroll = toScroll(view);
+      if (kind === "rotate") {
+        // as `AppRotate.setRotation` does it for each step of the gesture
+        app.viewport.translate(() => ({
+          ...scroll,
+          viewpointRotation: (view.rotation ?? 0) as Radians,
+        }));
+      } else if (kind === "zoom") {
         app.viewport.translate(
           () => ({ ...scroll, shouldCacheIgnoreZoom: true }),
           { zoomPreConstrained: true },
@@ -171,8 +186,7 @@ const move = async (
         app.viewport.translate(() => scroll, { isPanStep: true });
       }
     });
-    const { missing, pending } = getWaiting();
-    waiting += missing || pending ? 1 : 0;
+    waiting += hasBlurryImage(board) ? 1 : 0;
     if (deltas.length % 15 === 0) {
       sampleMemory();
     }
@@ -374,25 +388,60 @@ export const runRenderer = async ({
     const seconds = 10 / speed;
     onStep("pan at 25%");
     steps["Pan at 25%"] = await move(
+      board,
       seconds,
       createPan(board, 0.25, seconds),
-      false,
+      "pan",
     );
     onStep("pan at 100%");
     steps["Pan at 100%"] = await move(
+      board,
       seconds,
       createPan(board, 1, seconds),
-      false,
+      "pan",
+    );
+    // all images in the view, on a path that stays near the middle
+    const all = Math.max(
+      0.05,
+      Math.min(app.state.width / board.width, app.state.height / board.height),
+    );
+    onStep("pan with all images in view");
+    steps["Pan, all images in view"] = await move(
+      board,
+      seconds,
+      (progress) => ({
+        zoom: all,
+        x: middle.x + (Math.sin(progress * 20) * 60) / all,
+        y: middle.y + (Math.sin(progress * 14) * 40) / all,
+      }),
+      "pan",
     );
     onStep("zoom 5% to 200% and back");
     steps["Zoom 5% to 200% and back"] = await move(
+      board,
       seconds,
       (progress) => {
         const there = 1 - Math.abs(progress * 2 - 1);
         return { zoom: 0.05 * 40 ** there, ...board.detail };
       },
-      true,
+      "zoom",
     );
+    for (const zoom of [0.25, 1]) {
+      const name = `Turn the view at ${zoom * 100}%`;
+      onStep(name.toLowerCase());
+      // one full turn, there and back, so that the last step is upright
+      steps[name] = await move(
+        board,
+        seconds,
+        (progress) => ({
+          zoom,
+          ...board.detail,
+          rotation: Math.sin(progress * Math.PI * 2) * Math.PI,
+        }),
+        "rotate",
+      );
+      flushSync(() => app.setState({ viewpointRotation: 0 as Radians }));
+    }
 
     onStep("rest");
     const gif = board.elements.find((element) => element.id.startsWith("gif"))!;
@@ -428,6 +477,12 @@ export const runRenderer = async ({
     );
     flushSync(() => app.setState({ viewpointRotation: 0.4 as Radians }));
     shots.push(await shoot("Turned view, 50%", { zoom: 0.5, ...board.detail }));
+    flushSync(() =>
+      app.setState({ viewpointRotation: (Math.PI / 2) as Radians }),
+    );
+    shots.push(
+      await shoot("Turned by 90 degrees, 100%", { zoom: 1, ...board.detail }),
+    );
     flushSync(() =>
       app.setState({ viewpointRotation: 0 as Radians, theme: "dark" }),
     );

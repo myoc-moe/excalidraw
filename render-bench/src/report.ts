@@ -54,7 +54,7 @@ export const getRows = (results: RendererResult[]): [string, ...string[]][] => {
       ),
       row(`${step}: draws of the scene`, (r) => String(r.steps[step].draws)),
       row(
-        `${step}: frames with images that wait (each renderer counts its own way)`,
+        `${step}: frames with a blurry image (under half of its pixels)`,
         (r) => percent(r.steps[step].waiting),
       ),
     ]),

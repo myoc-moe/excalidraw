@@ -1,6 +1,9 @@
+import { elementWithCanvasCache } from "@excalidraw/element";
 import { lastEditor } from "@excalidraw/excalidraw/renderer/sceneBackend";
 
 import type App from "@excalidraw/excalidraw/components/App";
+
+import type { Board } from "./board";
 
 /** Counts the size of every canvas that the garbage collector has not taken. */
 const canvases = new Set<WeakRef<HTMLCanvasElement | OffscreenCanvas>>();
@@ -90,6 +93,49 @@ export const getWaiting = () => {
         missing: 0,
         pending: app.zoomRedraw.pending.size + app.lateImages.loading.size,
       };
+};
+
+/**
+ * Whether an image in the view is blurry to the eye: its picture has less than
+ * half of the px that it needs, and the file has more. The same measure for each
+ * renderer. Canvas 2D can also move an older drawing, where a part of the view is
+ * empty. That is not counted.
+ */
+export const hasBlurryImage = ({ sizes, spoilerIds }: Board) => {
+  const app = getApp();
+  const { backend } = app.canvasLayers;
+  const zoom = app.state.zoom.value * devicePixelRatio;
+  return app.visibleElements.some((element) => {
+    if (
+      element.type !== "image" ||
+      !element.fileId ||
+      element.gifPlayback ||
+      spoilerIds.includes(element.fileId)
+    ) {
+      return false;
+    }
+    const { crop, fileId } = element;
+    const inScene = Math.max(
+      element.width / (crop ? crop.width / crop.naturalWidth : 1),
+      element.height / (crop ? crop.height / crop.naturalHeight : 1),
+    );
+    const needed = Math.min(inScene * zoom, sizes.get(fileId) ?? Infinity);
+    let size: number;
+    if (backend) {
+      size = backend.getPictureSize?.(fileId) ?? 0;
+    } else {
+      const image = app.imageCache.get(fileId)?.image;
+      size =
+        image && !(image instanceof Promise)
+          ? Math.max(image.naturalWidth, image.naturalHeight)
+          : 0;
+      const bitmap = elementWithCanvasCache.get(element);
+      if (bitmap) {
+        size = Math.min(size, inScene * bitmap.scale * bitmap.deviceScale);
+      }
+    }
+    return size < needed / 2;
+  });
 };
 
 export type Memory = {

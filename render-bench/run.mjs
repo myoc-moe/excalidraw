@@ -26,6 +26,9 @@ const { values: args } = parseArgs({
     width: { type: "string", default: "1180" },
     height: { type: "string", default: "820" },
     dpr: { type: "string", default: "1" },
+    /** WebGPU in software can only copy a canvas in a browser with a window:
+     * `xvfb-run -a node render-bench/run.mjs --window` */
+    window: { type: "boolean", default: false },
     /** the limits that the editor has on an iPad, not its speed */
     ipad: { type: "boolean", default: false },
   },
@@ -56,7 +59,16 @@ const browser = await chromium.launch({
   ...(fs.existsSync("/opt/pw-browsers/chromium") && {
     executablePath: "/opt/pw-browsers/chromium",
   }),
+  headless: !args.window,
   args: [
+    ...(args.window
+      ? [
+          "--use-angle=swiftshader",
+          "--ignore-gpu-blocklist",
+          "--enable-features=Vulkan",
+          "--use-vulkan=swiftshader",
+        ]
+      : []),
     "--enable-unsafe-webgpu",
     "--use-webgpu-adapter=swiftshader",
     "--enable-unsafe-swiftshader",

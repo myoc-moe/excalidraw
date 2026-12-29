@@ -977,6 +977,10 @@ class WebGLBackend implements SceneBackend {
     }
   }
 
+  getPictureSize(fileId: FileId) {
+    return this.images.getSize(fileId);
+  }
+
   getStats(): SceneBackendStats {
     let gifBytes = 0;
     for (const { bytes } of this.gifs.values()) {
