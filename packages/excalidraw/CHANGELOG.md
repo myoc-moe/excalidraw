@@ -37,13 +37,15 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
+- MyOC: the canvas takes less memory: the background color and the dots are CSS, not a canvas of the size of the view (about 90 MB less for a view of 1440 x 900 on a 2x screen, in Chromium without a GPU). The dots stay sharp while the view moves. The first child of `.excalidraw__canvas-wrapper` is now a `div`. The line grid still has a canvas, only while it shows. The eyedropper gives the background color on a dot.
+
 - MyOC: the smooth zoom and pan and the redraw over several frames (the entries below) are now on in every browser, also in Safari, on iPad and iPhone, and in Firefox. The way that drew the whole canvas on each step is removed.
 
 - MyOC: after a zoom, the canvas no longer freezes while it redraws the large images that it has shown before. It starts 80 ms after the last zoom step instead of 300 ms, redraws the elements over several frames from the zoom center outwards, and decodes images in `blob:` workers. A host with a Content-Security-Policy needs `worker-src blob:` for the workers. Without it, images are decoded on the main thread, still over several frames. A large image that comes into view for the first time shows its placeholder until a worker has decoded it.
 
 - MyOC: no picture is cut off at the edge of the old view while the view moves (zoom out, pan, viewport animation). When the small picture of the board that fills the edges is not ready, the canvas is drawn with more than the view shows, on a canvas of the same size.
 
-- MyOC: a zoom and a pan are smooth on phones. The canvas is no longer drawn on each step of a zoom gesture, a pan by hand or a viewport animation: its last drawing is moved and scaled with CSS, and it is drawn when the movement ends. The background color and the dots or the grid are on a canvas of their own below it, so the pixels of `canvas.static` have no background there. Exports do not change.
+- MyOC: a zoom and a pan are smooth on phones. The canvas is no longer drawn on each step of a zoom gesture, a pan by hand or a viewport animation: its last drawing is moved and scaled with CSS, and it is drawn when the movement ends. The background color and the dots or the grid are below it, so the pixels of `canvas.static` have no background there. Exports do not change.
 
 - MyOC: the link icon of an element and "Go to link" in the context menu open the link with its address already set, so a desktop shell that denies new windows can open it elsewhere. "Go to link" and "Go to element" now call `onLinkOpen`, and `preventDefault` stops them. The `onSelect` of a custom context menu item now gets the click event.
 

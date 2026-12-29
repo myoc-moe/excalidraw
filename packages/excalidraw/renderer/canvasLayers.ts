@@ -122,7 +122,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     },
   ) {}
 
-  /** Puts the canvases of an editor into its wrapper. */
+  /** Puts the layers of an editor into its wrapper. */
   mount(wrapper: HTMLElement, scene: HTMLCanvasElement) {
     this.reset();
     const document = wrapper.ownerDocument;
@@ -186,7 +186,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     if (this.mounted) {
       this.moveScene(null);
       this.mounted.overview.clear();
-      this.mounted.ground.clear();
+      this.mounted.ground.removeGrid();
     }
   }
 

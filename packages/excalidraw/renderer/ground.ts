@@ -40,7 +40,12 @@ export class Ground {
 
     const dots =
       renderConfig.renderDotGrid && !renderConfig.renderGrid
-        ? getDotGridCSS(appState, scale, renderConfig)
+        ? getDotGridCSS(
+            appState,
+            scale,
+            renderConfig,
+            this.document.defaultView ?? window,
+          )
         : null;
     this.dots.hidden = !dots;
     Object.assign(this.dots.style, dots);
@@ -93,11 +98,7 @@ export class Ground {
   }
 
   /** Frees the memory. */
-  clear() {
-    this.removeGrid();
-  }
-
-  private removeGrid() {
+  removeGrid() {
     if (this.grid) {
       this.grid.width = 0;
       this.grid.height = 0;

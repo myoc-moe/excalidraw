@@ -609,6 +609,25 @@ describe("canvas layers", () => {
     expect(grid()).toBeNull();
   });
 
+  it("does not touch the ground for an edit", async () => {
+    await setup({ gridModeEnabled: true });
+    const { clearRect } = contextOf(grid()!);
+    clearRect.mockClear();
+    API.updateElement(h.elements[0], { x: 120 });
+    expect(clearRect).not.toHaveBeenCalled();
+    API.setAppState({ scrollX: 5 });
+    expect(clearRect).toHaveBeenCalled();
+  });
+
+  it("swaps the dots and the line grid", async () => {
+    await setup();
+    expect([dots().hidden, !!grid()]).toEqual([false, false]);
+    API.setAppState({ gridModeEnabled: true });
+    expect([dots().hidden, !!grid()]).toEqual([true, true]);
+    API.setAppState({ gridModeEnabled: false });
+    expect([dots().hidden, !!grid()]).toEqual([false, false]);
+  });
+
   it("moves the dots on each step of a zoom", async () => {
     await setup();
     const { transform } = dots().style;

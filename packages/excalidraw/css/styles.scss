@@ -134,10 +134,18 @@ body.excalidraw-cursor-resize * {
   // see renderer/ground.ts
   &__ground {
     position: absolute;
+    top: 0;
+    left: 0;
     overflow: hidden;
+    // the board keeps its colors, as the elements on it do
+    forced-color-adjust: none;
+    print-color-adjust: exact;
   }
 
   &__dots {
+    position: absolute;
+    top: 0;
+    left: 0;
     transform-origin: 0 0;
   }
 

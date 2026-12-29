@@ -49,7 +49,7 @@ const parsePixels = (value: string): number | undefined => {
 
 /** whether the browser takes `value` as a CSS colour. Without
  * `CSS.supports`, every non-empty value is taken. */
-const isCssColor = (value: string, view: Window) => {
+export const isCssColor = (value: string, view: Window) => {
   // `CSS` is a property of the window, but the DOM types do not list it
   const css = (view as Window & { CSS?: typeof CSS }).CSS;
   return css?.supports ? css.supports("color", value) : true;

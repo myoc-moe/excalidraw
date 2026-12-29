@@ -1,6 +1,11 @@
 import { vi } from "vitest";
 
-import { THEME, viewportCoordsToSceneCoords } from "@excalidraw/common";
+import {
+  applyDarkModeFilter,
+  sceneCoordsToViewportCoords,
+  THEME,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/common";
 
 import type { NonDeletedSceneElementsMap } from "@excalidraw/element/types";
 import type { Radians } from "@excalidraw/math";
@@ -79,26 +84,29 @@ const createGround = ({
 
 const getCSS = (options: Options = {}) => {
   const { appState, scale, renderConfig } = createGround(options);
-  return getDotGridCSS(appState, scale, renderConfig);
+  return getDotGridCSS(appState, scale, renderConfig, window);
 };
 
 const numbers = (text: string) => text.match(/-?[\d.]+(e-?\d+)?/g)!.map(Number);
 
-/** the layers of dots, the top one first */
+/** the background images, the top one first */
 const getLayers = (options?: Options) => {
   const css = getCSS(options)!;
   const [a, b, c, d, e, f] = numbers(css.transform);
   const images = css.backgroundImage.split(/, (?=radial)/);
+  const positions = css.backgroundPosition.split(", ");
+  const repeats = css.backgroundRepeat.split(", ");
   return css.backgroundSize.split(", ").map((size, i) => {
     const tile = parseFloat(size);
-    const offset = parseFloat(css.backgroundPosition.split(", ")[i]);
+    const [left, top] = numbers(positions[i]);
     return {
       tile,
       image: images[i],
+      isRepeated: repeats[i] === "repeat",
       /** a dot in CSS px from the top left of the view */
       dotAt: (column: number, row: number) => {
-        const x = offset + tile * (column + 0.5);
-        const y = offset + tile * (row + 0.5);
+        const x = left + tile * (column + 0.5);
+        const y = top + tile * (row + 0.5);
         return { x: a * x + c * y + e, y: b * x + d * y + f };
       },
       /** the size of a CSS px of the element on the screen */
@@ -112,7 +120,6 @@ const views: [string, Options][] = [
   ["scrolled", { scrollX: 1234.5, scrollY: -987.6 }],
   ["far away", { scrollX: -1e6, scrollY: 1e6 }],
   ["zoomed out", { zoom: 0.43, scrollX: 5, scrollY: -7 }],
-  ["zoomed in", { zoom: 30, scrollX: 5, scrollY: -7 }],
   ["on a dense screen", { zoom: 1.37, scale: 1.25 }],
   [
     "flipped",
@@ -176,10 +183,70 @@ describe("canvas dot grid", () => {
     });
   });
 
+  describe.each([
+    ["upright", {}],
+    [
+      "turned and flipped",
+      {
+        viewpointFlip: { horizontal: true, vertical: false },
+        viewpointRotation: 0.6 as Radians,
+      },
+    ],
+  ] as [string, Options][])(
+    "at a high zoom in a view that is %s",
+    (_, options) => {
+      const view = { zoom: 5, scale: 3, scrollX: 5, scrollY: -7, ...options };
+      const { appState } = createGround({ ...view, dotGridBoldEvery: 0 });
+
+      it("has an image of its own size for each dot in the view", () => {
+        const dots = getLayers({ ...view, dotGridBoldEvery: 0 });
+        expect(dots.some(({ isRepeated }) => isRepeated)).toBe(false);
+        // a dot has a radius of 1.2 px
+        expect(Math.max(...dots.map(({ tile }) => tile))).toBeLessThan(6);
+
+        const found = dots.map(({ dotAt }) => {
+          const { x, y } = dotAt(0, 0);
+          const scene = viewportCoordsToSceneCoords(
+            { clientX: x, clientY: y },
+            appState as any,
+          );
+          expect(scene.x / 20).toBeCloseTo(Math.round(scene.x / 20), 4);
+          expect(scene.y / 20).toBeCloseTo(Math.round(scene.y / 20), 4);
+          return `${Math.round(scene.x / 20)},${Math.round(scene.y / 20)}`;
+        });
+        expect(new Set(found).size).toBe(found.length);
+
+        for (let column = -5; column <= 5; column++) {
+          for (let row = -5; row <= 5; row++) {
+            const { x, y } = sceneCoordsToViewportCoords(
+              { sceneX: column * 20, sceneY: row * 20 },
+              appState as any,
+            );
+            if (x >= 0 && y >= 0 && x <= WIDTH && y <= HEIGHT) {
+              expect(found).toContain(`${column},${row}`);
+            }
+          }
+        }
+      });
+    },
+  );
+
+  it("never repeats a tile of more than 256 device px", () => {
+    for (const scale of [1, 3]) {
+      for (const zoom of [0.5, 1, 4, 13, 30]) {
+        for (const { tile, isRepeated } of getLayers({ zoom, scale })) {
+          expect(isRepeated ? tile * scale : 0).toBeLessThanOrEqual(256);
+        }
+      }
+    }
+  });
+
   it("has tiles of whole device pixels, which no browser rounds", () => {
     for (const scale of [1, 1.25, 2, 3]) {
       for (const zoom of [0.31, 0.73, 1.37, 2.6]) {
-        for (const { tile } of getLayers({ scale, zoom })) {
+        for (const { tile } of getLayers({ scale, zoom }).filter(
+          ({ isRepeated }) => isRepeated,
+        )) {
           expect(tile * scale).toBeCloseTo(Math.round(tile * scale), 6);
         }
       }
@@ -188,7 +255,8 @@ describe("canvas dot grid", () => {
 
   it("keeps the size of the dots on the screen at each zoom", () => {
     for (const zoom of [0.4, 1, 1.37, 12]) {
-      const [bold, regular] = getLayers({ zoom });
+      const layers = getLayers({ zoom });
+      const [bold, regular] = [layers[0], layers[layers.length - 1]];
       for (const [{ image, pixel }, radius] of [
         [bold, 1.5],
         [regular, 1.2],
@@ -245,12 +313,23 @@ describe("canvas dot grid", () => {
     expect([regular.tile, bold.tile]).toEqual([20, 100]);
   });
 
-  it("multiplies the alpha of the colors by the strength", () => {
-    expect(getCSS()!.backgroundImage).not.toContain("color-mix");
-    expect(getLayers({ dotGridStrength: 0.5 })[1].image).toContain(
-      `color-mix(in srgb, ${DEFAULT_DOT_GRID_COLORS.light.color} 50%, transparent)`,
-    );
+  it("multiplies the alpha of the dots by the strength", () => {
+    expect(getCSS()!.opacity).toBe("1");
+    expect(getCSS({ dotGridStrength: 0.5 })!.opacity).toBe("0.5");
     expect(getCSS({ dotGridStrength: 0 })).toBeNull();
+  });
+
+  it("uses the color of the theme for a color that is not valid", () => {
+    vi.stubGlobal("CSS", {
+      supports: (_: string, value: string) => value !== "no color",
+    });
+    const [bold, regular] = getLayers({
+      dotGridColor: "no color",
+      dotGridBoldColor: "red",
+    });
+    vi.unstubAllGlobals();
+    expect(bold.image).toContain("red");
+    expect(regular.image).toContain(DEFAULT_DOT_GRID_COLORS.light.color);
   });
 
   it("clamps the strength to 0-1", () => {
@@ -274,7 +353,7 @@ describe("ground", () => {
         ...config,
         appState: {
           ...config.appState,
-          theme: THEME.LIGHT,
+          theme: options.theme ?? THEME.LIGHT,
           viewBackgroundColor: background ?? "#ffffff",
         } as StaticCanvasAppState,
       },
@@ -318,6 +397,41 @@ describe("ground", () => {
     expect(style.backgroundColor).toBe("transparent");
     update(ground, {}, "0000");
     expect(style.backgroundColor).toMatch(/^(#ffffff|rgb\(255, 255, 255\))$/);
+  });
+
+  it("turns the background color around in the dark theme", () => {
+    const ground = new Ground(document);
+    update(ground, { theme: THEME.DARK }, "#ffffff");
+    const expected = document.createElement("div");
+    expected.style.backgroundColor = applyDarkModeFilter("#ffffff");
+    expect(ground.element.style.backgroundColor).toBe(
+      expected.style.backgroundColor,
+    );
+    expect(expected.style.backgroundColor).not.toBe("rgb(255, 255, 255)");
+  });
+
+  it("gives the background color, and the line grid at the point", () => {
+    const ground = new Ground(document);
+    const context = document.createElement("canvas").getContext("2d")!;
+    const fills: unknown[] = [];
+    vi.spyOn(context, "fillRect").mockImplementation(() => {
+      fills.push(context.fillStyle);
+    });
+    const drawImage = vi.spyOn(context, "drawImage");
+
+    update(ground, {}, "#123456");
+    ground.drawColorAt(context, 30, 40);
+    expect(fills).toEqual(["#123456"]);
+    expect(drawImage).not.toHaveBeenCalled();
+
+    update(ground, { renderGrid: true, scale: 2 }, "#123456");
+    ground.drawColorAt(context, 30, 40);
+    expect(fills).toEqual(["#123456", "#123456"]);
+    expect(drawImage).toHaveBeenCalledWith(
+      ground.element.querySelector("canvas"),
+      ...[60, 80, 1, 1],
+      ...[0, 0, 1, 1],
+    );
   });
 });
 

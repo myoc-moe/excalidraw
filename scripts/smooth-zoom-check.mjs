@@ -13,6 +13,8 @@
  *   drawing and has no workers, so that it draws the original images: this
  *   build, or the build at `--base <url>`. A fault of the layers at rest is in
  *   both, and only shows against a build from before them (`--base`).
+ * - the background color and the dots are the same on a page from right to left
+ *   and with forced colors (the contrast themes of Windows)
  * - workers turn a photo upright that has an EXIF rotation. Chromium also runs
  *   with the user agent of Safari, for the check that other browsers make
  *   first. That says nothing about WebKit itself.
@@ -426,6 +428,37 @@ try {
         describeSettled(settled),
       );
     }
+  }
+
+  // the background color and the dots are CSS, which the page around the editor
+  // can change
+  const dotted = { zoom: 0.8, x: 1000, y: 700, ...DEFAULT_LOOK };
+  await setView(page, { ...dotted, viewBackgroundColor: "#ffe3e3" });
+  await settle(page);
+  const plain = await takePicture(page, "dots");
+  for (const [name, change] of [
+    [
+      "a page from right to left",
+      (dir) => page.evaluate((value) => (document.dir = value), dir),
+    ],
+    ["forced colors", (forcedColors) => page.emulateMedia({ forcedColors })],
+  ]) {
+    const [on, off] =
+      name === "forced colors" ? ["active", "none"] : ["rtl", "ltr"];
+    await change(on);
+    await nextFrames(page);
+    const changed = await compare(
+      page,
+      plain,
+      await takePicture(page, `dots with ${name}`),
+    );
+    check(
+      `${name}: the same background and dots`,
+      changed.max === 0,
+      `largest difference ${changed.max}`,
+    );
+    await change(off);
+    await nextFrames(page);
   }
 
   const hasNoWorkers = (editor) =>
