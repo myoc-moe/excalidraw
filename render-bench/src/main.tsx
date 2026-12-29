@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
-import { Excalidraw } from "@excalidraw/excalidraw";
+import { Excalidraw, restoreElements } from "@excalidraw/excalidraw";
 import { setSceneBackend } from "@excalidraw/excalidraw/renderer/sceneBackend";
 import { configureGifWorkerUrl } from "@excalidraw/element";
 
@@ -296,6 +296,12 @@ const Page = () => {
       report,
       getApp,
       prepare: getBoard,
+      openEmpty: async (backend: Backend) => {
+        setStatus({ type: "hand", backend, board: "350" });
+        await sleep(50);
+        await mountEditor(host.current!, backend);
+      },
+      restoreElements,
       getBlur: () => (handBoard ? getBlur(handBoard) : 0),
     };
   });
@@ -387,7 +393,7 @@ const Page = () => {
                 <h2>{name === "350" ? "350" : "1,000"} images</h2>
                 <p>
                   Plus 150 texts, 150 shapes, 100 strokes and 10 GIFs. About{" "}
-                  {backends.length * 1.5 + 0.5} minutes. Do not touch the page
+                  {Math.ceil(backends.length * 2.5)} minutes. Do not touch the page
                   meanwhile.
                 </p>
                 <button disabled={!backends.length} onClick={() => run(name)}>

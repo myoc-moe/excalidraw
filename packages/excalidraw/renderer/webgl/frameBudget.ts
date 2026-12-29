@@ -26,11 +26,23 @@ export class FrameBudget {
     return true;
   }
 
-  isOver() {
-    return performance.now() - this.start > this.limit;
+  /** ms that are left */
+  getRest() {
+    return Math.max(0, this.limit - this.getTime());
+  }
+
+  /** ms since the frame started */
+  getTime() {
+    return performance.now() - this.start;
   }
 
   addUpload(megabytes: number, ms: number) {
-    this.msPerMB = this.msPerMB * 0.9 + (ms / megabytes) * 0.1;
+    // Some browsers have a clock of 1 ms, and small uploads say little. Never so
+    // low that one frame takes on a whole large picture.
+    const weight = Math.min(0.3, megabytes * 0.2);
+    this.msPerMB = Math.max(
+      0.4,
+      this.msPerMB * (1 - weight) + (ms / megabytes) * weight,
+    );
   }
 }

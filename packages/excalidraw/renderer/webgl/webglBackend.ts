@@ -15,8 +15,10 @@ import {
   getElementBounds,
   getGifRenderFrame,
   getImageCropSourceRect,
+  getPlaceholderImg,
   getRenderEnvironment,
   getUncroppedImageElement,
+  IMAGE_PLACEHOLDER_SRC,
   isElementLink,
   isFrameLikeElement,
   isIframeLikeElement,
@@ -76,6 +78,8 @@ const LIST_STEP = 0.12;
 const MOVE_BUDGET = isSmallDevice ? 4 : 5;
 /** The same when nothing moves: nobody feels a longer frame then. */
 const STILL_BUDGET = 10;
+/** ms in one frame for elements in the view that have no picture yet */
+const NEW_CELLS_MS = 12;
 /** ms without a change of the view until it counts as still */
 const STILL_DELAY = 90;
 /** ms of a still view until larger textures than it needs may go */
@@ -141,6 +145,24 @@ type List = {
   /** the elements of GIFs in it */
   gifs: InitializedImage[];
 };
+
+/** px of the icon in the atlas */
+const PLACEHOLDER_ICON_SIZE = 200;
+
+type PushQuad = (
+  kind: number,
+  texture: WebGLTexture | null,
+  x: number,
+  y: number,
+  halfWidth: number,
+  halfHeight: number,
+  angle: number,
+  radius: number,
+  opacity: number,
+  uv: readonly number[],
+  clip: Bounds | null,
+  color: RGBA | null,
+) => void;
 
 /** longest and mean ms of a part of the work, for the report */
 class Timer {
@@ -224,6 +246,8 @@ class WebGLBackend implements SceneBackend {
   /** for the report */
   private slowFrames: string[] = [];
   private losses = 0;
+  private hasPlaceholder = false;
+  private placeholderIcon: Cell | null = null;
   private timers = {
     frame: new Timer(),
     sync: new Timer(),
@@ -413,6 +437,9 @@ class WebGLBackend implements SceneBackend {
       upload: this.images.stats.uploadMs,
       thumbnails: this.images.stats.thumbnailMs,
       cells: this.cells.ms,
+      textures: this.images.stats.textureMs,
+      decodes: this.images.stats.decodeStartMs,
+      draw: this.timers.draw.sum,
     };
     try {
       this.budget.begin(
@@ -450,7 +477,13 @@ class WebGLBackend implements SceneBackend {
             this.cells.ms - parts.cells
           ).toFixed(1)}), upload ${(stats.uploadMs - parts.upload).toFixed(
             1,
-          )}, thumbnails ${(stats.thumbnailMs - parts.thumbnails).toFixed(1)}${
+          )}, thumbnails ${(stats.thumbnailMs - parts.thumbnails).toFixed(
+            1,
+          )}, textures ${(stats.textureMs - parts.textures).toFixed(
+            1,
+          )}, decodes ${(stats.decodeStartMs - parts.decodes).toFixed(
+            1,
+          )}, draw ${(this.timers.draw.sum - parts.draw).toFixed(1)}${
             this.isMoving() ? ", moving" : ""
           }`,
         );
@@ -860,7 +893,7 @@ class WebGLBackend implements SceneBackend {
     const unready: List["unready"] = [];
     const gifs: InitializedImage[] = [];
     /** those in the view come first: the next list makes the others */
-    const canDraw = (isInView: boolean, ms: number) => () => {
+    const canDraw = (isInView: boolean, ms: number) => (isNew: boolean) => {
       if (
         !isInView &&
         (this.cells.isFull || this.retries || this.coarse || this.missing)
@@ -868,7 +901,12 @@ class WebGLBackend implements SceneBackend {
         hasMore ||= this.missing > 0;
         return false;
       }
-      if (isCompacting && isInView) {
+      if (
+        isInView &&
+        (isCompacting ||
+          // e.g. a stroke at the end of the pen: it would blink
+          (isNew && this.budget.getTime() < NEW_CELLS_MS))
+      ) {
         return true;
       }
       // one that is only near the view leaves some time for those in it
@@ -971,7 +1009,11 @@ class WebGLBackend implements SceneBackend {
         }
         continue;
       }
-      if (node.kind === "image" && !record?.hasFailed) {
+      if (
+        node.kind === "image" &&
+        !record?.hasFailed &&
+        !this.isLostImage(element as InitializedImage, record)
+      ) {
         const image = element as InitializedImage;
         const entry = renderConfig.imageCache.get(image.fileId);
         const gif = entry?.gif ? this.getGif(image, entry, scene) : null;
@@ -1024,8 +1066,9 @@ class WebGLBackend implements SceneBackend {
         };
         if (element.id === appState.croppingElementId && image.crop) {
           const [flipX, flipY] = image.scale;
+          const whole = getUncroppedImageElement(image, elementsMap);
           pushImage(
-            getUncroppedImageElement(image, elementsMap),
+            whole,
             [
               flipX < 0 ? 1 : 0,
               flipY < 0 ? 1 : 0,
@@ -1033,10 +1076,18 @@ class WebGLBackend implements SceneBackend {
               flipY < 0 ? 0 : 1,
             ],
             0.1,
-            0,
+            image.roundness
+              ? getCornerRadius(Math.min(whole.width, whole.height), whole)
+              : 0,
           );
+          // the crop itself has square corners while it is edited
+          pushImage(image, node.uv, state.opacity, 0);
+          continue;
         }
         pushImage(image, node.uv, state.opacity, node.radius);
+        if (!texture) {
+          this.pushPlaceholderIcon(node, scene, now, clip, push);
+        }
       } else {
         if (
           !node.entry ||
@@ -1109,25 +1160,85 @@ class WebGLBackend implements SceneBackend {
     return hasMore;
   }
 
+  /** The picture of a picture, on an image that has nothing to show yet. */
+  private pushPlaceholderIcon(
+    { element, state }: Node,
+    { renderConfig }: LayeredSceneRenderConfig,
+    now: number,
+    clip: Bounds | null,
+    push: PushQuad,
+  ) {
+    if (!this.placeholderIcon?.isAlive) {
+      const icon = getPlaceholderImg(
+        IMAGE_PLACEHOLDER_SRC,
+        getRenderEnvironment(renderConfig.renderEnvironment),
+      );
+      if (!icon.complete || !icon.naturalWidth) {
+        icon.addEventListener("load", this.onIconLoad, { once: true });
+        return;
+      }
+      const size = PLACEHOLDER_ICON_SIZE;
+      const { iconCanvas } = this;
+      iconCanvas.width = iconCanvas.height = size + 2 * GUTTER;
+      iconCanvas
+        .getContext("2d", { willReadFrequently: true })!
+        .drawImage(icon, GUTTER, GUTTER, size, size);
+      const cell = this.atlas.reserve(iconCanvas.width, iconCanvas.height, now);
+      if (!cell) {
+        return;
+      }
+      this.atlas.fill(cell, iconCanvas);
+      this.placeholderIcon = cell;
+    }
+    const cell = this.placeholderIcon;
+    this.atlas.use(cell, now, true);
+    // as `drawImagePlaceholder` does it
+    const size = Math.min(Math.min(element.width, element.height) * 0.4, 100);
+    push(
+      QUAD.cell,
+      cell.page.texture,
+      element.x + element.width / 2 + state.offset.x,
+      element.y + element.height / 2 + state.offset.y,
+      size / 2,
+      size / 2,
+      element.angle,
+      0,
+      state.opacity,
+      this.atlas.getUV(cell, GUTTER),
+      clip,
+      null,
+    );
+  }
+
+  private onIconLoad = () => {
+    this.isListOld = true;
+    this.schedule();
+  };
+
+  /** Neither a file nor a thumbnail: shows the picture for that, or the blur
+   * of its hash. */
+  private isLostImage(
+    { fileId }: InitializedImage,
+    record: ImageRecord | null,
+  ) {
+    const isLost =
+      !record?.current &&
+      !this.app.files[fileId] &&
+      !this.app.imageCache.has(fileId);
+    if (isLost && !this.hasPlaceholder) {
+      this.hasPlaceholder = true;
+      // its icon is an image that loads
+      this.window.setTimeout(this.onFonts, 500);
+    }
+    return isLost;
+  }
+
   private pushLink(
     { element, state }: Node,
     scene: LayeredSceneRenderConfig,
     scale: number,
     now: number,
-    push: (
-      kind: number,
-      texture: WebGLTexture | null,
-      x: number,
-      y: number,
-      halfWidth: number,
-      halfHeight: number,
-      angle: number,
-      radius: number,
-      opacity: number,
-      uv: readonly number[],
-      clip: Bounds | null,
-      color: RGBA | null,
-    ) => void,
+    push: PushQuad,
   ) {
     const [x1, y1, x2, y2] = getElementAbsoluteCoords(
       element,
@@ -1524,5 +1635,6 @@ export const registerWebGLBackend = () =>
 export const hasWebGL2 = () => {
   const gl = document.createElement("canvas").getContext("webgl2");
   gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  return !!gl;
+  // the workers draw on one
+  return !!gl && typeof OffscreenCanvas !== "undefined";
 };

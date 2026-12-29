@@ -79,6 +79,8 @@ try {
         { timeout: 30000, polling: 100 },
       )
       .then(() => page.waitForTimeout(400));
+  // the frame meter in it is never the same twice
+  await page.addStyleTag({ content: ".chip { display: none }" });
   const shot = async (name) => {
     await quiet();
     await page.screenshot({ path: path.join(out, `interact-${name}.png`) });
@@ -151,7 +153,9 @@ try {
   await page.evaluate(() => window.lose.restoreContext());
   await page.waitForTimeout(300);
   await shot("6-restored");
-  console.log("after a loss that ends:", JSON.stringify(await state()));
+  await page.waitForTimeout(1500);
+  const { missing, pending } = await state();
+  console.log("after a loss that ends:", JSON.stringify({ missing, pending }));
   const same = fs
     .readFileSync(path.join(out, "interact-5-undone.png"))
     .equals(fs.readFileSync(path.join(out, "interact-6-restored.png")));
