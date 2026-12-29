@@ -8,10 +8,10 @@ import { MAX_SAMPLES, pictureLoss } from "../renderer/pictureLoss";
 
 import type App from "./App";
 
-/** ms from a change of the canvas to a look at its pictures */
-const REST = 500;
-/** ms from one look to the next, e.g. while a GIF plays */
+/** ms from one look at the pictures to the next */
 const CHECK_INTERVAL = 2_000;
+/** the same after a loss: the next one can follow soon */
+const FAST_CHECK_INTERVAL = 300;
 /** ms until an image that is still empty after a new draw is drawn again. It can
  * be transparent, so twice as long each time, up to `MAX_RETRY_DELAY`. */
 const RETRY_DELAY = 5_000;
@@ -27,7 +27,6 @@ const MAX_RETRY_DELAY = 5 * 60_000;
  */
 export class AppLostPictures {
   private timer: { id: number; window: Window } | null = null;
-  private lastCheck = -Infinity;
   /** ids of elements whose picture was empty while the others were not */
   private emptyImages = new Map<string, { retryAt: number; delay: number }>();
   /** the first image of the next check, when there are too many for one */
@@ -40,7 +39,7 @@ export class AppLostPictures {
     if (!isIOS && !isAndroid) {
       return () => {};
     }
-    const { ownerDocument, imagePlaceholderUpdateEmitter } = this.app;
+    const { ownerDocument } = this.app;
     const onVisibilityChange = () => {
       if (ownerDocument.visibilityState === "hidden") {
         this.goToBackground();
@@ -49,44 +48,37 @@ export class AppLostPictures {
       }
     };
     ownerDocument.addEventListener(EVENT.VISIBILITY_CHANGE, onVisibilityChange);
-    const stopListening = imagePlaceholderUpdateEmitter.on(() =>
-      this.schedule(),
-    );
     const removeEditor = isIOS
       ? pictureLoss.addEditor(this.drawAgain, ownerDocument)
       : null;
+    this.schedule();
     return () => {
       ownerDocument.removeEventListener(
         EVENT.VISIBILITY_CHANGE,
         onVisibilityChange,
       );
-      stopListening();
       removeEditor?.();
       this.clearTimer();
     };
   }
 
-  /** Call it when the canvas may have changed. */
-  schedule() {
+  /** The pictures can go at any time, also while nobody touches the page. */
+  private schedule() {
     const { ownerWindow, ownerDocument } = this.app;
-    if (
-      // only WebKit empties the pictures of a page without an event
-      !isIOS ||
-      this.timer ||
-      ownerDocument.visibilityState === "hidden"
-    ) {
+    this.clearTimer();
+    // only WebKit empties the pictures of a page without an event
+    if (!isIOS || ownerDocument.visibilityState === "hidden") {
       return;
     }
     this.timer = {
       window: ownerWindow,
-      id: ownerWindow.setTimeout(() => {
-        this.timer = null;
-        if (this.isBusy()) {
-          this.schedule();
-        } else {
+      id: ownerWindow.setTimeout(
+        () => {
           this.check(false);
-        }
-      }, Math.max(REST, this.lastCheck + CHECK_INTERVAL - performance.now())),
+          this.schedule();
+        },
+        pictureLoss.isRecent() ? FAST_CHECK_INTERVAL : CHECK_INTERVAL,
+      ),
     };
   }
 
@@ -116,7 +108,7 @@ export class AppLostPictures {
       const image = imageCache.get(element.fileId)?.image;
       const entry = elementWithCanvasCache.get(element);
       return image && entry && !(image instanceof Promise)
-        ? [{ id: element.id, image, entry }]
+        ? [{ element, image, entry }]
         : [];
     });
   }
@@ -124,10 +116,12 @@ export class AppLostPictures {
   private check(isReturn: boolean) {
     const { app } = this;
     const now = performance.now();
-    this.lastCheck = now;
     const all = this.getImages();
     this.offset = this.offset < all.length ? this.offset : 0;
-    const images = all.slice(this.offset, this.offset + MAX_SAMPLES);
+    // in a gesture, only a loss of all counts
+    const images = this.isBusy()
+      ? []
+      : all.slice(this.offset, this.offset + MAX_SAMPLES);
     this.offset += MAX_SAMPLES;
     const result = pictureLoss.check(
       images.map(({ entry }) => entry.canvas),
@@ -137,21 +131,17 @@ export class AppLostPictures {
     if (!result) {
       return;
     }
-    if (result.loss === "wait") {
-      this.schedule();
-      return;
-    }
-    if (result.loss === "repaired") {
+    if (result.isAll) {
       app.props.onPicturesLost?.({ images: all.length, isAll: true });
       return;
     }
     let cameBack = 0;
     let isRedrawNeeded = false;
-    images.forEach(({ id, image, entry }, index) => {
-      const known = this.emptyImages.get(id);
+    images.forEach(({ element, image }, index) => {
+      const known = this.emptyImages.get(element.id);
       if (!result.empty[index]) {
         if (known) {
-          this.emptyImages.delete(id);
+          this.emptyImages.delete(element.id);
           cameBack++;
         }
         return;
@@ -162,9 +152,9 @@ export class AppLostPictures {
       const delay = known
         ? Math.min(2 * known.delay, MAX_RETRY_DELAY)
         : RETRY_DELAY;
-      this.emptyImages.set(id, { delay, retryAt: now + delay });
-      elementWithCanvasCache.makeOutOfDate(entry);
-      app.zoomRedraw.dropCopies(image);
+      this.emptyImages.set(element.id, { delay, retryAt: now + delay });
+      elementWithCanvasCache.remove(element);
+      app.zoomRedraw.forgetImage(image);
       isRedrawNeeded = true;
     });
     if (cameBack) {
@@ -175,11 +165,11 @@ export class AppLostPictures {
     }
   }
 
-  /** from the files */
-  private drawAgain = () => {
+  /** from the files, the large images from their previews first */
+  private drawAgain = (delay: number) => {
     const { app } = this;
     this.emptyImages.clear();
-    app.zoomRedraw.forget();
+    app.zoomRedraw.forget(delay);
     app.canvasLayers.reset();
     for (const canvas of [app.canvas, app.interactiveCanvas]) {
       if (canvas) {
@@ -206,6 +196,7 @@ export class AppLostPictures {
   private comeBack() {
     if (isIOS) {
       this.check(true);
+      this.schedule();
     }
     this.app.lateImages.retryNow();
     this.app.imagePlaceholderUpdateEmitter.trigger("content");

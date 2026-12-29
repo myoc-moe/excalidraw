@@ -31,7 +31,12 @@ export class FakeImageWorker {
 
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror: (() => void) | null = null;
-  job: { blob: Blob; steps: any[]; checks?: any[] } | null = null;
+  job: {
+    blob: Blob;
+    steps: any[];
+    checks?: any[];
+    previewSize?: number;
+  } | null = null;
   terminate = vi.fn(() => {
     this.job = null;
   });
@@ -57,7 +62,10 @@ export class FakeImageWorker {
     const checks = this.job!.checks?.filter(
       () => !FakeImageWorker.failsChecks,
     ).map(() => createBitmap(4, 8));
-    this.reply({ bitmap, ...(checks && { checks }) });
+    const preview = this.job!.previewSize
+      ? new ImageData(new Uint8ClampedArray(8).fill(255), 2, 1)
+      : null;
+    this.reply({ bitmap, preview, ...(checks && { checks }) });
     return bitmap;
   }
 

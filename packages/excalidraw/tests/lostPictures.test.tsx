@@ -221,17 +221,16 @@ describe("MyOC regression: pictures that the browser has emptied", () => {
     expect(lowerLimit).toHaveBeenCalledTimes(1);
   });
 
-  it("does nothing while nothing is lost", async () => {
+  it("looks every two seconds, also while nobody touches the page", async () => {
     await setup();
     const entry = entryOf(0);
     looks = 0;
-    pan();
-    rest();
-    expect(looks).toBe(1);
+    wait(10_000);
+    expect(looks).toBe(5);
     expect(entryOf(0)).toBe(entry);
   });
 
-  it("looks also while the canvas never rests, but not all the time", async () => {
+  it("keeps to that while the canvas never rests", async () => {
     await setup();
     looks = 0;
     // as a GIF does
@@ -241,24 +240,29 @@ describe("MyOC regression: pictures that the browser has emptied", () => {
       });
       wait(200);
     }
-    expect(looks).toBeGreaterThanOrEqual(4);
-    expect(looks).toBeLessThanOrEqual(6);
+    expect(looks).toBe(5);
   });
 
-  it("waits for the end of a gesture and of a crop", async () => {
+  it("repairs a loss of all in a gesture, and one image after it", async () => {
     await setup();
-    looks = 0;
+    for (const [busy, idle] of [
+      [{ cursorButton: "down" }, { cursorButton: "up" }],
+      [{ croppingElementId: "a" }, { croppingElementId: null }],
+    ] as const) {
+      API.setAppState(busy as any);
+      const { canvas } = entryOf(1)!;
+      lost.add(canvas);
+      rest();
+      expect(entryOf(1)!.canvas).toBe(canvas);
+      API.setAppState(idle as any);
+      rest();
+      expect(entryOf(1)!.canvas).not.toBe(canvas);
+    }
+    onPicturesLost.mockClear();
     API.setAppState({ cursorButton: "down" });
-    pan();
+    loseAll();
     rest();
-    expect(looks).toBe(0);
-    API.setAppState({ cursorButton: "up", croppingElementId: "a" });
-    pan();
-    rest();
-    expect(looks).toBe(0);
-    API.setAppState({ croppingElementId: null });
-    rest();
-    expect(looks).toBeGreaterThan(0);
+    expect(onPicturesLost).toHaveBeenCalledTimes(1);
   });
 
   it("draws one lost image again, each time that it is lost", async () => {
@@ -285,32 +289,82 @@ describe("MyOC regression: pictures that the browser has emptied", () => {
   it("draws a transparent image again less and less often", async () => {
     await setup();
     transparent = ["a"];
-    const dropCopies = vi.spyOn(h.app.zoomRedraw, "dropCopies");
+    const forgetImage = vi.spyOn(h.app.zoomRedraw, "forgetImage");
     for (let time = 0; time < 30; time++) {
       pan();
       rest();
     }
     // after 0, 5, 15, 35 and 75 s of 90
-    expect(dropCopies.mock.calls.length).toBeLessThanOrEqual(5);
-    expect(dropCopies.mock.calls.length).toBeGreaterThan(2);
+    expect(forgetImage.mock.calls.length).toBeLessThanOrEqual(5);
+    expect(forgetImage.mock.calls.length).toBeGreaterThan(2);
     expect(onPicturesLost).not.toHaveBeenCalled();
     expect(imageWorkerLimit.get()).toBeGreaterThan(1);
   });
 
-  it("slows down when all is lost each time, but goes on by itself", async () => {
+  it("shows the previews at once after each loss, and the sharp ones later", async () => {
     await setup();
-    isMemoryFull = true;
-    pan();
-    wait(30_000);
-    const { length } = onPicturesLost.mock.calls;
-    expect(length).toBeGreaterThan(2);
-    expect(length).toBeLessThan(7);
+    const isShown = () =>
+      [0, 1].every(
+        (index) => entryOf(index) && !isEmpty(entryOf(index)!.canvas),
+      );
+    const isSharp = () =>
+      [0, 1].every((index) => entryOf(index)?.zoomValue === h.state.zoom.value);
+    // the first can be the only one
+    loseAll();
+    wait(2200);
+    expect(isShown()).toBe(true);
+    wait(1000);
+    expect(isSharp()).toBe(true);
+
+    /** ms until the sharp ones are back */
+    const delays = [2000, 4000, 8000, 15_000, 15_000].map((delay) => {
+      loseAll();
+      FakeImageWorker.instances = [];
+      wait(600);
+      expect(isShown()).toBe(true);
+      expect(isSharp()).toBe(false);
+      expect(entryOf(0)!.canvas.width).toBeLessThanOrEqual(200);
+      wait(delay - 1200);
+      expect(FakeImageWorker.instances).toHaveLength(0);
+      wait(2200);
+      return isSharp();
+    });
+    expect(delays).toEqual([true, true, true, true, true]);
     expect(imageWorkerLimit.maxBytes).toBe(48 * 1024 * 1024);
-    isMemoryFull = false;
-    lost.add(getMarker());
-    wait(60_000);
-    expect(onPicturesLost).toHaveBeenCalledTimes(length + 1);
-    expect(getMarker().width).toBeGreaterThan(0);
+
+    // as before the first one
+    wait(61_000);
+    loseAll();
+    wait(3200);
+    expect(isSharp()).toBe(true);
+  });
+
+  it("decodes an image without a preview at once, also after many losses", async () => {
+    await setup();
+    for (let time = 0; time < 5; time++) {
+      loseAll();
+      wait(2200);
+    }
+    h.app.imageCache.set("c" as FileId, {
+      image: createLoadedImage(),
+      mimeType: MIME_TYPES.png,
+      blob: new Blob(["c"]),
+    });
+    API.setElements([
+      ...h.elements,
+      API.createElement({
+        type: "image",
+        id: "c",
+        fileId: "c" as FileId,
+        status: "saved",
+        y: 300,
+        width: 300,
+        height: 200,
+      }),
+    ]);
+    wait(1000);
+    expect(entryOf(2)?.zoomValue).toBe(h.state.zoom.value);
+    expect(entryOf(0)?.zoomValue).toBe(0);
   });
 
   it("looks at them on the way back to the page, not in the background", async () => {

@@ -179,6 +179,14 @@ class ElementCanvasCache {
     }
   }
 
+  /** Call it for a canvas that the browser has emptied. */
+  remove(element: ExcalidrawElement) {
+    const record = this.records.get(element);
+    if (record) {
+      this.drop(record);
+    }
+  }
+
   /** Call it when an editor closes. Its canvases would else stay until the
    * garbage collector runs, which does not know how large they are. */
   release(environment: RenderEnvironment) {

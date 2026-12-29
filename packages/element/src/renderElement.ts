@@ -705,7 +705,7 @@ const drawElementOnCanvas = (
   renderConfig: StaticCanvasRenderConfig,
   /** MyOC: a smaller copy of the image, with enough pixels for the element
    * canvas. An export passes none, so it always draws the original. */
-  reducedImage?: ImageBitmap,
+  reducedImage?: ImageBitmap | HTMLCanvasElement,
 ) => {
   switch (element.type) {
     case "stickynote": {

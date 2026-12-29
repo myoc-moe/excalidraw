@@ -4488,7 +4488,6 @@ class App extends React.Component<AppProps, AppState> {
 
     this.scheduleImageRefresh();
     this.lateImages.schedule();
-    this.lostPictures.schedule();
   };
 
   private onScroll = debounce(() => {
