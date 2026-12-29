@@ -2,7 +2,10 @@ import React from "react";
 import { vi } from "vitest";
 
 import { MIME_TYPES } from "@excalidraw/common";
-import { elementWithCanvasCache } from "@excalidraw/element";
+import {
+  elementWithCanvasCache,
+  getLoadedThumbnail,
+} from "@excalidraw/element";
 
 import type { IMAGE_MIME_TYPES } from "@excalidraw/common";
 import type { ValueOf } from "@excalidraw/common/utility-types";
@@ -89,11 +92,12 @@ const addFile = async (
   name: string,
   mimeType: ValueOf<typeof IMAGE_MIME_TYPES> = MIME_TYPES.jpg,
   content = name,
+  thumbnailType: ValueOf<typeof IMAGE_MIME_TYPES> = MIME_TYPES.jpg,
 ) => {
   imageSize = THUMBNAIL;
   await h.app.api.addImagePlaceholder(
     name as FileId,
-    new File(["thumbnail"], name, { type: MIME_TYPES.jpg }),
+    new File(["thumbnail"], name, { type: thumbnailType }),
   );
   imageSize = ORIGINAL;
   await act(async () => {
@@ -250,6 +254,15 @@ describe("original of a photo that has a thumbnail", () => {
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
+  it("keeps the thumbnail of a PNG too when the original does not load", async () => {
+    isOriginalBroken = true;
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a", MIME_TYPES.png, "a", MIME_TYPES.webp);
+    await waitFor(() => expect(originals).toBe(1));
+    await rest();
+    expect(getLoadedThumbnail(getEntry("a"))).toBeDefined();
+  });
+
   it("tries again while the user only looks at the board", async () => {
     isOriginalBroken = true;
     API.setElements([createImageElement("a", 0, 800)]);
@@ -313,6 +326,25 @@ describe("original of a photo that has a thumbnail", () => {
     expect(getEntry("b")!.image).not.toBe(lost);
     // far from the view
     expect(hasOriginal("a")).toBe(false);
+  });
+
+  it("shows the thumbnail at once after a loss of memory, and loads the original after the delay", async () => {
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a", MIME_TYPES.png, "a", MIME_TYPES.webp);
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+    act(() => h.app.lateImages.reload(60_000));
+    expect(getLoadedThumbnail(getEntry("a"))).toBeDefined();
+    // the page comes back, and the view moves
+    act(() => h.app.lateImages.retryNow());
+    API.setAppState({ scrollX: 10 });
+    await rest();
+    expect(hasOriginal("a")).toBe(false);
+
+    // the last call counts
+    act(() => h.app.lateImages.reload(600));
+    await rest();
+    expect(hasOriginal("a")).toBe(false);
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
   });
 
   it("does not draw the scene again for each original that loads during a pan", async () => {
@@ -523,6 +555,29 @@ describe("original of a photo that has a thumbnail", () => {
     await addFile("a");
     API.setAppState({ croppingElementId: "a" });
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it.each([
+    [MIME_TYPES.png, MIME_TYPES.webp],
+    [MIME_TYPES.png, MIME_TYPES.png],
+    [MIME_TYPES.webp, MIME_TYPES.webp],
+  ])(
+    "waits for a file of type %s whose thumbnail is of type %s, which keeps the transparency",
+    async (mimeType, thumbnailType) => {
+      API.setElements([createImageElement("a", 0, 200)]);
+      await addFile("a", mimeType, "a", thumbnailType);
+      await rest();
+      expect(hasOriginal("a")).toBe(false);
+
+      API.setAppState({ zoom: { value: 2 as NormalizedZoomValue } });
+      await waitFor(() => expect(hasOriginal("a")).toBe(true));
+    },
+  );
+
+  it("loads a GIF at once, also when its thumbnail keeps the transparency", async () => {
+    API.setElements([createImageElement("a", 0, 200)]);
+    await addFile("a", MIME_TYPES.gif, "a", MIME_TYPES.webp);
+    await waitFor(() => expect(originals).toBe(1));
   });
 
   it.each([MIME_TYPES.gif, MIME_TYPES.svg, MIME_TYPES.png, MIME_TYPES.webp])(

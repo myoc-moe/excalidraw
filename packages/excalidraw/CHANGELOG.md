@@ -37,7 +37,7 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
-- MyOC: a photo that has a thumbnail (`addImagePlaceholder`) loads its original only when it is on or near the screen and larger than the thumbnail. When the loaded originals take more than 150 MB on iPhones and iPads or 300 MB elsewhere, those that were near the screen the longest ago go back to their thumbnail. An original that does not load is tried again later. Only JPEGs wait: other files can be transparent, and load at once as before. `getFiles`, exports and copies always have the original files.
+- MyOC: a photo that has a thumbnail (`addImagePlaceholder`) loads its original only when it is on or near the screen and larger than the thumbnail. When the loaded originals take more than 150 MB on iPhones and iPads or 300 MB elsewhere, those that were near the screen the longest ago go back to their thumbnail. An original that does not load is tried again later. A file that can be transparent waits only when its thumbnail is not a JPEG. GIF and SVG files load at once as before. `getFiles`, exports and copies always have the original files.
 
 - MyOC: a large photo shows its thumbnail until a worker has decoded it, with no cross-fade. The cross-fade decoded it on the main thread, so a board with large photos froze when it opened. `placeholderTransitionDuration` applies only to images that no worker decodes.
 

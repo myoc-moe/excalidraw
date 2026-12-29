@@ -81,13 +81,22 @@ export class AppLateImages {
     speed: number;
   }> | null = null;
 
+  /** no original loads before this time */
+  private heldUntil = 0;
+
   constructor(private app: App) {}
 
-  /** Whether a file can keep its thumbnail for now. Only a JPEG: the others can
-   * be transparent, and their thumbnail can have a background. */
-  canWait = ({ id, mimeType }: Pick<BinaryFileData, "id" | "mimeType">) =>
-    mimeType === MIME_TYPES.jpg &&
-    !!getLoadedThumbnail(this.app.imageCache.get(id));
+  /** Whether a file can keep its thumbnail for now. A JPEG thumbnail of another
+   * type can have lost the transparency: it would draw a white box. */
+  canWait = ({ id, mimeType }: Pick<BinaryFileData, "id" | "mimeType">) => {
+    const entry = this.app.imageCache.get(id);
+    return (
+      !!getLoadedThumbnail(entry) &&
+      mimeType !== MIME_TYPES.gif &&
+      mimeType !== MIME_TYPES.svg &&
+      (mimeType === MIME_TYPES.jpg || entry!.mimeType !== MIME_TYPES.jpg)
+    );
+  };
 
   /** Call it when the view or an element may have changed. */
   schedule = () => {
@@ -165,6 +174,7 @@ export class AppLateImages {
     this.leaveWindow();
     this.failed.clear();
     this.originals.clear();
+    this.heldUntil = 0;
   };
 
   /** For a page that was hidden. Loads can fail there, or never end. */
@@ -175,8 +185,10 @@ export class AppLateImages {
   };
 
   /** For a page that the browser took memory from: all originals go back to
-   * their thumbnails, and those that the view needs load from their files. */
-  reload = () => {
+   * their thumbnails, and those that the view needs load from their files, `delay`
+   * ms later. */
+  reload = (delay = 0) => {
+    this.heldUntil = performance.now() + delay;
     this.trim(new Set(), 0);
     this.app.imagePlaceholderUpdateEmitter.trigger();
     this.retryNow();
@@ -261,8 +273,12 @@ export class AppLateImages {
         ).add(fileId);
       }
     }
-    this.scheduleRetry(retryAt - now);
     this.trim(kept);
+    if (now < this.heldUntil) {
+      this.scheduleRetry(this.heldUntil - now);
+      return;
+    }
+    this.scheduleRetry(retryAt - now);
     let loads = Array.from(this.loading.values()).filter(
       ({ start }) => now - start < SLOW_LOAD,
     ).length;
