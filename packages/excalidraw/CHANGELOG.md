@@ -41,6 +41,8 @@ Please add the latest change on the top under the correct section.
 
 - MyOC: a large photo shows its thumbnail until a worker has decoded it, with no cross-fade. The cross-fade decoded it on the main thread, so a board with large photos froze when it opened. `placeholderTransitionDuration` applies only to images that no worker decodes.
 
+- MyOC: a zoom in on large photos ends with a shorter freeze on Android phones. There, the editor no longer makes the browser finish each new picture at once.
+
 - MyOC: a board that is closed no longer stays in memory. Its canvases are freed at once, and nothing holds its elements for a minute any more.
 
 - MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. `isElementInViewBounds` is gone: use `createViewportBoxTest` with `getElementBounds`. A move over large photos no longer pauses for half a second in Safari.

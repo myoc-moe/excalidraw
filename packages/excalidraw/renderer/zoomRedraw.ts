@@ -1,4 +1,8 @@
-import { MIME_TYPES, viewportCoordsToSceneCoords } from "@excalidraw/common";
+import {
+  isAndroid,
+  MIME_TYPES,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/common";
 import {
   elementWithCanvasCache,
   generateElementWithCanvas,
@@ -468,9 +472,13 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
 
   /**
    * The raster of a canvas can wait until something reads it. Drawing it to
-   * another canvas starts it now, so that the frame budget counts it.
+   * another canvas starts it now, so that the frame budget counts it. Not on
+   * Android: there it made the longest frame of a phone three times as long.
    */
   private flush(canvas: HTMLCanvasElement) {
+    if (isAndroid) {
+      return;
+    }
     this.sink ??= canvas.ownerDocument.createElement("canvas");
     // also drops what was drawn before
     this.sink.width = 1;
