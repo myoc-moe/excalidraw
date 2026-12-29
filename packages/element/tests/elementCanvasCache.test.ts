@@ -35,7 +35,12 @@ const createEntry = (element: ExcalidrawElement, width = 4096, height = 3584) =>
   } as unknown as ExcalidrawElementWithCanvas);
 
 describe("MyOC regression: limit on the canvases of the elements", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.doUnmock("@excalidraw/common");
     vi.resetModules();
   });
@@ -54,7 +59,9 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
 
   it("shrinks what is off screen, least recently drawn first", async () => {
     // room for two canvases of 56 MB
-    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const { elementWithCanvasCache: cache, FREE_DELAY } = await loadCache({
+      isIOS: true,
+    });
     const [a, b, c] = [createElement(), createElement(), createElement()];
     const canvases = [a, b].map((element) => {
       cache.startDraw([element]);
@@ -67,6 +74,9 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
     cache.startDraw([c]);
     cache.set(c, createEntry(c));
 
+    // Safari stops for half a second when it is freed right after the copy
+    expect(canvases.map(({ width }) => width)).toEqual([4096, 4096]);
+    vi.advanceTimersByTime(FREE_DELAY);
     expect(canvases.map(({ width }) => width)).toEqual([4096, 0]);
     const standIn = cache.get(b)!;
     expect([standIn.canvas.width, standIn.canvas.height]).toEqual([128, 112]);
@@ -77,6 +87,25 @@ describe("MyOC regression: limit on the canvases of the elements", () => {
       .drawImage.mock.calls;
     expect(source).toBe(canvases[1]);
     expect(width).toBe(128);
+  });
+
+  it("lets no more than the limit wait to be freed", async () => {
+    const { elementWithCanvasCache: cache } = await loadCache({ isIOS: true });
+    const canvases = Array.from({ length: 8 }, () => {
+      const element = createElement();
+      const entry = createEntry(element);
+      cache.startDraw([element]);
+      cache.set(element, entry);
+      return entry.canvas;
+    });
+    // two in use, and two of 56 MB that wait
+    expect(canvases.map(({ width }) => width)).toEqual([
+      0, 0, 0, 0, 4096, 4096, 4096, 4096,
+    ]);
+    cache.freeWaiting();
+    expect(canvases.map(({ width }) => width)).toEqual([
+      0, 0, 0, 0, 0, 0, 4096, 4096,
+    ]);
   });
 
   it("frees an outdated canvas before it shrinks a good one", async () => {

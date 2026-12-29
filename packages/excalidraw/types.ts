@@ -1539,7 +1539,8 @@ export type ImageOptions = Partial<{
   maxFileSizeBytes: number;
   /** GIF files larger than this are inserted as static images until manually loaded */
   gifAutoDecodeMaxFileSizeBytes: number;
-  /** duration of the placeholder-to-full-image crossfade in milliseconds */
+  /** duration of the placeholder-to-full-image crossfade in milliseconds. A
+   * large image that a worker decodes has none. */
   placeholderTransitionDuration: number;
 }>;
 

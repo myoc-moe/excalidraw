@@ -827,8 +827,11 @@ const drawElementOnCanvas = (
             !renderConfig.isExporting &&
             cacheEntry?.transitionStart !== undefined
           ) {
-            // a reduced copy can be gone in the next frame of a cross-fade
-            if (transitionDuration > 0 && !reducedImage) {
+            if (reducedImage) {
+              // No cross-fade: the copy can be gone in its next frame. Another
+              // element with this file can still need the thumbnail.
+              delete cacheEntry.transitionStart;
+            } else if (transitionDuration > 0) {
               const transitionProgress = Math.min(
                 1,
                 (performance.now() - cacheEntry.transitionStart) /

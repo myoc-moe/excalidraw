@@ -76,6 +76,9 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** Images that were on the canvas before. The browser may still have them
    * decoded, and a placeholder in their place would flash. */
   private shownImages = new WeakSet<HTMLImageElement>();
+  /** New elements that wait for a worker. They go on to wait when another
+   * element shows the same image first. */
+  private waitingIds = new Set<ExcalidrawElement["id"]>();
   private imageIds = new WeakMap<HTMLImageElement, number>();
   private nextImageId = 0;
 
@@ -117,6 +120,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       return undefined;
     }
     this.shownImages.add(request.image);
+    this.waitingIds.delete(element.id);
     return this.reducedImages?.get(request.key);
   }
 
@@ -269,6 +273,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
    * editor twice. */
   destroy() {
     this.pending.clear();
+    this.waitingIds.clear();
     this.drawnPending = new Set();
     this.clearRepaintTimer();
     this.reducedImages?.destroy();
@@ -334,7 +339,10 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       return false;
     }
     const request = this.getImageRequest(element, renderConfig, zoom);
-    return !!request && !this.shownImages.has(request.image);
+    return (
+      !!request &&
+      (!this.shownImages.has(request.image) || this.waitingIds.has(element.id))
+    );
   }
 
   /** Visible elements whose bitmap is only out of date by the zoom level, and
@@ -369,6 +377,9 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
             ) === "oldZoom"
           : this.isNewImage(element, renderConfig, appState.zoom.value)
       ) {
+        if (!cached) {
+          this.waitingIds.add(element.id);
+        }
         elements.add(element);
       }
     };

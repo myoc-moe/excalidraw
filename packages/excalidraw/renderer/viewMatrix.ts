@@ -1,4 +1,5 @@
 import {
+  createViewportBoxTest,
   sceneCoordsToViewportCoords,
   viewportBoxToSceneBounds,
 } from "@excalidraw/common";
@@ -90,3 +91,17 @@ export const getViewBounds = (
     { left: 0, top: 0, right: view.width, bottom: view.height },
     atOrigin(view),
   );
+
+/** Tells which bounds in the scene show, at least partly, in a view with
+ * `growth` times its width and height around the same middle. */
+export const createGrownViewTest = (
+  view: View & { width: number; height: number },
+  growth: number,
+) => {
+  const x = (view.width * (growth - 1)) / 2;
+  const y = (view.height * (growth - 1)) / 2;
+  return createViewportBoxTest(
+    { left: -x, top: -y, right: view.width + x, bottom: view.height + y },
+    atOrigin(view),
+  );
+};

@@ -1,11 +1,13 @@
 import { isShallowEqual } from "@excalidraw/common";
+import { elementWithCanvasCache } from "@excalidraw/element";
 
 import type { Bounds } from "@excalidraw/common";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { Ground } from "./ground";
-import { getShownBounds, growBounds, overlaps, Overview } from "./overview";
+import { getShownBounds, growBounds, Overview } from "./overview";
 import {
+  createGrownViewTest,
   getViewBounds,
   getViewMatrix,
   invertMatrix,
@@ -197,6 +199,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
 
   recover() {
     this.reset();
+    elementWithCanvasCache.freeWaiting();
     const now = performance.now();
     if (now - this.lastFailure > RETRY_INTERVAL) {
       this.options.requestRepaint();
@@ -231,7 +234,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
         multiplyMatrices(this.drawn.matrix, invertMatrix(matrix)),
         appState,
       ) ||
-        overview.covers(viewBounds, this.drawn, scene))
+        overview.covers(1, this.drawn, scene))
     ) {
       this.clearOverviewTimer();
       this.moveScene(multiplyMatrices(matrix, invertMatrix(this.drawn.matrix)));
@@ -242,7 +245,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     const isSameView =
       !!this.drawn && isShallowEqual(this.drawn.matrix, matrix);
     const view = { matrix, width, height };
-    const growth = this.getGrowth(scene, view, viewBounds);
+    const growth = this.getGrowth(scene, view);
     const bounds = growBounds(viewBounds, growth);
     const shrink: Matrix | null =
       growth > 1
@@ -255,11 +258,13 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
             (height * (1 - 1 / growth)) / 2,
           ]
         : null;
-    const visibleElements = shrink
-      ? Array.from(scene.elementsMap.values()).filter((element) =>
-          overlaps(getShownBounds(element, scene), bounds),
-        )
-      : scene.visibleElements;
+    let { visibleElements } = scene;
+    if (shrink) {
+      const isShown = createGrownViewTest(appState, growth);
+      visibleElements = Array.from(scene.elementsMap.values()).filter(
+        (element) => isShown(getShownBounds(element, scene)),
+      );
+    }
     this.moveScene(shrink && invertMatrix(shrink));
     overview.hide();
     this.drawn = {
@@ -276,11 +281,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
   }
 
   /** How many times the width and the height of the view to draw. */
-  private getGrowth(
-    scene: LayeredSceneRenderConfig,
-    view: DrawnView,
-    viewBounds: Bounds,
-  ) {
+  private getGrowth(scene: LayeredSceneRenderConfig, view: DrawnView) {
     const { zoom, shouldCacheIgnoreZoom, selectedElementsAreBeingDragged } =
       scene.appState;
     if (
@@ -293,13 +294,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     const growth =
       this.drawn && zoom.value < this.drawn.zoom ? ZOOM_OUT_GROWTH : GROWTH;
     // e.g. for a GIF, whose frames draw in the middle of a move
-    return this.mounted!.overview.covers(
-      growBounds(viewBounds, growth),
-      view,
-      scene,
-    )
-      ? 1
-      : growth;
+    return this.mounted!.overview.covers(growth, view, scene) ? 1 : growth;
   }
 
   /** The color `[r, g, b, a]` that shows at a point, in CSS px from the top
