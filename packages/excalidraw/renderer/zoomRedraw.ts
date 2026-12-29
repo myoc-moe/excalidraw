@@ -1,10 +1,4 @@
-import {
-  isChrome,
-  isIPhone,
-  isWebKit,
-  MIME_TYPES,
-  viewportCoordsToSceneCoords,
-} from "@excalidraw/common";
+import { MIME_TYPES, viewportCoordsToSceneCoords } from "@excalidraw/common";
 import {
   elementWithCanvasCache,
   generateElementWithCanvas,
@@ -43,18 +37,6 @@ const IMAGE_REPAINT_INTERVAL = 150;
 const PAN_REPAINT_INTERVAL = 400;
 /** a smaller image decodes in a few ms, so it is drawn directly */
 const MIN_WORKER_PIXELS = 512 * 512;
-
-/** Set it to false to keep only the iPhone on the old way. It has the least
- * memory, and too much of it makes the page reload. */
-const IS_ON_FOR_IPHONE = true;
-
-/**
- * Chromium (also Electron and the Android WebView) and WebKit (Safari, and the
- * browsers and apps on iPad and iPhone). Firefox decodes slower in workers than
- * on the main thread.
- */
-export const isZoomRedrawSupported = () =>
-  isChrome || (isWebKit && (IS_ON_FOR_IPHONE || !isIPhone));
 
 type Point = Readonly<{ x: number; y: number }>;
 

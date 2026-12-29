@@ -384,10 +384,14 @@ describe("scroll pixel snap", () => {
 });
 
 describe("grid pixel snap", () => {
-  /** the static canvas's path starts, in device pixels */
+  /** the grid is on its own canvas, below the scene */
+  const getGridContext = () =>
+    (
+      GlobalTestState.canvas.parentElement!.children[0] as HTMLCanvasElement
+    ).getContext("2d") as any;
+  /** the path starts of the grid canvas, in device pixels */
   const getPathStarts = () => {
-    const context = GlobalTestState.canvas.getContext("2d") as any;
-    return (context.__getEvents() as CanvasEvent[])
+    return (getGridContext().__getEvents() as CanvasEvent[])
       .filter((event) => event.type === "moveTo")
       .map(({ transform: [a, , , d, e, f], props }) => ({
         scale: a,
@@ -403,7 +407,7 @@ describe("grid pixel snap", () => {
     // zooms at which a grid line is at least a device pixel wide — 1.9
     // included, where `(1 / zoom) × zoom` evaluates just under 1
     for (const zoom of [1, 1.5, 1.9, 2.2]) {
-      (GlobalTestState.canvas.getContext("2d") as any).__clearEvents();
+      getGridContext().__clearEvents();
       API.setAppState({
         zoom: { value: zoom as NormalizedZoomValue },
         scrollX: 3.3,
@@ -424,5 +428,20 @@ describe("grid pixel snap", () => {
         expect(onHalfPixel).toBe(true);
       }
     }
+  });
+
+  it("moves the grid with the rounded scroll of the scene", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 800, height: 600, gridModeEnabled: true });
+    getGridContext().__clearEvents();
+    // -13.4 rounds to -13, and without it the lines would be at 6.5
+    API.setAppState({ scrollX: 7.3, scrollY: -13.4 });
+    await waitFor(() => expect(getPathStarts().length).toBeGreaterThan(0));
+    const rows = getPathStarts()
+      .map(({ y }) => y)
+      .filter((y) => y > 0 && y < 600);
+    const offsets = new Set(rows.map((y) => ((y % 20) + 20) % 20));
+    expect(offsets).toContain(7.5);
+    expect(offsets).not.toContain(6.5);
   });
 });

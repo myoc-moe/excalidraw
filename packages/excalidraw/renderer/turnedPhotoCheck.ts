@@ -2,9 +2,9 @@ import type { DecodeJob, ResizeStep } from "./reducedImages";
 
 /**
  * MyOC: WebKit had several bugs in which `createImageBitmap` ignores the EXIF
- * rotation, which most portrait photos of a phone have. So the first workers
- * there also decode this JPEG: 16 x 8, the left half black and the right half
- * white, and EXIF turns it to 8 x 16 with black at the top.
+ * rotation, which most portrait photos of a phone have. So outside Chromium,
+ * the first workers also decode this JPEG: 16 x 8, the left half black and the
+ * right half white, and EXIF turns it to 8 x 16 with black at the top.
  */
 const TURNED_JPEG =
   "/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/wAALCAAIABABAREA/8QAFQABAQAAAAAAAAAAAAAAAAAABwj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AD9QD//Z";

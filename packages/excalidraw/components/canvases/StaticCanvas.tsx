@@ -104,7 +104,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
           dotGridColor,
           dotGridBoldColor,
         },
-        layers: currentProps.app.canvasLayers && {
+        layers: {
           canvasLayers: currentProps.app.canvasLayers,
           ...versionRef.current,
         },
@@ -164,11 +164,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
     if (!isComponentMounted.current) {
       isComponentMounted.current = true;
 
-      if (props.app.canvasLayers) {
-        props.app.canvasLayers.mount(wrapper, canvas);
-      } else {
-        wrapper.replaceChildren(canvas);
-      }
+      props.app.canvasLayers.mount(wrapper, canvas);
       canvas.classList.add("excalidraw__canvas", "static");
     }
 

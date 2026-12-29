@@ -18,11 +18,7 @@ const UA = {
     "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
 };
 
-const IPAD = { platform: "MacIntel", touch: true, screen: [820, 1180] };
-const IPHONE = { platform: "iPhone", touch: true, screen: [393, 852] };
-const DESKTOP = { platform: "MacIntel", touch: false, screen: [1512, 982] };
-
-describe("browser detection", () => {
+describe("isIOS", () => {
   const touch = Object.getOwnPropertyDescriptor(
     Document.prototype,
     "ontouchend",
@@ -42,52 +38,36 @@ describe("browser detection", () => {
     vi.stubGlobal("window", undefined);
     vi.stubGlobal("document", undefined);
     vi.resetModules();
-    const { isIPhone } = await import("../src/editorInterface");
-    expect(isIPhone).toBe(true);
+    const { isIOS } = await import("../src/editorInterface");
+    expect(isIOS).toBe(true);
   });
 
   it.each([
-    ["Safari on iPad", UA.ipadSafari, IPAD, [true, true, false]],
-    ["Safari on Mac", UA.ipadSafari, DESKTOP, [true, false, false]],
-    ["Safari on iPhone", UA.iphoneSafari, IPHONE, [true, true, true]],
-    ["Chrome on iPhone", UA.iphoneChrome, IPHONE, [true, true, true]],
-    ["the iOS app on iPhone", UA.iphoneApp, IPHONE, [true, true, true]],
+    ["Safari on iPad", UA.ipadSafari, "MacIntel", true, true],
+    ["Safari on Mac", UA.ipadSafari, "MacIntel", false, false],
+    ["Safari on iPhone", UA.iphoneSafari, "iPhone", true, true],
+    ["Chrome on iPhone", UA.iphoneChrome, "iPhone", true, true],
+    ["the iOS app on iPhone", UA.iphoneApp, "iPhone", true, true],
     [
       "iPhone that asks for desktop websites",
       UA.ipadSafari,
-      { ...IPHONE, platform: "MacIntel" },
-      [true, true, true],
+      "MacIntel",
+      true,
+      true,
     ],
-    [
-      "iPhone with a large screen",
-      UA.iphoneSafari,
-      { ...IPHONE, screen: [700, 900] },
-      [true, true, true],
-    ],
-    ["Chrome", UA.chrome, DESKTOP, [false, false, false]],
-    [
-      "the Android WebView",
-      UA.androidApp,
-      { ...IPHONE, platform: "Linux armv81" },
-      [false, false, false],
-    ],
-    ["Firefox", UA.firefox, DESKTOP, [false, false, false]],
-  ])("%s", async (_, userAgent, device, expected) => {
-    vi.stubGlobal("navigator", { userAgent, platform: device.platform });
-    vi.stubGlobal("screen", {
-      width: device.screen[0],
-      height: device.screen[1],
-    });
-    if (device.touch) {
+    ["Chrome", UA.chrome, "Win32", false, false],
+    ["the Android WebView", UA.androidApp, "Linux armv81", true, false],
+    ["Firefox", UA.firefox, "Linux x86_64", false, false],
+  ])("%s", async (_, userAgent, platform, hasTouch, expected) => {
+    vi.stubGlobal("navigator", { userAgent, platform });
+    if (hasTouch) {
       (document as any).ontouchend = null;
     } else {
       // jsdom has it
       delete (Document.prototype as any).ontouchend;
     }
     vi.resetModules();
-    const { isWebKit, isIOS, isIPhone } = await import(
-      "../src/editorInterface"
-    );
-    expect([isWebKit, isIOS, isIPhone]).toEqual(expected);
+    const { isIOS } = await import("../src/editorInterface");
+    expect(isIOS).toBe(expected);
   });
 });

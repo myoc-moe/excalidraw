@@ -2,19 +2,22 @@
 
 /**
  * Checks the canvas layers (`packages/excalidraw/renderer/canvasLayers.ts`) in
- * Chromium, with the demo app of this checkout:
+ * Chromium or Firefox, with the demo app of this checkout:
  *
  * - in the middle of a zoom, the moved drawing lines up with a full redraw at
  *   the same view
  * - a wheel zoom draws the scene canvas only when it ends
  * - each step of a move without an overview shows all of the view
  * - the selection and the text editor stay on the scene during a pan
- * - after a zoom, the picture is the one of an editor without the layers: this
- *   build with a user agent of an unknown browser, or the build at `--base <url>`
- * - the same for the code that runs only in WebKit. This is still Chromium, with
- *   the user agent of Safari: it says nothing about WebKit itself.
+ * - after a zoom, the picture is the one of an editor that never moved a
+ *   drawing and has no workers, so that it draws the original images: this
+ *   build, or the build at `--base <url>`. A fault of the layers at rest is in
+ *   both, and only shows against a build from before them (`--base`).
+ * - workers turn a photo upright that has an EXIF rotation. Chromium also runs
+ *   with the user agent of Safari, for the check that other browsers make
+ *   first. That says nothing about WebKit itself.
  *
- *   yarn test:zoom [--base http://localhost:3001] [--out dir]
+ *   yarn test:zoom [--browser firefox] [--base http://localhost:3001] [--out dir]
  */
 
 import { spawn } from "node:child_process";
@@ -25,16 +28,21 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { chromium } from "playwright";
+import { chromium, firefox } from "playwright";
 
 const { values: args } = parseArgs({
   options: {
+    browser: { type: "string", default: "chromium" },
     base: { type: "string" },
     // writes the compared pictures there
     out: { type: "string" },
   },
 });
 
+if (!["chromium", "firefox"].includes(args.browser)) {
+  throw new Error(`--browser ${args.browser}: use chromium or firefox`);
+}
+const isFirefox = args.browser === "firefox";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VIEW = { width: 800, height: 600 };
 const SCALE = 2;
@@ -58,10 +66,20 @@ const createScene = async (root) => {
     }
     context.fillStyle = "white";
     context.fillRect(100, 100, 300, 120);
+    let dataURL = canvas.toDataURL("image/jpeg");
+    if (index === 3) {
+      // EXIF orientation 6, as a portrait photo of a phone
+      const exif =
+        "\xff\xe1\x00\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+      const bytes = atob(dataURL.split(",")[1]);
+      dataURL = `data:image/jpeg;base64,${btoa(
+        bytes.slice(0, 2) + exif + bytes.slice(2),
+      )}`;
+    }
     files.push({
       id: `file${index}`,
       mimeType: "image/jpeg",
-      dataURL: canvas.toDataURL("image/jpeg"),
+      dataURL,
       created: 1,
     });
   }
@@ -182,6 +200,7 @@ const settle = async (page) => {
   await page.waitForFunction(
     () =>
       !window.h.state.shouldCacheIgnoreZoom &&
+      // a build at `--base` can lack it
       !window.h.app.zoomRedraw?.pending.size,
   );
   await sleep(450);
@@ -246,13 +265,26 @@ const compare = (page, a, b, size = 8) =>
     [size, a, b],
   );
 
-const openEditor = async (browser, url, userAgent) => {
+const openEditor = async (
+  browser,
+  url,
+  { userAgent, hasWorkers = true } = {},
+) => {
   const context = await browser.newContext({
     viewport: VIEW,
     deviceScaleFactor: SCALE,
     userAgent,
   });
   const page = await context.newPage();
+  if (!hasWorkers) {
+    await page.addInitScript(() => {
+      window.Worker = class {
+        constructor() {
+          throw new Error("no workers");
+        }
+      };
+    });
+  }
   page.on("pageerror", (error) => fail(`page error: ${error.message}`));
   await page.goto(url);
   await page.waitForFunction(
@@ -290,6 +322,12 @@ const getFreePort = () =>
     });
   });
 
+/** Chromium scales the original image as the workers do. Firefox does not, so
+ * there only the blocks can be compared. */
+const isSettled = ({ max, blocks }) => (isFirefox ? blocks < 0.5 : max <= 15);
+const describeSettled = ({ max, blocks }) =>
+  `largest difference ${max}, ${blocks.toFixed(2)}% of the blocks differ`;
+
 const NO_TURN = {
   viewpointFlip: { horizontal: false, vertical: false },
   viewpointRotation: 0,
@@ -321,8 +359,10 @@ const server = spawn(
     env: { ...process.env, BROWSER: "none" },
   },
 );
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH,
+const browser = await (isFirefox ? firefox : chromium).launch({
+  executablePath: isFirefox
+    ? process.env.FIREFOX_PATH
+    : process.env.CHROMIUM_PATH,
 });
 try {
   const url = `http://localhost:${port}`;
@@ -338,9 +378,9 @@ try {
     }
   }
   const page = await openEditor(browser, url);
-  const reference = args.base
-    ? await openEditor(browser, args.base)
-    : await openEditor(browser, url, "Mozilla/5.0 (X11; Linux x86_64) Test");
+  const reference = await openEditor(browser, args.base ?? url, {
+    hasWorkers: false,
+  });
 
   for (const [look, state] of Object.entries(LOOKS)) {
     const settings = { ...DEFAULT_LOOK, ...state };
@@ -381,12 +421,22 @@ try {
         await takePicture(reference, `${name} reference`),
       );
       check(
-        `${name}: settled like without layers`,
-        settled.max <= 15,
-        `largest difference ${settled.max}`,
+        `${name}: settled like an editor that never moved`,
+        isSettled(settled),
+        describeSettled(settled),
       );
     }
   }
+
+  const hasNoWorkers = (editor) =>
+    editor.evaluate(
+      () => window.h.app.zoomRedraw?.reducedImages?.workersFailed !== false,
+    );
+  check(
+    "only the reference draws the original images",
+    (await hasNoWorkers(reference)) && !(await hasNoWorkers(page)),
+    "",
+  );
 
   await page.evaluate(() => {
     window.draws = [];
@@ -449,7 +499,7 @@ try {
     await setView(page, { zoom: 1, y, ...DEFAULT_LOOK, ...look });
     await prepare();
     await settle(page);
-    const panDraws = await page.evaluate(() => {
+    await page.evaluate(() => {
       window.draws = [];
       const { app } = window.h;
       for (let step = 0; step < 10; step++) {
@@ -458,11 +508,18 @@ try {
       // the pan must not end while the pictures are taken
       clearTimeout(app.canvasLayers.panEndTimer.id);
       return new Promise((resolve) =>
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => resolve(window.draws.length)),
-        ),
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
       );
     });
+    // a slow frame can take longer than the two above
+    await page
+      .waitForFunction(
+        () => document.querySelector("canvas.static").style.transform !== "",
+        null,
+        { timeout: 2000 },
+      )
+      .catch(() => {});
+    const panDraws = await page.evaluate(() => window.draws.length);
     const isMoved = await page
       .locator("canvas.static")
       .evaluate((canvas) => canvas.style.transform !== "");
@@ -598,36 +655,35 @@ try {
     );
   }
 
-  const webKitPath = await openEditor(
-    browser,
-    url,
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
-  );
+  const other = await openEditor(browser, url, {
+    userAgent: isFirefox
+      ? undefined
+      : "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+  });
   for (const [look, zoom] of [
     ["light", 0.9],
     ["slightly turned", 0.5],
   ]) {
     const view = { zoom, ...DEFAULT_LOOK, ...LOOKS[look] };
-    await Promise.all([setView(webKitPath, view), setView(reference, view)]);
-    await Promise.all([settle(webKitPath), settle(reference)]);
-    const { max } = await compare(
+    await Promise.all([setView(other, view), setView(reference, view)]);
+    await Promise.all([settle(other), settle(reference)]);
+    const settled = await compare(
       page,
-      await takePicture(webKitPath, `webkit ${look}`),
-      await takePicture(reference, `webkit ${look} reference`),
+      await takePicture(other, `other ${look}`),
+      await takePicture(reference, `other ${look} reference`),
     );
     check(
-      `code for WebKit, ${look}: settled like without layers`,
-      max <= 15,
-      `largest difference ${max}`,
+      `other browsers, ${look}: settled like an editor that never moved`,
+      isSettled(settled),
+      describeSettled(settled),
     );
   }
-  // the zooms above sent images to workers
-  const workers = await webKitPath.evaluate(() => {
+  const workers = await other.evaluate(() => {
     const { checks, workersFailed } = window.h.app.zoomRedraw.reducedImages;
     return { isChecked: checks === undefined, workersFailed };
   });
   check(
-    "code for WebKit: a worker turned the test photo upright",
+    "other browsers: a worker turned the test photo upright",
     workers.isChecked && !workers.workersFailed,
     JSON.stringify(workers),
   );

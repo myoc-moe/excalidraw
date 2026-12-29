@@ -32,11 +32,7 @@ import type { DataURL, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
-const browser = vi.hoisted(() => ({
-  isChrome: true,
-  isWebKit: false,
-  isIPhone: false,
-}));
+const browser = vi.hoisted(() => ({ isChrome: true }));
 
 vi.mock("@excalidraw/common", async (importOriginal) => {
   const module = await importOriginal<typeof import("@excalidraw/common")>();
@@ -46,12 +42,6 @@ vi.mock("@excalidraw/common", async (importOriginal) => {
     throttleRAF: mockThrottleRAF,
     get isChrome() {
       return browser.isChrome;
-    },
-    get isWebKit() {
-      return browser.isWebKit;
-    },
-    get isIPhone() {
-      return browser.isIPhone;
     },
   };
 });
@@ -126,7 +116,7 @@ const drawNewImages = async () => {
   });
   FakeImageWorker.instances = [];
   // a small zoom would use the same copies again
-  h.app.zoomRedraw?.destroy();
+  h.app.zoomRedraw.destroy();
 };
 
 /** a, b, c, d, e from left to right, drawn at 100% */
@@ -142,11 +132,7 @@ const setupImages = async () => {
 
 describe("redraw after a zoom", () => {
   beforeEach(() => {
-    Object.assign(browser, {
-      isChrome: true,
-      isWebKit: false,
-      isIPhone: false,
-    });
+    browser.isChrome = true;
     FakeImageWorker.install();
   });
 
@@ -328,7 +314,7 @@ describe("redraw after a zoom", () => {
     await waitFor(() => {
       FakeImageWorker.busy.forEach((worker) => worker.finish());
       expect(zoomOf("e")).toBe(0.9);
-      expect(h.app.zoomRedraw!.hasPending()).toBe(false);
+      expect(h.app.zoomRedraw.hasPending()).toBe(false);
     });
     // its overview is up to date
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -679,41 +665,15 @@ describe("redraw after a zoom", () => {
     }
   });
 
-  it.each([
-    ["an iPad or a Mac", false],
-    ["an iPhone", true],
-  ])("is on in WebKit on %s", async (_, isIPhone) => {
-    Object.assign(browser, { isChrome: false, isWebKit: true, isIPhone });
+  it("is on in other browsers, which check the rotation of photos first", async () => {
+    browser.isChrome = false;
     mockTurnedPhoto({ isUpright: true });
     await setupImages();
-    expect(h.app.canvasLayers).not.toBeNull();
     setZoom(0.5);
-    expect(getJobNames()).toHaveLength(3);
     const [name] = getJobNames();
+    expect(FakeImageWorker.busy[0].job!.checks).toHaveLength(3);
     const copy = FakeImageWorker.busy[0].finish();
     await waitFor(() => expect(zoomOf(name)).toBe(0.5));
     expect(drawnFrom(name)).toEqual([copy]);
-  });
-
-  it("MyOC regression: other browsers redraw everything at once after 300 ms", async () => {
-    browser.isChrome = false;
-    await setupImages();
-    setZoom(0.5);
-    expect(NAMES.map(zoomOf)).toEqual(Array(5).fill(0.5));
-    expect(FakeImageWorker.instances).toHaveLength(0);
-
-    vi.useFakeTimers();
-    try {
-      fireEvent.wheel(GlobalTestState.interactiveCanvas, {
-        deltaY: -100,
-        ctrlKey: true,
-      });
-      act(() => vi.advanceTimersByTime(299));
-      expect(h.state.shouldCacheIgnoreZoom).toBe(true);
-      act(() => vi.advanceTimersByTime(1));
-      expect(h.state.shouldCacheIgnoreZoom).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });

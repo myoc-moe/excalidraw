@@ -72,10 +72,9 @@ describe("eye dropper", () => {
       />,
     );
 
-    const ctx = h.app.canvas.getContext("2d")!;
-    vi.spyOn(ctx, "getImageData").mockReturnValue({
-      data: new Uint8ClampedArray([18, 18, 18, 255]),
-    } as ImageData);
+    vi.spyOn(h.app.canvasLayers, "getColorAt").mockReturnValue(
+      new Uint8ClampedArray([18, 18, 18, 255]),
+    );
 
     Keyboard.keyPress(KEYS.I);
 
@@ -101,10 +100,9 @@ describe("eye dropper", () => {
   it("MyOC regression: opens stroke eyedropper from the toolbar button", async () => {
     await render(<Excalidraw autoFocus={true} handleKeyboardGlobally={true} />);
 
-    const ctx = h.app.canvas.getContext("2d")!;
-    vi.spyOn(ctx, "getImageData").mockReturnValue({
-      data: new Uint8ClampedArray([12, 34, 56, 255]),
-    } as ImageData);
+    vi.spyOn(h.app.canvasLayers, "getColorAt").mockReturnValue(
+      new Uint8ClampedArray([12, 34, 56, 255]),
+    );
 
     fireEvent.click(
       GlobalTestState.renderResult.container.querySelector(
@@ -134,10 +132,9 @@ describe("eye dropper", () => {
   it("MyOC regression: uses Shift+I for background eyedropper", async () => {
     await render(<Excalidraw autoFocus={true} handleKeyboardGlobally={true} />);
 
-    const ctx = h.app.canvas.getContext("2d")!;
-    vi.spyOn(ctx, "getImageData").mockReturnValue({
-      data: new Uint8ClampedArray([12, 34, 56, 255]),
-    } as ImageData);
+    vi.spyOn(h.app.canvasLayers, "getColorAt").mockReturnValue(
+      new Uint8ClampedArray([12, 34, 56, 255]),
+    );
 
     Keyboard.withModifierKeys({ shift: true }, () => {
       Keyboard.keyPress(KEYS.I);
@@ -210,10 +207,9 @@ describe("eye dropper", () => {
   it("contrasts the preview border with the sampled color", async () => {
     await render(<Excalidraw autoFocus={true} handleKeyboardGlobally={true} />);
 
-    const ctx = h.app.canvas.getContext("2d")!;
-    const getImageDataSpy = vi.spyOn(ctx, "getImageData").mockReturnValue({
-      data: new Uint8ClampedArray([18, 18, 18, 255]),
-    } as ImageData);
+    const getColorAt = vi
+      .spyOn(h.app.canvasLayers, "getColorAt")
+      .mockReturnValue(new Uint8ClampedArray([18, 18, 18, 255]));
 
     Keyboard.keyPress(KEYS.I);
 
@@ -230,9 +226,7 @@ describe("eye dropper", () => {
       preview.style.getPropertyValue("--eye-dropper-preview-border-color"),
     ).toBe("#fff");
 
-    getImageDataSpy.mockReturnValue({
-      data: new Uint8ClampedArray([237, 237, 237, 255]),
-    } as ImageData);
+    getColorAt.mockReturnValue(new Uint8ClampedArray([237, 237, 237, 255]));
     fireEvent.pointerMove(window, { clientX: 50, clientY: 50 });
 
     expect(

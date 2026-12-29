@@ -105,15 +105,12 @@ const getVisibleContextBounds = (
   appState: StaticCanvasAppState,
   width: number,
   height: number,
-  isExporting: boolean,
 ): Bounds =>
-  isExporting
-    ? [0, 0, width / appState.zoom.value, height / appState.zoom.value]
-    : viewportBoxToSceneBounds(
-        { left: 0, top: 0, right: width, bottom: height },
-        // the context has its origin at the scroll
-        { ...appState, scrollX: 0, scrollY: 0, offsetLeft: 0, offsetTop: 0 },
-      );
+  viewportBoxToSceneBounds(
+    { left: 0, top: 0, right: width, bottom: height },
+    // the context has its origin at the scroll
+    { ...appState, scrollX: 0, scrollY: 0, offsetLeft: 0, offsetTop: 0 },
+  );
 
 const strokeGrid = (
   context: CanvasRenderingContext2D,
@@ -368,12 +365,11 @@ const drawGrid = (
   renderConfig: StaticCanvasRenderConfig,
   [normalizedWidth, normalizedHeight]: [number, number],
 ) => {
-  const { renderGrid = true, isExporting } = renderConfig;
+  const { renderGrid = true } = renderConfig;
   const visibleBounds = getVisibleContextBounds(
     appState,
     normalizedWidth,
     normalizedHeight,
-    isExporting,
   );
 
   if (renderGrid) {
@@ -389,12 +385,12 @@ const drawGrid = (
         GridLineColor[renderConfig.theme].regular,
       visibleBounds,
       scale,
-      isExporting || isRightAngleRads(appState.viewpointRotation),
+      isRightAngleRads(appState.viewpointRotation),
     );
   }
 
   // MyOC: canvas dots (never together with the line grid)
-  if (renderConfig.renderDotGrid && !renderGrid && !isExporting) {
+  if (renderConfig.renderDotGrid && !renderGrid) {
     strokeDotGrid(context, appState, scale, renderConfig, visibleBounds);
   }
 };
@@ -490,13 +486,6 @@ const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
       context.transform(...shrink);
     }
     applyViewTransform(context, appState);
-  }
-
-  if (!layers) {
-    drawGrid(context, appState, scale, renderConfig, [
-      normalizedWidth,
-      normalizedHeight,
-    ]);
   }
 
   if (renderConfig.clipToFrame) {
