@@ -1,6 +1,10 @@
 import { vi } from "vitest";
 
 import {
+  ImageWorkerLimit,
+  imageWorkerLimit,
+} from "../renderer/imageWorkerLimit";
+import {
   getReductionLevel,
   getReductionSteps,
   REDUCED_IMAGE_WORKER_SOURCE,
@@ -164,6 +168,7 @@ describe("reduced image worker", () => {
 
 describe("reduced images", () => {
   const onSettled = vi.fn();
+  const isOneByOne = vi.fn(() => false);
   let images: ReducedImages;
 
   const request = (
@@ -179,7 +184,10 @@ describe("reduced images", () => {
     Object.assign(device, { isAndroid: false, isIOS: false, isChrome: true });
     FakeImageWorker.install();
     onSettled.mockClear();
-    images = new ReducedImages({ window, onSettled });
+    isOneByOne.mockReturnValue(false);
+    // it lives as long as the page
+    Object.assign(imageWorkerLimit, new ImageWorkerLimit());
+    images = new ReducedImages({ window, isOneByOne, onSettled });
   });
 
   afterEach(() => {
@@ -216,55 +224,315 @@ describe("reduced images", () => {
     expect(images.has("a")).toBe(true);
   });
 
-  describe("on phones and iPads", () => {
-    const NAMES = ["a", "b", "c", "d", "e"];
-    const setDevice = (
-      os: "isAndroid" | "isIOS",
-      deviceMemory?: number,
-      hardwareConcurrency = 8,
-    ) => {
-      device[os] = true;
-      vi.stubGlobal("navigator", {
-        ...window.navigator,
-        deviceMemory,
-        hardwareConcurrency,
-      });
+  describe("number of workers", () => {
+    const NAMES = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    /** the page opens on this device */
+    const open = (os: "isAndroid" | "isIOS" | null) => {
+      Object.assign(device, { isAndroid: false, isIOS: false });
+      if (os) {
+        device[os] = true;
+      }
+      Object.assign(imageWorkerLimit, new ImageWorkerLimit());
     };
+    let now = 0;
+    let nextFrame: (() => void) | null = null;
 
-    it.each<[string, number, Parameters<typeof setDevice>]>([
-      ["a strong phone", 4, ["isAndroid", 8]],
-      ["a phone with less memory", 2, ["isAndroid", 4]],
-      ["a phone with fewer cores", 2, ["isAndroid", 8, 6]],
-      ["a phone that does not tell", 2, ["isAndroid"]],
-      ["an iPad", 2, ["isIOS"]],
-    ])("%s decodes %i at a time", (_, count, options) => {
-      setDevice(...options);
-      images.request(NAMES.map((name) => request(name)));
-      expect(getJobNames()).toEqual(NAMES.slice(0, count));
+    beforeEach(() => {
+      open("isIOS");
+      now = 0;
+      nextFrame = null;
+      vi.spyOn(window, "requestAnimationFrame").mockImplementation(
+        (callback) => {
+          nextFrame = () => callback(now);
+          return 1;
+        },
+      );
+      vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {
+        nextFrame = null;
+      });
     });
 
-    it.each<Parameters<typeof setDevice>>([["isAndroid", 8], ["isIOS"]])(
-      "decodes a very large photo alone: %s",
-      (...options) => {
-        setDevice(...options);
-        images.request([
-          request("a"),
-          request("huge", size(12_000, 9_000)),
-          request("b"),
-        ]);
-        expect(getJobNames()).toEqual(["a"]);
+    const requestAll = () => images.request(NAMES.map((name) => request(name)));
+
+    const finishAll = () => {
+      while (FakeImageWorker.busy.length) {
         FakeImageWorker.busy[0].finish();
-        expect(getJobNames()).toEqual(["huge"]);
-        FakeImageWorker.busy[0].finish();
-        expect(getJobNames()).toEqual(["b"]);
+      }
+    };
+
+    const runFrame = () => {
+      const run = nextFrame;
+      nextFrame = null;
+      run?.();
+    };
+
+    /** a zoom while the workers decode, which are done before its last frame */
+    const zoom = (frames: number[], pause = 1000) => {
+      now += pause;
+      images.request([]);
+      images.watchZoom();
+      runFrame();
+      frames.forEach((duration, index) => {
+        if (index === frames.length - 1) {
+          finishAll();
+        }
+        now += duration;
+        images.watchZoom();
+        runFrame();
+      });
+      images.ignoreFrames();
+    };
+    const SMOOTH = Array(8).fill(17);
+    const JERKY = [17, 17, 50, 17, 17, 17, 17, 17];
+
+    /** how many are decoded at the same time now */
+    const getWorkerCount = () => {
+      images.destroy();
+      requestAll();
+      return FakeImageWorker.busy.length;
+    };
+
+    it.each(["isAndroid", "isIOS"] as const)(
+      "starts with two at a time: %s",
+      (os) => {
+        open(os);
+        // says nothing about how fast it is
+        vi.stubGlobal("navigator", {
+          ...window.navigator,
+          deviceMemory: 8,
+          hardwareConcurrency: 8,
+        });
+        expect(getWorkerCount()).toBe(2);
       },
     );
 
+    it("decodes one more after each smooth zoom, up to four", () => {
+      const counts = [];
+      for (let index = 0; index < 4; index++) {
+        counts.push(getWorkerCount());
+        zoom(SMOOTH);
+      }
+      expect(counts).toEqual([2, 3, 4, 4]);
+    });
+
+    it("starts with three on a computer, and goes up to eight", () => {
+      open(null);
+      const counts = [];
+      for (let index = 0; index < 7; index++) {
+        counts.push(getWorkerCount());
+        zoom(SMOOTH);
+      }
+      expect(counts).toEqual([3, 4, 5, 6, 7, 8, 8]);
+    });
+
+    it("never goes below three on a computer", () => {
+      open(null);
+      getWorkerCount();
+      zoom(JERKY);
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("limits the memory of very large photos on a computer", () => {
+      open(null);
+      // 432 MB each
+      images.request(
+        ["a", "b"].map((name) => request(name, size(12_000, 9_000))),
+      );
+      expect(getJobNames()).toEqual(["a"]);
+
+      images.destroy();
+      // 60 megapixels, 230 MB each
+      images.request(NAMES.map((name) => request(name, size(9000, 6700))));
+      expect(getJobNames()).toEqual(["a", "b", "c"]);
+    });
+
+    it("goes back after a jerky zoom, and does not try that number again", () => {
+      const counts = [];
+      for (const frames of [SMOOTH, SMOOTH, JERKY, SMOOTH, JERKY, SMOOTH]) {
+        counts.push(getWorkerCount());
+        zoom(frames);
+      }
+      expect(counts).toEqual([2, 3, 4, 3, 3, 2]);
+      expect(getWorkerCount()).toBe(2);
+    });
+
+    it("notices that the last result makes a frame long", () => {
+      getWorkerCount();
+      zoom(SMOOTH);
+      getWorkerCount();
+      zoom([...SMOOTH, 50]);
+      expect(getWorkerCount()).toBe(2);
+    });
+
+    it.each([
+      // one frame of a 60 Hz screen is missing
+      [33.4, 3],
+      [36, 2],
+    ])("a frame of %f ms leads to %i", (duration, count) => {
+      getWorkerCount();
+      zoom([17, 17, duration, 17, 17, 17]);
+      expect(getWorkerCount()).toBe(count);
+    });
+
+    it("goes one back for several jerky zooms of a wheel", () => {
+      learnFour();
+      const counts = [];
+      for (const pause of [1000, 100, 100, 1000]) {
+        requestAll();
+        zoom(JERKY, pause);
+        counts.push(getWorkerCount());
+        images.destroy();
+      }
+      expect(counts).toEqual([3, 3, 3, 2]);
+    });
+
+    it("goes one back for a zoom with several jerky frames", () => {
+      learnFour();
+      requestAll();
+      zoom([17, 50, 17, 50, 50, 17]);
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("notices a jerky zoom right after one more", () => {
+      getWorkerCount();
+      zoom(SMOOTH);
+      getWorkerCount();
+      zoom(JERKY, 100);
+      expect(getWorkerCount()).toBe(2);
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(2);
+    });
+
+    it("does not blame the jobs that are left from the higher number", () => {
+      learnFour();
+      requestAll();
+      images.request([]);
+      images.watchZoom();
+      runFrame();
+      for (const duration of [50, 2 * 500, 50]) {
+        now += duration;
+        runFrame();
+      }
+      expect(FakeImageWorker.busy).toHaveLength(4);
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("goes down in a window whose clock is behind", () => {
+      learnFour();
+      now += 3_600_000;
+      requestAll();
+      zoom(JERKY);
+      now = 0;
+      getWorkerCount();
+      zoom(JERKY);
+      expect(getWorkerCount()).toBe(2);
+    });
+
+    it("learns from the next zoom after one that ended early", () => {
+      getWorkerCount();
+      images.watchZoom();
+      runFrame();
+      images.ignoreFrames();
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("learns nothing from a page that was hidden", () => {
+      getWorkerCount();
+      zoom([17, 5000]);
+      getWorkerCount();
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("learns nothing from a photo that failed alone", () => {
+      open(null);
+      images.request([request("a")]);
+      FakeImageWorker.busy[0].fail();
+      getWorkerCount();
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(4);
+    });
+
+    it("adds up short zooms, whose images are ready soon", () => {
+      const counts = [];
+      for (let index = 0; index < 4; index++) {
+        getWorkerCount();
+        zoom([17, 17]);
+        counts.push(getWorkerCount());
+      }
+      expect(counts).toEqual([2, 2, 3, 3]);
+    });
+
+    it("learns nothing from a zoom with fewer images than it can decode", () => {
+      images.request([request("a")]);
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(2);
+    });
+
+    it("learns nothing from the redraw after a zoom", () => {
+      getWorkerCount();
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(3);
+      images.watchZoom();
+      nextFrame!();
+      images.ignoreFrames();
+      expect(nextFrame).toBeNull();
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("keeps the number for the next editor", () => {
+      getWorkerCount();
+      zoom(SMOOTH);
+      images.destroy();
+      images = new ReducedImages({ window, isOneByOne, onSettled });
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("stops to look at frames when the editor goes away", () => {
+      getWorkerCount();
+      images.watchZoom();
+      images.destroy();
+      expect(nextFrame).toBeNull();
+    });
+
+    it("decodes one at a time when the host asks for it, whatever it learned", () => {
+      getWorkerCount();
+      zoom(SMOOTH);
+      isOneByOne.mockReturnValue(true);
+      expect(getWorkerCount()).toBe(1);
+      images.watchZoom();
+      expect(nextFrame).toBeNull();
+      isOneByOne.mockReturnValue(false);
+      expect(getWorkerCount()).toBe(3);
+    });
+
+    it("decodes a very large photo alone", () => {
+      images.request([
+        request("a"),
+        request("huge", size(12_000, 9_000)),
+        request("b"),
+      ]);
+      expect(getJobNames()).toEqual(["a"]);
+      FakeImageWorker.busy[0].finish();
+      expect(getJobNames()).toEqual(["huge"]);
+      FakeImageWorker.busy[0].finish();
+      expect(getJobNames()).toEqual(["b"]);
+    });
+
+    const learnFour = () => {
+      getWorkerCount();
+      zoom(SMOOTH);
+      getWorkerCount();
+      zoom(SMOOTH);
+      images.destroy();
+    };
+
     it.each(["fail", "finishWithoutMemory"] as const)(
-      "a strong phone goes back to two after a job that failed: %s",
+      "stays at two after a job that failed: %s",
       (fail) => {
-        setDevice("isAndroid", 8);
-        images.request([...NAMES, "f"].map((name) => request(name)));
+        learnFour();
+        requestAll();
         FakeImageWorker.busy[0][fail]();
         expect(getJobNames()).toEqual(["b", "c", "d"]);
         FakeImageWorker.busy[0].finish();
@@ -272,11 +540,31 @@ describe("reduced images", () => {
         FakeImageWorker.busy[0].finish();
         // it was the memory: once more
         expect(getJobNames()).toEqual(["d", "a"]);
+        zoom(SMOOTH);
+        expect(getWorkerCount()).toBe(2);
       },
     );
 
+    it("goes back to two when workers never answer", () => {
+      learnFour();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      requestAll();
+      expect(FakeImageWorker.busy).toHaveLength(4);
+      vi.advanceTimersByTime(10_000);
+      expect(FakeImageWorker.busy).toHaveLength(2);
+    });
+
+    it("goes back to three on a computer after a job that failed", () => {
+      open(null);
+      getWorkerCount();
+      zoom(SMOOTH);
+      expect(getWorkerCount()).toBe(4);
+      FakeImageWorker.busy[0].fail();
+      expect(getWorkerCount()).toBe(3);
+    });
+
     it("counts the copies that the view has not drawn", () => {
-      setDevice("isAndroid", 8);
+      learnFour();
       const large = request("large", size(5000, 4000));
       images.request([
         ...["a", "b", "c", "d"].map((name) => request(name)),
@@ -300,7 +588,7 @@ describe("reduced images", () => {
   describe("in other browsers", () => {
     beforeEach(() => {
       device.isChrome = false;
-      images = new ReducedImages({ window, onSettled });
+      images = new ReducedImages({ window, isOneByOne, onSettled });
     });
 
     it("checks once that a worker turns photos upright", () => {
@@ -336,8 +624,12 @@ describe("reduced images", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const requests = ["a", "b", "c", "d"].map((name) => request(name));
       images.request(requests);
-      const copy = FakeImageWorker.busy[0].finish();
-      expect(copy.close).toHaveBeenCalled();
+      // three workers at the same time are one attempt
+      for (let index = 0; index < 7; index++) {
+        expect(warn).not.toHaveBeenCalled();
+        const copy = FakeImageWorker.busy[0].finish();
+        expect(copy.close).toHaveBeenCalled();
+      }
       expect(images.has("a")).toBe(false);
       expect(onSettled.mock.calls.flat().sort()).toEqual(["a", "b", "c", "d"]);
       expect(images.hasFailed(requests[3].image)).toBe(true);
@@ -345,6 +637,44 @@ describe("reduced images", () => {
       images.request(requests);
       expect(FakeImageWorker.busy).toHaveLength(0);
     });
+  });
+
+  it("still uses workers when the check of the rotation fails once", () => {
+    device.isChrome = false;
+    images = new ReducedImages({ window, isOneByOne, onSettled });
+    mockTurnedPhoto({ isUpright: true });
+    images.request([request("a"), request("b")]);
+    FakeImageWorker.failsChecks = true;
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.failsChecks = false;
+    expect(getJobNames()).toEqual(["b", "a"]);
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.busy[0].finish();
+    expect(images.has("a")).toBe(true);
+    expect(images.has("b")).toBe(true);
+  });
+
+  it("keeps the workers when a check fails after another one passed", () => {
+    device.isChrome = false;
+    images = new ReducedImages({ window, isOneByOne, onSettled });
+    mockTurnedPhoto({ isUpright: true });
+    images.request(["a", "b", "c"].map((name) => request(name)));
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.failsChecks = true;
+    FakeImageWorker.busy[0].finish();
+    FakeImageWorker.busy[0].finish();
+    expect(["a", "b", "c"].every((name) => images.has(name))).toBe(true);
+  });
+
+  it("ignores an error of a worker that was stopped", () => {
+    const next = request("next");
+    images.request([request("a")]);
+    const [stopped] = FakeImageWorker.busy;
+    images.destroy();
+    images.request([next]);
+    stopped.onerror!();
+    expect(images.hasFailed(next.image)).toBe(false);
+    expect(getJobNames()).toEqual(["next"]);
   });
 
   it("gives up on an image that fails, not on the others", () => {
@@ -368,7 +698,7 @@ describe("reduced images", () => {
     "draws the original when WebKit gives back no bitmap (during the check: %s)",
     (isChecking) => {
       device.isChrome = !isChecking;
-      images = new ReducedImages({ window, onSettled });
+      images = new ReducedImages({ window, isOneByOne, onSettled });
       const requests = ["a", "b", "c", "d"].map((name) => request(name));
       images.request(requests);
       const [worker] = FakeImageWorker.busy;
