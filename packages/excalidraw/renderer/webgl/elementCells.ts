@@ -29,7 +29,7 @@ import type { RoughCanvas } from "roughjs/bin/canvas";
 
 /** A larger picture is cut into parts of this many px, and only those near the
  * view are drawn. So a stroke across the board is sharp at each zoom. */
-const TILE = 1022;
+const TILE = 510;
 /** px around each part, so that a scaled picture does not take in its neighbour
  * in the atlas */
 export const GUTTER = 1;
@@ -43,7 +43,8 @@ type Raster = {
   /** size of all in px */
   width: number;
   height: number;
-  tiles: Map<number, Cell>;
+  /** null: nothing to see there */
+  tiles: Map<number, Cell | null>;
 };
 
 type Entry = {
@@ -117,6 +118,10 @@ export class ElementCells {
   /** changes when all pictures are out of date, e.g. with a new font */
   private epoch = 0;
   rasters = 0;
+  /** pictures in the view that found no room since the last reset */
+  refused = 0;
+  /** no room is left for what is only near the view */
+  isFull = false;
 
   constructor(private readonly atlas: Atlas, document: Document) {
     this.canvas = document.createElement("canvas");
@@ -167,6 +172,7 @@ export class ElementCells {
       scale,
       isExact,
       isNear,
+      isInView,
       canDraw,
       snap,
       now,
@@ -175,6 +181,7 @@ export class ElementCells {
       /** false: up to twice the resolution, or half of it, is good enough */
       isExact: boolean;
       isNear: (bounds: Bounds) => boolean;
+      isInView: boolean;
       canDraw: () => boolean;
       /** puts the picture on whole px */
       snap: boolean;
@@ -214,7 +221,11 @@ export class ElementCells {
         ? { x: roundPx(x * scale) / scale, y: roundPx(y * scale) / scale }
         : { x, y };
     };
-    const collect = (raster: Raster, canDraw: () => boolean) => {
+    const collect = (
+      raster: Raster,
+      canDraw: () => boolean,
+      isWanted: boolean,
+    ) => {
       const origin = place(raster, snap && raster.scale === scale);
       const quads: CellQuad[] = [];
       let isComplete = true;
@@ -235,6 +246,9 @@ export class ElementCells {
           }
           const index = row * raster.columns + column;
           let cell = raster.tiles.get(index);
+          if (cell === null) {
+            continue;
+          }
           if (!cell?.isAlive) {
             const drawn = canDraw()
               ? this.draw(element, scene, state, raster, {
@@ -243,8 +257,13 @@ export class ElementCells {
                   width: right - left,
                   height: bottom - top,
                   now,
+                  isInView,
                 })
-              : null;
+              : undefined;
+            if (drawn === null) {
+              raster.tiles.set(index, null);
+              continue;
+            }
             if (!drawn) {
               raster.tiles.delete(index);
               isComplete = false;
@@ -253,14 +272,14 @@ export class ElementCells {
             cell = drawn;
             raster.tiles.set(index, cell);
           }
-          cell.page.lastUse = now;
+          this.atlas.use(cell, now, isWanted);
           quads.push({ cell, bounds });
         }
       }
       return { quads, isComplete };
     };
 
-    const result = collect(raster, canDraw);
+    const result = collect(raster, canDraw, isInView);
     if (result.isComplete) {
       if (isExact && entry.rasters.length > 2) {
         // the one before it is of use for the next zoom
@@ -274,7 +293,7 @@ export class ElementCells {
     // another resolution, which shows stretched
     for (const other of [...entry.rasters].reverse()) {
       if (other !== raster) {
-        const stretched = collect(other, () => false);
+        const stretched = collect(other, () => false, false);
         if (stretched.isComplete) {
           return { ...stretched, isSharp: false };
         }
@@ -304,19 +323,39 @@ export class ElementCells {
     return [x1 - padding, y1 - padding, x2 + padding, y2 + padding];
   }
 
+  /** null when nothing is there, `undefined` when the atlas has no room */
   private draw(
     element: NonDeletedExcalidrawElement,
     scene: LayeredSceneRenderConfig,
     state: ElementRenderState,
-    { scale }: Raster,
+    { scale, columns, rows }: Raster,
     {
       x,
       y,
       width,
       height,
       now,
-    }: { x: number; y: number; width: number; height: number; now: number },
+      isInView,
+    }: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      now: number;
+      isInView: boolean;
+    },
   ) {
+    const cell = this.atlas.reserve(
+      width + 2 * GUTTER,
+      height + 2 * GUTTER,
+      now,
+      isInView,
+    );
+    if (!cell) {
+      this.isFull = true;
+      this.refused += isInView ? 1 : 0;
+      return undefined;
+    }
     const { canvas } = this;
     // clears it too
     canvas.width = width + 2 * GUTTER;
@@ -407,7 +446,15 @@ export class ElementCells {
       context.restore();
     }
     this.rasters++;
-    return this.atlas.add(canvas, now);
+    if (columns * rows > 1) {
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      if (!new Uint32Array(data.buffer).some((pixel) => pixel !== 0)) {
+        this.atlas.release(cell);
+        return null;
+      }
+    }
+    this.atlas.fill(cell, canvas);
+    return cell;
   }
 
   /** forgets the elements that are gone */

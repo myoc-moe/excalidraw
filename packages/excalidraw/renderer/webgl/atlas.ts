@@ -20,7 +20,11 @@ type Page = {
   shelves: { y: number; height: number; x: number }[];
   bottom: number;
   cells: Cell[];
+  /** number of the last list that uses it */
   lastUse: number;
+  /** the same, but not for a picture of another resolution that shows
+   * stretched: that one gives way */
+  lastSharpUse: number;
 };
 
 /** Pictures of everything that is not an image, in a few textures of one size.
@@ -35,14 +39,38 @@ export class Atlas {
     return this.pages.length * PAGE_BYTES;
   }
 
-  /** null when all pages are in use */
-  add(source: HTMLCanvasElement, now: number): Cell | null {
-    const { gl } = this;
-    const { width, height } = source;
-    const cell = this.allocate(width, height, now);
-    if (!cell) {
-      return null;
+  /** null when all pages are in use. `mayEvict`: can empty a page. */
+  reserve(
+    width: number,
+    height: number,
+    now: number,
+    mayEvict = true,
+  ): Cell | null {
+    const cell = this.allocate(width, height, now, mayEvict);
+    if (cell) {
+      this.use(cell, now, true);
     }
+    return cell;
+  }
+
+  /** Gives back the cell that was reserved last. */
+  release(cell: Cell) {
+    const { page, width } = cell;
+    page.cells.pop();
+    page.shelves.find(({ y }) => y === cell.y)!.x -= width;
+    cell.isAlive = false;
+  }
+
+  use({ page }: Cell, now: number, isSharp: boolean) {
+    page.lastUse = now;
+    if (isSharp) {
+      page.lastSharpUse = now;
+    }
+  }
+
+  /** `source` has the size of the cell. */
+  fill(cell: Cell, source: HTMLCanvasElement) {
+    const { gl } = this;
     gl.bindTexture(gl.TEXTURE_2D, cell.page.texture);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texSubImage2D(
@@ -54,8 +82,6 @@ export class Atlas {
       gl.UNSIGNED_BYTE,
       source,
     );
-    cell.page.lastUse = now;
-    return cell;
   }
 
   getUV({ x, y, width, height }: Cell, gutter: number) {
@@ -67,7 +93,12 @@ export class Atlas {
     ] as const;
   }
 
-  private allocate(width: number, height: number, now: number): Cell | null {
+  private allocate(
+    width: number,
+    height: number,
+    now: number,
+    mayEvict: boolean,
+  ): Cell | null {
     for (const page of this.pages) {
       const cell = this.place(page, width, height);
       if (cell) {
@@ -78,9 +109,14 @@ export class Atlas {
       this.pages.push(this.createPage());
     } else {
       const oldest = this.pages.reduce((a, b) =>
-        a.lastUse <= b.lastUse ? a : b,
+        a.lastSharpUse <= b.lastSharpUse ? a : b,
       );
-      if (oldest.lastUse >= now) {
+      // the list that is made now can still come to what the last one used
+      if (
+        !mayEvict ||
+        oldest.lastUse >= now ||
+        oldest.lastSharpUse >= now - 1
+      ) {
         return null;
       }
       this.empty(oldest);
@@ -131,7 +167,19 @@ export class Atlas {
     ]) {
       gl.texParameteri(gl.TEXTURE_2D, name, value);
     }
-    return { texture, shelves: [], bottom: 0, cells: [], lastUse: 0 };
+    return {
+      texture,
+      shelves: [],
+      bottom: 0,
+      cells: [],
+      lastUse: 0,
+      lastSharpUse: 0,
+    };
+  }
+
+  /** The next list has to draw all that is in the view again. */
+  clear() {
+    this.pages.forEach((page) => this.empty(page));
   }
 
   private empty(page: Page) {
