@@ -556,7 +556,8 @@ export type Difference = {
    * more than 64 */
   small: number;
   large: number;
-  /** images with more than a third of their pixels far off */
+  /** images with more than a third of their pixels far off; a tiny image must
+   * also be off in the mean color of its parts (see `hasOtherParts`) */
   wrongImages: string[];
   images: number;
   /** old, new, and the difference, for the page */
@@ -576,6 +577,47 @@ const readShot = async (shot: Shot) => {
   const data = context.getImageData(0, 0, shot.width, shot.height);
   canvas.width = 0;
   return { url, data };
+};
+
+/** Smaller than this (in pixels), an image is only a few samples of its picture:
+ * Canvas 2D takes other samples than a smooth reduction does, so single pixels
+ * are far off although the picture is the same. */
+const TINY_IMAGE = 48;
+
+/** Whether more than a quarter of the 4x4 parts of a box have another mean
+ * color: another picture, or none. */
+const hasOtherParts = (
+  a: ImageData,
+  b: ImageData,
+  [x1, y1, x2, y2]: readonly [number, number, number, number],
+) => {
+  const PARTS = 4;
+  const sums = new Float64Array(PARTS * PARTS * 3);
+  const counts = new Float64Array(PARTS * PARTS);
+  for (let y = y1; y < y2; y++) {
+    for (let x = x1; x < x2; x++) {
+      const part =
+        Math.floor(((y - y1) * PARTS) / (y2 - y1)) * PARTS +
+        Math.floor(((x - x1) * PARTS) / (x2 - x1));
+      const p = (y * a.width + x) * 4;
+      counts[part]++;
+      for (let color = 0; color < 3; color++) {
+        sums[part * 3 + color] += a.data[p + color] - b.data[p + color];
+      }
+    }
+  }
+  let other = 0;
+  let filled = 0;
+  counts.forEach((count, part) => {
+    if (count) {
+      filled++;
+      const isOther = [0, 1, 2].some(
+        (color) => Math.abs(sums[part * 3 + color]) / count > 40,
+      );
+      other += isOther ? 1 : 0;
+    }
+  });
+  return other > filled / 4;
 };
 
 export const compareShots = async (
@@ -615,14 +657,19 @@ export const compareShots = async (
       );
     }
     const wrongImages = shot.images
-      .filter(({ box: [x1, y1, x2, y2] }) => {
+      .filter(({ box }) => {
+        const [x1, y1, x2, y2] = box;
         let far = 0;
         for (let y = y1; y < y2; y++) {
           for (let x = x1; x < x2; x++) {
             far += isFar[y * width + x];
           }
         }
-        return far > ((x2 - x1) * (y2 - y1)) / 3;
+        return (
+          far > ((x2 - x1) * (y2 - y1)) / 3 &&
+          (Math.min(x2 - x1, y2 - y1) >= TINY_IMAGE ||
+            hasOtherParts(a.data, b.data, box))
+        );
       })
       .map(({ id }) => id);
     const canvas = document.createElement("canvas");
