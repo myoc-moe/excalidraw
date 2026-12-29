@@ -308,6 +308,24 @@ it("a GIF whose next frame is not due for long does not stop one that is", async
   }
 });
 
+it("plays some copies of a GIF when not all fit", async () => {
+  const gif = await gifFrames.open(createGif(1920, 1080, 60));
+  const places = Array.from({ length: 12 }, (_, index) => index * 5);
+  gifFrames.show(owner, [
+    {
+      gif,
+      shown: places,
+      playing: places.map((frame) => ({ frame, dueAt: 0 })),
+    },
+  ]);
+  await settle();
+  const ready = places.filter(
+    (frame) => gif.frames[frame] && gif.frames[frame + 1],
+  );
+  expect(ready.length).toBeGreaterThan(2);
+  expect(pictures.peak).toBeLessThanOrEqual(GIF_FRAMES_MAX_BYTES);
+});
+
 it("comes to rest, whatever is on screen", async () => {
   const random = createRandom(5);
   const pick = (max: number) => Math.floor(random() * max);

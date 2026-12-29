@@ -103,8 +103,6 @@ type GifRecord = {
   // the plan
   /** the frames to keep. Those to load come in this order. */
   wanted: Set<number>;
-  /** the number of the first ones that are on screen */
-  shownCount: number;
   isAllWanted: boolean;
   /** none when it has all frames, or gets no more */
   limit: GifPictureLimit;
@@ -202,7 +200,6 @@ class GifFrames {
       retryAt: 0,
       readers: new Set(),
       wanted: new Set(),
-      shownCount: 0,
       isAllWanted: false,
       limit: { moving: 0, kept: 0 },
     });
@@ -420,8 +417,10 @@ class GifFrames {
     let rest = this.limit;
     if (visible.length > 1) {
       rest -= Math.max(
-        ...visible.map((it) =>
-          this.getDecoderBytes(it, { moving: 1, kept: 0 }),
+        ...visible.map(
+          (it) =>
+            this.getDecoderBytes(it, { moving: 1, kept: 0 }) +
+            this.getReaderBytes(it),
         ),
       );
     }
@@ -471,31 +470,35 @@ class GifFrames {
     // GIFs that play: the frames on screen, the next ones and a decoder, or
     // nothing. As many as fit play, the small ones first.
     for (const record of visible) {
-      const { shown, playing } = record.demand!;
+      const { playing } = record.demand!;
       const { frameCount } = record.index;
       if (!playing.length || frameCount < 2) {
         continue;
       }
       const pictureBytes = this.getPictureBytes(record);
-      const frames = new Set([
-        ...shown.filter((frame) => frame in record.gif.frames),
-        ...playing.map(({ frame }) => (frame + 1) % frameCount),
-      ]);
-      const places = new Set(playing.map(({ frame }) => frame)).size;
       const readerBytes = this.getReaderBytes(record);
-      // the reader goes its own way
-      for (const moving of new Set([places + (readerBytes ? 1 : 0), 1])) {
-        const limit = { moving, kept: 0 };
-        if (
-          take(
-            frames.size * pictureBytes +
-              this.getDecoderBytes(record, limit) +
-              readerBytes,
-          )
-        ) {
-          record.wanted = frames;
-          record.limit = limit;
-          break;
+      const places = [...new Set(playing.map(({ frame }) => frame))];
+      // with little memory, only some of its copies play
+      for (let count = places.length; count && !record.wanted.size; count--) {
+        const frames = new Set(
+          places
+            .slice(0, count)
+            .flatMap((frame) => [frame, (frame + 1) % frameCount]),
+        );
+        // the reader goes its own way
+        for (const moving of new Set([count + (readerBytes ? 1 : 0), 1])) {
+          const limit = { moving, kept: 0 };
+          if (
+            take(
+              frames.size * pictureBytes +
+                this.getDecoderBytes(record, limit) +
+                readerBytes,
+            )
+          ) {
+            record.wanted = frames;
+            record.limit = limit;
+            break;
+          }
         }
       }
     }
@@ -503,12 +506,7 @@ class GifFrames {
     // The rest of those that play stand still. Without room for that, the still
     // image shows, which is the first frame.
     for (const record of visible) {
-      if (!record.wanted.size) {
-        wantShown(record);
-      }
-      record.shownCount = [...record.wanted].filter((frame) =>
-        record.demand!.shown.includes(frame),
-      ).length;
+      wantShown(record);
     }
 
     // the frames before, while others are on their way
@@ -674,6 +672,7 @@ class GifFrames {
       .then(() => {
         record.isLoading = false;
         this.settle(record);
+        this.plan();
         this.pump();
       });
   }
@@ -702,12 +701,12 @@ class GifFrames {
 
   /** Frees GIFs that are out of view, the one that was there longest ago first,
    * until this many more bytes fit. */
-  private makeRoom(needed: number) {
+  private makeRoom(needed: number, forRecord: GifRecord) {
     if (this.bytes + needed <= this.limit) {
       return true;
     }
     const unseen = [...this.active]
-      .filter(({ demand }) => !demand)
+      .filter((record) => !record.demand && record !== forRecord)
       .sort((a, b) => a.lastUse - b.lastUse);
     for (const record of unseen) {
       this.free(record);
@@ -776,6 +775,10 @@ class GifFrames {
       .sort((a, b) => a.rank - b.rank || a.dueAt - b.dueAt);
     let retryAt = Infinity;
     for (const { record, frame, rank } of jobs) {
+      if (record.isClosing) {
+        // to make room for one before
+        continue;
+      }
       if (record.retryAt > now) {
         retryAt = Math.min(retryAt, record.retryAt);
         continue;
@@ -795,7 +798,7 @@ class GifFrames {
       const needed =
         workerBytes - record.workerBytes + this.getPictureBytes(record);
       if (
-        !this.makeRoom(needed) &&
+        !this.makeRoom(needed, record) &&
         !(record.demand?.isExport && rank === Rank.shown)
       ) {
         // it can be a new one
@@ -818,18 +821,20 @@ class GifFrames {
   }
 
   private getNextFrame(record: GifRecord) {
-    const { gif, wanted, shownCount, demand, readers, limit } = record;
-    let position = 0;
+    const { gif, wanted, demand, readers, limit } = record;
     if (demand) {
-      const { playing } = demand;
+      const { playing, shown } = demand;
+      const missing = shown.find(
+        (frame) => wanted.has(frame) && !gif.frames[frame],
+      );
+      if (missing !== undefined) {
+        return { frame: missing, rank: Rank.shown, dueAt: 0 };
+      }
       for (const frame of wanted) {
         if (!gif.frames[frame]) {
           const place = playing.find(
             (it) => (it.frame + 1) % gif.frames.length === frame,
           );
-          if (position < shownCount) {
-            return { frame, rank: Rank.shown, dueAt: 0 };
-          }
           if (!limit.moving) {
             break;
           }
@@ -845,7 +850,6 @@ class GifFrames {
           }
           break;
         }
-        position++;
       }
     }
     const [reader] = [...readers].sort((a, b) => a.frame - b.frame);
