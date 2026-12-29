@@ -43,6 +43,8 @@ Please add the latest change on the top under the correct section.
 
 - MyOC: a zoom in on large photos ends with a shorter freeze on Android phones. There, the editor no longer makes the browser finish each new picture at once.
 
+- MyOC: photos come back by themselves when an iPad has emptied the pictures of the canvas, for example while other apps need the memory. Before, only a reload helped. The images on screen have a memory limit on iOS and Android now, and a page in the background keeps less in memory. New prop `onPicturesLost`.
+
 - MyOC: a board that is closed no longer stays in memory. Its canvases are freed at once, and nothing holds its elements for a minute any more.
 
 - MyOC: a click on a font in the font list is no longer lost when the list updates between the press and the release of the mouse. The list stayed open then, with the font only as a preview.

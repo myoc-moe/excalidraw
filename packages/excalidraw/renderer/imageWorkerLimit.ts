@@ -1,13 +1,16 @@
 import { isAndroid, isIOS } from "@excalidraw/common";
 
 const MB = 1024 * 1024;
+/** one photo of 12 megapixels */
+const MIN_BYTES = 48 * MB;
 
 /** The number never goes below `start`. `maxBytes` is for all images that are
  * decoded at the same time: each takes its full size for a moment, 48 MB for a
  * photo of 12 megapixels. */
 const getDeviceLimits = () =>
   isAndroid || isIOS
-    ? { start: 2, max: 4, maxBytes: 240 * MB }
+    ? // two large PNGs at the same time ended a page on an iPad
+      { start: 2, max: 4, maxBytes: (isIOS ? 160 : 240) * MB }
     : { start: 3, max: 8, maxBytes: 768 * MB };
 
 /** ms from one frame to the next, above which a zoom feels jerky: more than two
@@ -30,8 +33,8 @@ const HIDDEN_FRAME = 1000;
  * less, for good, after a jerky one.
  */
 export class ImageWorkerLimit {
-  readonly maxBytes: number;
-  private readonly start: number;
+  maxBytes: number;
+  private start: number;
   private workers: number;
   private max: number;
   private smoothTime = 0;
@@ -78,6 +81,13 @@ export class ImageWorkerLimit {
   /** A job that fails can mean that no memory is left. */
   onFailedJob() {
     this.workers = this.max = this.start;
+  }
+
+  /** The browser has emptied the pictures of the canvas: one image at a time from
+   * now on. */
+  onLostPictures() {
+    this.workers = this.max = this.start = 1;
+    this.maxBytes = Math.max(MIN_BYTES, this.maxBytes / 2);
   }
 }
 

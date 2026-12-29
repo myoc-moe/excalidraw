@@ -75,11 +75,7 @@ import {
   isFrameLikeElement,
   isImageElement,
 } from "./typeChecks";
-import {
-  elementWithCanvasCache,
-  freeCanvas,
-  IMAGE_CANVAS_MAX_PIXELS,
-} from "./elementCanvasCache";
+import { elementWithCanvasCache, freeCanvas } from "./elementCanvasCache";
 import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
 
@@ -334,7 +330,8 @@ const cappedElementCanvasSize = (
   //
   // ~ safari mobile canvas area limit
   const AREA_LIMIT =
-    (isImageElement(element) && IMAGE_CANVAS_MAX_PIXELS) || 16777216;
+    (isImageElement(element) && elementWithCanvasCache.getMaxImagePixels()) ||
+    16777216;
   // ~ safari width/height limit based on developer.mozilla.org.
   const WIDTH_HEIGHT_LIMIT = 32767;
 

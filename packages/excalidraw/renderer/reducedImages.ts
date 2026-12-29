@@ -267,6 +267,17 @@ export class ReducedImages {
     }
   }
 
+  /** of all keys that start with this */
+  dropCopies(prefix: string) {
+    for (const [key, copy] of this.copies) {
+      if (key.startsWith(prefix)) {
+        this.copies.delete(key);
+        this.bytes -= getByteLength(copy);
+        copy.close();
+      }
+    }
+  }
+
   destroy() {
     this.ignoreFrames();
     this.queue = [];

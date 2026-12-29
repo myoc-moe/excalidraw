@@ -428,7 +428,10 @@ const drawStaticScene = (scene: StaticSceneRenderConfig) => {
     ? layers.canvasLayers.update({ ...scene, appState, layers })
     : { shrink: null, visibleElements: scene.visibleElements };
   if (drawing && !isExporting) {
-    elementWithCanvasCache.startDraw(drawing.visibleElements);
+    elementWithCanvasCache.startDraw(
+      drawing.visibleElements,
+      scale * appState.zoom.value,
+    );
   }
   renderConfig.zoomRedraw?.prepare(
     {

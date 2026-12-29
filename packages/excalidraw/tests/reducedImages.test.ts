@@ -238,7 +238,7 @@ describe("reduced images", () => {
     let nextFrame: (() => void) | null = null;
 
     beforeEach(() => {
-      open("isIOS");
+      open("isAndroid");
       now = 0;
       nextFrame = null;
       vi.spyOn(window, "requestAnimationFrame").mockImplementation(
@@ -505,6 +505,18 @@ describe("reduced images", () => {
       expect(nextFrame).toBeNull();
       isOneByOne.mockReturnValue(false);
       expect(getWorkerCount()).toBe(3);
+    });
+
+    it("decodes less at a time on an iPad than on Android", () => {
+      const countLarge = (os: "isAndroid" | "isIOS") => {
+        open(os);
+        // 92 MB each
+        images.request(["a", "b"].map((id) => request(id, size(6000, 4000))));
+        return FakeImageWorker.busy.length;
+      };
+      expect(countLarge("isAndroid")).toBe(2);
+      images.destroy();
+      expect(countLarge("isIOS")).toBe(1);
     });
 
     it("decodes a very large photo alone", () => {

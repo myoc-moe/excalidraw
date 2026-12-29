@@ -1,8 +1,10 @@
 import { isAndroid, isIOS } from "@excalidraw/common";
 
+import { isImageElement } from "./typeChecks";
+
 import type { ExcalidrawElementWithCanvas } from "./renderElement";
 import type { RenderEnvironment } from "./renderEnvironment";
-import type { ExcalidrawElement } from "./types";
+import type { ExcalidrawElement, ExcalidrawImageElement } from "./types";
 
 /**
  * WebKit limits the total size of the canvases of a page. Above it, a new
@@ -20,8 +22,27 @@ export const ELEMENT_CANVASES_MAX_BYTES =
 export const IMAGE_CANVAS_MAX_PIXELS =
   isIOS || isAndroid ? 8 * 1024 * 1024 : undefined;
 
-/** A trim looks at all canvases, so it makes room for this many more bytes. */
-const TRIM_STEP = ELEMENT_CANVASES_MAX_BYTES / 16;
+const BYTES_PER_PIXEL = 4;
+
+/** The limit is never lower than this, also after losses. */
+const MIN_LIMIT = 32 * 1024 * 1024;
+
+/**
+ * The most pixels that each image can get, so that all together stay within a
+ * total. Those that need less leave the rest to the others.
+ */
+export const getPixelCap = (needs: readonly number[], total: number) => {
+  let rest = total;
+  const sorted = [...needs].sort((a, b) => a - b);
+  for (const [index, need] of sorted.entries()) {
+    const share = rest / (sorted.length - index);
+    if (need > share) {
+      return share;
+    }
+    rest -= need;
+  }
+  return Infinity;
+};
 
 /** longest side of what stays of a dropped canvas, in px (at most 64 KB) */
 export const STAND_IN_SIZE = 128;
@@ -32,8 +53,11 @@ export const STAND_IN_SIZE = 128;
  */
 export const FREE_DELAY = 100;
 
+/** of a canvas that is never sharp */
+const NO_ZOOM = 0 as ExcalidrawElementWithCanvas["zoomValue"];
+
 const getByteLength = ({ width, height }: HTMLCanvasElement) =>
-  width * height * 4;
+  width * height * BYTES_PER_PIXEL;
 
 /** Frees the memory now. Else it waits for the garbage collector. */
 export const freeCanvas = (canvas: HTMLCanvasElement) => {
@@ -61,8 +85,7 @@ const createStandIn = ({
   return {
     canvas: standIn,
     scale: scale * ratio,
-    // of no zoom level
-    zoomValue: 0 as ExcalidrawElementWithCanvas["zoomValue"],
+    zoomValue: NO_ZOOM,
   };
 };
 
@@ -72,6 +95,8 @@ type CacheRecord = {
   lastDraw: number;
   /** the element looks different now */
   isOutdated: boolean;
+  /** most pixels that it could get when it was made */
+  pixelCap: number;
   /** null for a canvas that is too small to shrink */
   ref: WeakRef<CacheRecord> | null;
 };
@@ -91,7 +116,11 @@ class ElementCanvasCache {
   /** Size of the large canvases. Can be too high, because it still counts
    * those that the garbage collector took since the last trim. */
   private bytes = 0;
-  private trimAbove = ELEMENT_CANVASES_MAX_BYTES;
+  /** lower after the browser has emptied the canvases */
+  private limit = ELEMENT_CANVASES_MAX_BYTES;
+  private trimAbove = this.limit;
+  /** most pixels of the canvas of one image, for what is on screen now */
+  private imagePixelCap = Infinity;
   /** the large canvases that a stand-in has replaced, the oldest first */
   private waiting = new Set<HTMLCanvasElement>();
   private waitingBytes = 0;
@@ -116,6 +145,7 @@ class ElementCanvasCache {
       entry,
       lastDraw: this.draw,
       isOutdated: false,
+      pixelCap: this.imagePixelCap,
       ref: null,
     };
     this.records.set(element, record);
@@ -161,6 +191,45 @@ class ElementCanvasCache {
     this.freeWaiting();
   }
 
+  /** most pixels for the canvas of one image */
+  getMaxImagePixels() {
+    return IMAGE_CANVAS_MAX_PIXELS
+      ? Math.min(IMAGE_CANVAS_MAX_PIXELS, this.imagePixelCap)
+      : undefined;
+  }
+
+  /** Call it when the browser has emptied the canvases. */
+  clear() {
+    for (const ref of this.large) {
+      const record = ref.deref();
+      if (record) {
+        this.drop(record);
+      }
+    }
+    // the small ones too
+    this.records = new WeakMap();
+    this.freeWaiting();
+  }
+
+  /** Call it when the browser had too little memory. No browser tells how much is
+   * free. The lower limit stays until the page closes. */
+  lowerLimit() {
+    this.limit = this.trimAbove = Math.max(MIN_LIMIT, this.limit / 2);
+  }
+
+  /** The canvas counts as one of another zoom level from now on: it shows until
+   * there is a new one. */
+  makeOutOfDate(entry: ExcalidrawElementWithCanvas) {
+    entry.zoomValue = NO_ZOOM;
+  }
+
+  /** Call it when the page goes to the background: shrinks all that the last
+   * draw did not show. */
+  freeUnseen() {
+    this.trim(0);
+    this.freeWaiting();
+  }
+
   private drop(record: CacheRecord) {
     this.records.delete(record.entry.element);
     this.forget(record);
@@ -176,14 +245,14 @@ class ElementCanvasCache {
     }
   }
 
-  /** What waits comes on top of the limit, and is never more than that. Above it,
+  /** What waits comes on top of the limit, and is never more than half. Above it,
    * the oldest are freed at once: a pause of Safari is better than a crash. */
   private freeLater(canvas: HTMLCanvasElement) {
     this.waiting.add(canvas);
     this.waitingBytes += getByteLength(canvas);
     setTimeout(() => this.free(canvas), FREE_DELAY);
     for (const oldest of this.waiting) {
-      if (this.waitingBytes <= ELEMENT_CANVASES_MAX_BYTES) {
+      if (this.waitingBytes <= this.limit / 2) {
         break;
       }
       this.free(oldest);
@@ -204,20 +273,51 @@ class ElementCanvasCache {
 
   /** Call it before each draw of a scene. The canvases of these elements stay
    * until the next draw of a scene, which can be that of another editor. */
-  startDraw(visibleElements: readonly ExcalidrawElement[]) {
+  startDraw(
+    visibleElements: readonly ExcalidrawElement[],
+    /** px of a canvas for each unit of the scene */
+    scale: number,
+  ) {
     this.draw++;
+    if (IMAGE_CANVAS_MAX_PIXELS) {
+      this.shareLimit(visibleElements.filter(isImageElement), scale);
+    }
     for (const element of visibleElements) {
       const record = this.records.get(element);
       if (record) {
         record.lastDraw = this.draw;
       }
     }
-    if (this.bytes > ELEMENT_CANVASES_MAX_BYTES) {
+    if (this.bytes > this.limit) {
       this.trim();
     }
   }
 
-  private trim() {
+  /** Divides the limit between the images on screen, and makes canvases out of
+   * date that got a very different share before. */
+  private shareLimit(images: readonly ExcalidrawImageElement[], scale: number) {
+    const needs = images.map(({ width, height }) =>
+      Math.min(width * height * scale * scale, IMAGE_CANVAS_MAX_PIXELS!),
+    );
+    const cap = getPixelCap(needs, this.limit / BYTES_PER_PIXEL);
+    this.imagePixelCap = cap;
+    images.forEach((image, index) => {
+      const record = this.records.get(image);
+      if (!record) {
+        return;
+      }
+      const need = needs[index];
+      const isTooSmall = record.pixelCap < Math.min(need, cap) / 2;
+      const isTooLarge =
+        Math.min(record.pixelCap, need) > cap * 2 && this.bytes > this.limit;
+      if (isTooSmall || isTooLarge) {
+        this.makeOutOfDate(record.entry);
+      }
+    });
+  }
+
+  /** Looks at all canvases, so it makes room for some more bytes. */
+  private trim(limit = this.limit * (15 / 16)) {
     this.bytes = 0;
     const offScreen: CacheRecord[] = [];
     for (const ref of this.large) {
@@ -236,7 +336,7 @@ class ElementCanvasCache {
         Number(b.isOutdated) - Number(a.isOutdated) || a.lastDraw - b.lastDraw,
     );
     for (const record of offScreen) {
-      if (this.bytes <= ELEMENT_CANVASES_MAX_BYTES - TRIM_STEP) {
+      if (this.bytes <= limit) {
         break;
       }
       if (record.isOutdated) {
@@ -256,10 +356,7 @@ class ElementCanvasCache {
       }
     }
     // what is on screen can be above the limit
-    this.trimAbove = Math.max(
-      ELEMENT_CANVASES_MAX_BYTES,
-      this.bytes + TRIM_STEP,
-    );
+    this.trimAbove = Math.max(this.limit, this.bytes + this.limit / 16);
   }
 }
 
