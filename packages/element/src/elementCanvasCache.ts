@@ -137,11 +137,14 @@ class ElementCanvasCache {
     }
   }
 
-  /** Frees the canvas now. Only for an element that the last draw did not show. */
+  /** Call it for an element that needs no canvas any more. Keeps the canvas when
+   * the last draw showed it. */
   delete(element: ExcalidrawElement) {
     const record = this.records.get(element);
     if (record && record.lastDraw !== this.draw) {
-      this.drop(record);
+      this.records.delete(element);
+      this.forget(record);
+      this.freeLater(record.entry.canvas);
     }
   }
 
