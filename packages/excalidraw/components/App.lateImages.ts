@@ -43,6 +43,27 @@ const TRIM_TO = 0.75;
 const RETRY_DELAY = 10_000;
 const MAX_RETRY_DELAY = 5 * 60_000;
 
+/** Besides JPEG. GIF and SVG files need more than a still picture of one size. */
+const LATE_TYPES: ReadonlySet<string> = new Set([
+  MIME_TYPES.jfif,
+  MIME_TYPES.png,
+  MIME_TYPES.webp,
+  MIME_TYPES.avif,
+  MIME_TYPES.bmp,
+]);
+
+/** Below this size, a file that can be a logo or pixel art loads at once: its
+ * thumbnail is less sharp, and saves almost nothing. */
+const MIN_BYTES = 100_000;
+
+type Load = {
+  start: number;
+  /** ends with `null` when the load is dropped */
+  done: Promise<HTMLImageElement | null>;
+  drop: () => void;
+  isDropped: boolean;
+};
+
 /**
  * MyOC: loads the original of a photo only when its thumbnail has too few pixels
  * for the view.
@@ -55,10 +76,7 @@ const MAX_RETRY_DELAY = 5 * 60_000;
  * always have the originals.
  */
 export class AppLateImages {
-  private loading = new Map<
-    FileId,
-    { start: number; done: Promise<HTMLImageElement | null> }
-  >();
+  private loading = new Map<FileId, Load>();
   /** The originals that took the place of a thumbnail. The one that was near the
    * screen last is at the end. */
   private originals = new Map<
@@ -88,13 +106,14 @@ export class AppLateImages {
 
   /** Whether a file can keep its thumbnail for now. A JPEG thumbnail of another
    * type can have lost the transparency: it would draw a white box. */
-  canWait = ({ id, mimeType }: Pick<BinaryFileData, "id" | "mimeType">) => {
-    const entry = this.app.imageCache.get(id);
+  canWait = (file: BinaryFileData) => {
+    const entry = this.app.imageCache.get(file.id);
     return (
       !!getLoadedThumbnail(entry) &&
-      mimeType !== MIME_TYPES.gif &&
-      mimeType !== MIME_TYPES.svg &&
-      (mimeType === MIME_TYPES.jpg || entry!.mimeType !== MIME_TYPES.jpg)
+      (file.mimeType === MIME_TYPES.jpg ||
+        (LATE_TYPES.has(file.mimeType) &&
+          entry!.mimeType !== MIME_TYPES.jpg &&
+          getBinaryFileBlob(file).size >= MIN_BYTES))
     );
   };
 
@@ -180,7 +199,7 @@ export class AppLateImages {
   /** For a page that was hidden. Loads can fail there, or never end. */
   retryNow = () => {
     this.failed.clear();
-    this.loading.clear();
+    this.dropLoads();
     this.schedule();
   };
 
@@ -204,7 +223,7 @@ export class AppLateImages {
     this.retryTimer = null;
     this.ownerWindow = null;
     this.view = null;
-    this.loading.clear();
+    this.dropLoads();
   }
 
   private loadNeeded() {
@@ -361,61 +380,90 @@ export class AppLateImages {
    * again by then, when the originals take too much. */
   loadNow = async (fileId: FileId): Promise<HTMLImageElement | null> => {
     const file = this.app.files[fileId];
-    if (!this.loading.has(fileId)) {
-      if (!file || !this.canWait(file)) {
-        return null;
-      }
-      this.startLoad(fileId);
+    if (!this.loading.has(fileId) && (!file || !this.canWait(file))) {
+      return null;
     }
-    const image = await this.loading.get(fileId)!.done;
-    if (!image) {
+    let load: Load;
+    let image: HTMLImageElement | null;
+    do {
+      load = this.startLoad(fileId);
+      image = await load.done;
+    } while (load.isDropped && !this.app.unmounted);
+    if (!image && !this.app.unmounted) {
       throw new Error("The original of the image could not be loaded.");
     }
     return image;
   };
 
   private startLoad(fileId: FileId) {
-    this.loading.set(fileId, {
-      start: performance.now(),
-      done: this.load(fileId),
-    });
+    let load = this.loading.get(fileId);
+    if (!load) {
+      let drop = () => {};
+      const dropped = new Promise<null>((resolve) => {
+        drop = () => resolve(null);
+      });
+      load = {
+        start: performance.now(),
+        done: dropped,
+        drop,
+        isDropped: false,
+      };
+      this.loading.set(fileId, load);
+      load.done = Promise.race([this.load(fileId, load), dropped]);
+    }
+    return load;
   }
 
-  private async load(fileId: FileId): Promise<HTMLImageElement | null> {
+  /** They can go on, but change nothing any more. */
+  private dropLoads() {
+    for (const load of this.loading.values()) {
+      load.isDropped = true;
+      load.drop();
+    }
+    this.loading.clear();
+  }
+
+  private async load(
+    fileId: FileId,
+    load: Load,
+  ): Promise<HTMLImageElement | null> {
     const { app } = this;
     const thumbnailEntry = app.imageCache.get(fileId)!;
+    // not the cache of the editor: this load can be dropped meanwhile
+    const cache: AppClassProperties["imageCache"] = new Map([
+      [fileId, thumbnailEntry],
+    ]);
     const { erroredFiles } = await updateImageCache({
       fileIds: [fileId],
       files: app.files,
-      imageCache: app.imageCache,
+      imageCache: cache,
       createImage: () => app.renderEnvironment.createImage(),
       rereadFile: app.props.rereadFile,
     });
-    if (app.unmounted) {
-      return null;
+    const entry = cache.get(fileId)!;
+    const original =
+      erroredFiles.has(fileId) || entry.image instanceof Promise
+        ? null
+        : entry.image;
+    if (app.unmounted || load.isDropped) {
+      return original;
     }
     this.loading.delete(fileId);
-    let original: HTMLImageElement | null = null;
-    if (
-      erroredFiles.has(fileId) &&
-      // else it was added again meanwhile, and that load worked
-      app.imageCache.get(fileId)?.image instanceof Promise
-    ) {
+    if (!original) {
       const delay = Math.min(
         (this.failed.get(fileId)?.delay ?? RETRY_DELAY / 2) * 2,
         MAX_RETRY_DELAY,
       );
       this.failed.set(fileId, { delay, retryAt: performance.now() + delay });
-      app.imageCache.set(fileId, thumbnailEntry);
     } else {
       this.failed.delete(fileId);
-      const image = app.imageCache.get(fileId)?.image;
-      if (image && !(image instanceof Promise)) {
-        original = image;
+      // else something else put another image there
+      if (app.imageCache.get(fileId) === thumbnailEntry) {
+        app.imageCache.set(fileId, entry);
         this.originals.set(fileId, {
           bytes: getBinaryFileBlob(app.files[fileId]).size,
           thumbnailEntry,
-          image,
+          image: original,
         });
       }
     }

@@ -31,6 +31,8 @@ const { h } = window;
 const THUMBNAIL = { width: 250, height: 188 };
 const ORIGINAL = { width: 4000, height: 3000 };
 const FAR = 10_000;
+/** the content of a file that is not small */
+const LARGE = "x".repeat(100_000);
 
 /** the size of the images that load now */
 let imageSize = ORIGINAL;
@@ -257,7 +259,7 @@ describe("original of a photo that has a thumbnail", () => {
   it("keeps the thumbnail of a PNG too when the original does not load", async () => {
     isOriginalBroken = true;
     API.setElements([createImageElement("a", 0, 800)]);
-    await addFile("a", MIME_TYPES.png, "a", MIME_TYPES.webp);
+    await addFile("a", MIME_TYPES.png, LARGE, MIME_TYPES.webp);
     await waitFor(() => expect(originals).toBe(1));
     await rest();
     expect(getLoadedThumbnail(getEntry("a"))).toBeDefined();
@@ -330,7 +332,7 @@ describe("original of a photo that has a thumbnail", () => {
 
   it("shows the thumbnail at once after a loss of memory, and loads the original after the delay", async () => {
     API.setElements([createImageElement("a", 0, 800)]);
-    await addFile("a", MIME_TYPES.png, "a", MIME_TYPES.webp);
+    await addFile("a", MIME_TYPES.png, LARGE, MIME_TYPES.webp);
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
     act(() => h.app.lateImages.reload(60_000));
     expect(getLoadedThumbnail(getEntry("a"))).toBeDefined();
@@ -345,6 +347,31 @@ describe("original of a photo that has a thumbnail", () => {
     await rest();
     expect(hasOriginal("a")).toBe(false);
     await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("keeps the thumbnail when a load ends that a loss of memory has dropped", async () => {
+    heldLoads = [];
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(heldLoads).toHaveLength(1));
+    act(() => h.app.lateImages.reload(60_000));
+    await act(async () => heldLoads![0]());
+    await rest();
+    expect(hasOriginal("a")).toBe(false);
+    expect(originals).toBe(1);
+  });
+
+  it("ends an insert whose load was dropped with that of the new load", async () => {
+    heldLoads = [];
+    API.setElements([createImageElement("a", 0, 100)]);
+    await addFile("a");
+    const added = addAgain();
+    await waitFor(() => expect(heldLoads).toHaveLength(1));
+    // the first one never ends
+    act(() => h.app.lateImages.retryNow());
+    await waitFor(() => expect(heldLoads).toHaveLength(2));
+    await act(async () => heldLoads![1]());
+    expect((await added).height).toBe(400);
   });
 
   it("does not draw the scene again for each original that loads during a pan", async () => {
@@ -565,7 +592,7 @@ describe("original of a photo that has a thumbnail", () => {
     "waits for a file of type %s whose thumbnail is of type %s, which keeps the transparency",
     async (mimeType, thumbnailType) => {
       API.setElements([createImageElement("a", 0, 200)]);
-      await addFile("a", mimeType, "a", thumbnailType);
+      await addFile("a", mimeType, LARGE, thumbnailType);
       await rest();
       expect(hasOriginal("a")).toBe(false);
 
@@ -573,6 +600,21 @@ describe("original of a photo that has a thumbnail", () => {
       await waitFor(() => expect(hasOriginal("a")).toBe(true));
     },
   );
+
+  it("loads a small PNG at once: its thumbnail is less sharp", async () => {
+    API.setElements([createImageElement("a", 0, 200)]);
+    await addFile("a", MIME_TYPES.png, "a", MIME_TYPES.webp);
+    await waitFor(() => expect(hasOriginal("a")).toBe(true));
+  });
+
+  it("tries a file of an unknown type once, and not again and again", async () => {
+    API.setElements([createImageElement("a", 0, 800)]);
+    const reads = vi.spyOn(h.app.imageCache, "set");
+    await addFile("a", MIME_TYPES.binary as any, LARGE, MIME_TYPES.webp);
+    await rest();
+    expect(reads.mock.calls.length).toBeLessThan(5);
+    expect(getLoadedThumbnail(getEntry("a"))).toBeDefined();
+  });
 
   it("loads a GIF at once, also when its thumbnail keeps the transparency", async () => {
     API.setElements([createImageElement("a", 0, 200)]);
