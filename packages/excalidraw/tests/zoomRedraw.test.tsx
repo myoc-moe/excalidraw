@@ -832,13 +832,14 @@ describe("redraw after a zoom", () => {
     }
   });
 
-  it("is on in other browsers, which check the rotation of photos first", async () => {
+  it("is on in other browsers, and checks the rotation of photos only once", async () => {
     browser.isChrome = false;
     mockTurnedPhoto({ isUpright: true });
     await setupImages();
     setZoom(0.5);
     const [name] = getJobNames();
-    expect(FakeImageWorker.busy[0].job!.checks).toHaveLength(3);
+    // the first images have shown it
+    expect(FakeImageWorker.busy[0].job!.checks).toBeUndefined();
     const copy = FakeImageWorker.busy[0].finish();
     await waitFor(() => expect(zoomOf(name)).toBe(0.5));
     expect(drawnFrom(name)).toEqual([copy]);

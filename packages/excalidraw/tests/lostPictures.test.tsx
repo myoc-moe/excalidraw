@@ -2,7 +2,10 @@ import React from "react";
 import { vi } from "vitest";
 
 import { MIME_TYPES } from "@excalidraw/common";
-import { elementWithCanvasCache } from "@excalidraw/element";
+import {
+  elementWithCanvasCache,
+  getThumbHashPlaceholder,
+} from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
 
@@ -24,6 +27,13 @@ import { act, render, unmountComponent } from "./test-utils";
 const { h } = window;
 
 const device = vi.hoisted(() => ({ isIOS: true, isAndroid: false }));
+
+const decodeGif = vi.hoisted(() => vi.fn());
+
+vi.mock("@excalidraw/element", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@excalidraw/element")>()),
+  decodeGifFramesQueued: decodeGif,
+}));
 
 vi.mock("@excalidraw/common", async (importOriginal) => {
   const module = await importOriginal<typeof import("@excalidraw/common")>();
@@ -203,7 +213,9 @@ describe("MyOC regression: pictures that the browser has emptied", () => {
     loseAll();
     pan();
     rest();
-    expect(onPicturesLost.mock.calls).toEqual([[{ images: 2, isAll: true }]]);
+    expect(onPicturesLost.mock.calls).toEqual([
+      [{ images: 2, isAll: true, isReturn: false }],
+    ]);
     // the copies of the workers are lost too
     expect(FakeImageWorker.instances.length).toBeGreaterThan(0);
     before.forEach((entry, index) => {
@@ -280,6 +292,7 @@ describe("MyOC regression: pictures that the browser has emptied", () => {
       expect(onPicturesLost).toHaveBeenLastCalledWith({
         images: 1,
         isAll: false,
+        isReturn: false,
       });
     }
     // it says nothing about the memory of the device
@@ -390,11 +403,127 @@ describe("MyOC regression: pictures that the browser has emptied", () => {
     rest();
     expect(looks).toBe(0);
     setVisibility("visible");
-    expect(onPicturesLost).toHaveBeenCalledTimes(1);
+    expect(onPicturesLost.mock.calls).toEqual([
+      [{ images: 2, isAll: true, isReturn: true }],
+    ]);
     rest();
     expect(entryOf(0)!.canvas).not.toBe(canvas);
     // the browser may do that to each page in the background
     expect(imageWorkerLimit.get()).toBeGreaterThan(1);
+  });
+
+  it("decodes GIFs again, and shows their still image until then", async () => {
+    await setup();
+    const blob = new Blob(["gif"]);
+    const [old, frame] = [1, 2].map(() => document.createElement("canvas"));
+    const image = createLoadedImage(100, 100);
+    const toGif = (canvas: HTMLCanvasElement) => ({
+      frames: [canvas],
+      delays: [100],
+      width: 100,
+      height: 100,
+    });
+    const setGif = () =>
+      h.app.imageCache.set("gif" as FileId, {
+        image,
+        mimeType: MIME_TYPES.gif,
+        blob,
+        gif: toGif(old),
+        gifDecodeStatus: "success",
+      });
+    const getGif = () => h.app.imageCache.get("gif" as FileId)!;
+    const settle = () => act(() => vi.advanceTimersByTimeAsync(5000));
+
+    setGif();
+    decodeGif.mockResolvedValueOnce(toGif(frame));
+    loseAll();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(getGif().gif).toBeUndefined();
+    expect(getGif().image).toBe(image);
+    await settle();
+    expect(decodeGif.mock.calls).toEqual([[blob]]);
+    expect(getGif().gif!.frames).toEqual([frame]);
+
+    // the user can load it again
+    decodeGif.mockRejectedValueOnce(new Error("no memory"));
+    loseAll();
+    await settle();
+    expect(getGif().gif).toBeUndefined();
+    expect(getGif().gifDecodeStatus).toBe("deferred");
+  });
+
+  it("makes ThumbHash placeholders again", async () => {
+    await setup();
+    const hash = "3OcRJYB4d3h/iIeHeEh3eIhw+j2w";
+    const placeholder = getThumbHashPlaceholder(hash);
+    expect(getThumbHashPlaceholder(hash)).toBe(placeholder);
+    loseAll();
+    rest();
+    expect(getThumbHashPlaceholder(hash)).not.toBe(placeholder);
+  });
+
+  it("does not take an old loss for one of a new editor", async () => {
+    await setup();
+    const marker = getMarker();
+    unmountComponent();
+    expect(marker.width).toBe(0);
+    lost.add(marker);
+    vi.useRealTimers();
+    await setup();
+    expect(onPicturesLost).not.toHaveBeenCalled();
+    expect(imageWorkerLimit.get()).toBeGreaterThan(1);
+  });
+
+  it("repairs less often while each new picture is empty", async () => {
+    await setup();
+    const reload = vi.spyOn(h.app.lateImages, "reload");
+    isMemoryFull = true;
+    wait(60_000);
+    // after 0, 0.5, 1.5 and 3.5 s, then every 5 s
+    expect(reload.mock.calls.length).toBeGreaterThan(10);
+    expect(reload.mock.calls.length).toBeLessThan(18);
+    expect(onPicturesLost).toHaveBeenCalledTimes(1);
+    isMemoryFull = false;
+    wait(6000);
+    expect(entryOf(0)).toBeDefined();
+    expect(lost.has(getMarker())).toBe(false);
+  });
+
+  it("keeps the previews after a change of theme while the sharp ones wait", async () => {
+    await setup();
+    loseAll();
+    wait(3000);
+    loseAll();
+    wait(600);
+    expect(entryOf(0)!.zoomValue).toBe(0);
+    FakeImageWorker.instances = [];
+    API.setAppState({ theme: "dark" });
+    wait(200);
+    expect(entryOf(0)!.theme).toBe("dark");
+    // the original would be drawn at the zoom level, on the main thread
+    expect(entryOf(0)!.zoomValue).toBe(0);
+    expect(FakeImageWorker.instances).toHaveLength(0);
+  });
+
+  it("goes on after an error of the host", async () => {
+    await setup();
+    onPicturesLost.mockImplementationOnce(() => {
+      throw new Error("host");
+    });
+    loseAll();
+    expect(() => act(() => vi.advanceTimersByTime(2100))).toThrow("host");
+    looks = 0;
+    wait(2000);
+    expect(looks).toBeGreaterThan(0);
+  });
+
+  it("does not draw an image again that a worker found transparent", async () => {
+    await setup();
+    vi.spyOn(h.app.zoomRedraw, "isTransparent").mockReturnValue(true);
+    const { canvas } = entryOf(0)!;
+    transparent = ["a"];
+    wait(10_000);
+    expect(entryOf(0)!.canvas).toBe(canvas);
   });
 
   it("repairs all editors once", async () => {
@@ -406,11 +535,14 @@ describe("MyOC regression: pictures that the browser has emptied", () => {
     rest();
     expect(drawAgain).toHaveBeenCalledTimes(1);
     expect(onPicturesLost).toHaveBeenCalledTimes(1);
+    // the second loss is the same one for the host
     removeEditor();
-    lost.add(getMarker());
+    const marker = getMarker();
+    loseAll();
     pan();
     rest();
-    expect(onPicturesLost).toHaveBeenCalledTimes(2);
+    expect(getMarker()).not.toBe(marker);
+    expect(onPicturesLost).toHaveBeenCalledTimes(1);
     expect(drawAgain).toHaveBeenCalledTimes(1);
   });
 

@@ -106,6 +106,9 @@ export const mockTurnedPhoto = ({ isUpright }: { isUpright: boolean }) =>
     .spyOn(CanvasRenderingContext2D.prototype, "getImageData")
     .mockImplementation(((_x: number, _y: number, w: number, h: number) => ({
       data: Uint8ClampedArray.from({ length: w * h * 4 }, (_, index) => {
+        if (index % 4 === 3) {
+          return 255;
+        }
         const pixel = Math.floor(index / 4);
         return (isUpright ? pixel >= (w * h) / 2 : pixel % w >= w / 2)
           ? 255

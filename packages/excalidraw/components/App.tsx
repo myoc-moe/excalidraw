@@ -11691,7 +11691,7 @@ class App extends React.Component<AppProps, AppState> {
 
   /** updates image cache, refreshing updated elements and/or setting status
       to error for images that fail during <img> element creation */
-  private handleImageCacheUpdate = (fileId: FileId) => {
+  public handleImageCacheUpdate = (fileId: FileId) => {
     for (const element of this.scene.getNonDeletedElements()) {
       if (isInitializedImageElement(element) && element.fileId === fileId) {
         ShapeCache.delete(element);

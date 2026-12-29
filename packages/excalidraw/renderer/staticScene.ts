@@ -239,10 +239,14 @@ export const frameClip = (
 
 type LinkIconCanvasCacheType = "regularLink" | "elementLink";
 
-const linkIconCanvasCache = new WeakMap<
+let linkIconCanvasCache = new WeakMap<
   RenderEnvironment,
   Map<string, HTMLCanvasElement>
 >();
+/** Call it when the browser has emptied the canvases. */
+export const clearLinkIcons = () => {
+  linkIconCanvasCache = new WeakMap();
+};
 const LINK_ICON_CACHE_MAX_ENTRIES = 8;
 
 const getLinkIconCacheKey = (

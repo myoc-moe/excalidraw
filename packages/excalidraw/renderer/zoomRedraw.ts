@@ -99,8 +99,9 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   /** Small copies in normal memory, which stay when WebKit loses all pictures.
    * At most 64 KB each. */
   private previews = new WeakMap<HTMLImageElement, ImageData>();
-  /** of the element that is drawn right now */
-  private preview: HTMLCanvasElement | null = null;
+  private hasPreviews = false;
+  /** images that are transparent everywhere */
+  private transparentImages = new WeakSet<HTMLImageElement>();
   /** images with a preview are not decoded before this time */
   private pauseEnd = -Infinity;
 
@@ -119,6 +120,10 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     this.nextZoomCenter = center;
   }
 
+  isTransparent(image: HTMLImageElement) {
+    return this.transparentImages.has(image);
+  }
+
   isPending(element: ExcalidrawElement) {
     return this.pending.has(element);
   }
@@ -132,9 +137,6 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     renderConfig: StaticCanvasRenderConfig,
     zoom: number,
   ) {
-    if (this.preview) {
-      return this.preview;
-    }
     const request = this.getImageRequest(element, renderConfig, zoom);
     if (!request) {
       return undefined;
@@ -144,8 +146,8 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     return this.reducedImages?.get(request.key);
   }
 
-  /** Gives each large image that has no bitmap a small one, from its preview. It
-   * counts as one of another zoom level, so a worker still makes the sharp
+  /** Gives each large image with no bitmap to show a small one, from its preview.
+   * It counts as one of another zoom level, so a worker still makes the sharp
    * one. */
   private drawPreviews({
     visibleElements,
@@ -153,8 +155,24 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     renderConfig,
     appState,
   }: Scene) {
+    if (!this.hasPreviews) {
+      return;
+    }
     for (const element of visibleElements) {
-      if (!this.isNewImage(element, renderConfig, appState.zoom.value)) {
+      const cached = elementWithCanvasCache.get(element);
+      if (
+        element.id === appState.croppingElementId ||
+        (cached
+          ? // a small one that looks different now, e.g. after a change of theme
+            elementWithCanvasCache.isSharp(cached) ||
+            getElementCanvasStatus(
+              element,
+              allElementsMap,
+              renderConfig,
+              appState,
+            ) !== "outdated"
+          : !this.isNewImage(element, renderConfig, appState.zoom.value))
+      ) {
         continue;
       }
       const request = this.getImageRequest(
@@ -166,14 +184,12 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       if (!preview) {
         continue;
       }
+      const canvas = this.options.getWindow().document.createElement("canvas");
       try {
+        canvas.width = preview.width;
+        canvas.height = preview.height;
         // in normal memory too
-        this.preview = this.options
-          .getWindow()
-          .document.createElement("canvas");
-        this.preview.width = preview.width;
-        this.preview.height = preview.height;
-        this.preview
+        canvas
           .getContext("2d", { willReadFrequently: true })!
           .putImageData(preview, 0, 0);
         const zoom = Math.min(
@@ -185,7 +201,16 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
         const drawn = generateElementWithCanvas(
           element,
           allElementsMap,
-          renderConfig,
+          {
+            ...renderConfig,
+            zoomRedraw: {
+              prepare: () => {},
+              isNewImage: () => false,
+              isPending: () => false,
+              hasPending: () => false,
+              getReducedImage: () => canvas,
+            },
+          },
           { ...appState, zoom: { value: zoom as NormalizedZoomValue } },
         );
         if (drawn) {
@@ -194,10 +219,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
       } catch {
         // no memory is left for a canvas: it stays a placeholder
       } finally {
-        if (this.preview) {
-          freeCanvas(this.preview);
-          this.preview = null;
-        }
+        freeCanvas(canvas);
       }
     }
   }
@@ -352,8 +374,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
     this.waitingIds.clear();
     this.drawnPending = new Set();
     this.clearRepaintTimer();
-    this.reducedImages?.destroy();
-    this.reducedImages = null;
+    this.reducedImages?.reset();
     this.sink = null;
     this.zoom = null;
   }
@@ -364,6 +385,7 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
   forget(delay: number) {
     this.destroy();
     this.shownImages = new WeakSet();
+    this.transparentImages = new WeakSet();
     this.pauseEnd = performance.now() + delay;
   }
 
@@ -387,9 +409,12 @@ export class ZoomRedraw implements ZoomRedrawRenderConfig {
         getPreviewSize: (image) =>
           isIOS && !this.previews.has(image) ? STAND_IN_SIZE : undefined,
         onPreview: (image, preview) => {
-          // else the browser may have emptied it, or it has nothing to show
           if (preview.data.some((value, index) => index % 4 === 3 && value)) {
             this.previews.set(image, preview);
+            this.hasPreviews = true;
+          } else {
+            // or the browser has emptied it, and `forget` comes soon
+            this.transparentImages.add(image);
           }
         },
       });

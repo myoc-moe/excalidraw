@@ -231,6 +231,11 @@ class ElementCanvasCache {
     entry.zoomValue = NO_ZOOM;
   }
 
+  /** false for a small one, and for one that is out of date */
+  isSharp({ zoomValue }: ExcalidrawElementWithCanvas) {
+    return zoomValue !== NO_ZOOM;
+  }
+
   /** Call it when the page goes to the background: shrinks all that the last
    * draw did not show. */
   freeUnseen() {
