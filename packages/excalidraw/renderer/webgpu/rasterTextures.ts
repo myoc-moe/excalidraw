@@ -234,7 +234,8 @@ export class RasterTextures {
       scratch.width = width;
       scratch.height = height;
     }
-    const context = scratch.getContext("2d")!;
+    // see the constructor
+    const context = scratch.getContext("2d", { willReadFrequently: true })!;
     context.save();
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.beginPath();

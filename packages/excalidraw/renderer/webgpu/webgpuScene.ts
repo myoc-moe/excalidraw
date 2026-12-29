@@ -49,8 +49,9 @@ const LARGE_TOLERANCE = 0.75;
 /** The image below a resting pointer is loaded for this many times the zoom. */
 const HOVER_ZOOM = 3;
 const HOVER_DELAY = 150;
-/** Thumbnails are ready for this many views on each side. */
-const FAR_VIEWS = 1.5;
+/** Thumbnails are ready for up to this many views on each side, the closest first,
+ * as far as the memory goes. */
+const FAR_VIEWS = 4;
 /** ms of the frames that all these limits are for */
 const FAST_FRAME = 8;
 const MAX_SLOWNESS = 10;
@@ -381,6 +382,8 @@ export class WebGPUScene implements SceneBackend {
   }
 
   private isFlushed = false;
+  /** ms for GIFs in the last draw */
+  private gifTime = 0;
 
   private drawNow(hasDots: boolean) {
     if (this.parts && this.scene) {
@@ -507,6 +510,7 @@ export class WebGPUScene implements SceneBackend {
     const built = performance.now();
     this.uploadSome(scene);
     const uploaded = performance.now();
+    this.gifTime = 0;
     const isNew = this.chooseTextures(scene, viewBounds);
     const chosen = performance.now();
 
@@ -556,7 +560,8 @@ export class WebGPUScene implements SceneBackend {
       Object.entries({
         "find changes": built - start,
         "image uploads": uploaded - built,
-        "texts and shapes": chosen - uploaded,
+        GIFs: this.gifTime,
+        "texts and shapes": chosen - uploaded - this.gifTime,
         record: recorded - chosen,
         submit: end - recorded,
       })
@@ -726,6 +731,7 @@ export class WebGPUScene implements SceneBackend {
       if (gif && isInView) {
         // The first copy of a frame can take a whole frame of the screen: the new
         // ones come one after the other, and the still picture shows until then.
+        const before = performance.now();
         if (gifs.has(gif.id)) {
           this.updateGif(scene, gif);
         } else if (!gifUploads) {
@@ -734,6 +740,7 @@ export class WebGPUScene implements SceneBackend {
         } else {
           this.hasMoreGifs = true;
         }
+        this.gifTime += performance.now() - before;
       }
       if (image) {
         if (gif && gifs.has(gif.id)) {

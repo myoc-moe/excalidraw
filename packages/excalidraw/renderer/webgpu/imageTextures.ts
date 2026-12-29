@@ -655,7 +655,11 @@ export class ImageTextures {
           : size > SMALLEST * MAX_STRETCH
           ? 256
           : SMALLEST;
-      if (level > image.thumbnailLevel && image.topRank < level) {
+      if (
+        level > image.thumbnailLevel &&
+        image.topRank < level &&
+        image.refused !== level
+      ) {
         waiting.push({ image, level });
       }
     }
@@ -815,6 +819,7 @@ export class ImageTextures {
         if (isCurrent && !upload.detail) {
           // no space is left: what it has must do
           image.refused = level;
+          this.forgetThumbnail(image, level);
         }
         upload.rows = height;
         return 0;
@@ -989,8 +994,16 @@ export class ImageTextures {
     if (image.fade?.from === level) {
       image.fade = null;
     }
+    this.forgetThumbnail(image, level);
     this.freeTexture(level, texture);
     this.version++;
+  }
+
+  /** A size from the thumbnail that has gone can come from it again. */
+  private forgetThumbnail(image: GpuImage, level: Level) {
+    if (image.thumbnailLevel === level && level > SMALLEST) {
+      image.thumbnailLevel = SMALLEST;
+    }
   }
 
   private freeTexture(level: Level, { slot, bytes }: LevelTexture) {

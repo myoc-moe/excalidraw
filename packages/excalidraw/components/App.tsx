@@ -5216,6 +5216,7 @@ class App extends React.Component<AppProps, AppState> {
       });
       const placeholderEntry = {
         image: imagePromise,
+        thumbnailBlob: normalizedFile as Blob,
         mimeType: normalizedFile.type as ValueOf<typeof IMAGE_MIME_TYPES>,
         isPlaceholder: true,
         gifDecodeStatus:

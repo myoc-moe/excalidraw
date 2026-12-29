@@ -20,6 +20,8 @@ const { values: args } = parseArgs({
   options: {
     board: { type: "string", default: "350" },
     speed: { type: "string", default: "1" },
+    /** 2: as the button for the full comparison */
+    rounds: { type: "string", default: "1" },
     /** places in the list of renderers, the last one is Canvas 2D */
     only: { type: "string" },
     out: { type: "string", default: "render-bench/out" },
@@ -96,14 +98,20 @@ try {
     }
   });
   const { port } = server.address();
-  await page.goto(`http://127.0.0.1:${port}/?speed=${args.speed}&part=${args.part}&shrink=${args.shrink}`);
+  await page.goto(
+    `http://127.0.0.1:${port}/?speed=${args.speed}&part=${args.part}&shrink=${args.shrink}`,
+  );
   await page.waitForFunction(() => window.bench?.backends.length);
   await page.evaluate(
-    ([board, only]) => {
+    ([board, only, rounds]) => {
       const { run, backends } = window.bench;
-      run(board, only ? only.split(",").map((i) => backends[i]) : backends);
+      run(
+        board,
+        only ? only.split(",").map((i) => backends[i]) : backends,
+        Number(rounds),
+      );
     },
-    [args.board, args.only],
+    [args.board, args.only, args.rounds],
   );
   await page.waitForFunction(() => window.benchDone, null, {
     timeout: 20 * 60_000,
