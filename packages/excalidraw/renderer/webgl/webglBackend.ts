@@ -79,6 +79,9 @@ const LIST_STEP = 0.12;
 const MOVE_BUDGET = isSmallDevice ? 4 : 5;
 /** The same when nothing moves: nobody feels a longer frame then. */
 const STILL_BUDGET = 10;
+/** MB of uploads in one frame */
+const MOVE_MEGABYTES = isSmallDevice ? 1.5 : 6;
+const STILL_MEGABYTES = isSmallDevice ? 4 : 16;
 /** ms in one frame for elements in the view that have no picture yet */
 const NEW_CELLS_MS = 12;
 /** ms without a change of the view until it counts as still */
@@ -87,7 +90,7 @@ const STILL_DELAY = 90;
 const TRIM_DELAY = 5000;
 /** ms between two images whose smaller copies are made before they are needed,
  * so that a device does not get warm from it */
-const PREPARE_PAUSE = 100;
+const PREPARE_PAUSE = isSmallDevice ? 400 : 100;
 /** Images load for where the view will be in this many ms. */
 const LOOK_AHEAD = 250;
 /** The same for images that are not near the view yet. Most files take longer to
@@ -458,6 +461,7 @@ class WebGLBackend implements SceneBackend {
         this.isMoving() || this.app.state.cursorButton === "down"
           ? MOVE_BUDGET
           : STILL_BUDGET,
+        this.isMoving() ? MOVE_MEGABYTES : STILL_MEGABYTES,
       );
       if (this.mustSync) {
         this.sync(scene);
@@ -521,7 +525,7 @@ class WebGLBackend implements SceneBackend {
       if (mayTrim) {
         this.atlas.trim(this.now);
       }
-      this.budget.begin(MOVE_BUDGET);
+      this.budget.begin(MOVE_BUDGET, MOVE_MEGABYTES);
       const { isNew, more } = this.images.rest(this.budget, time, mayTrim);
       if (isNew) {
         this.isListOld = true;
@@ -1552,7 +1556,7 @@ class WebGLBackend implements SceneBackend {
     if (!scene || this.isLost) {
       return;
     }
-    this.budget.begin(STILL_BUDGET);
+    this.budget.begin(STILL_BUDGET, STILL_MEGABYTES);
     if (this.mustSync) {
       this.sync(scene);
     }
