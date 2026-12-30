@@ -2,17 +2,14 @@ import {
   createPlaceholderEmbeddableLabel,
   elementWithCanvasCache,
   getBoundTextElement,
-  drawSpoilerOverlay,
   getCanvasPadding,
   getElementAbsoluteCoords,
   getElementBounds,
-  getSpoilerOverlay,
   getSelectorAlpha,
-  getSpoilerOverlayKey,
   isEmbeddableElement,
   isIframeLikeElement,
-  isImageElement,
   renderElement,
+  resolveElementRenderState,
 } from "@excalidraw/element";
 import rough from "roughjs/bin/rough";
 
@@ -104,6 +101,15 @@ const getLook = (element: ExcalidrawElement) => {
   return key;
 };
 
+/** The label moves with its shape: the offset is that of the whole picture. */
+const getTextState = (
+  text: ExcalidrawElement,
+  { elementsMap, allElementsMap, renderConfig }: LayeredSceneRenderConfig,
+): ElementRenderState => ({
+  ...resolveElementRenderState(text, elementsMap, renderConfig, allElementsMap),
+  offset: { x: 0, y: 0 },
+});
+
 /** `Math.round`, but a tie goes the same way in each frame */
 const roundPx = (value: number) => Math.round(value + 1e-6);
 
@@ -147,7 +153,6 @@ export class ElementCells {
     { opacity }: ElementRenderState,
   ) {
     const text = getBoundTextElement(element, scene.allElementsMap);
-    const overlay = getSpoilerOverlay(element, scene.renderConfig);
     const key = [
       this.epoch,
       scene.appState.theme,
@@ -156,13 +161,11 @@ export class ElementCells {
       text && getLook(text),
       // a text that is edited is not drawn
       text && scene.elementsMap.has(text.id),
+      text && getTextState(text, scene).opacity,
       getSelectorAlpha(element, scene.appState),
       text && getSelectorAlpha(text, scene.appState),
       // it is not always in the middle
       text && [text.x - element.x, text.y - element.y, text.opacity],
-      overlay && getSpoilerOverlayKey(overlay),
-      // the button keeps its size on screen
-      overlay && scene.appState.zoom.value,
       isIframeLikeElement(element) &&
         scene.renderConfig.embedsValidationStatus.get(element.id),
     ].join("|");
@@ -423,14 +426,14 @@ export class ElementCells {
     };
     const renderConfig: typeof scene.renderConfig = {
       ...scene.renderConfig,
-      // an image comes here only for its cover or its placeholder
+      // an image comes here only for its placeholder
       imageCache: new Map(),
       zoomRedraw: null,
       getMissingBitmapMode: () => "direct",
     };
     const paint = (
       element: NonDeletedExcalidrawElement,
-      state?: ElementRenderState,
+      state: ElementRenderState,
     ) => {
       // that of the canvas for new elements, which would be drawn in its place
       elementWithCanvasCache.remove(element);
@@ -449,7 +452,7 @@ export class ElementCells {
     paint(element, here);
     const text = getBoundTextElement(element, elementsMap);
     if (text) {
-      paint(text);
+      paint(text, getTextState(text, scene));
     }
     if (
       isEmbeddableElement(element) &&
@@ -466,28 +469,6 @@ export class ElementCells {
         },
         here,
       );
-    }
-    const overlay = getSpoilerOverlay(element, scene.renderConfig);
-    if (overlay && isImageElement(element)) {
-      context.save();
-      context.translate(
-        element.x + element.width / 2,
-        element.y + element.height / 2,
-      );
-      context.rotate(element.angle);
-      if (overlay.flipped) {
-        context.scale(element.scale[0], element.scale[1]);
-      }
-      context.translate(-element.width / 2, -element.height / 2);
-      context.globalAlpha = state.opacity;
-      drawSpoilerOverlay(element, context, {
-        zoom: appState.zoom.value,
-        label: overlay.label,
-        hovered: overlay.hovered,
-        flipped: overlay.flipped,
-        view: overlay.view,
-      });
-      context.restore();
     }
     this.rasters++;
     if (columns * rows > 1) {

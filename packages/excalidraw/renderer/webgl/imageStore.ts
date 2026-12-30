@@ -226,6 +226,8 @@ export class ImageStore {
       /** work waits */
       onWork: () => void;
       onNoWorker: () => void;
+      /** a texture is gone, which the last list can have */
+      onFreed: (texture: WebGLTexture) => void;
       /** the middle copy of one more image is ready */
       onPrepared: () => void;
     },
@@ -685,6 +687,8 @@ export class ImageStore {
    * whether an image has another texture now. */
   work(budget: FrameBudget, time: number, isMoving: boolean): boolean {
     let isNew = false;
+    // those that got hidden since the last list
+    this.wanted = this.wanted.filter((record) => !this.isHidden(record));
     if (this.fadeEnd && time >= this.fadeEnd) {
       this.fadeEnd = 0;
       for (const record of this.records.values()) {
@@ -737,9 +741,10 @@ export class ImageStore {
         const upload = this.uploads[0];
         const { record, image } = upload;
         const isStale =
-          !!record.current &&
-          (record.lastUse !== this.now ||
-            record.current.size >= Math.max(image.width, image.height));
+          this.isHidden(record) ||
+          (!!record.current &&
+            (record.lastUse !== this.now ||
+              record.current.size >= Math.max(image.width, image.height)));
         if (isStale) {
           this.dropUpload(upload);
           continue;
@@ -955,7 +960,16 @@ export class ImageStore {
     this.options.onWork();
   };
 
+  /** a spoiler: no picture of it is needed until it shows again */
+  private isHidden({ fileId }: ImageRecord) {
+    return this.app.spoilers.isFileHidden(fileId);
+  }
+
   private addUpload(record: ImageRecord, image: DecodedImage) {
+    if (this.isHidden(record)) {
+      freePixels(image.pixels);
+      return;
+    }
     record.isUploading = true;
     this.waitingBytes += image.width * image.height * 4;
     this.uploads.push({ record, image, row: 0, target: null });
@@ -1108,6 +1122,7 @@ export class ImageStore {
           !isPrepared &&
           !hasFailed &&
           !isRereading &&
+          !this.isHidden(record) &&
           Math.max(info.width, info.height) > MIN_FOR_MIDDLE &&
           this.app.files[fileId]
         ) {
@@ -1346,6 +1361,7 @@ export class ImageStore {
   private free({ texture, bytes }: ImageTexture) {
     this.gl.deleteTexture(texture);
     this.bytes -= bytes;
+    this.options.onFreed(texture);
   }
 
   private upload(texture: WebGLTexture, source: TexImageSource) {
@@ -1473,7 +1489,10 @@ export class ImageStore {
     if (this.bytes < this.maxBytes * 0.4 && this.workers.hasFreeWorker(true)) {
       for (const record of this.records.values()) {
         const blob =
-          !record.current && !record.hasFailed && !record.isUploading
+          !record.current &&
+          !record.hasFailed &&
+          !record.isUploading &&
+          !this.isHidden(record)
             ? this.getThumbnailBlob(record)
             : null;
         if (blob && !this.workers.isBusy(record.fileId)) {
@@ -1496,6 +1515,7 @@ export class ImageStore {
       if (!record.current) {
         if (
           !record.hasFailed &&
+          !this.isHidden(record) &&
           !this.getThumbnailBlob(record) &&
           this.bytes < this.maxBytes * 0.4 &&
           this.uploadThumbnail(record, time)

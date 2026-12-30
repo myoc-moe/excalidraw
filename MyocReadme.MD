@@ -225,6 +225,9 @@ Preserve these Myoc UI removals when merging upstream Excalidraw:
   - When upstream changes what `drawElement`, `renderSceneElements` or the clip of a frame draws, check the WebGL renderer too: it takes shapes and texts from `renderElement`, and draws images, frames, links and dots itself.
   - It loads the files of images in its own workers, so `AppLateImages` does nothing while it is on. Never add a load of an original in an `<img>` for it.
   - On iOS, stability comes before speed: one photo in memory at a time, workers that end after 3 photos, and shorter limits. With more, Safari ended the page. Do not raise these numbers without runs on an iPad.
+  - An image with no picture shows the blur of its ThumbHash, and the grey box with the icon only without one (feng, 2026-12-30). The blurs are in textures of their own (`hashTextures.ts`), 4 MB for 900 images, and stay when pictures have to go.
+  - A hidden spoiler (`cover`) draws nothing but its blur, or the plain color, in each frame, and never waits for a picture. All hidden images share the pictures of the icon and the button, which keep their size and stay level. Never put the cover or the button in a picture for each element: they flashed at each zoom (feng, 2026-12-30).
+  - State behind an object that stays the same (hidden files, overrides, erased elements, embeds) must be compared for each element in `sync`.
   - It must draw nothing at rest, and must not decide on two sizes of a texture that take turns.
   - It falls back to Canvas 2D (and calls `onRendererFallback`) without WebGL2, `OffscreenCanvas` or workers (a Content-Security-Policy needs `blob:` in `worker-src`), and when a lost context does not come back.
   - `updatePromptly` (`reactUtils.ts`) shows a gesture one frame earlier, only while an editor with this renderer is open.

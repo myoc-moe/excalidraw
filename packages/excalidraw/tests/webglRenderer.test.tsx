@@ -3,12 +3,15 @@ import { act, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { MIME_TYPES } from "@excalidraw/common";
+import { decodeThumbHash } from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
 import { promptEditors } from "../reactUtils";
 import { FrameBudget } from "../renderer/webgl/frameBudget";
+import { HashTextures } from "../renderer/webgl/hashTextures";
+import { FLOATS_PER_QUAD, QUAD } from "../renderer/webgl/program";
 import { ViewMotion } from "../renderer/webgl/viewMotion";
 
 import { API } from "./helpers/api";
@@ -29,6 +32,28 @@ const SIGNALED = 0x9119;
 /** Takes every call, and says that all went well. */
 const createGL = (canvas: HTMLCanvasElement) => {
   const calls: string[] = [];
+  /** what may never happen, see `afterEach` */
+  const faults: string[] = [];
+  const deleted = new Set<unknown>();
+  const bound = new Map<number, unknown>();
+  let unit = "TEXTURE0".length;
+  const watch = (name: string, args: unknown[]) => {
+    if (name === "deleteTexture") {
+      deleted.add(args[0]);
+    } else if (name === "activeTexture") {
+      unit = args[0] as number;
+    } else if (name === "bindTexture") {
+      if (deleted.has(args[1])) {
+        faults.push("a deleted texture is used");
+      }
+      bound.set(unit, args[1]);
+    } else if (
+      name === "clear" &&
+      [...bound.values()].some((texture) => texture)
+    ) {
+      faults.push("a draw starts with the texture of an upload");
+    }
+  };
   const target: Record<string, unknown> = {
     canvas,
     SIGNALED,
@@ -48,11 +73,12 @@ const createGL = (canvas: HTMLCanvasElement) => {
       }
       return (...args: unknown[]) => {
         calls.push(name);
+        watch(name, args);
         return /^(create|fence)/.test(name) ? { name, args } : true;
       };
     },
   });
-  return { gl, calls };
+  return { gl, calls, faults };
 };
 
 type Job = { type: string; [key: string]: any };
@@ -120,6 +146,28 @@ class FakeWorker {
 }
 
 const getBackend = () => h.app.canvasLayers.backend as WebGLBackend | null;
+
+/** what the last list draws */
+const getQuads = () => {
+  const { quads, list } = getBackend() as any;
+  const count = (list?.batches ?? []).reduce(
+    (sum: number, batch: { count: number }) => sum + batch.count,
+    0,
+  );
+  return Array.from({ length: count }, (_, index) => {
+    const at = (offset: number) => quads[index * FLOATS_PER_QUAD + offset];
+    return {
+      width: at(2) * 2,
+      height: at(3) * 2,
+      angle: Math.atan2(at(5), at(4)),
+      kind: at(17),
+    };
+  });
+};
+const getTextures = () =>
+  (getBackend() as any).list.batches.flatMap(
+    ({ textures }: { textures: unknown[] }) => textures,
+  );
 
 const settle = () =>
   waitFor(() => {
@@ -201,6 +249,7 @@ describe("MyOC: the experimental WebGL renderer", () => {
 
   afterEach(() => {
     unmountComponent();
+    expect(contexts.flatMap(({ faults }) => faults)).toEqual([]);
     prototype.getContext = getContext;
     restoreOriginalGetBoundingClientRect();
     vi.restoreAllMocks();
@@ -645,6 +694,375 @@ describe("MyOC: the experimental WebGL renderer", () => {
     await waitFor(() => expect(getNode().isTextShown).toBe(true));
     await settle();
     expect((getBackend() as any).cells.rasters).toBeGreaterThan(rasters);
+  });
+
+  describe("draws again for a change that is not in an element", () => {
+    const backend = () => getBackend() as any;
+    const draw = (change: (scene: any) => void) => {
+      const scene = {
+        ...backend().scene,
+        layers: { ...backend().scene.layers },
+        renderConfig: { ...backend().scene.renderConfig },
+      };
+      change(scene);
+      backend().render(scene);
+    };
+
+    it("at once for new content, also after another draw in the frame", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      await settle();
+      const timeline = { currentTime: 5 };
+      Object.defineProperty(document, "timeline", {
+        value: timeline,
+        configurable: true,
+      });
+      try {
+        // its own callback has drawn in this frame
+        backend().lastDrawFrame = timeline.currentTime;
+        const { draws } = getBackend()!.getStats();
+        draw(({ layers }) => layers.frame++);
+        expect(getBackend()!.getStats().draws).toBe(draws + 1);
+      } finally {
+        delete (document as any).timeline;
+      }
+    });
+
+    it("for the dots", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      await settle();
+      const { draws } = getBackend()!.getStats();
+      draw(({ renderConfig }) => (renderConfig.dotGridStrength = 0.3));
+      expect(getBackend()!.getStats().draws).toBe(draws + 1);
+      draw(() => {});
+      expect(getBackend()!.getStats().draws).toBe(draws + 1);
+    });
+
+    it("for the color behind the link icons", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      API.setElements([API.createElement({ type: "rectangle", width: 100 })]);
+      await settle();
+      const { list } = backend();
+      API.setAppState({ viewBackgroundColor: "#ff0000" });
+      await waitFor(() => expect(backend().list).not.toBe(list));
+    });
+
+    it("for the button of a hidden image, when the view turns", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      act(() => h.app.api.markFileSpoilered("photo" as FileId, true));
+      await waitFor(() => expect(getQuads()).toHaveLength(2));
+      await settle();
+      // it stays level, in each step
+      for (const rotation of [0.1, 0.2, 0.5]) {
+        draw((scene) => {
+          scene.appState = { ...scene.appState, viewpointRotation: rotation };
+        });
+        backend().update();
+        expect(getQuads()[1].angle).toBeCloseTo(-rotation);
+      }
+    });
+
+    it("for the button when it takes no click any more", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      act(() => h.app.api.markFileSpoilered("photo" as FileId, true));
+      await waitFor(() => expect(getQuads()).toHaveLength(2));
+      await settle();
+      draw(({ renderConfig }) => {
+        renderConfig.spoiler = { ...renderConfig.spoiler, overlay: null };
+      });
+      expect(getQuads()).toHaveLength(1);
+    });
+  });
+
+  describe("ThumbHash", () => {
+    const thumbHash = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
+    const backend = () => getBackend() as any;
+    const addImage = (id: string, props = {}) =>
+      API.setElements([
+        ...h.elements,
+        API.createElement({
+          type: "image",
+          id,
+          fileId: id as FileId,
+          status: "saved",
+          width: 400,
+          height: 400,
+          ...props,
+        }),
+      ]);
+    const withHash = (id: string) =>
+      API.updateElement(h.elements.find((element) => element.id === id)!, {
+        thumbHash,
+      } as any);
+
+    it("shows for an image with no picture, and no icon", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addImage("photo");
+      withHash("photo");
+      await waitFor(() =>
+        expect(getQuads()).toMatchObject([{ kind: QUAD.image }]),
+      );
+      expect(getTextures()).toEqual(backend().hashes.pages);
+      await settle();
+    });
+
+    it("shows at once after a lost context", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      withHash("photo");
+      await settle();
+      const { canvas } = backend();
+      canvas.dispatchEvent(new Event("webglcontextlost"));
+      canvas.dispatchEvent(new Event("webglcontextrestored"));
+      backend().update();
+      expect(getQuads()).toMatchObject([{ kind: QUAD.image }]);
+      expect(getTextures()).toEqual(backend().hashes.pages);
+      await waitFor(() =>
+        expect(getTextures()).toEqual([getRecord("photo").current?.texture]),
+      );
+    });
+
+    it("covers a hidden image in each frame of a zoom", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      withHash("photo");
+      await settle();
+      act(() => h.app.api.markFileSpoilered("photo" as FileId, true));
+      await waitFor(() => expect(getQuads()[1]?.kind).toBe(QUAD.cell));
+      const { rasters } = backend().cells;
+      for (let i = 1; i <= 10; i++) {
+        const { scene } = backend();
+        backend().render({
+          ...scene,
+          appState: {
+            ...scene.appState,
+            shouldCacheIgnoreZoom: i < 10,
+            zoom: { value: 1 + i * 0.3 },
+          },
+        });
+        backend().update();
+        const [cover, button, ...others] = getQuads();
+        expect(cover).toMatchObject({ kind: QUAD.image, width: 400 });
+        expect(button).toMatchObject({ kind: QUAD.cell });
+        // it keeps its size on screen
+        expect(button.height * (1 + i * 0.3)).toBeCloseTo(72, 0);
+        expect(others).toEqual([]);
+        expect(getTextures()).not.toContain(
+          getRecord("photo").current?.texture,
+        );
+      }
+      // nothing had to be drawn for it
+      expect(backend().cells.rasters).toBe(rasters);
+    });
+
+    it("covers a hidden image with a plain color without one", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      await settle();
+      act(() => h.app.api.markFileSpoilered("photo" as FileId, true));
+      await waitFor(() =>
+        expect(getQuads()).toMatchObject([
+          { kind: QUAD.solid },
+          { kind: QUAD.cell },
+        ]),
+      );
+    });
+
+    it("makes room for new ones, but keeps those that show", () => {
+      const { gl } = createGL(document.createElement("canvas"));
+      const hashes = new HashTextures(gl as any);
+      const invalid = vi.spyOn(console, "warn").mockImplementation(() => {});
+      hashes.startList(1);
+      expect(hashes.get("%")).toBe(null);
+      expect(invalid).toHaveBeenCalledTimes(1);
+      const first = hashes.get(thumbHash);
+      expect(first).not.toBe(null);
+      expect(hashes.get(thumbHash)).toBe(first);
+      expect(hashes.getBytes()).toBe(4 * 1024 * 1024);
+
+      // all others that there is room for
+      const getHash = (index: number) =>
+        btoa(
+          atob(thumbHash).slice(0, -2) +
+            String.fromCharCode(index & 255, index >> 8),
+        );
+      let now = 1;
+      for (let index = 0; index < 3600; index++) {
+        while (hashes.get(getHash(index)) === undefined) {
+          hashes.startList(++now);
+        }
+      }
+      expect(hashes.getBytes()).toBe(4 * 4 * 1024 * 1024);
+      // the oldest gave way, and one that shows does not
+      hashes.startList(now + 2);
+      const shown = hashes.get(getHash(3000));
+      expect(hashes.get("AAAA////AAAA////AAAA////AAAA")).not.toBe(null);
+      hashes.startList(now + 3);
+      expect(hashes.get(getHash(3000))).toBe(shown);
+    });
+
+    it("stops when a list needs more than there is room for", () => {
+      const { gl } = createGL(document.createElement("canvas"));
+      const hashes = new HashTextures(gl as any);
+      hashes.startList(1);
+      vi.spyOn(hashes as any, "findPlace").mockReturnValue(null);
+      const make = vi.spyOn(hashes as any, "make");
+      expect(hashes.get(thumbHash)).toBe(null);
+      expect(hashes.get("AAAA////AAAA////AAAA////AAAA")).toBe(null);
+      expect(make).toHaveBeenCalledTimes(1);
+      expect(hashes.hasSkipped).toBe(false);
+    });
+
+    it("does not take one with no size", () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      expect(decodeThumbHash(btoa("\0\0\0\0\0"))).toBe(null);
+    });
+
+    it("draws no more when there is no room for the button", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      await settle();
+      backend().atlas.reserve = () => null;
+      act(() => h.app.api.markFileSpoilered("photo" as FileId, true));
+      await waitFor(() =>
+        expect(getQuads()).toMatchObject([{ kind: QUAD.solid }]),
+      );
+      // it tries to make room some times, and the view comes to a rest
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      const { draws } = getBackend()!.getStats();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(getBackend()!.getStats().draws).toBe(draws);
+    });
+  });
+
+  it("moves and fades a label as the host wants it", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    API.setElements([
+      API.createElement({
+        type: "rectangle",
+        id: "box",
+        width: 200,
+        height: 100,
+        boundElements: [{ id: "label", type: "text" }],
+      }),
+      API.createElement({
+        type: "text",
+        id: "label",
+        text: "label",
+        containerId: "box",
+      }),
+    ]);
+    await settle();
+    const getNode = () => (getBackend() as any).nodeOf.get("box");
+    const { entry } = getNode();
+    const { rasters } = (getBackend() as any).cells;
+
+    // the picture has the label in it: it moves as a whole
+    act(() =>
+      h.app.api.setElementRenderOverrides(
+        new Map([["box", { offset: { x: 50, y: 0 } }]]),
+      ),
+    );
+    await waitFor(() => expect(getNode().state.offset.x).toBe(50));
+    await settle();
+    expect(getNode().entry).toBe(entry);
+    expect((getBackend() as any).cells.rasters).toBe(rasters);
+
+    act(() =>
+      h.app.api.setElementRenderOverrides(new Map([["label", { opacity: 0 }]])),
+    );
+    await waitFor(() => expect(getNode().entry).not.toBe(entry));
+  });
+
+  it("shows an embed as soon as it is valid", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    API.setElements([
+      API.createElement({ type: "embeddable", id: "embed", width: 200 }),
+    ]);
+    await settle();
+    const getNode = () => (getBackend() as any).nodeOf.get("embed");
+    const { validation, entry } = getNode();
+    (h.app as any).embedsValidationStatus.set("embed", !validation);
+    act(() => h.app.imagePlaceholderUpdateEmitter.trigger());
+    await waitFor(() => expect(getNode().validation).toBe(!validation));
+    expect(getNode().entry).not.toBe(entry);
+  });
+
+  it("makes its list again when a texture of it is gone", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("photo");
+    await settle();
+    const { list } = getBackend() as any;
+    // another image needs the room
+    shrink("photo", 100);
+    (getBackend() as any).needsDraw = true;
+    (getBackend() as any).update();
+    expect((getBackend() as any).list).not.toBe(list);
+    expect(getTextures()).toEqual([getRecord("photo").current.texture]);
+  });
+
+  it("drops the decode of an image that is hidden meanwhile", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("photo");
+    await waitFor(() => expect(countDecodes()).toBe(1));
+    const upload = vi.spyOn((getBackend() as any).images, "allocate");
+    act(() => h.app.api.markFileSpoilered("photo" as FileId, true));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(upload).not.toHaveBeenCalled();
+    expect(getRecord("photo")).toMatchObject({
+      current: null,
+      isUploading: false,
+    });
+    expect((getBackend() as any).images.getWaitingBytes()).toBe(0);
+    // and it comes when it shows again
+    act(() => h.app.api.markFileSpoilered("photo" as FileId, false));
+    await waitFor(() => expect(getRecord("photo").current).not.toBe(null));
+    await settle();
+  });
+
+  it("keeps no frame with an image that is hidden while the context is lost", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("photo");
+    await settle();
+    const { canvas } = getBackend()!;
+    canvas.dispatchEvent(new Event("webglcontextlost"));
+    API.setAppState({ scrollX: 10 });
+    expect(canvas.style.visibility).toBe("");
+    act(() => h.app.api.markFileSpoilered("photo" as FileId, true));
+    await waitFor(() => expect(canvas.style.visibility).toBe("hidden"));
+    canvas.dispatchEvent(new Event("webglcontextrestored"));
+    await waitFor(() => expect(canvas.style.visibility).toBe(""));
+    expect(getQuads()[0].kind).toBe(QUAD.solid);
+  });
+
+  it("covers an image as soon as it is a spoiler", async () => {
+    await render(<Excalidraw renderer="webgl" handleKeyboardGlobally />);
+    addPhoto("spoiler");
+    addPhoto("other", 500);
+    await settle();
+    // the repaint comes with the next frame, as with Canvas 2D
+    const expectKinds = (kinds: string[]) =>
+      waitFor(() => {
+        const { nodes } = getBackend() as unknown as {
+          nodes: { element: { id: string }; kind: string }[];
+        };
+        expect(
+          nodes.map(({ element, kind }) => `${element.id} ${kind}`),
+        ).toEqual(kinds);
+      });
+    await expectKinds(["spoiler image", "other image"]);
+
+    const id = "spoiler" as FileId;
+    act(() => h.app.api.markFileSpoilered(id, true));
+    await expectKinds(["spoiler cover", "other image"]);
+    act(() => h.app.api.setSpoileredFileVisibility(id, "shown"));
+    await expectKinds(["spoiler image", "other image"]);
+    act(() => h.app.api.setSpoileredFileVisibility(id, "hidden"));
+    await expectKinds(["spoiler cover", "other image"]);
+    act(() => h.app.api.markFileSpoilered(id, false));
+    await expectKinds(["spoiler image", "other image"]);
   });
 
   it("frees what does not show when the page is hidden", async () => {

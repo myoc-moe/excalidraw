@@ -295,9 +295,7 @@ export const getSpoilerOverlay = (
  * The overlay cancels the blit rotation and flip and the view orientation, so
  * the key has the angle, the applied flip and the view orientation: a rotation
  * or a flip mutates the element in place and keeps the cache entry. */
-export const getSpoilerOverlayKey = (
-  overlay: SpoilerOverlay | null,
-): string | null =>
+const getSpoilerOverlayKey = (overlay: SpoilerOverlay | null): string | null =>
   overlay
     ? [
         overlay.hovered ? 1 : 0,
