@@ -208,8 +208,8 @@ export type RereadFile = (file: BinaryFileData) => Promise<Blob | null>;
 /**
  * MyOC: for a host that stores the images. A copy of several elements has the
  * bytes of all its images, so that it can go anywhere. Many images make that
- * slow to paste. With this, the clipboard also has a small label with a key of
- * the host, and a paste into the same host reads only the label. The host then
+ * slow to paste. With this, the clipboard also has a label with a key of
+ * the host and no bytes, and a paste into the same host reads only the label. The host then
  * adds the files, as for a scene that it loads.
  */
 export type KnownImageCopies = {

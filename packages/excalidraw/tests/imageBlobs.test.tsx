@@ -31,7 +31,12 @@ import {
 import { getLiveObjectURLs } from "./helpers/polyfills";
 import { API } from "./helpers/api";
 
-import type { BinaryFileData, BinaryFiles, DataURL } from "../types";
+import type {
+  BinaryFileData,
+  BinaryFiles,
+  DataURL,
+  ExcalidrawProps,
+} from "../types";
 
 const { h } = window;
 
@@ -444,13 +449,17 @@ describe("MyOC regression: image files are kept as Blobs", () => {
         await copyToClipboard(elements, files(), null, undefined, () => KEY);
         return types;
       };
-      const renderWith = async (host: ReturnType<typeof known>) => {
+      const renderWith = async (
+        host: ReturnType<typeof known>,
+        onError?: ExcalidrawProps["onError"],
+      ) => {
         unmountComponent();
         await render(
           <Excalidraw
             autoFocus
             handleKeyboardGlobally
             knownImageCopies={host}
+            onError={onError}
           />,
         );
       };
@@ -513,6 +522,65 @@ describe("MyOC regression: image files are kept as Blobs", () => {
         await waitFor(() => expect(h.elements).toHaveLength(2));
         expect(Object.keys(h.app.files)).toEqual([A, B]);
         expect(host.onPasted).not.toHaveBeenCalled();
+      });
+
+      it("tells when an image is gone and the clipboard cannot be read", async () => {
+        const types = await copyWithLabel();
+        const onError = vi.fn();
+        const host = known(false);
+        await renderWith(host, onError);
+        Object.assign(navigator.clipboard, {
+          read: async () => {
+            throw new Error("NotAllowedError");
+          },
+        });
+        document.dispatchEvent(createPasteEvent({ types }));
+        await waitFor(() => expect(onError).toHaveBeenCalled());
+        expect(onError.mock.calls[0][0].code).toBe("pasteReadFailed");
+        expect(h.elements).toHaveLength(0);
+        expect(host.onPasted).not.toHaveBeenCalled();
+      });
+
+      it("reads a copy once that the clipboard does not have yet", async () => {
+        const host = known();
+        await renderWith(host);
+        const read = vi.spyOn(Blob.prototype, "text");
+        let release = () => {};
+        holdWrites = new Promise((resolve) => (release = resolve));
+        write.mockImplementationOnce(async () => {
+          await holdWrites;
+        });
+        const copy = copyToClipboard(
+          [image(A), image(B, 200)],
+          files(),
+          null,
+          undefined,
+          host.createKey,
+        );
+        pasteOldText();
+        await waitFor(() => expect(h.elements).toHaveLength(2));
+        expect(read).toHaveBeenCalledTimes(1);
+        expect(Object.keys(h.app.files)).toEqual([A, B]);
+        release();
+        await copy;
+        read.mockRestore();
+      });
+
+      it("takes the bytes for a paste from the menu when an image is gone", async () => {
+        const types = await copyWithLabel();
+        await renderWith(known(false));
+        const read = vi.fn(async () => [
+          {
+            types: [MIME_TYPES.text, MIME_TYPES.html],
+            getType: async (type: string) => new Blob([types[type]]),
+          },
+        ]);
+        Object.assign(navigator.clipboard, { read });
+        await act(async () => {
+          h.app.actionManager.executeAction(actionPaste);
+        });
+        await waitFor(() => expect(h.elements).toHaveLength(2));
+        expect(Object.keys(h.app.files)).toEqual([A, B]);
       });
 
       it("reads only the label for a paste from the menu", async () => {

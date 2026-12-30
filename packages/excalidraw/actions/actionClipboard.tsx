@@ -61,9 +61,7 @@ export const actionPaste = register({
       const pendingJSON = pendingCopy && (await pendingCopy.catch(() => null));
       types = pendingJSON
         ? { [MIME_TYPES.excalidrawClipboard]: pendingJSON }
-        : await readSystemClipboard(
-            (html) => !!app.clipboard.readKnownCopy(html),
-          );
+        : await readSystemClipboard(app.clipboard.isKnownCopy);
     } catch (error: any) {
       if (error.name === "AbortError" || error.name === "NotAllowedError") {
         // user probably aborted the action. Though not 100% sure, it's best

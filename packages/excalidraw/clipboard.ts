@@ -154,6 +154,30 @@ export const createPasteEvent = ({
   return event;
 };
 
+/** The elements of a copy. One whose frame is not copied leaves the frame. */
+const getElementsToCopy = (
+  elements: readonly NonDeletedExcalidrawElement[],
+): NonDeletedExcalidrawElement[] => {
+  const elementsMap = arrayToMap(elements);
+  const framesToCopy = new Set<ExcalidrawFrameLikeElement>(
+    elements.filter((element) => isFrameLikeElement(element)),
+  );
+  return elements.map((element) => {
+    if (
+      getContainingFrame(element, elementsMap) &&
+      !framesToCopy.has(getContainingFrame(element, elementsMap)!)
+    ) {
+      const copiedElement = deepCopyElement(element);
+      mutateElement(copiedElement, elementsMap, {
+        frameId: null,
+      });
+      return copiedElement;
+    }
+
+    return element;
+  });
+};
+
 export const serializeAsClipboardJSON = ({
   elements,
   files,
@@ -161,10 +185,6 @@ export const serializeAsClipboardJSON = ({
   elements: readonly NonDeletedExcalidrawElement[];
   files: BinaryFiles | null;
 }) => {
-  const elementsMap = arrayToMap(elements);
-  const framesToCopy = new Set<ExcalidrawFrameLikeElement>(
-    elements.filter((element) => isFrameLikeElement(element)),
-  );
   let foundFile = false;
 
   const _files = elements.reduce((acc, element) => {
@@ -186,20 +206,7 @@ export const serializeAsClipboardJSON = ({
   // select bound text elements when copying
   const contents: ElementsClipboard = {
     type: EXPORT_DATA_TYPES.excalidrawClipboard,
-    elements: elements.map((element) => {
-      if (
-        getContainingFrame(element, elementsMap) &&
-        !framesToCopy.has(getContainingFrame(element, elementsMap)!)
-      ) {
-        const copiedElement = deepCopyElement(element);
-        mutateElement(copiedElement, elementsMap, {
-          frameId: null,
-        });
-        return copiedElement;
-      }
-
-      return element;
-    }),
+    elements: getElementsToCopy(elements),
     files: files ? _files : undefined,
   };
 
@@ -315,13 +322,10 @@ export const copyToClipboard = async (
     if (elements.length && !read.elements.length) {
       throw new Error("Error copying to clipboard.");
     }
-    // `{"type":…,"elements":[…],"files":{}}`, with the files put in
-    const withoutFiles = serializeAsClipboardJSON({
-      elements: read.elements,
-      files: {},
-    });
+    const type = JSON.stringify(EXPORT_DATA_TYPES.excalidrawClipboard);
+    const copied = JSON.stringify(getElementsToCopy(read.elements));
     return new Blob([
-      withoutFiles.slice(0, -"}}".length),
+      `{"type":${type},"elements":${copied},"files":{`,
       ...getImageFileIds(read.elements)
         .filter((fileId) => read.files[fileId])
         .flatMap((fileId, index) => [
@@ -493,8 +497,8 @@ const COPY_ELEMENTS_ATTRIBUTE = "data-myoc-copy-elements";
 
 /**
  * See `KnownImageCopies`: HTML with the elements of a copy and no bytes. HTML,
- * because a paste event can read it apart from the text in every browser. It
- * shows nothing in other apps.
+ * because a paste event can read it apart from the text, and `ClipboardItem`
+ * takes it. A browser that drops the empty element gives a paste with the bytes.
  */
 const createCopyLabel = (
   key: string,
@@ -584,7 +588,7 @@ const maybeParseHTMLDataItem = (
  */
 export const readSystemClipboard = async (
   /** true when the HTML is enough, so that nothing else is read */
-  isEnough?: (html: string) => boolean,
+  isEnough?: (html: string) => Promise<boolean>,
 ) => {
   const types: { [key in AllowedPasteMimeTypes]?: string | File } = {};
 
@@ -626,7 +630,7 @@ export const readSystemClipboard = async (
   for (const item of clipboardItems) {
     if (isEnough && item.types.includes(MIME_TYPES.html)) {
       const html = await (await item.getType(MIME_TYPES.html)).text();
-      if (isEnough(html)) {
+      if (await isEnough(html)) {
         return { [MIME_TYPES.html]: html };
       }
     }
