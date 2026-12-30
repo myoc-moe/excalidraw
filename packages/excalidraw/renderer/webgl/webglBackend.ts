@@ -1620,6 +1620,7 @@ class WebGLBackend implements SceneBackend {
         ).toFixed(2)}, longest upload ${stats.longestUpload.toFixed(1)}`,
         "MB uploaded": Math.round(stats.uploadedMB),
         "draw calls in the last draw": this.list?.batches.length ?? 0,
+        "thumbnails decoded": stats.thumbnails,
         "files decoded": `${stats.decodes}, ${stats.fromMiddle} from a middle copy`,
         "textures made smaller / given up": `${stats.shrunk} / ${stats.dropped}`,
         "elements drawn to the atlas": this.cells.rasters,

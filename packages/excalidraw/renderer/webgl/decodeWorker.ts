@@ -8,6 +8,7 @@ export const MIDDLE_SIZE = 1280;
  * - `probe`: the size and the kind of each file, from its first bytes
  * - `decode`: a picture with at most `size` px on its longest side, as bytes
  *
+ * - `thumbnails`: some small files at once, each at the size that it needs
  * - `prepare`: only the middle copy, for later
  *
  * After a decode of an original, with nothing else to do, it makes the middle
@@ -252,8 +253,36 @@ const prepare = async ({ id, blob, info, isStepwise }) => {
   self.postMessage({ type: "prepared", id, blob: middle });
 };
 
+const decodeThumbnails = async ({ files, isStepwise }) => {
+  const images = [];
+  const buffers = [];
+  for (const { id, blob, size } of files) {
+    let bitmap = null;
+    try {
+      bitmap = await createImageBitmap(blob, options);
+      const natural = { width: bitmap.width, height: bitmap.height };
+      const { data, width, height } = await draw(
+        bitmap, size, isStepwise,
+        (context, width, height) => context.getImageData(0, 0, width, height),
+      );
+      if (blob.type !== "image/jpeg") { premultiply(data); }
+      images.push({ id, natural, width, height, pixels: data.buffer });
+      buffers.push(data.buffer);
+    } catch {
+      images.push({ id, natural: null });
+    } finally {
+      bitmap?.close();
+    }
+  }
+  self.postMessage({ type: "thumbnails", images }, buffers);
+};
+
 self.onmessage = async ({ data }) => {
   forgetLeft();
+  if (data.type === "thumbnails") {
+    await decodeThumbnails(data);
+    return;
+  }
   if (data.type === "prepare") {
     await prepare(data);
     return;
@@ -304,7 +333,11 @@ export type DecodedImage = {
   pixels: ArrayBuffer;
 };
 
+/** `natural` is null when the file cannot be read. */
+export type DecodedThumbnail = DecodedImage | { id: string; natural: null };
+
 type Message =
+  | { type: "thumbnails"; images: DecodedThumbnail[] }
   | ({ type: "decoded" } & DecodedImage)
   | { type: "failed"; id: string }
   | { type: "probed"; infos: [string, ImageInfo | null][] }
@@ -315,7 +348,9 @@ export class DecodeWorkers {
   private url: string | null = null;
   private idle: Worker[] = [];
   /** the pixels of the file that each worker has in memory */
-  private busy = new Map<Worker, { id: string; pixels: number }>();
+  private busy = new Map<Worker, { ids: string[]; pixels: number }>();
+  /** workers with thumbnails */
+  private batches = 0;
   private probe: Worker | null = null;
 
   constructor(
@@ -327,13 +362,14 @@ export class DecodeWorkers {
       probed: (infos: [string, ImageInfo | null][]) => void;
       middle: (id: string, blob: Blob) => void;
       prepared: (id: string, blob: Blob | null) => void;
+      thumbnails: (images: DecodedThumbnail[]) => void;
       noWorker: () => void;
     },
   ) {}
 
   isBusy(id: string) {
     for (const job of this.busy.values()) {
-      if (job.id === id) {
+      if (job.ids.includes(id)) {
         return true;
       }
     }
@@ -355,6 +391,11 @@ export class DecodeWorkers {
     return this.busy.size < this.limits.workers && sum <= this.limits.pixels;
   }
 
+  /** While the view moves, one worker at most: an original is worth more then. */
+  canStartThumbnails(isMoving: boolean) {
+    return this.hasFreeWorker(isMoving) && (!isMoving || !this.batches);
+  }
+
   /** Fewer while the view moves: the page and the graphics chip need the
    * processor then too. */
   hasFreeWorker(isMoving: boolean) {
@@ -368,7 +409,7 @@ export class DecodeWorkers {
   start(job: DecodeJob, pixels: number) {
     const worker = this.idle.pop() ?? this.create();
     if (worker) {
-      this.busy.set(worker, { id: job.id, pixels });
+      this.busy.set(worker, { ids: [job.id], pixels });
       worker.postMessage({ type: "decode", ...job });
     }
   }
@@ -377,8 +418,20 @@ export class DecodeWorkers {
     const worker = this.idle.pop() ?? this.create();
     if (worker) {
       const pixels = job.info ? job.info.width * job.info.height : 0;
-      this.busy.set(worker, { id: job.id, pixels });
+      this.busy.set(worker, { ids: [job.id], pixels });
       worker.postMessage({ type: "prepare", ...job });
+    }
+  }
+
+  startThumbnails(
+    files: { id: string; blob: Blob; size: number }[],
+    isStepwise: boolean,
+  ) {
+    const worker = this.idle.pop() ?? this.create();
+    if (worker) {
+      this.batches++;
+      this.busy.set(worker, { ids: files.map(({ id }) => id), pixels: 0 });
+      worker.postMessage({ type: "thumbnails", files, isStepwise });
     }
   }
 
@@ -416,7 +469,10 @@ export class DecodeWorkers {
         }
         this.busy.delete(worker);
         this.idle.push(worker);
-        if (data.type === "prepared") {
+        if (data.type === "thumbnails") {
+          this.batches--;
+          this.on.thumbnails(data.images);
+        } else if (data.type === "prepared") {
           this.on.prepared(data.id, data.blob);
         } else if (data.type === "decoded") {
           this.on.decoded(data);

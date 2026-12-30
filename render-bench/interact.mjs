@@ -140,9 +140,11 @@ try {
   await page.keyboard.press("Control+z");
   await page.keyboard.press("h");
   await shot("5-undone");
+  // larger textures than the view needs go after 5 s, which can draw once
+  await page.waitForTimeout(8000);
   const before = await state();
-  await page.waitForTimeout(3000);
-  console.log("draws in 3 s at rest:", (await state()).draws - before.draws);
+  await page.waitForTimeout(5000);
+  console.log("draws in 5 s at rest:", (await state()).draws - before.draws);
 
   // a context that is lost and comes back
   await page.evaluate(() => {

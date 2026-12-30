@@ -6,7 +6,7 @@ import type { FileId } from "@excalidraw/element/types";
 import { DecodeWorkers, MIDDLE_SIZE } from "./decodeWorker";
 
 import type { AppClassProperties } from "../../types";
-import type { DecodedImage, ImageInfo } from "./decodeWorker";
+import type { DecodedImage, DecodedThumbnail, ImageInfo } from "./decodeWorker";
 import type { FrameBudget } from "./frameBudget";
 
 const isSmallDevice = isIOS || isAndroid;
@@ -33,9 +33,18 @@ const KEEP = 1;
 const STRETCH = 1.09;
 /** the same during a zoom, when nobody can see so much detail */
 const ZOOM_STRETCH = 1.25;
+/** Thumbnails that one worker decodes at once. One for each message would be a
+ * few in a frame, and a board has hundreds. */
+const THUMBNAIL_BATCH = 12;
+const SMALL_BATCH = 4;
 /** ms that a frame of a still view may take for images that have no picture yet:
  * on an open board, one long frame is better than some frames with icons */
 const FIRST_PICTURES = 30;
+/** ms for the upload of one `<img>`: where it takes longer, the workers do it */
+const SLOW_THUMBNAIL = 1;
+/** ms until an image that found no room tries it again: the fade of another one
+ * can have ended then */
+const RETRY_DELAY = 250;
 /** ms of the change from a soft picture to a sharp one */
 export const FADE = 140;
 /** a smaller step in size cannot be seen, so it needs no fade */
@@ -61,6 +70,8 @@ export type ImageRecord = {
   middle: Blob | null;
   /** a middle copy was made before it was needed, or could not be made */
   isPrepared: boolean;
+  /** longest side of the thumbnail in px. 0: not known yet, -1: not readable */
+  thumbnail: number;
   hasFailed: boolean;
   decodes: number;
   current: ImageTexture | null;
@@ -77,6 +88,8 @@ export type ImageRecord = {
   /** number of the last list that has the image */
   lastUse: number;
   isUploading: boolean;
+  /** how many times in a row no room was left */
+  refusals: number;
   /** no room was left: not again before this time */
   retryAt: number;
 };
@@ -141,6 +154,7 @@ export class ImageStore {
     decodes: 0,
     middles: 0,
     prepared: 0,
+    thumbnails: 0,
     fromMiddle: 0,
     shrunk: 0,
     dropped: 0,
@@ -207,6 +221,7 @@ export class ImageStore {
             options.onPrepared();
           }
         },
+        thumbnails: this.onThumbnails,
         noWorker: options.onNoWorker,
       },
     );
@@ -251,6 +266,7 @@ export class ImageStore {
           natural: Infinity,
           middle: null,
           isPrepared: false,
+          thumbnail: 0,
           hasFailed: false,
           decodes: 0,
           current: null,
@@ -262,11 +278,13 @@ export class ImageStore {
           hasRoom: false,
           lastUse: 0,
           isUploading: false,
+          refusals: 0,
           retryAt: 0,
         };
         this.records.set(fileId, record);
       }
       record.source = source;
+      record.thumbnail = 0;
       record.hasFailed = false;
       if (
         file &&
@@ -331,10 +349,13 @@ export class ImageStore {
     }
     const room = IMAGE_TEXTURES_MAX_BYTES * 0.8;
     this.share = bytes > room ? Math.sqrt(room / bytes) : 1;
+    // Those around the view leave some room. Else each new texture throws out
+    // another one, which is made again a moment later.
+    const roomAround = IMAGE_TEXTURES_MAX_BYTES * 0.5;
     let sum = 0;
     for (const record of this.wanted) {
       sum += getNeeded(record);
-      record.hasRoom = record.isInView || sum < room;
+      record.hasRoom = record.isInView || sum < roomAround;
     }
     this.neededBytes = Math.min(sum, room);
   }
@@ -370,7 +391,12 @@ export class ImageStore {
   /** Call it when all is sharp and the view is still. Returns whether some
    * images in the view can be a bit sharper. */
   refine() {
-    if (this.isRefining || !this.isExact) {
+    if (
+      this.isRefining ||
+      !this.isExact ||
+      // a sharper one would take px from the others in the view
+      this.bytes > IMAGE_TEXTURES_MAX_BYTES * 0.85
+    ) {
       return false;
     }
     this.isRefining = this.wanted.some(
@@ -403,17 +429,32 @@ export class ImageStore {
       isNew = true;
     }
 
-    // a thumbnail is there at once, so no place is empty for long
+    // The `<img>` of a thumbnail is there at once, so no place is empty for long.
+    // It takes time of the page: the workers get those that do not fit.
     for (const record of this.wanted) {
-      if (record.current || record.hasFailed) {
+      if (record.current || record.hasFailed || record.isUploading) {
         continue;
       }
+      const isForWorker = !!this.getThumbnailBlob(record);
       if (
-        (!budget.getMegabytes() || !budget.has(this.thumbnailMs)) &&
-        (isMoving || !record.isInView || budget.getTime() > FIRST_PICTURES)
+        isForWorker &&
+        (isMoving ||
+          !record.isInView ||
+          this.workers.isBusy(record.fileId) ||
+          !this.getThumbnail(record))
       ) {
-        this.options.onWork();
-        break;
+        continue;
+      }
+      if (!budget.getMegabytes() || !budget.has(this.thumbnailMs)) {
+        const isLate =
+          isMoving ||
+          !record.isInView ||
+          (isForWorker && this.thumbnailMs > SLOW_THUMBNAIL) ||
+          budget.getTime() > FIRST_PICTURES;
+        if (isLate) {
+          this.options.onWork();
+          break;
+        }
       }
       if (this.uploadThumbnail(record, time)) {
         budget.use(record.current!.bytes / 1e6);
@@ -439,13 +480,24 @@ export class ImageStore {
         const rowMB = (width * 4) / 1e6;
         const left = (height - upload.row) * rowMB;
         const least = Math.min(left, MIN_UPLOAD);
-        if (!budget.getMegabytes() || !budget.has(least * budget.msPerMB)) {
+        const isFirst =
+          !record.current &&
+          record.isInView &&
+          !isMoving &&
+          budget.getTime() < FIRST_PICTURES;
+        if (
+          (!budget.getMegabytes() || !budget.has(least * budget.msPerMB)) &&
+          !isFirst
+        ) {
           break;
         }
         if (!upload.target) {
           upload.target = this.create(width, height, record);
           if (!upload.target) {
-            record.retryAt = time + 1500;
+            record.refusals++;
+            record.retryAt = time + RETRY_DELAY;
+            // nothing else may happen until then
+            this.app.ownerWindow.setTimeout(this.options.onWork, RETRY_DELAY);
             this.dropUpload(upload);
             continue;
           }
@@ -489,19 +541,147 @@ export class ImageStore {
           this.uploads.shift();
           record.isUploading = false;
           this.show(record, upload.target, time);
-          isNew = true;
+          // else nothing on the screen changes
+          isNew ||= record.lastUse === this.now;
         }
       }
     }
 
     const start = performance.now();
+    this.hasSkipped = false;
+    this.startThumbnails(time, isMoving);
     this.startDecodes(time, isMoving);
     this.stats.decodeStartMs += performance.now() - start;
     return isNew;
   }
 
+  /** the file of the thumbnail, for a worker */
+  private getThumbnailBlob({ fileId, thumbnail }: ImageRecord) {
+    const entry = this.app.imageCache.get(fileId);
+    return thumbnail >= 0 &&
+      entry?.thumbnailBlob &&
+      entry.mimeType !== MIME_TYPES.svg
+      ? entry.thumbnailBlob
+      : null;
+  }
+
+  /** Whether the thumbnail has all px that the image needs now, or can have
+   * them. An original takes a hundred times as long. */
+  private isThumbnailEnough(record: ImageRecord) {
+    return (
+      !!this.getThumbnailBlob(record) &&
+      (!record.thumbnail ||
+        record.thumbnail >=
+          (this.isRefining && record.isInView
+            ? this.getPerfect(record)
+            : this.getMinimum(record)))
+    );
+  }
+
+  private isReady(record: ImageRecord) {
+    return this.isRefining && record.isInView
+      ? this.isPerfect(record)
+      : this.isSharp(record);
+  }
+
+  /** px of the texture that is made for an image now */
+  private getTarget(record: ImageRecord) {
+    return Math.max(
+      1,
+      this.isExact && record.need
+        ? // the px of the texture are those of the screen
+          Math.ceil(this.getPerfect(record))
+        : Math.min(
+            // so large that the next steps of the zoom need no other one
+            // (a large one takes too much memory for that)
+            roundUp(record.need * this.share, record.need > 1024 ? 4 : 1),
+            record.natural,
+            MAX_SIZE,
+          ),
+    );
+  }
+
+  private startThumbnails(time: number, isMoving: boolean) {
+    let files: { id: string; blob: Blob; size: number }[] = [];
+    // More px than now, as far as the memory goes, so that a zoom needs no other
+    // one. A px has 4 bytes, and few pictures are square.
+    const roomy = Math.sqrt(
+      (IMAGE_TEXTURES_MAX_BYTES * 0.5) / this.wanted.length / 4,
+    );
+    const isFew = this.wanted.filter(({ isInView }) => isInView).length < 40;
+    let hasVisible = false;
+    const start = () => {
+      if (files.length) {
+        this.stats.thumbnails += files.length;
+        this.workers.startThumbnails(files, !isChrome);
+        files = [];
+        hasVisible = false;
+      }
+    };
+    for (const record of this.wanted) {
+      if (
+        record.hasFailed ||
+        record.isUploading ||
+        record.retryAt > time ||
+        (record.current &&
+          (!record.hasRoom ||
+            this.isReady(record) ||
+            !this.isThumbnailEnough(record)))
+      ) {
+        continue;
+      }
+      const blob = this.getThumbnailBlob(record);
+      if (!blob || this.workers.isBusy(record.fileId)) {
+        continue;
+      }
+      if (
+        !this.workers.canStartThumbnails(isMoving) ||
+        this.waitingBytes > MAX_WAITING_BYTES
+      ) {
+        this.hasSkipped = true;
+        break;
+      }
+      files.push({
+        id: record.fileId,
+        blob,
+        size: record.hasRoom
+          ? Math.max(roomy, this.getTarget(record))
+          : SMALL_SIZE,
+      });
+      hasVisible ||= record.isInView;
+      // those that a person waits for come in more, smaller parts
+      if (
+        files.length === (hasVisible && isFew ? SMALL_BATCH : THUMBNAIL_BATCH)
+      ) {
+        start();
+      }
+    }
+    start();
+  }
+
+  private onThumbnails = (images: DecodedThumbnail[]) => {
+    for (const image of images) {
+      const record = this.records.get(image.id as FileId);
+      if (!record) {
+        continue;
+      }
+      if (!image.natural) {
+        record.thumbnail = -1;
+        continue;
+      }
+      record.thumbnail = Math.max(image.natural.width, image.natural.height);
+      this.addUpload(record, image);
+    }
+    this.options.onWork();
+  };
+
+  private addUpload(record: ImageRecord, image: DecodedImage) {
+    record.isUploading = true;
+    this.waitingBytes += image.width * image.height * 4;
+    this.uploads.push({ record, image, row: 0, target: null });
+  }
+
   private startDecodes(time: number, isMoving: boolean) {
-    this.hasSkipped = false;
     for (const record of this.wanted) {
       if (
         !this.workers.hasFreeWorker(isMoving) ||
@@ -515,9 +695,8 @@ export class ImageStore {
         !file ||
         record.isUploading ||
         record.retryAt > time ||
-        (this.isRefining && record.isInView
-          ? this.isPerfect(record)
-          : this.isSharp(record)) ||
+        this.isReady(record) ||
+        this.isThumbnailEnough(record) ||
         file.mimeType === MIME_TYPES.gif ||
         (!record.current && this.getThumbnailSize(record) >= record.need) ||
         !record.hasRoom
@@ -528,18 +707,7 @@ export class ImageStore {
         this.hasSkipped = true;
         continue;
       }
-      const size = Math.max(
-        1,
-        this.isExact && record.need
-          ? // the px of the texture are those of the screen
-            Math.ceil(this.getPerfect(record))
-          : Math.min(
-              // so large that the next steps of the zoom need no other one
-              roundUp(record.need * this.share, 1),
-              record.natural,
-              MAX_SIZE,
-            ),
-      );
+      const size = this.getTarget(record);
       if (file.mimeType === MIME_TYPES.svg) {
         this.uploadSVG(record, size, time);
         continue;
@@ -639,9 +807,7 @@ export class ImageStore {
         record.natural = natural;
       }
     }
-    record.isUploading = true;
-    this.waitingBytes += image.width * image.height * 4;
-    this.uploads.push({ record, image, row: 0, target: null });
+    this.addUpload(record, image);
     this.options.onWork();
   };
 
@@ -728,6 +894,7 @@ export class ImageStore {
     }
     const old = record.current;
     record.current = target;
+    record.refusals = 0;
     const isVisible =
       record.isInView &&
       record.lastUse === this.now &&
@@ -864,15 +1031,20 @@ export class ImageStore {
         used.filter(({ hasRoom }) => !hasRoom).reverse(),
         (record) => this.shrink(record, Math.min(256, this.getMinimum(record))),
       ],
-      [
+    ];
+    // The small pictures of all others are worth more than one that is sharper:
+    // without them, a zoom out shows an empty board. Only when it has no picture
+    // at all, or found no room some times.
+    if (!except?.current || except.refusals > 2) {
+      steps.push([
         unused,
         (record) => {
           this.free(record.current!);
           record.current = null;
           this.stats.dropped++;
         },
-      ],
-    ];
+      ]);
+    }
     for (const [candidates, giveBack] of steps) {
       for (const record of candidates) {
         if (this.bytes <= limit) {
@@ -893,15 +1065,38 @@ export class ImageStore {
     mayTrim: boolean,
   ): { isNew: boolean; more: boolean } {
     let isNew = false;
+    // a small picture of each image, so that a pan has no empty places
+    const files: { id: string; blob: Blob; size: number }[] = [];
+    if (
+      this.bytes < IMAGE_TEXTURES_MAX_BYTES * 0.4 &&
+      this.workers.hasFreeWorker(true)
+    ) {
+      for (const record of this.records.values()) {
+        const blob =
+          !record.current && !record.hasFailed && !record.isUploading
+            ? this.getThumbnailBlob(record)
+            : null;
+        if (blob && !this.workers.isBusy(record.fileId)) {
+          files.push({ id: record.fileId, blob, size: SMALL_SIZE });
+          if (files.length === THUMBNAIL_BATCH * 4) {
+            break;
+          }
+        }
+      }
+      if (files.length) {
+        this.stats.thumbnails += files.length;
+        this.workers.startThumbnails(files, !isChrome);
+      }
+    }
     if (mayTrim) {
       this.shrinkUnused(this.neededBytes * (1 + KEEP) + 16 * MB);
     }
     for (const record of this.records.values()) {
       const isUsed = record.lastUse === this.now;
       if (!record.current) {
-        // a small picture of each image, so that a pan has no empty places
         if (
           !record.hasFailed &&
+          !this.getThumbnailBlob(record) &&
           this.bytes < IMAGE_TEXTURES_MAX_BYTES * 0.4 &&
           this.uploadThumbnail(record, time)
         ) {
@@ -913,10 +1108,11 @@ export class ImageStore {
         mayTrim &&
         isUsed &&
         !record.previous &&
-        record.current.size >= this.getMinimum(record) * 2
+        record.current.size >= this.getPerfect(record) * 2
       ) {
         const { current } = record;
-        this.shrink(record, this.getMinimum(record));
+        // not below what `refine` wants, or the two take turns for ever
+        this.shrink(record, this.getPerfect(record));
         isNew ||= current !== record.current;
       }
       if (!budget.getMegabytes() || !budget.has(0.5)) {
