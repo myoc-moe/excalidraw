@@ -209,11 +209,11 @@ const Page = () => {
     let results: RendererResult[] = [];
     const all = new Map<Backend, RendererResult[]>();
     // no frames come then, so the numbers of that step are wrong
-    let hiddenSteps: string[] = [];
-    let lastStep = "";
+    const hiddenSteps: string[] = [];
+    const last = { step: "" };
     const onHidden = () => {
       if (document.hidden) {
-        hiddenSteps = [...hiddenSteps, lastStep];
+        hiddenSteps.push(last.step);
       }
     };
     document.addEventListener("visibilitychange", onHidden);
@@ -234,7 +234,7 @@ const Page = () => {
           unmount: unmountEditor,
           speed,
           onStep: (step) => {
-            lastStep = `${backend.label}, ${step}`;
+            last.step = `${backend.label}, ${step}`;
             setStatus({
               type: "running",
               text: `${index + 1} of ${order.length}, ${
