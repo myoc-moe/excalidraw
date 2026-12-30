@@ -164,6 +164,28 @@ const loadFileImage = async (
   }
 };
 
+export type ImageDimensions = Pick<
+  HTMLImageElement,
+  "naturalWidth" | "naturalHeight"
+>;
+
+/** MyOC: does not decode the pixels, so it is cheap for a large image */
+export const readImageDimensions = async (
+  file: Blob,
+  createImage?: () => HTMLImageElement,
+): Promise<ImageDimensions> => {
+  const { src, release } = await createImageSource(file);
+  try {
+    const image = await loadHTMLImageElement(src, createImage);
+    return {
+      naturalWidth: image.naturalWidth,
+      naturalHeight: image.naturalHeight,
+    };
+  } finally {
+    release();
+  }
+};
+
 /** MyOC: the thumbnail that shows in place of a file, once it has loaded */
 export const getLoadedThumbnail = (
   entry: ReturnType<AppClassProperties["imageCache"]["get"]>,

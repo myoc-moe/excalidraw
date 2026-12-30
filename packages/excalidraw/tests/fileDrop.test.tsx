@@ -7,6 +7,7 @@ import { serializeAsJSON } from "../data/json";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
+import { mockMultipleHTMLImageElements } from "./helpers/mocks";
 import { act, fireEvent, GlobalTestState, render, waitFor } from "./test-utils";
 
 const { h } = window;
@@ -132,6 +133,8 @@ describe("MyOC regression: drops never replace or merge a scene", () => {
   ])(
     "a %s image with a scene inside inserts as an image (Shift: %s)",
     async (format, shiftKey) => {
+      // jsdom loads no images
+      mockMultipleHTMLImageElements([[100, 100]]);
       const file = await API.loadFile(
         `./fixtures/smiley_embedded_v2.${format}`,
       );
@@ -147,6 +150,7 @@ describe("MyOC regression: drops never replace or merge a scene", () => {
       );
       expect(h.state.viewBackgroundColor).toBe("#ffffff");
       expect(h.state.toast).toBeNull();
+      vi.unstubAllGlobals();
     },
   );
 });

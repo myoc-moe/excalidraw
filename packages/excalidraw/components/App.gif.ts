@@ -1,12 +1,9 @@
 import {
-  createGifPlaybackMetadata,
   gifFrames,
   hasPlayableGif,
   isInitializedImageElement,
-  newElementWith,
   ShapeCache,
 } from "@excalidraw/element";
-import { MIME_TYPES } from "@excalidraw/common";
 
 import type { GifDemand } from "@excalidraw/element";
 import type {
@@ -235,64 +232,6 @@ export class AppGifPlayback {
     }
 
     this.playbackRaf = requestAnimationFrame(this.tick);
-  };
-
-  createPlaceholderDecodeState = (
-    placeholderImageElement: ExcalidrawImageElement,
-    imageFile: File,
-  ) => {
-    if (imageFile.type !== MIME_TYPES.gif) {
-      return null;
-    }
-
-    const placeholderGifFileId = placeholderImageElement.id as FileId;
-    this.app.imageCache.set(placeholderGifFileId, {
-      image: new Promise<HTMLImageElement>(() => {}),
-      mimeType: MIME_TYPES.gif,
-      gifDecodeStatus: "pending",
-    });
-
-    const gifPlaceholder = newElementWith(placeholderImageElement, {
-      fileId: placeholderGifFileId,
-      gifPlayback: createGifPlaybackMetadata({ playing: true }),
-    });
-    this.app.scene.replaceAllElements(
-      this.app.scene
-        .getElementsIncludingDeleted()
-        .map((element) =>
-          element.id === gifPlaceholder.id ? gifPlaceholder : element,
-        ),
-    );
-    this.app.imagePlaceholderUpdateEmitter.trigger();
-
-    return placeholderGifFileId;
-  };
-
-  ensureElementPlaybackMetadata = (
-    element: NonDeleted<InitializedExcalidrawImageElement>,
-    opts: { playing?: boolean } = {},
-  ): NonDeleted<InitializedExcalidrawImageElement> => {
-    const shouldUseExisting =
-      element.gifPlayback &&
-      (opts.playing === undefined ||
-        element.gifPlayback.playing === opts.playing);
-
-    return shouldUseExisting
-      ? element
-      : newElementWith(element, {
-          gifPlayback: element.gifPlayback
-            ? {
-                ...element.gifPlayback,
-                playing: opts.playing ?? element.gifPlayback.playing,
-              }
-            : createGifPlaybackMetadata(opts),
-        });
-  };
-
-  removePlaceholderDecodeState = (placeholderGifFileId: FileId | null) => {
-    if (placeholderGifFileId) {
-      this.app.imageCache.delete(placeholderGifFileId);
-    }
   };
 
   private tick = () => {

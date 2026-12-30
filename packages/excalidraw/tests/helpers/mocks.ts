@@ -47,11 +47,13 @@ export const mockHTMLImageElement = (
   );
 };
 
-// Mocks for multiple HTMLImageElements (dimensions are assigned in the order of image initialization)
+// Mocks for multiple HTMLImageElements. An insert loads each image twice: first
+// all of them for their dimensions, then each one to show it. So the list of
+// dimensions starts again at its end.
 export const mockMultipleHTMLImageElements = (
   sizes: (readonly [number, number])[],
 ) => {
-  const _sizes = [...sizes];
+  let loads = 0;
 
   vi.stubGlobal(
     "Image",
@@ -59,7 +61,7 @@ export const mockMultipleHTMLImageElements = (
       constructor() {
         super();
 
-        const size = _sizes.shift();
+        const size = sizes[loads++ % sizes.length];
         if (!size) {
           throw new Error("Insufficient sizes");
         }
