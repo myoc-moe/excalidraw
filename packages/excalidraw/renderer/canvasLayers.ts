@@ -193,7 +193,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     if (this.mounted) {
       this.moveScene(null);
       this.mounted.overview.clear();
-      this.mounted.ground.removeGrid();
+      this.mounted.ground.reset();
     }
   }
 

@@ -39,6 +39,8 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
+- MyOC: on iPads and phones, the dots of a turned view go away while the view zooms or turns, and come back 0.3 s after it stops. Each step made a new picture of the dots of up to 34 MB, and Safari then emptied all pictures of the page. A pan keeps the dots.
+
 - MyOC: a pinch, or a pan with two fingers, ends when a finger lifts or the fingers rest for about 0.7 s, not after 80 ms without a step. On a board with hundreds of images, a step can take longer than that, and all images were then drawn again in the middle of the pinch. A wheel zoom still ends after 80 ms.
 
 - MyOC: a photo that has a thumbnail (`addImagePlaceholder`) loads its original only when it is on or near the screen and larger than the thumbnail. When the loaded originals take more than 150 MB on iPhones and iPads or 300 MB elsewhere, those that were near the screen the longest ago go back to their thumbnail. An original that does not load is tried again later. A file that can be transparent waits only when its thumbnail is not a JPEG. GIF and SVG files load at once as before. `getFiles`, exports and copies always have the original files.
