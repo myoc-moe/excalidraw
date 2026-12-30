@@ -733,7 +733,10 @@ export const mergeRounds = (rounds: RendererResult[]): RendererResult => {
   const merge = (values: any[], key: string): any => {
     const [first] = values;
     if (typeof first === "number") {
-      if (key === "sharpAfter" && values.some((value) => value < 0)) {
+      if (
+        ["sharpAfter", "looksSharp"].includes(key) &&
+        values.some((value) => value < 0)
+      ) {
         // never in one of them
         return -1;
       }
