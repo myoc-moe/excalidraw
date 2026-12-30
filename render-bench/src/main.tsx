@@ -210,7 +210,7 @@ const Page = () => {
     const all = new Map<Backend, RendererResult[]>();
     // no frames come then, so the numbers of that step are wrong
     const hiddenSteps: string[] = [];
-    const last = { step: "" };
+    const last = { step: "warm-up (does not count)" };
     const onHidden = () => {
       if (document.hidden) {
         hiddenSteps.push(last.step);

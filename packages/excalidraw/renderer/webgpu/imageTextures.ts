@@ -52,6 +52,8 @@ const STRIP_BYTES = 2 * 1024 * 1024;
 /** While the zoom changes, an image is sharp enough with this part of the px that
  * it needs. */
 const ZOOM_TOLERANCE = 0.6;
+/** The same for a pan: the rest comes when the view rests. */
+const PAN_TOLERANCE = 0.72;
 /** Below it, the better picture fades in: a jump would be seen. */
 const FADE_BELOW = 0.7;
 export const FADE_TIME = 140;
@@ -287,7 +289,7 @@ export class ImageTextures {
     for (const image of this.images.values()) {
       image.wanted = SMALLEST;
       image.later = image.laterSize
-        ? this.getLevel(image, image.laterSize)
+        ? this.getLoadLevel(image, image.laterSize)
         : SMALLEST;
       if (image.wantedSize) {
         wanted.push(image);
@@ -298,7 +300,7 @@ export class ImageTextures {
     const setWanted = (sharpness: number) => {
       let bytes = 0;
       for (const image of wanted) {
-        image.wanted = this.getLevel(image, image.wantedSize * sharpness);
+        image.wanted = this.getLoadLevel(image, image.wantedSize * sharpness);
         bytes +=
           image.wanted === SMALLEST ? 0 : this.getBytes(image, image.wanted);
       }
@@ -470,6 +472,15 @@ export class ImageTextures {
     }
     // see `Detail`
     return longest > MAX_LEVEL ? MAX_LEVEL : 0;
+  }
+
+  /** While the view moves, a smaller one that is there sooner is better, but not
+   * than the right one that is there already. */
+  private getLoadLevel(image: GpuImage, size: number): Level {
+    const level = this.getLevel(image, size);
+    return this.isMoving && !image.levels.has(level)
+      ? this.getLevel(image, size * PAN_TOLERANCE)
+      : level;
   }
 
   /** Whether the thumbnail has enough px for this size, or may have them. */
@@ -771,8 +782,8 @@ export class ImageTextures {
             image.thumbnailSize = Math.max(result.width, result.height);
             this.addUploads(
               image,
+              // a thumbnail that is too small is not sharp at this size
               result.levels.filter(({ level: made, bitmap }) => {
-                // a thumbnail that is too small is not sharp at this size
                 const isGood = this.isFromThumbnail(image, made);
                 if (!isGood) {
                   bitmap.close();

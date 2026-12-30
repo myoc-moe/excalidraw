@@ -14,6 +14,83 @@ export type Decoded = {
 
 /** Text and not a file, like `REDUCED_IMAGE_WORKER_SOURCE`. */
 const SOURCE = `
+const readJpeg = (view) => {
+  let at = 2;
+  const info = { type: "image/jpeg", isTurned: false, isPlain: true };
+  while (at + 9 < view.byteLength) {
+    if (view.getUint8(at) !== 0xff) { at++; continue; }
+    const marker = view.getUint8(at + 1);
+    if (marker === 0xff) { at++; continue; }
+    if (marker === 0xd8 || (marker >= 0xd0 && marker <= 0xd7) || marker === 1) { at += 2; continue; }
+    const length = view.getUint16(at + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      info.height = view.getUint16(at + 5);
+      info.width = view.getUint16(at + 7);
+      if (info.isTurned) { [info.width, info.height] = [info.height, info.width]; }
+      return info;
+    }
+    if (marker === 0xe1 && at + 20 < view.byteLength && view.getUint32(at + 4) === 0x45786966) {
+      const start = at + 10;
+      const little = view.getUint16(start) === 0x4949;
+      const ifd = start + view.getUint32(start + 4, little);
+      if (ifd + 2 < view.byteLength) {
+        const count = view.getUint16(ifd, little);
+        for (let i = 0; i < count && ifd + 14 + i * 12 < view.byteLength; i++) {
+          if (view.getUint16(ifd + 2 + i * 12, little) === 0x112) {
+            const orientation = view.getUint16(ifd + 10 + i * 12, little);
+            info.isTurned = orientation > 4;
+            if (orientation > 1) { info.isPlain = false; }
+          }
+        }
+      }
+    }
+    if (marker === 0xe2) {
+      // another color profile than sRGB: only the slower way converts it
+      const end = Math.min(at + 2 + length, view.byteLength, at + 700);
+      let text = "";
+      for (let i = at + 4; i < end; i++) {
+        const code = view.getUint8(i);
+        if (code) { text += String.fromCharCode(code); }
+      }
+      if (text.startsWith("ICC_PROFILE") && !text.includes("sRGB")) { info.isPlain = false; }
+    }
+    at += 2 + length;
+  }
+  return null;
+};
+
+/** JPEG can leave out the detail while it decodes, which takes a fraction of the
+ * time. Null when that is not possible. */
+const decodeSmall = async (blob, size) => {
+  if (!self.ImageDecoder || blob.type !== "image/jpeg") { return null; }
+  let decoder;
+  try {
+    const head = new DataView(await blob.slice(0, 131072).arrayBuffer());
+    const info = readJpeg(head);
+    const longest = Math.max(info?.width ?? 0, info?.height ?? 0);
+    if (!info?.isPlain || size > longest / 2) { return null; }
+    const scale = size / longest;
+    decoder = new ImageDecoder({
+      data: await blob.arrayBuffer(),
+      type: blob.type,
+      desiredWidth: Math.ceil(info.width * scale),
+      desiredHeight: Math.ceil(info.height * scale),
+    });
+    const { image } = await decoder.decode();
+    try {
+      return Math.max(image.displayWidth, image.displayHeight) >= size - 1
+        ? { bitmap: await createImageBitmap(image), width: info.width, height: info.height }
+        : null;
+    } finally {
+      image.close();
+    }
+  } catch {
+    return null;
+  } finally {
+    decoder?.close();
+  }
+};
+
 // The last files that a part was cut from: the next part of a pan comes from the
 // same one.
 const kept = [];
@@ -63,8 +140,12 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ id, result }, [result.bitmap]);
       return;
     }
-    const full = await createImageBitmap(blob);
-    const { width, height } = full;
+    const small = levels.includes(0)
+      ? null
+      : await decodeSmall(blob, Math.max(...levels));
+    const full = small?.bitmap ?? (await createImageBitmap(blob));
+    // of the file
+    const { width, height } = small ?? full;
     const longest = Math.max(width, height);
     const resize = (width, height) =>
       createImageBitmap(full, {
@@ -75,6 +156,12 @@ self.onmessage = async ({ data }) => {
     const made = [];
     let isFullUsed = false;
     for (const level of levels) {
+      if (small && level > ${MAX_SHARED_LEVEL}) {
+        // it has this size already, and is the last one
+        isFullUsed = true;
+        made.push({ level, bitmap: full });
+        continue;
+      }
       if (level && level <= ${MAX_SHARED_LEVEL}) {
         made.push({ level, bitmap: await resize(level, level) });
         continue;
