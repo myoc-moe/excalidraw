@@ -39,6 +39,8 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
+- MyOC: the status icons of an image (download error, progress, upload) no longer show through an opaque image or solid shape on top of it, and take no clicks where they are covered.
+
 - MyOC: an editor that opens or closes no longer removes the `googleFonts.fontCssUrls` of another editor on the page. Before, the other editor loaded its next fonts directly from Google. When several editors on a page have addresses, those that were added last are used.
 
 - MyOC: a pinch, or a pan with two fingers, ends when a finger lifts or the fingers rest for about 0.7 s, not after 80 ms without a step. On a board with hundreds of images, a step can take longer than that, and all images were then drawn again in the middle of the pinch. A wheel zoom still ends after 80 ms.

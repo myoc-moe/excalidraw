@@ -1758,8 +1758,11 @@ type ImageOverlayOccluder = {
   bounds: readonly [number, number, number, number];
 };
 
-/** Elements that hide what lies below them: images and solid shapes. */
+/** Elements that hide what lies below them: opaque images and solid shapes. */
 const isImageOverlayOccluder = (element: NonDeletedExcalidrawElement) => {
+  if (element.opacity < 100) {
+    return false;
+  }
   if (isImageElement(element)) {
     return true;
   }
@@ -1768,9 +1771,44 @@ const isImageOverlayOccluder = (element: NonDeletedExcalidrawElement) => {
       element.type === "diamond" ||
       element.type === "ellipse") &&
     element.fillStyle === "solid" &&
-    element.opacity >= 100 &&
     !isTransparent(element.backgroundColor)
   );
+};
+
+/**
+ * Whether the element hides the status overlays of the images below it at the
+ * scene point. Same shapes as `traceOccluderOutline`, so that an overlay takes
+ * clicks only where it is visible.
+ */
+export const isImageOverlayOccludedAtPoint = (
+  element: NonDeletedExcalidrawElement,
+  elementsMap: ElementsMap,
+  scenePointer: { x: number; y: number },
+) => {
+  if (!isImageOverlayOccluder(element)) {
+    return false;
+  }
+  const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+    element,
+    elementsMap,
+  );
+  const [x, y] = pointRotateRads(
+    pointFrom<GlobalPoint>(scenePointer.x, scenePointer.y),
+    pointFrom<GlobalPoint>(cx, cy),
+    -element.angle as Radians,
+  );
+  // distance from the center, where 1 is the edge of the bounding box
+  const dx = Math.abs(x - cx) / ((x2 - x1) / 2);
+  const dy = Math.abs(y - cy) / ((y2 - y1) / 2);
+
+  switch (element.type) {
+    case "ellipse":
+      return dx * dx + dy * dy <= 1;
+    case "diamond":
+      return dx + dy <= 1;
+    default:
+      return dx <= 1 && dy <= 1;
+  }
 };
 
 export const getImageOverlayOccluders = (

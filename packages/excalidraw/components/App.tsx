@@ -386,7 +386,10 @@ import {
 } from "../keymap";
 import { getActionShortcut } from "../actions/shortcuts";
 
-import { getImageStatusOverlayPosition } from "../renderer/interactiveScene";
+import {
+  getImageStatusOverlayPosition,
+  isImageOverlayOccludedAtPoint,
+} from "../renderer/interactiveScene";
 import { resolveDotGridStyle } from "../renderer/dotGrid";
 import { CanvasLayers } from "../renderer/canvasLayers";
 import { ZoomRedraw } from "../renderer/zoomRedraw";
@@ -7233,7 +7236,16 @@ class App extends React.Component<AppProps, AppState> {
       : this.scene.getNonDeletedElements();
     for (let index = elements.length - 1; index >= 0; index--) {
       const element = elements[index];
+      // the overlays below this element are hidden here, so they take no clicks
+      const hidesOverlaysBelow = isImageOverlayOccludedAtPoint(
+        element,
+        elementsMap,
+        scenePointer,
+      );
       if (!isImageElement(element) || !element.fileId) {
+        if (hidesOverlaysBelow) {
+          return null;
+        }
         continue;
       }
 
@@ -7268,6 +7280,10 @@ class App extends React.Component<AppProps, AppState> {
           id: `${element.id}:error`,
           onClick: () => errorAction(element.fileId!),
         };
+      }
+
+      if (hidesOverlaysBelow) {
+        return null;
       }
     }
 
