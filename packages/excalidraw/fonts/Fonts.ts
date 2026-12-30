@@ -36,13 +36,11 @@ import type { Scene } from "@excalidraw/element";
 
 import { getWoff2FontMetrics } from "../subset/subset-main";
 
-import { CascadiaFontFaces } from "./Cascadia";
 import { ComicShannsFontFaces } from "./ComicShanns";
 import { EmojiFontFaces } from "./Emoji";
 import { ExcalidrawFontFace } from "./ExcalidrawFontFace";
 import { ExcalifontFontFaces } from "./Excalifont";
 import { HelveticaFontFaces } from "./Helvetica";
-import { LiberationFontFaces } from "./Liberation";
 import { LilitaFontFaces } from "./Lilita";
 import { NunitoFontFaces } from "./Nunito";
 import { VirgilFontFaces } from "./Virgil";
@@ -148,9 +146,28 @@ export class Fonts {
     return Fonts.registered;
   }
 
+  /**
+   * Whether `getLineHeight` gives the font's own line height. A Google font's
+   * is known only once its file is read, some time after its faces load.
+   */
+  public static hasMetrics(fontFamily: FontFamilyValues) {
+    return (
+      !isGoogleFontFamily(fontFamily) || Fonts.googleFontMetrics.has(fontFamily)
+    );
+  }
+
+  /** load a font for text that isn't known yet */
+  public static readonly PREWARM_CHARACTERS = "Excalidraw";
+
+  /** how long a pick or a paste waits for its font, in milliseconds */
+  private static readonly METRICS_TIMEOUT = 2000;
+
   private readonly scene: Scene;
   private readonly ownerDocument: Document;
   private readonly loadedFonts = new Set<string>();
+
+  /** the latest pick of each text that waits for its font */
+  public readonly pendingPicks = new Map<ExcalidrawTextElement["id"], object>();
 
   constructor(scene: Scene, ownerDocument: Document = document) {
     this.scene = scene;
@@ -232,7 +249,7 @@ export class Fonts {
     // rendered with a fallback font
     if (!sceneFamilies.includes(defaultFontFamily)) {
       sceneFamilies.push(defaultFontFamily);
-      charsPerFamily.set(defaultFontFamily, new Set("Excalidraw"));
+      charsPerFamily.set(defaultFontFamily, new Set(Fonts.PREWARM_CHARACTERS));
     }
 
     return Fonts.loadFontFaces(
@@ -257,6 +274,31 @@ export class Fonts {
     );
     this.onLoaded(fontFaces);
     return fontFaces;
+  };
+
+  /**
+   * Waits until `getLineHeight` gives the font's own line height, so that text
+   * is laid out only once. Gives up when the font fails to load or takes too
+   * long: a slow network must not hold the user up.
+   */
+  public waitForMetrics = async (
+    fontFamily: FontFamilyValues,
+    characters: string,
+  ) => {
+    if (Fonts.hasMetrics(fontFamily)) {
+      return;
+    }
+    const ownerWindow = this.ownerDocument.defaultView ?? window;
+    let timer = 0;
+    await Promise.race([
+      this.loadFontFamily(fontFamily, characters).catch((error) => {
+        console.error(`Failed to load font "${fontFamily}"`, error);
+      }),
+      new Promise((resolve) => {
+        timer = ownerWindow.setTimeout(resolve, Fonts.METRICS_TIMEOUT);
+      }),
+    ]);
+    ownerWindow.clearTimeout(timer);
   };
 
   /**
@@ -405,7 +447,11 @@ export class Fonts {
       // instead, we are always checking chars used in the family, so that no required font faces remain unloaded
       const text = Fonts.getCharacters(charsPerFamily, fontFamily);
 
-      if (!fontFaceSet.check(font, text)) {
+      // faces that something else loaded still need their metrics read
+      const needsMetrics =
+        Fonts.registered.has(fontFamily) && !Fonts.hasMetrics(fontFamily);
+
+      if (needsMetrics || !fontFaceSet.check(font, text)) {
         yield promiseTry(async () => {
           try {
             return await Fonts.loadFontFacesForFamily(
@@ -587,13 +633,15 @@ export class Fonts {
       Fonts.register.call(fonts, family, metadata, ...fontFacesDescriptors);
     };
 
-    init("Cascadia", ...CascadiaFontFaces);
+    // MyOC: Cascadia Code and Liberation Sans are not shipped (license), so
+    // they are registered without faces: old elements keep their family and
+    // draw with the generic fallback (monospace, sans-serif)
+    init("Cascadia");
     init("Comic Shanns", ...ComicShannsFontFaces);
     init("Excalifont", ...ExcalifontFontFaces);
     // keeping for backwards compatibility reasons, uses system font (Helvetica on MacOS, Arial on Win)
     init("Helvetica", ...HelveticaFontFaces);
-    // used for server-side pdf & png export instead of helvetica (technically does not need metrics, but kept in for consistency)
-    init("Liberation Sans", ...LiberationFontFaces);
+    init("Liberation Sans");
     init("Lilita One", ...LilitaFontFaces);
     init("Nunito", ...NunitoFontFaces);
     init("Virgil", ...VirgilFontFaces);
@@ -730,9 +778,12 @@ export class Fonts {
     }
 
     const registered = Fonts.registered.get(fontFamily);
-    const loadedFace = registered?.fontFaces.find((candidate) =>
-      loadedFaces.includes(candidate.fontFace),
-    );
+    // a text with only characters that the font lacks loads no face; the
+    // metrics are the same in each face
+    const loadedFace =
+      registered?.fontFaces.find((candidate) =>
+        loadedFaces.includes(candidate.fontFace),
+      ) ?? registered?.fontFaces[0];
     const url = loadedFace?.urls.find((candidate) => candidate instanceof URL);
     if (!registered || !loadedFace || !(url instanceof URL)) {
       return;

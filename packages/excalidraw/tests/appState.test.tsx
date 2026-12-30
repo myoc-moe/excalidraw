@@ -1,8 +1,7 @@
 import React from "react";
 
-import { EXPORT_DATA_TYPES, MIME_TYPES } from "@excalidraw/common";
-
 import type { ExcalidrawTextElement } from "@excalidraw/element/types";
+import type { Radians } from "@excalidraw/math";
 
 import {
   cleanAppStateForExport,
@@ -12,9 +11,8 @@ import {
 } from "../appState";
 import { Excalidraw } from "../index";
 
-import { API } from "./helpers/api";
 import { Pointer, UI } from "./helpers/ui";
-import { fireEvent, queryByTestId, render, waitFor } from "./test-utils";
+import { fireEvent, queryByTestId, render } from "./test-utils";
 
 const { h } = window;
 
@@ -36,53 +34,20 @@ describe("appState", () => {
     );
   });
 
-  it("drag&drop file doesn't reset non-persisted appState", async () => {
-    const defaultAppState = getDefaultAppState();
-    const exportBackground = !defaultAppState.exportBackground;
+  it("MyOC regression: never persists the view rotation", () => {
+    expect(getDefaultAppState().viewpointRotation).toBe(0);
+    const appState = {
+      ...getDefaultAppState(),
+      viewpointRotation: 0.5 as Radians,
+    };
 
-    await render(
-      <Excalidraw
-        compressImageFile={async (file) => file}
-        initialData={{
-          appState: {
-            exportBackground,
-            viewBackgroundColor: "#F00",
-          },
-        }}
-      />,
-      {},
-    );
-
-    await waitFor(() => {
-      expect(h.state.exportBackground).toBe(exportBackground);
-      expect(h.state.viewBackgroundColor).toBe("#F00");
-    });
-
-    await API.drop([
-      {
-        kind: "file",
-        file: new Blob(
-          [
-            JSON.stringify({
-              type: EXPORT_DATA_TYPES.excalidraw,
-              appState: {
-                viewBackgroundColor: "#000",
-              },
-              elements: [API.createElement({ type: "rectangle", id: "A" })],
-            }),
-          ],
-          { type: MIME_TYPES.json },
-        ),
-      },
-    ]);
-
-    await waitFor(() => {
-      expect(h.elements).toEqual([expect.objectContaining({ id: "A" })]);
-      // non-imported prop → retain
-      expect(h.state.exportBackground).toBe(exportBackground);
-      // imported prop → overwrite
-      expect(h.state.viewBackgroundColor).toBe("#000");
-    });
+    for (const stored of [
+      clearAppStateForLocalStorage(appState),
+      cleanAppStateForExport(appState),
+      clearAppStateForDatabase(appState),
+    ]) {
+      expect(stored).not.toHaveProperty("viewpointRotation");
+    }
   });
 
   it("changing fontSize with text tool selected (no element created yet)", async () => {

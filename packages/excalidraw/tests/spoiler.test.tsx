@@ -21,7 +21,7 @@ import {
 } from "@excalidraw/utils";
 import { rgbaToThumbHash } from "thumbhash";
 
-import type { GlobalPoint } from "@excalidraw/math";
+import type { GlobalPoint, Radians } from "@excalidraw/math";
 
 import type {
   ExcalidrawElement,
@@ -29,7 +29,6 @@ import type {
   FileId,
 } from "@excalidraw/element/types";
 
-import { actionChangeViewBackgroundColor } from "../actions/actionCanvas";
 import { actionToggleCropEditor } from "../actions/actionCropEditor";
 import { clearAppStateForLocalStorage } from "../appState";
 import { serializeAsJSON } from "../data/json";
@@ -48,9 +47,22 @@ import {
   restoreOriginalGetBoundingClientRect,
 } from "./test-utils";
 
+import type { MockInstance } from "vitest";
+
+import type { Action } from "../actions/types";
 import type { BinaryFiles, DataURL, ExcalidrawProps } from "../types";
 
 const { h } = window;
+
+// an action that records an IMMEDIATELY change, as a user change does
+const actionSetBackground: Action = {
+  name: "setBackgroundForTest" as Action["name"],
+  label: "",
+  perform: (_elements, appState) => ({
+    appState: { ...appState, viewBackgroundColor: "#000000" },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  }),
+};
 
 const A = "file-a" as FileId;
 const B = "file-b" as FileId;
@@ -882,11 +894,7 @@ describe("crop mode guard", () => {
       expect(h.state.croppingElementId).toBe(null);
 
       act(() => {
-        h.app.actionManager.executeAction(
-          actionChangeViewBackgroundColor,
-          "ui",
-          { viewBackgroundColor: "#000000" },
-        );
+        h.app.actionManager.executeAction(actionSetBackground, "ui");
       });
       setOne(A, "shown");
       Keyboard.undo();
@@ -909,11 +917,7 @@ describe("crop mode guard", () => {
       expect(h.state.croppingElementId).toBe(null);
 
       act(() => {
-        h.app.actionManager.executeAction(
-          actionChangeViewBackgroundColor,
-          "ui",
-          { viewBackgroundColor: "#000000" },
-        );
+        h.app.actionManager.executeAction(actionSetBackground, "ui");
       });
       Keyboard.undo();
 
@@ -938,11 +942,7 @@ describe("crop mode guard", () => {
       expect(h.state.name).toBe("host name");
 
       act(() => {
-        h.app.actionManager.executeAction(
-          actionChangeViewBackgroundColor,
-          "ui",
-          { viewBackgroundColor: "#000000" },
-        );
+        h.app.actionManager.executeAction(actionSetBackground, "ui");
       });
       Keyboard.undo();
 
@@ -1158,7 +1158,7 @@ describe("GIF playback guard", () => {
   it("plays an unmarked GIF while another GIF is hidden", async () => {
     await setup();
     const hidden = createGif("gif-hidden", GIF_A);
-    const open = createGif("gif-open", GIF_B, 300);
+    const open = createGif("gif-open", GIF_B, 0);
     API.setElements([hidden, open]);
     addGifFile(GIF_A);
     addGifFile(GIF_B);
@@ -1178,7 +1178,7 @@ describe("GIF playback guard", () => {
   it("two GIF elements with one hidden file both stay stopped", async () => {
     await setup();
     const first = createGif("gif-1", GIF_A);
-    const second = createGif("gif-2", GIF_A, 300);
+    const second = createGif("gif-2", GIF_A, 0);
     API.setElements([first, second]);
     addGifFile(GIF_A);
     mark(GIF_A);
@@ -1319,7 +1319,7 @@ describe("GIF playback guard", () => {
     it("keeps the loop for another GIF that plays", async () => {
       await setup();
       const a = createGif("gif-a-el", GIF_A);
-      const b = createGif("gif-b-el", GIF_B, 300);
+      const b = createGif("gif-b-el", GIF_B, 0);
       API.setElements([a, b]);
       addGifFile(GIF_A);
       addGifFile(GIF_B);
@@ -1961,7 +1961,7 @@ describe("Show spoiler button", () => {
         expect(h.app.spoilers.getHoveredElementId()).toBe(null);
       });
 
-      it("draws the overlay again when the viewport flip changes", async () => {
+      it("draws the overlay again when the viewport flip or rotation changes", async () => {
         await spoilerSetup();
         await nextFrame();
         const before = elementWithCanvasCache.get(getLatest("img-a"));
@@ -1970,6 +1970,12 @@ describe("Show spoiler button", () => {
         const after = elementWithCanvasCache.get(getLatest("img-a"));
         expect(after).not.toBe(before);
         expect(after?.spoilerOverlayKey).not.toBe(before?.spoilerOverlayKey);
+
+        act(() => API.setAppState({ viewpointRotation: 0.5 as Radians }));
+        await nextFrame();
+        const turned = elementWithCanvasCache.get(getLatest("img-a"));
+        expect(turned).not.toBe(after);
+        expect(turned?.spoilerOverlayKey).not.toBe(after?.spoilerOverlayKey);
       });
     });
 
@@ -2889,7 +2895,9 @@ describe("Show spoiler button", () => {
 
     describe("repaint", () => {
       let renderStaticScene: ReturnType<typeof vi.spyOn>;
-      let trigger: ReturnType<typeof vi.spyOn>;
+      let trigger: MockInstance<
+        typeof h.app.imagePlaceholderUpdateEmitter.trigger
+      >;
       beforeEach(() => {
         renderStaticScene = vi.spyOn(StaticScene, "renderStaticScene");
       });

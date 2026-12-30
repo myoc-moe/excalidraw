@@ -88,6 +88,7 @@ export const getElementsWithinSelection = <T extends ExcalidrawElement>(
   return elementsOverlappingBBox({
     elements,
     bounds: selectionBounds,
+    angle: selection.angle,
     elementsMap,
     type: boxSelectionMode,
     shouldIgnoreElementFromSelection,

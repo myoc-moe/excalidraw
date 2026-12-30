@@ -125,25 +125,10 @@ module.exports.woff2ServerPlugin = (options = {}) => {
           "./assets/NotoEmoji-Regular-2048.ttf",
         );
 
-        const liberationPath = path.resolve(
-          __dirname,
-          "./assets/LiberationSans-Regular.ttf",
-        );
-
-        // need to use the same em size as built-in fonts, otherwise pyftmerge throws (modified manually with font forge)
-        const liberationPath_2048 = path.resolve(
-          __dirname,
-          "./assets/LiberationSans-Regular-2048.ttf",
-        );
-
         const xiaolaiFont = Font.create(fs.readFileSync(xiaolaiPath), {
           type: "ttf",
         });
         const emojiFont = Font.create(fs.readFileSync(emojiPath), {
-          type: "ttf",
-        });
-
-        const liberationFont = Font.create(fs.readFileSync(liberationPath), {
           type: "ttf",
         });
 
@@ -182,11 +167,12 @@ module.exports.woff2ServerPlugin = (options = {}) => {
             fallbackFontsPaths.push(xiaolaiPath);
           }
 
-          // add liberation as fallback to all fonts, so that unknown characters are rendered similarly to how browser renders them (Helvetica, Arial, etc.)
+          // MyOC: Liberation Sans is not shipped (license), so only the emoji
+          // font is merged in; other missing glyphs use the renderer's fonts
           if (baseFont.data.head.unitsPerEm === 2048) {
-            fallbackFontsPaths.push(emojiPath_2048, liberationPath_2048);
+            fallbackFontsPaths.push(emojiPath_2048);
           } else {
-            fallbackFontsPaths.push(emojiPath, liberationPath);
+            fallbackFontsPaths.push(emojiPath);
           }
 
           // drop Vertical related metrics, otherwise it does not allow us to merge the fonts
@@ -214,12 +200,10 @@ module.exports.woff2ServerPlugin = (options = {}) => {
             const base = baseFont.data.name[field];
             const xiaolai = xiaolaiFont.data.name[field];
             const emoji = emojiFont.data.name[field];
-            const liberation = liberationFont.data.name[field];
-            // liberation font
 
             return shouldIncludeXiaolaiFallback
-              ? `${base} & ${xiaolai} & ${emoji} & ${liberation}`
-              : `${base} & ${emoji} & ${liberation}`;
+              ? `${base} & ${xiaolai} & ${emoji}`
+              : `${base} & ${emoji}`;
           };
 
           mergedFont.set({

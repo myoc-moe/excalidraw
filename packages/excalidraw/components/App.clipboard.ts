@@ -1,9 +1,8 @@
-import { flushSync } from "react-dom";
-
 import {
   DEFAULT_VERTICAL_ALIGN,
   MIME_TYPES,
   getFontString,
+  getLevelAngle,
   getLineHeight,
   isWritableElement,
   normalizeEOL,
@@ -15,10 +14,11 @@ import {
   convertToExcalidrawElements,
   embeddableURLValidator,
   fixBindingsAfterDeletion,
-  getCommonBounds,
+  getCommonBoundsInView,
   getEmbedLink,
   getLineHeightInPx,
   getTextAnchorRatios,
+  isBoundsInView,
   isTextElement,
   makeNextSelectedElementIds,
   maybeParseEmbedSrc,
@@ -26,8 +26,11 @@ import {
   newElementWith,
   newTextElement,
   normalizeText,
+  turnBoxAbout,
   wrapText,
 } from "@excalidraw/element";
+
+import type { Radians } from "@excalidraw/math";
 
 import type { ExcalidrawElementSkeleton } from "@excalidraw/element";
 import type {
@@ -41,6 +44,8 @@ import { actionCopy, actionCut } from "../actions";
 import { tryParseSpreadsheet } from "../charts";
 import {
   createPasteEvent,
+  getPendingCopy,
+  supersedePendingCopy,
   parseClipboard,
   parseDataTransferEvent,
   readSystemClipboard,
@@ -50,6 +55,8 @@ import {
   isSupportedImageFile,
   SVGStringToFile,
 } from "../data/blob";
+import { Fonts } from "../fonts";
+import { updateLineHeightOnFontLoad } from "../fonts/redrawTextOnFontLoad";
 import { t } from "../i18n";
 import { withBatchedUpdates } from "../reactUtils";
 import { scrollBoundsIntoView } from "../viewport";
@@ -62,7 +69,7 @@ import type {
   PastedMixedContent,
 } from "../clipboard";
 import type App from "./App";
-import type { AppState, Offsets } from "../types";
+import type { AppState, ExcalidrawErrorCode, Offsets } from "../types";
 
 let IS_PLAIN_PASTE = false;
 let IS_PLAIN_PASTE_TIMER = 0;
@@ -76,7 +83,8 @@ type AppClipboardDependencies = {
  * pasted data parsed (`pasteFromClipboard`) and inserted as whatever it is
  * (`insertClipboardContent`): images or SVG code, elements, a Mermaid
  * definition, embeddable URLs, a spreadsheet (as a chart), mixed content,
- * or text. Pasted elements go in through `app.addElementsFromPasteOrLibrary`,
+ * or text. Pasted elements go in through `app.addElementsAfterInsertCheck`
+ * (`app.addElementsFromPasteOrLibrary` once the host allows their images),
  * as a library item or a drop does.
  */
 export class AppClipboard {
@@ -101,6 +109,11 @@ export class AppClipboard {
       .getContainer()
       ?.contains(this.app.ownerDocument.activeElement);
     if (!isExcalidrawActive || isWritableElement(event.target)) {
+      // the user copies something else, for example text in a field. An event
+      // that another editor on the page handled is not for us.
+      if (!event.defaultPrevented) {
+        supersedePendingCopy();
+      }
       return;
     }
     this.app.actionManager.executeAction(actionCut, "keyboard", event);
@@ -116,6 +129,11 @@ export class AppClipboard {
       .getContainer()
       ?.contains(this.app.ownerDocument.activeElement);
     if (!isExcalidrawActive || isWritableElement(event.target)) {
+      // the user copies something else, for example text in a field. An event
+      // that another editor on the page handled is not for us.
+      if (!event.defaultPrevented) {
+        supersedePendingCopy();
+      }
       return;
     }
     this.app.actionManager.executeAction(actionCopy, "keyboard", event);
@@ -128,6 +146,7 @@ export class AppClipboard {
     data: ClipboardData,
     dataTransferFiles: ParsedDataTransferFile[],
     isPlainPaste: boolean,
+    exitViewMode = false,
   ) {
     const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
       {
@@ -139,7 +158,7 @@ export class AppClipboard {
 
     // ------------------- Error -------------------
     if (data.errorMessage) {
-      this.app.setState({ errorMessage: data.errorMessage });
+      this.app.reportError({ code: "pasteFailed", message: data.errorMessage });
       return;
     }
 
@@ -149,6 +168,7 @@ export class AppClipboard {
         isPlainPaste,
         sceneX,
         sceneY,
+        exitViewMode,
       });
       return;
     }
@@ -158,6 +178,8 @@ export class AppClipboard {
     if (!isPlainPaste && data.text) {
       const result = tryParseSpreadsheet(data.text);
       if (result.ok) {
+        // MyOC: the chart goes in after the dialog, in edit mode
+        this.app.leaveViewModeForInsert(exitViewMode);
         this.app.setState({
           openDialog: {
             name: "charts",
@@ -183,16 +205,21 @@ export class AppClipboard {
           : data.elements
       ) as readonly ExcalidrawElement[];
       // TODO: remove formatting from elements if isPlainPaste
-      this.app.addElementsFromPasteOrLibrary({
-        elements,
-        files: data.files || null,
-        position:
-          this.app.editorInterface.formFactor === "desktop"
-            ? "cursor"
-            : "center",
-        retainSeed: isPlainPaste,
-        preserveFrameChildrenOrder: true,
-      });
+      // MyOC: the host is asked first when the elements hold images
+      await this.app.addElementsAfterInsertCheck(
+        "pasteElements",
+        {
+          elements,
+          files: data.files || null,
+          position:
+            this.app.editorInterface.formFactor === "desktop"
+              ? "cursor"
+              : "center",
+          retainSeed: isPlainPaste,
+          preserveFrameChildrenOrder: true,
+        },
+        exitViewMode,
+      );
       return;
     }
 
@@ -210,9 +237,15 @@ export class AppClipboard {
 
     if (imageFiles.length > 0) {
       if (this.app.isToolSupported("image")) {
-        await this.app.insertImages(imageFiles, sceneX, sceneY);
+        await this.app.insertImages(imageFiles, sceneX, sceneY, undefined, {
+          source: "paste",
+          exitViewMode,
+        });
       } else {
-        this.app.setState({ errorMessage: t("errors.imageToolNotSupported") });
+        this.app.reportError({
+          code: "imageToolDisabled",
+          message: t("errors.imageToolNotSupported"),
+        });
       }
       return;
     }
@@ -275,7 +308,7 @@ export class AppClipboard {
     }
 
     // ------------------- Text -------------------
-    this.addTextFromPaste(data.text, isPlainPaste);
+    void this.addTextFromPaste(data.text, isPlainPaste);
   }
 
   /**
@@ -357,7 +390,15 @@ export class AppClipboard {
       // must be called in the same frame (thus before any awaits) as the paste
       // event else some browsers (FF...) will clear the clipboardData
       // (something something security)
-      let dataTransferList = await parseDataTransferEvent(event);
+      const eventData = parseDataTransferEvent(event);
+      const pendingJSON = await getPendingCopy()?.catch(() => null);
+      let dataTransferList = pendingJSON
+        ? await parseDataTransferEvent(
+            createPasteEvent({
+              types: { [MIME_TYPES.excalidrawClipboard]: pendingJSON },
+            }),
+          )
+        : await eventData;
 
       let filesList = dataTransferList.getFiles();
 
@@ -392,9 +433,11 @@ export class AppClipboard {
         }
       }
 
-      // MyOC: in view mode only an image paste goes through, which leaves
-      // view mode unless the host rejects it
-      if (this.app.state.viewModeEnabled) {
+      // MyOC: in view mode only an image paste goes through. It leaves view
+      // mode only when the insert is allowed (`exitViewMode`), unless the
+      // host rejects it here
+      const exitViewMode = this.app.state.viewModeEnabled;
+      if (exitViewMode) {
         if (!this.containsImagePaste(data, filesList, isPlainPaste)) {
           return;
         }
@@ -428,7 +471,12 @@ export class AppClipboard {
         }
       }
 
-      await this.insertClipboardContent(data, filesList, isPlainPaste);
+      await this.insertClipboardContent(
+        data,
+        filesList,
+        isPlainPaste,
+        exitViewMode,
+      );
 
       this.app.setActiveTool(
         { type: this.app.state.preferredSelectionTool.type },
@@ -446,7 +494,13 @@ export class AppClipboard {
       isPlainPaste,
       sceneX,
       sceneY,
-    }: { isPlainPaste: boolean; sceneX: number; sceneY: number },
+      exitViewMode,
+    }: {
+      isPlainPaste: boolean;
+      sceneX: number;
+      sceneY: number;
+      exitViewMode: boolean;
+    },
   ) {
     if (
       !isPlainPaste &&
@@ -462,12 +516,14 @@ export class AppClipboard {
             return { file: await ImageURLToFile(url) };
           } catch (error: any) {
             let errorMessage = error.message;
+            let code: ExcalidrawErrorCode = "imageFetchFailed";
             if (error.cause === "FETCH_ERROR") {
               errorMessage = t("errors.failedToFetchImage");
             } else if (error.cause === "UNSUPPORTED") {
               errorMessage = t("errors.unsupportedFileType");
+              code = "unsupportedFileType";
             }
-            return { errorMessage };
+            return { errorMessage, code, error };
           }
         }),
       );
@@ -475,15 +531,23 @@ export class AppClipboard {
       const imageFiles = responses
         .filter((response): response is { file: File } => !!response.file)
         .map((response) => response.file);
-      await this.app.insertImages(imageFiles, sceneX, sceneY);
-      const error = responses.find((response) => !!response.errorMessage);
-      if (error && error.errorMessage) {
-        this.app.setState({ errorMessage: error.errorMessage });
+      await this.app.insertImages(imageFiles, sceneX, sceneY, undefined, {
+        source: "paste",
+        exitViewMode,
+      });
+      const failed = responses.find((response) => !!response.errorMessage);
+      if (failed?.errorMessage && failed.code) {
+        this.app.reportError({
+          code: failed.code,
+          message: failed.errorMessage,
+          error: failed.error,
+        });
       }
     } else {
       const textNodes = mixedContent.filter((node) => node.type === "text");
       if (textNodes.length) {
-        this.addTextFromPaste(
+        this.app.leaveViewModeForInsert(exitViewMode);
+        void this.addTextFromPaste(
           textNodes.map((node) => node.value).join("\n\n"),
           isPlainPaste,
         );
@@ -491,7 +555,7 @@ export class AppClipboard {
     }
   }
 
-  private addTextFromPaste(text: string, isPlainPaste = false) {
+  private async addTextFromPaste(text: string, isPlainPaste = false) {
     const { x, y } = viewportCoordsToSceneCoords(
       {
         clientX: this.app.viewport.lastPosition.x,
@@ -500,9 +564,19 @@ export class AppClipboard {
       this.app.state,
     );
 
+    const { currentItemFontFamily } = this.app.state;
+    if (!Fonts.hasMetrics(currentItemFontFamily)) {
+      await this.app.fonts.waitForMetrics(currentItemFontFamily, text);
+      if (this.app.unmounted) {
+        return;
+      }
+    }
+
+    const angle = getLevelAngle(this.app.state);
     const textElementProps = {
       x,
       y,
+      angle,
       strokeColor: this.app.state.currentItemStrokeColor,
       backgroundColor: this.app.state.currentItemBackgroundColor,
       fillStyle: this.app.state.currentItemFillStyle,
@@ -532,6 +606,13 @@ export class AppClipboard {
     const asLines = !isPlainPaste && !isPhone && this.app.state.splitOnPaste;
     /** the text as one element, as laid out last: what its lines are of */
     let singleTextElement: ExcalidrawTextElement | null = null;
+    // MyOC: the box on screen, in a turned view
+    const getBounds = (elements: readonly ExcalidrawTextElement[]) =>
+      getCommonBoundsInView(
+        elements,
+        this.app.scene.getNonDeletedElementsMap(),
+        this.app.state,
+      );
     // one element, centered at the pointer — or, as chosen from the toast
     // before, its lines, as splitting it lays them out (either can be had
     // the other way after, from the toast)
@@ -576,19 +657,23 @@ export class AppClipboard {
         renderEnvironment: this.app.renderEnvironment,
       });
       singleTextElement = textElement;
-      const lines = asLines && this.layoutTextLines(textElement);
+      const lines = asLines && this.layoutTextLines(textElement, angle);
       if (!lines) {
         return [textElement];
       }
       // the lines are centered at the pointer as what they take themselves:
       // less than the text does, with blank lines between them
-      const [x1, y1, x2, y2] = getCommonBounds(lines);
+      const bounds = getBounds(lines);
+      const center = isBoundsInView(bounds)
+        ? bounds.center
+        : { x: (bounds[0] + bounds[2]) / 2, y: (bounds[1] + bounds[3]) / 2 };
       return (
         this.layoutTextLines(
           newElementWith(textElement, {
-            x: textElement.x + x - (x1 + x2) / 2,
-            y: textElement.y + y - (y1 + y2) / 2,
+            x: textElement.x + x - center.x,
+            y: textElement.y + y - center.y,
           }),
+          angle,
         ) ?? lines
       );
     };
@@ -598,12 +683,12 @@ export class AppClipboard {
     // would have to scroll), not the view
     const pasteWithin = (offsets: Required<Offsets>) => {
       const textElements = createTextElements(
-        this.app.text.getMaxTextWidth(offsets),
+        this.app.text.getMaxTextWidth(offsets, angle),
       );
       const scroll =
         textElements.length && textElements.some((el) => !el.autoResize)
           ? scrollBoundsIntoView({
-              bounds: getCommonBounds(textElements),
+              bounds: getBounds(textElements),
               appState: this.app.state,
               offsets,
             })
@@ -628,10 +713,8 @@ export class AppClipboard {
         });
       });
     };
-    // laid out as if the stats panel weren't there, to see where it lands:
-    // it counts only beside it
     const offsets = this.app.text.getTextViewportOffsets();
-    let textElements = pasteWithin(offsets);
+    const textElements = pasteWithin(offsets);
     if (textElements.length === 0) {
       return;
     }
@@ -641,51 +724,10 @@ export class AppClipboard {
         this.app.state,
       );
 
-    if (this.app.viewport.getSideUIRect("stats")) {
-      // selected, it's in the stats panel, which grows to show its
-      // properties: rendered so (not captured yet), the panels are measured
-      // as they'll be — the styles panel, too, shown then, not reserved
-      flushSync(() => {
-        this.app.insertNewElements(textElements);
-        this.app.setState({ selectedElementIds: getSelectedElementIds() });
-      });
-      const besideOffsets = this.app.text.getTextViewportOffsets(
-        getCommonBounds(textElements),
-      );
-      if (
-        besideOffsets.left !== offsets.left ||
-        besideOffsets.right !== offsets.right
-      ) {
-        // beside the stats panel, or the styles panel's not as reserved:
-        // laid out again, as the same elements (for anyone who's seen them
-        // rendered already)
-        const relaid = pasteWithin(besideOffsets);
-        const pastedIds = new Set(textElements.map((element) => element.id));
-        textElements = textElements.map((element, index) => {
-          const { x, y, width, height, text, autoResize, frameId } =
-            relaid[index];
-          return newElementWith(element, {
-            x,
-            y,
-            width,
-            height,
-            text,
-            autoResize,
-            frameId,
-          });
-        });
-        this.app.scene.replaceAllElements(
-          this.app.scene
-            .getElementsIncludingDeleted()
-            .filter((element) => !pastedIds.has(element.id)),
-        );
-        this.app.insertNewElements(textElements);
-      }
-    } else {
-      this.app.insertNewElements(textElements);
-    }
+    this.app.insertNewElements(textElements);
     this.app.store.scheduleCapture();
     this.app.setState({ selectedElementIds: getSelectedElementIds() });
+    updateLineHeightOnFontLoad(this.app, textElements);
 
     if (isPlainPaste || isPhone) {
       return;
@@ -708,7 +750,7 @@ export class AppClipboard {
         t("toast.splitIntoTextElements"),
         () => {
           this.app.setState({ splitOnPaste: true });
-          this.splitTextIntoLines(id);
+          this.splitTextIntoLines(id, angle);
         },
       );
     }
@@ -732,7 +774,11 @@ export class AppClipboard {
   }
 
   /** splits a text into an element per line, in its place (one step to undo) */
-  private splitTextIntoLines(elementId: ExcalidrawTextElement["id"]) {
+  private splitTextIntoLines(
+    elementId: ExcalidrawTextElement["id"],
+    /** the angle it was pasted with */
+    angle: Radians,
+  ) {
     const element = this.app.scene.getElement(elementId);
     if (
       !element ||
@@ -742,7 +788,7 @@ export class AppClipboard {
     ) {
       return;
     }
-    const lines = this.layoutTextLines(element);
+    const lines = this.layoutTextLines(element, angle);
     if (lines) {
       this.replaceTextElements([element], lines);
     }
@@ -753,8 +799,11 @@ export class AppClipboard {
    * as in it: each line where it was across, indented and wrapped as it
    * was, and stacked top to bottom from its top, half a line height apart.
    * None for a text of one line.
+   *
+   * MyOC: with an angle (level text in a turned view), the lines are laid out
+   * as if they had none, then turned about the center of the text.
    */
-  private layoutTextLines(element: ExcalidrawTextElement) {
+  private layoutTextLines(element: ExcalidrawTextElement, angle: Radians) {
     const lines = getTextLines(element);
     if (lines.length < 2) {
       return null;
@@ -768,6 +817,10 @@ export class AppClipboard {
     const anchorRatios = getTextAnchorRatios(element);
     const anchorX = element.x + element.width * anchorRatios.x;
     let currentY = element.y;
+    const center = {
+      x: element.x + element.width / 2,
+      y: element.y + element.height / 2,
+    };
     return lines.map(({ originalText, text }) => {
       const { width, height } = measureText(
         text,
@@ -777,13 +830,22 @@ export class AppClipboard {
       );
       // moved down by the gaps, a line may've left the frame: each is in
       // the one at its center, as a pasted text is
-      const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords({
-        x: anchorX + width * (0.5 - anchorRatios.x),
-        y: currentY + height / 2,
-      });
+      const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords(
+        turnBoxAbout(
+          {
+            x: anchorX + width * (0.5 - anchorRatios.x),
+            y: currentY + height / 2,
+            width: 0,
+            height: 0,
+          },
+          center,
+          angle,
+        ),
+      );
       const textElement = newTextElement({
         x: anchorX,
         y: currentY + height * anchorRatios.y,
+        angle,
         text,
         originalText,
         autoResize: !text.includes("\n"),
@@ -806,7 +868,10 @@ export class AppClipboard {
         renderEnvironment: this.app.renderEnvironment,
       });
       currentY += height + lineGap;
-      return textElement;
+      return newElementWith(
+        textElement,
+        turnBoxAbout(textElement, center, angle),
+      );
     });
   }
 
@@ -831,15 +896,26 @@ export class AppClipboard {
 
     const [first] = lines;
     const { x: anchorRatio } = getTextAnchorRatios(first);
-    const x = first.x + (first.width - single.width) * anchorRatio;
+    // MyOC: laid out from the first line as if they had no angle, then turned
+    // about the center of that line
+    const { x, y } = turnBoxAbout(
+      {
+        x: first.x + (first.width - single.width) * anchorRatio,
+        y: first.y,
+        width: single.width,
+        height: single.height,
+      },
+      { x: first.x + first.width / 2, y: first.y + first.height / 2 },
+      single.angle,
+    );
     const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords({
       x: x + single.width / 2,
-      y: first.y + single.height / 2,
+      y: y + single.height / 2,
     });
     this.replaceTextElements(lines, [
       newElementWith(single, {
         x,
-        y: first.y,
+        y,
         frameId: topLayerFrame ? topLayerFrame.id : null,
       }),
     ]);
@@ -874,6 +950,7 @@ export class AppClipboard {
     );
     this.app.insertNewElements(inOtherFrame);
     this.app.store.scheduleCapture();
+    updateLineHeightOnFontLoad(this.app, next);
     this.app.setState({
       selectedElementIds: makeNextSelectedElementIds(
         Object.fromEntries(next.map((element) => [element.id, true])),

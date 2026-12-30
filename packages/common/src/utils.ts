@@ -1,7 +1,5 @@
 import { average } from "@excalidraw/math";
 
-import type { GlobalCoord } from "@excalidraw/math";
-
 import type { FontFamilyValues, FontString } from "@excalidraw/element/types";
 
 import type {
@@ -9,11 +7,9 @@ import type {
   AppState,
   ToolType,
   UnsubscribeCallback,
-  Zoom,
 } from "@excalidraw/excalidraw/types";
 
 import {
-  DEFAULT_VERSION,
   ENV,
   FONT_FAMILY,
   getGoogleFontFamilyName,
@@ -350,81 +346,6 @@ export const allowFullScreen = () =>
 
 export const exitFullScreen = () => document.exitFullscreen();
 
-export type ViewpointFlip = Readonly<{
-  horizontal: boolean;
-  vertical: boolean;
-}>;
-
-export const getViewpointFlipSign = (flipped: boolean) => (flipped ? -1 : 1);
-
-type ViewportTransformState = {
-  zoom: Zoom;
-  offsetLeft: number;
-  offsetTop: number;
-  scrollX: number;
-  scrollY: number;
-  width?: number;
-  height?: number;
-  viewpointFlip?: ViewpointFlip;
-};
-
-export const viewportCoordsToSceneCoords = (
-  { clientX, clientY }: { clientX: number; clientY: number },
-  {
-    zoom,
-    offsetLeft,
-    offsetTop,
-    scrollX,
-    scrollY,
-    width,
-    height,
-    viewpointFlip,
-  }: ViewportTransformState,
-) => {
-  const viewportX = clientX - offsetLeft;
-  const viewportY = clientY - offsetTop;
-  const x =
-    (viewpointFlip?.horizontal && width !== undefined
-      ? width - viewportX
-      : viewportX) /
-      zoom.value -
-    scrollX;
-  const y =
-    (viewpointFlip?.vertical && height !== undefined
-      ? height - viewportY
-      : viewportY) /
-      zoom.value -
-    scrollY;
-
-  return { x, y } as GlobalCoord;
-};
-
-export const sceneCoordsToViewportCoords = (
-  { sceneX, sceneY }: { sceneX: number; sceneY: number },
-  {
-    zoom,
-    offsetLeft,
-    offsetTop,
-    scrollX,
-    scrollY,
-    width,
-    height,
-    viewpointFlip,
-  }: ViewportTransformState,
-) => {
-  const sceneViewportX = (sceneX + scrollX) * zoom.value;
-  const sceneViewportY = (sceneY + scrollY) * zoom.value;
-  const x =
-    (viewpointFlip?.horizontal && width !== undefined
-      ? width - sceneViewportX
-      : sceneViewportX) + offsetLeft;
-  const y =
-    (viewpointFlip?.vertical && height !== undefined
-      ? height - sceneViewportY
-      : sceneViewportY) + offsetTop;
-  return { x, y };
-};
-
 export const getGlobalCSSVariable = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(`--${name}`);
 
@@ -530,33 +451,6 @@ export const resolvablePromise = <T>() => {
   (promise as any).resolve = resolve;
   (promise as any).reject = reject;
   return promise as ResolvablePromise<T>;
-};
-
-//https://stackoverflow.com/a/9462382/8418
-export const nFormatter = (num: number, digits: number): string => {
-  const si = [
-    { value: 1, symbol: "b" },
-    { value: 1e3, symbol: "k" },
-    { value: 1e6, symbol: "M" },
-    { value: 1e9, symbol: "G" },
-  ];
-  const rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
-  let index;
-  for (index = si.length - 1; index > 0; index--) {
-    if (num >= si[index].value) {
-      break;
-    }
-  }
-  return (
-    (num / si[index].value).toFixed(digits).replace(rx, "$1") + si[index].symbol
-  );
-};
-
-export const getVersion = () => {
-  return (
-    document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content ||
-    DEFAULT_VERSION
-  );
 };
 
 // Adapted from https://github.com/Modernizr/Modernizr/blob/master/feature-detects/emoji.js

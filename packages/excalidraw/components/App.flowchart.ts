@@ -1,4 +1,9 @@
-import { isArrowKey, KEYS } from "@excalidraw/common";
+import {
+  isArrowKey,
+  KEYS,
+  roundViewToQuarterTurn,
+  viewToSceneDirection,
+} from "@excalidraw/common";
 
 import {
   makeNextSelectedElementIds,
@@ -122,7 +127,7 @@ export class AppFlowchart {
           creator.createNodes(
             selectedElements[0],
             app.state,
-            AppFlowchart.getLinkDirectionFromKey(event.key),
+            this.getLinkDirectionFromKey(event.key),
             app.scene,
           );
         }
@@ -140,7 +145,7 @@ export class AppFlowchart {
             nodeId: navigator.exploreByDirection(
               selectedElements[0],
               elementsMap,
-              AppFlowchart.getLinkDirectionFromKey(event.key),
+              this.getLinkDirectionFromKey(event.key),
             ),
           };
         }
@@ -181,18 +186,21 @@ export class AppFlowchart {
     });
   }
 
-  private static getLinkDirectionFromKey(key: string): LinkDirection {
-    switch (key) {
-      case KEYS.ARROW_UP:
-        return "up";
-      case KEYS.ARROW_DOWN:
-        return "down";
-      case KEYS.ARROW_RIGHT:
-        return "right";
-      case KEYS.ARROW_LEFT:
-        return "left";
-      default:
-        return "right";
+  /**
+   * MyOC: the direction in the scene of an arrow key on screen. Nodes are laid
+   * out along the axes of the scene, so in a turned view it is the nearest one.
+   */
+  private getLinkDirectionFromKey(key: string): LinkDirection {
+    const { x, y } = viewToSceneDirection(
+      {
+        x: key === KEYS.ARROW_LEFT ? -1 : key === KEYS.ARROW_RIGHT ? 1 : 0,
+        y: key === KEYS.ARROW_UP ? -1 : key === KEYS.ARROW_DOWN ? 1 : 0,
+      },
+      roundViewToQuarterTurn(this.app.state),
+    );
+    if (y) {
+      return y < 0 ? "up" : "down";
     }
+    return x < 0 ? "left" : "right";
   }
 }

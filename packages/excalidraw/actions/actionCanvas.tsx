@@ -1,25 +1,16 @@
-import {
-  DEFAULT_CANVAS_BACKGROUND_PICKS,
-  MAX_ZOOM,
-  MIN_ZOOM,
-  THEME,
-  ZOOM_STEP,
-} from "@excalidraw/common";
+import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "@excalidraw/common";
 
 import { getNonDeletedElements } from "@excalidraw/element";
-import { getCommonBounds } from "@excalidraw/element";
+import { getCommonBoundsInView } from "@excalidraw/element";
 
 import { CaptureUpdateAction } from "@excalidraw/element";
 
 import type { Bounds } from "@excalidraw/common";
 
 import { useKeymap } from "../components/App";
-import { ColorPicker } from "../components/ColorPicker/ColorPicker";
 import { IconButton } from "../components/IconButton";
 import { Tooltip } from "../components/Tooltip";
 import {
-  MoonIcon,
-  SunIcon,
   zoomAreaIcon,
   ZoomInIcon,
   ZoomOutIcon,
@@ -39,43 +30,6 @@ import { register } from "./register";
 import { getBindingLabels, getTitleWithShortcut } from "./shortcuts";
 
 import type { AppState } from "../types";
-
-export const actionChangeViewBackgroundColor = register<Partial<AppState>>({
-  name: "changeViewBackgroundColor",
-  label: "labels.canvasBackground",
-  trackEvent: false,
-  predicate: (elements, appState, props, app) => {
-    return (
-      !!app.props.UIOptions.canvasActions.changeViewBackgroundColor &&
-      !appState.viewModeEnabled
-    );
-  },
-  perform: (_, appState, value) => {
-    return {
-      appState: { ...appState, ...value },
-      captureUpdate: !!value?.viewBackgroundColor
-        ? CaptureUpdateAction.IMMEDIATELY
-        : CaptureUpdateAction.EVENTUALLY,
-    };
-  },
-  PanelComponent: ({ elements, appState, updateData, appProps, data }) => {
-    // FIXME move me to src/components/mainMenu/DefaultItems.tsx
-    return (
-      <ColorPicker
-        palette={null}
-        topPicks={DEFAULT_CANVAS_BACKGROUND_PICKS}
-        label={t("labels.canvasBackground")}
-        type="canvasBackground"
-        color={appState.viewBackgroundColor}
-        onChange={(color) => updateData({ viewBackgroundColor: color })}
-        data-testid="canvas-background-picker"
-        elements={elements}
-        appState={appState}
-        updateData={updateData}
-      />
-    );
-  },
-});
 
 /**
  * The viewport point (client coords, see `ZoomOptions`) a zoom keeps in place.
@@ -99,7 +53,6 @@ export const actionZoomIn = register({
   viewMode: true,
   navigation: true,
   icon: ZoomInIcon,
-  trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (_elements, appState, anchor, app) => {
     app.requestUnfollow();
@@ -156,7 +109,6 @@ export const actionZoomOut = register({
   icon: ZoomOutIcon,
   viewMode: true,
   navigation: true,
-  trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (_elements, appState, anchor, app) => {
     app.requestUnfollow();
@@ -213,7 +165,6 @@ export const actionResetZoom = register({
   icon: ZoomResetIcon,
   viewMode: true,
   navigation: true,
-  trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (_elements, appState, anchor, app) => {
     app.requestUnfollow();
@@ -286,16 +237,23 @@ export const actionZoomToFitSelectionInViewport = register({
   // a viewport lock is active
   viewMode: true,
   navigation: true,
-  trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (elements, appState, _, app) => {
     app.requestUnfollow();
     const selectedElements = app.scene.getSelectedElements(appState);
     const bounds = selectedElements.length
-      ? getCommonBounds(getNonDeletedElements(selectedElements))
+      ? getCommonBoundsInView(
+          getNonDeletedElements(selectedElements),
+          app.scene.getNonDeletedElementsMap(),
+          appState,
+        )
       : appState.scrollConstraints
       ? getScrollConstraintsBounds(appState.scrollConstraints)
-      : getCommonBounds(getNonDeletedElements(elements));
+      : getCommonBoundsInView(
+          getNonDeletedElements(elements),
+          app.scene.getNonDeletedElementsMap(),
+          appState,
+        );
     const result = zoomToFitBounds({
       bounds,
       appState,
@@ -322,16 +280,23 @@ export const actionZoomToFitSelection = register({
   // a viewport lock is active
   viewMode: true,
   navigation: true,
-  trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (elements, appState, _, app) => {
     app.requestUnfollow();
     const selectedElements = app.scene.getSelectedElements(appState);
     const bounds = selectedElements.length
-      ? getCommonBounds(getNonDeletedElements(selectedElements))
+      ? getCommonBoundsInView(
+          getNonDeletedElements(selectedElements),
+          app.scene.getNonDeletedElementsMap(),
+          appState,
+        )
       : appState.scrollConstraints
       ? getScrollConstraintsBounds(appState.scrollConstraints)
-      : getCommonBounds(getNonDeletedElements(elements));
+      : getCommonBoundsInView(
+          getNonDeletedElements(elements),
+          app.scene.getNonDeletedElementsMap(),
+          appState,
+        );
     const result = zoomToFitBounds({
       bounds,
       appState,
@@ -355,14 +320,17 @@ export const actionZoomToFit = register({
   icon: zoomAreaIcon,
   viewMode: true,
   navigation: true,
-  trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (elements, appState, _, app) => {
     app.requestUnfollow();
     // under a viewport lock, fits the locked box rather than the elements
     const bounds = appState.scrollConstraints
       ? getScrollConstraintsBounds(appState.scrollConstraints)
-      : getCommonBounds(getNonDeletedElements(elements));
+      : getCommonBoundsInView(
+          getNonDeletedElements(elements),
+          app.scene.getNonDeletedElementsMap(),
+          appState,
+        );
     const result = zoomToFitBounds({
       bounds,
       appState,
@@ -377,39 +345,5 @@ export const actionZoomToFit = register({
         ...constrainScrollState(result.appState),
       },
     };
-  },
-});
-
-export const actionToggleTheme = register<AppState["theme"]>({
-  name: "toggleTheme",
-  label: (_, appState) => {
-    return appState.theme === THEME.DARK
-      ? "buttons.lightMode"
-      : "buttons.darkMode";
-  },
-  keywords: ["toggle", "dark", "light", "mode", "theme"],
-  icon: (appState, elements) =>
-    appState.theme === THEME.LIGHT ? MoonIcon : SunIcon,
-  viewMode: true,
-  trackEvent: { category: "canvas" },
-  perform: (_, appState, value, app) => {
-    const nextTheme =
-      value || (appState.theme === THEME.LIGHT ? THEME.DARK : THEME.LIGHT);
-
-    if (app.props.onThemeChange) {
-      app.props.onThemeChange(nextTheme);
-      return false;
-    }
-
-    return {
-      appState: {
-        ...appState,
-        theme: nextTheme,
-      },
-      captureUpdate: CaptureUpdateAction.EVENTUALLY,
-    };
-  },
-  predicate: (elements, appState, props, app) => {
-    return !!app.props.UIOptions.canvasActions.toggleTheme;
   },
 });

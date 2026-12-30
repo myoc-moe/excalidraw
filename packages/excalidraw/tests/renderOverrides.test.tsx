@@ -1,6 +1,7 @@
 import React from "react";
 import rough from "roughjs/bin/rough";
 
+import * as Common from "@excalidraw/common";
 import * as Element from "@excalidraw/element";
 import {
   BOUND_TEXT_PADDING,
@@ -353,7 +354,6 @@ describe("setElementRenderOverrides", () => {
     { type: "frame", zoom: 1, editing: false },
     { type: "frame", zoom: 2, editing: false },
     { type: "frame", zoom: 2, editing: true },
-    { type: "magicframe", zoom: 2, editing: false },
   ] as const)(
     "keeps $type title hit bounds in document coordinates at zoom $zoom (editing: $editing)",
     async ({ type, zoom, editing }) => {
@@ -712,6 +712,7 @@ describe("render override geometry", () => {
       selectedElements: [],
     }).visibleElements;
     const inViewport = vi.spyOn(Element, "isElementInViewport");
+    const checks = vi.spyOn(Common, "createViewportBoxTest");
 
     expect(visibleWith(new Map([[rects[3].id, { opacity: 50 }]]))).toBe(
       documentVisible,
@@ -734,6 +735,8 @@ describe("render override geometry", () => {
       ),
     ).toEqual(documentVisible.filter((element) => element !== rects[3]));
     expect(inViewport).toHaveBeenCalledTimes(2);
+    // those two, and none of the whole scene
+    expect(checks).toHaveBeenCalledTimes(2);
   });
 
   it("keeps frame-drag ordering responsive to selection and drag-state changes", () => {

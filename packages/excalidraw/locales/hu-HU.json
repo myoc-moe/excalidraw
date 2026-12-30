@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Regisztráció",
-    "signIn": "Bejelentkezés",
     "upgrade": "Frissítés",
     "paste": "Beillesztés",
     "pasteAsPlaintext": "Beillesztés formázatlan szövegként",
@@ -15,9 +13,6 @@
     "moveCanvas": "Vászon mozgatása",
     "cut": "Kivágás",
     "copy": "Másolás",
-    "copyAsPng": "Vágólapra másolás mint PNG",
-    "copyAsSvg": "Vágólapra másolás mint SVG",
-    "copyText": "Vágólapra másolás szövegként",
     "copySource": "Forrás másolása a vágólapra",
     "convertToCode": "Kód generálás",
     "bringForward": "Előrébb hozás",
@@ -25,8 +20,6 @@
     "bringToFront": "Előrehozás",
     "sendBackward": "Hátrébb küldés",
     "delete": "Törlés",
-    "copyStyles": "Stílus másolása",
-    "pasteStyles": "Stílus beillesztése",
     "stroke": "Körvonal",
     "textColor": "Szövegszín",
     "changeStroke": "Vonal szín megváltoztatása",
@@ -95,16 +88,13 @@
     "architect": "Tervezői",
     "artist": "Művészi",
     "cartoonist": "Karikatúrás",
-    "fileTitle": "Fájlnév",
     "colorPicker": "Színválasztó",
     "canvasColors": "Rajzvászonon használt",
-    "canvasBackground": "Vászon háttérszíne",
     "drawingCanvas": "Rajzvászon",
     "clearCanvas": "Rajzfelület törlése",
     "layers": "Rétegek",
     "actions": "Műveletek",
     "language": "Nyelv",
-    "liveCollaboration": "Élő együttműködés...",
     "duplicateSelection": "Duplikálás",
     "untitled": "Névtelen",
     "name": "Név",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Excalidraw-val készült",
     "group": "Csoportosítás",
     "ungroup": "Csoportbontás",
-    "collaborators": "Közreműködők",
-    "you": "Te",
     "toggleGrid": "Keresés törlése",
-    "minimap": "Minitérkép",
     "zoom": "Nagyítás",
     "loadingScene": "Jelenet betöltése…",
     "loadScene": "Betöltés fájlból",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Vízszintes tükrözés",
     "flipVertical": "Függőleges tükrözés",
     "viewMode": "Nézet",
-    "share": "Megosztás",
     "showStroke": "Körvonal színválasztó megjelenítése",
     "showBackground": "Háttérszín-választó megjelenítése",
     "showFonts": "Betűtípus-választó megjelenítése",
-    "toggleTheme": "Világos/sötét háttér kapcsoló",
-    "theme": "Téma",
     "decreaseFontSize": "Betűméret csökkentése",
     "increaseFontSize": "Betűméret növelése",
     "unbindText": "Szövegkötés feloldása",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "A keret összes elemének kijelölése",
     "removeAllElementsFromFrame": "Az összes elem eltávolítása a keretből",
     "eyeDropper": "Szín kiválasztása a vászonról",
-    "followUs": "Kövess minket",
-    "discordChat": "Discord chat",
     "zoomToFitViewport": "Látótérbe illesztés",
     "zoomToFitSelection": "Nagyítás a kijelölés méretére",
     "zoomToFit": "Az összes elem látótérbe hozása",
     "installPWA": "Excalidraw telepítése helyileg (PWA)",
     "autoResize": "Szöveg automatikus átméretezésének bekapcsolása",
     "toggleAutoResize": "Szöveg automatikus átméretezése be/ki",
-    "imageCropping": "Képkivágás",
-    "unCroppedDimension": "Eredeti méret",
     "copyElementLink": "Objektumra mutató hivatkozás másolása",
     "linkToElement": "Hivatkozás az objektumhoz",
     "wrapSelectionInFrame": "Kijelölés keretbe foglalása",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Vászon törlése",
     "exportJSON": "Exportálás fájlba",
-    "exportImage": "Kép exportálása...",
-    "export": "Mentés másként...",
     "copyToClipboard": "Vágólapra másolás",
     "copyLink": "Link másolása",
-    "save": "Mentés az aktuális fájlba",
-    "saveAs": "Mentés másként",
-    "load": "Megnyitás",
     "getShareableLink": "Megosztható link létrehozása",
     "close": "Bezárás",
     "selectLanguage": "Nyelv kiválasztása",
@@ -239,12 +214,8 @@
     "reset": "Visszaállítás",
     "createNewRoom": "Új szoba létrehozása",
     "fullScreen": "Teljes képernyő",
-    "darkMode": "Sötét mód",
-    "lightMode": "Világos mód",
-    "systemMode": "Rendszer mód",
     "zenMode": "Letisztult mód",
     "objectsSnapMode": "Objektumhoz illeszt",
-    "exitZenMode": "Kilépés a letisztult módból",
     "cancel": "Mégsem",
     "clear": "Kiűrítés",
     "remove": "Eltávolítás",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Ez a művelet törli a vászont. Biztos benne?",
-    "couldNotCreateShareableLink": "Nem sikerült megosztható linket létrehozni.",
-    "couldNotCreateShareableLinkTooBig": "Nem sikerült megosztható linket látrehozni: túl nagy a jelenet",
-    "couldNotLoadInvalidFile": "Nem sikerült betölteni a helytelen fájlt",
-    "importBackendFailed": "Nem sikerült betölteni a szerverről.",
-    "cannotExportEmptyCanvas": "Üres vászont nem lehet exportálni.",
-    "couldNotCopyToClipboard": "Nem lehet a vágólapra másolni.",
-    "decryptFailed": "Nem sikerült visszafejteni a titkosított adatot.",
-    "uploadedSecurly": "A feltöltést végpontok közötti titkosítással biztosítottuk, ami azt jelenti, hogy egy harmadik fél nem tudja megnézni a tartalmát, beleértve az Excalidraw szervereit is.",
     "loadSceneOverridePrompt": "A betöltött külső rajz felül fogja írnia meglévőt. Szeretnéd folytatni?",
-    "collabStopOverridePrompt": "A munkamenet leállítása felül fogja írni az előzőleg helyben tárolt rajzot. Biztosan ezt akarod?\n(Ha meg akarod tartani a helyben tárolt rajzot, egyszerűen csak zárd be a böngésző fület)",
     "imageDoesNotContainScene": "Úgy tűnik, hogy ez a kép nem tartalmaz jelenetadatokat. Engedélyezted a jelenetbeágyazást az exportálás során?",
-    "cannotRestoreFromImage": "A jelenet visszaállítása nem sikerült ebből a kép fájlból",
     "invalidSceneUrl": "Nem sikerült importálni a jelenetet a megadott URL-ről. Rossz formátumú, vagy nem tartalmaz érvényes Excalidraw JSON-adatokat.",
-    "invalidEncryptionKey": "A titkosítási kulcsnak 22 karakterből kell állnia. Az élő együttműködés le van tiltva.",
-    "collabOfflineWarning": "Nincs internetkapcsolat.\nA módosításaid nem lesznek mentve!",
     "localStorageQuotaExceeded": "Betelt a böngésző tárhelye. A módosítások nem lesznek mentve."
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "Nem sikerült beszúrni az SVG-képet. Az SVG szintaktika érvénytelennek tűnik.",
     "failedToFetchImage": "Nem sikerült lekérni a képet.",
     "cannotResolveCollabServer": "Nem sikerült csatlakozni az együttműködési szerverhez. Töltsd újra az oldalt, és próbáld újra.",
-    "collabSaveFailed": "Nem sikerült menteni a szerver adatbázisába. Ha a probléma továbbra is fennáll, mentsd el a fájlt helyben, hogy ne veszítsd el a munkádat.",
-    "collabSaveFailed_sizeExceeded": "Nem sikerült menteni a szerver adatbázisába, úgy tűnik, túl nagy a vászon. Mentsd el a fájlt helyben, hogy ne veszítsd el a munkádat.",
     "imageToolNotSupported": "A képek le vannak tiltva.",
     "brave_measure_text_error": {
       "line1": "Úgy tűnik, a Brave böngészőt használod, és be van kapcsolva az <bold>agresszív ujjlenyomat-blokkolás</bold> beállítás.",
-      "line2": "Emiatt a rajzaidban lévő <bold>szöveges elemek</bold> hibásan jelenhetnek meg.",
-      "line3": "Erősen javasoljuk, hogy kapcsold ki ezt a beállítást. Ehhez kövesd <link>ezeket a lépéseket</link>.",
-      "line4": "Ha a beállítás kikapcsolása nem javítja a szöveges elemek megjelenítését, nyiss egy <issueLink>hibajegyet</issueLink> a GitHubon, vagy írj nekünk a <discordLink>Discordon</discordLink>"
+      "line2": "Emiatt a rajzaidban lévő <bold>szöveges elemek</bold> hibásan jelenhetnek meg."
     },
     "asyncPasteFailedOnRead": "Nem sikerült a beillesztés (nem sikerült olvasni a rendszer vágólapjáról).",
-    "asyncPasteFailedOnParse": "Nem sikerült a beillesztés.",
-    "copyToSystemClipboardFailed": "Nem sikerült a vágólapra másolni."
+    "asyncPasteFailedOnParse": "Nem sikerült a beillesztés."
   },
   "toolBar": {
     "selection": "Kijelölés",
@@ -321,24 +275,7 @@
     "noRegion": "Itt nem található kitölthető zárt terület.",
     "tooComplex": "Ez a terület túl összetett a kitöltéshez."
   },
-  "element": {
-    "rectangle": "Téglalap",
-    "diamond": "Rombusz",
-    "ellipse": "Ellipszis",
-    "arrow": "Nyíl",
-    "line": "Vonal",
-    "freedraw": "Szabadkézi rajz",
-    "text": "Szöveg",
-    "image": "Kép",
-    "group": "Csoport",
-    "frame": "Keret",
-    "stickynote": "Öntapadó jegyzet",
-    "embeddable": "Weblap beágyazása",
-    "selection": "Kijelölés",
-    "iframe": "IFrame"
-  },
   "headings": {
-    "canvasActions": "Vászon műveletek",
     "selectedShapeActions": "Kijelölt forma műveletei",
     "shapes": "Alakzatok"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "A kép kivágásához kattints duplán a képre, vagy nyomd meg az {{shortcut}} billentyűt",
     "leaveCropEditor": "A kivágás befejezéséhez kattints a képen kívülre, vagy nyomd meg az {{shortcut_1}} vagy az {{shortcut_2}} billentyűt"
   },
-  "canvasError": {
-    "cannotShowPreview": "Előnézet nem jeleníthető meg",
-    "canvasTooBig": "A vászon talán túl nagy.",
-    "canvasTooBigTip": "Tipp: próbáld meg a legtávolabbi elemeket közelebb hozni egy máshoz."
-  },
   "errorSplash": {
     "headingMain": "Hiba történt. Próbáld <button>újratölteni az oldalt.</button>",
     "clearCanvasMessage": "Ha az újratöltés nem működik, próbáld <button>letörölni a vászont.</button>",
     "clearCanvasCaveat": " Ezzel az eddigi munka elveszik ",
-    "trackedToSentry": "A hibakód azonosítóval {{eventId}} nyomon van követve a rendszerünkben.",
-    "openIssueMessage": "Vigyáztunk arra, hogy a jelenthez tartozó információ ne jelenjen meg a hibaüzenetben. Ha a jeleneted nem bizalmas, kérjük add hozzá a <button>hibakövető rendszerünkhöz.</button> Kérjük, másolja be az alábbi információkat a GitHub problémába.",
     "sceneContent": "Jelenet tartalma:"
-  },
-  "shareDialog": {
-    "or": "Vagy"
-  },
-  "roomDialog": {
-    "desc_intro": "Hívj meg másokat, hogy közösen dolgozzatok a rajzodon.",
-    "desc_privacy": "Ne aggódj, a munkamenet végpontok közötti titkosítással védett és teljesen privát. Még a szerverünk sem látja, mit rajzolsz.",
-    "button_startSession": "Munkamenet indítása",
-    "button_stopSession": "Munkamenet leállítása",
-    "desc_inProgressIntro": "Az élő együttműködési munkamenet folyamatban van.",
-    "desc_shareLink": "Ossza meg ezt a linket bárkivel, akivel együtt szeretne működni:",
-    "desc_exitSession": "Az munkamenet leállítása kilépteti önt a szobából, de folytathatja a munkát a saját gépén. Vegye figyelembe, hogy ez nem érinti más emberek munkáját és ők továbbra is együttműködhetnek a saját változatukon.",
-    "shareTitle": "Csatlakozás egy élő együttműködési munkamenethez az Excalidraw-ban"
   },
   "errorDialog": {
     "title": "Hiba"
   },
   "progressDialog": {
-    "title": "Mentés folyamatban",
-    "defaultMessage": "Mentés előkészítése..."
-  },
-  "exportDialog": {
-    "disk_title": "Mentés lemezre",
-    "disk_details": "Exportálja a jelenetadatokat egy fájlba, amelyből később importálhatja.",
-    "disk_button": "Mentés fájlba",
-    "link_title": "Megosztható hivatkozás",
-    "link_details": "Exportálás csak olvasható hivatkozásként.",
-    "link_button": "Exportálás hivatkozásba",
-    "excalidrawplus_description": "Mentse el a jelenetet az Excalidraw+ munkaterületére.",
-    "excalidrawplus_button": "Exportálás",
-    "excalidrawplus_exportError": "Jelenleg nem lehet exportálni az Excalidraw+-ba..."
+    "title": "Mentés folyamatban"
   },
   "helpDialog": {
-    "blog": "Olvasd a blogunkat",
     "click": "kattintás",
     "deepSelect": "Mély kijelölés",
     "deepBoxSelect": "Mély kijelölés a dobozon belül, és a húzás megakadályozása",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "Navigálás a folyamatábrában",
     "curvedArrow": "Ívelt nyíl",
     "curvedLine": "Ívelt vonal",
-    "documentation": "Dokumentáció",
     "doubleClick": "dupla kattintás",
     "drag": "vonszolás",
     "editor": "Szerkesztő",
     "editLineArrowPoints": "Vonal/nyíl pontjainak szerkesztése",
     "editText": "Szöveg szerkesztése / címke hozzáadása",
-    "github": "Hibát találtál? Küld be",
     "howto": "Kövesd az útmutatóinkat",
     "or": "vagy",
     "preventBinding": "A nyíl ne ragadjon",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Rajzvászon alaphelyzetbe"
   },
-  "imageExportDialog": {
-    "header": "Kép exportálása",
-    "label": {
-      "withBackground": "Háttér",
-      "onlySelected": "Csak a kijelölt",
-      "darkMode": "Sötét mód",
-      "embedScene": "Jelenet beágyazása",
-      "scale": "Nagyítás",
-      "padding": "Eltartás"
-    },
-    "tooltip": {
-      "embedScene": "A jelenetet leíró adatok hozzá lesznek adva a PNG/SVG fájlhoz, így a jelenetet vissza lehet majd tölteni belőle. Ez megnöveli a fájl méretét."
-    },
-    "title": {
-      "exportToPng": "Exportálás PNG-be",
-      "exportToSvg": "Exportálás SVG-be",
-      "copyPngToClipboard": "PNG másolása a vágólapra"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Vágólapra másolás"
-    }
-  },
   "encrypted": {
     "tooltip": "A rajzaidat végpontok közötti titkosítással tároljuk, tehát az Excalidraw szervereiről se tud más belenézni.",
     "link": "Blogbejegyzés a végpontok közötti titkosításról az Excalidraw-ban"
   },
-  "stats": {
-    "angle": "Szög",
-    "shapes": "Alakzatok",
-    "height": "Magasság",
-    "scene": "Jelenet",
-    "selected": "Kijelölt",
-    "storage": "Tárhely",
-    "fullTitle": "Vászon és alakzat tulajdonságai",
-    "title": "Tulajdonságok",
-    "generalStats": "Általános",
-    "elementProperties": "Alakzat tulajdonságai",
-    "total": "Összesen",
-    "version": "Verzió",
-    "versionCopy": "Kattints a másoláshoz",
-    "versionNotAvailable": "A verzió nem elérhető",
-    "width": "Szélesség"
-  },
   "toast": {
-    "copyStyles": "Másolt stílusok.",
-    "copyToClipboard": "Vágólapra másolva.",
-    "copyToClipboardAsPng": "Az {{exportSelection}} PNG formátumban a vágólapra másolva \n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "SVG formátumban a vágólapra másolva: {{exportSelection}}\n({{exportColorScheme}})",
-    "fileSaved": "Fájl elmentve.",
-    "fileSavedToFilename": "Mentve mint {filename}",
-    "canvas": "rajzvászon",
-    "selection": "kijelölés",
     "pasteAsSingleElement": "Egyetlen elemként való beillesztéshez használd a {{shortcut}} billentyűkombinációt,\nvagy illeszd be egy éppen szerkesztett szövegbe",
     "unableToEmbed": "Ennek az URL-nek a beágyazása jelenleg nem engedélyezett. Nyiss egy hibajegyet a GitHubon, és kérd az URL felvételét az engedélyezett listára",
     "unrecognizedLinkFormat": "A beágyazott hivatkozás nem a várt formátumú. Próbáld meg a forrásoldal által biztosított 'embed' kódot beilleszteni",
@@ -538,7 +391,6 @@
       "center_heading": "A rajzaid a böngésződ tárhelyén vannak mentve.",
       "center_heading_line2": "A böngésző tárhelye váratlanul törlődhet.",
       "center_heading_line3": "Rendszeresen mentsd fájlba a munkádat, hogy ne veszítsd el.",
-      "center_heading_plus": "Inkább az Excalidraw+ oldalra szerettél volna menni?",
       "menuHint": "Exportálás, beállítások, nyelvek, ..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "Tipp: a rögzítéshez húzz bármelyik színt a gyorsválasztók közé",
     "resetTopPicks": "Alapértelmezett gyorsválasztók visszaállítása"
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exportálás képként",
-        "button": "Exportálás képként",
-        "description": "Exportáld a jelenet adatait egy képbe, amelyből később importálhatod."
-      },
-      "saveToDisk": {
-        "title": "Mentés lemezre",
-        "button": "Mentés lemezre",
-        "description": "Exportáld a jelenet adatait egy fájlba, amelyből később importálhatod."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportálás az Excalidraw+-ba",
-        "description": "Mentsd el a jelenetet az Excalidraw+ munkaterületedre."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Betöltés fájlból",
-        "button": "Betöltés fájlból",
-        "description": "A fájlból való betöltés <bold>lecseréli a meglévő tartalmat</bold>.<br></br>Előtte biztonsági mentést készíthetsz a rajzodról az alábbi lehetőségek egyikével."
-      },
-      "shareableLink": {
-        "title": "Betöltés hivatkozásból",
-        "button": "Tartalom lecserélése",
-        "description": "A külső rajz betöltése <bold>lecseréli a meglévő tartalmat</bold>.<br></br>Előtte biztonsági mentést készíthetsz a rajzodról az alábbi lehetőségek egyikével."
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "Engedd el a tartalom lecseréléséhez",
-    "add": "Engedd el a vászonra helyezéshez",
-    "importLibrary": "Engedd el a könyvtár importálásához",
-    "replaceHint": "Tartsd lenyomva a <shift>Shift</shift> billentyűt a meglévő tartalom megtartásához",
-    "keepHint": "A meglévő tartalom megmarad",
-    "libraryHint": "A könyvtárfájlok hozzáadódnak a könyvtárhoz",
-    "replacedToast": "Tartalom lecserélve. Visszavonás: {{shortcut}}"
-  },
   "quickSearch": {
     "placeholder": "Gyorskeresés"
   },
@@ -612,16 +424,6 @@
     "empty": "Nem találhatóak betűtípusok",
     "topPicksTip": "Tipp: a rögzítéshez húzz bármelyik betűtípust a gyorsválasztók közé",
     "resetTopPicks": "Alapértelmezett gyorsválasztók visszaállítása"
-  },
-  "userList": {
-    "empty": "Nem található felhasználó",
-    "hint": {
-      "text": "Kattints egy felhasználóra a követéséhez",
-      "followStatus": "Jelenleg ezt a felhasználót követed",
-      "inCall": "A felhasználó hanghívásban van",
-      "micMuted": "A felhasználó mikrofonja némítva van",
-      "isSpeaking": "A felhasználó beszél"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

@@ -72,7 +72,10 @@ const createElement = (thumbHash: string | null = null) =>
 const renderImage = (
   element: NonDeleted<ExcalidrawImageElement>,
   imageCache: AppClassProperties["imageCache"],
-  opts: { isExporting: boolean; imageTransitionDuration?: number },
+  opts: Pick<
+    StaticCanvasRenderConfig,
+    "isExporting" | "imageTransitionDuration" | "zoomRedraw"
+  >,
 ) => {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d")!;
@@ -81,9 +84,8 @@ const renderImage = (
     canvasBackgroundColor: "#ffffff",
     scale: 1,
     imageCache,
-    imageTransitionDuration: opts.imageTransitionDuration,
     renderGrid: false,
-    isExporting: opts.isExporting,
+    ...opts,
     embedsValidationStatus: new Map(),
     elementsPendingErasure: new Set(),
     pendingFlowchartNodes: null,
@@ -127,6 +129,44 @@ const getSourceRects = (
   drawImage.mock.calls
     .filter((args: unknown[]) => args[0] === source)
     .map((args: unknown[]) => args.slice(1, 5));
+
+describe("reduced copy of an image", () => {
+  const drawnSources = (isExporting: boolean) => {
+    const drawImage = vi.spyOn(CanvasRenderingContext2D.prototype, "drawImage");
+    const image = createImage(FULL_WIDTH, FULL_HEIGHT);
+    const copy = createImage(FULL_WIDTH / 2, FULL_HEIGHT / 2);
+    renderImage(
+      createElement(),
+      new Map([[FILE_ID, { image, mimeType: MIME_TYPES.jpg }]]),
+      {
+        zoomRedraw: {
+          getReducedImage: () => copy,
+          isPending: () => false,
+        } as unknown as StaticCanvasRenderConfig["zoomRedraw"],
+        isExporting,
+      },
+    );
+    const sources = [image, copy].map((source) =>
+      getSourceRects(drawImage, source),
+    );
+    drawImage.mockRestore();
+    return sources;
+  };
+
+  it("is drawn on screen, with the crop scaled to its size", () => {
+    expect(drawnSources(false)).toEqual([
+      [],
+      [[CROP.x / 2, CROP.y / 2, CROP.width / 2, CROP.height / 2]],
+    ]);
+  });
+
+  it("is never drawn in an export", () => {
+    expect(drawnSources(true)).toEqual([
+      [[CROP.x, CROP.y, CROP.width, CROP.height]],
+      [],
+    ]);
+  });
+});
 
 describe("cropped image while it loads progressively", () => {
   let drawImage: ReturnType<typeof vi.spyOn>;

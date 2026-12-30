@@ -17,6 +17,7 @@ export const showSelectedShapeActions = (
             appState.activeTool.type !== "lasso" &&
             appState.activeTool.type !== "eraser" &&
             appState.activeTool.type !== "hand" &&
+            appState.activeTool.type !== "rotateView" &&
             appState.activeTool.type !== "laser"))) ||
         getSelectedElements(elements, appState).length),
   );

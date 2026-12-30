@@ -1,8 +1,6 @@
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
-import { compressData } from "@excalidraw/excalidraw/data/encode";
 import { newElementWith } from "@excalidraw/element";
 import { isInitializedImageElement } from "@excalidraw/element";
-import { t } from "@excalidraw/excalidraw/i18n";
 
 import type {
   ExcalidrawElement,
@@ -12,7 +10,6 @@ import type {
 } from "@excalidraw/element/types";
 import type {
   BinaryFileData,
-  BinaryFileMetadata,
   ExcalidrawImperativeAPI,
   BinaryFiles,
 } from "@excalidraw/excalidraw/types";
@@ -40,12 +37,10 @@ export class FileManager {
 
   private _getFiles;
   private _saveFiles;
-  private _onFileStatusChange;
 
   constructor({
     getFiles,
     saveFiles,
-    onFileStatusChange,
   }: {
     getFiles: (fileIds: FileId[]) => Promise<{
       loadedFiles: BinaryFileData[];
@@ -55,13 +50,9 @@ export class FileManager {
       savedFiles: Map<FileId, BinaryFileData>;
       erroredFiles: Map<FileId, BinaryFileData>;
     }>;
-    onFileStatusChange?: (
-      updates: Array<[FileId, "loading" | "loaded" | "error"]>,
-    ) => void;
   }) {
     this._getFiles = getFiles;
     this._saveFiles = saveFiles;
-    this._onFileStatusChange = onFileStatusChange;
   }
 
   /**
@@ -152,8 +143,6 @@ export class FileManager {
       this.fetchingFiles.set(id, true);
     }
 
-    this._onFileStatusChange?.(ids.map((id) => [id, "loading"]));
-
     try {
       const { loadedFiles, erroredFiles } = await this._getFiles(ids);
 
@@ -163,13 +152,6 @@ export class FileManager {
       for (const [fileId] of erroredFiles) {
         this.erroredFiles_fetch.set(fileId, true);
       }
-
-      this._onFileStatusChange?.([
-        ...loadedFiles.map((f) => [f.id, "loaded"] as [FileId, "loaded"]),
-        ...[...erroredFiles.keys()].map(
-          (id) => [id, "error"] as [FileId, "error"],
-        ),
-      ]);
 
       return { loadedFiles, erroredFiles };
     } finally {
@@ -210,13 +192,6 @@ export class FileManager {
   };
 
   reset() {
-    if (this._onFileStatusChange && this.fetchingFiles.size) {
-      this._onFileStatusChange(
-        [...this.fetchingFiles.keys()].map(
-          (id) => [id, "error"] as [FileId, "error"],
-        ),
-      );
-    }
     this.fetchingFiles.clear();
     this.savingFiles.clear();
     this.savedFiles.clear();
@@ -224,51 +199,6 @@ export class FileManager {
     this.erroredFiles_save.clear();
   }
 }
-
-export const encodeFilesForUpload = async ({
-  files,
-  maxBytes,
-  encryptionKey,
-}: {
-  files: Map<FileId, BinaryFileData>;
-  maxBytes: number;
-  encryptionKey: string;
-}) => {
-  const processedFiles: {
-    id: FileId;
-    buffer: Uint8Array;
-  }[] = [];
-
-  for (const [id, fileData] of files) {
-    const buffer = new TextEncoder().encode(fileData.dataURL);
-
-    const encodedFile = await compressData<BinaryFileMetadata>(buffer, {
-      encryptionKey,
-      metadata: {
-        id,
-        mimeType: fileData.mimeType,
-        fileName: fileData.fileName,
-        created: Date.now(),
-        lastRetrieved: Date.now(),
-      },
-    });
-
-    if (buffer.byteLength > maxBytes) {
-      throw new Error(
-        t("errors.fileTooBig", {
-          maxSize: `${Math.trunc(maxBytes / 1024 / 1024)}MB`,
-        }),
-      );
-    }
-
-    processedFiles.push({
-      id,
-      buffer: encodedFile,
-    });
-  }
-
-  return processedFiles;
-};
 
 export const updateStaleImageStatuses = (params: {
   excalidrawAPI: ExcalidrawImperativeAPI;

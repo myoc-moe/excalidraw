@@ -23,6 +23,8 @@ import { getCurvePathOps } from "@excalidraw/utils/shape";
 import {
   DRAGGING_THRESHOLD,
   KEYS,
+  getLevelAngle,
+  SHIFT_LOCKING_ANGLE,
   shouldRotateWithDiscreteAngle,
   getGridPoint,
   invariant,
@@ -50,6 +52,8 @@ import {
 } from "./binding";
 import {
   getElementAbsoluteCoords,
+  TURN_NOISE,
+  turnPointAbout,
   getElementPointsCoords,
   getMinMaxXYFromCurvePathOps,
 } from "./bounds";
@@ -262,8 +266,9 @@ export class LinearElementEditor {
       return false;
     }
 
-    const [selectionX1, selectionY1, selectionX2, selectionY2] =
+    const [selectionX1, selectionY1, selectionX2, selectionY2, cx, cy] =
       getElementAbsoluteCoords(appState.selectionElement, elementsMap);
+    const { angle } = appState.selectionElement;
 
     const pointsSceneCoords = LinearElementEditor.getPointsGlobalCoordinates(
       element,
@@ -271,6 +276,14 @@ export class LinearElementEditor {
     );
 
     const nextSelectedPoints = pointsSceneCoords
+      // MyOC: the box is turned in a turned view
+      .map((point) =>
+        turnPointAbout(
+          point,
+          pointFrom<GlobalPoint>(cx, cy),
+          -angle as Radians,
+        ),
+      )
       .reduce((acc: number[], point, index) => {
         if (
           (point[0] >= selectionX1 &&
@@ -340,6 +353,7 @@ export class LinearElementEditor {
         pivotPoint,
         pointFrom(scenePointerX, scenePointerY),
         event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        getLevelAngle(app.state),
         customLineAngle,
       );
       const target = pointFrom<LocalPoint>(
@@ -547,6 +561,7 @@ export class LinearElementEditor {
         pivotPoint,
         pointFrom(scenePointerX, scenePointerY),
         event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        getLevelAngle(app.state),
         customLineAngle,
       );
       const target = pointFrom<LocalPoint>(
@@ -1306,6 +1321,7 @@ export class LinearElementEditor {
         anchor,
         pointFrom(scenePointerX, scenePointerY),
         event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        getLevelAngle(appState),
       );
 
       newPoint = pointFrom(width + anchor[0], height + anchor[1]);
@@ -1915,6 +1931,8 @@ export class LinearElementEditor {
     referencePoint: LocalPoint,
     scenePointer: GlobalPoint,
     gridSize: NullableGridSize,
+    /** MyOC: the angles to lock to count from here, a line level on screen */
+    levelAngle: Radians,
     customLineAngle?: number,
   ) {
     const referencePointCoords = LinearElementEditor.getPointGlobalCoordinates(
@@ -1936,18 +1954,33 @@ export class LinearElementEditor {
       gridSize,
     );
 
+    const [pointerX, pointerY] = turnPointAbout(
+      pointFrom<GlobalPoint>(gridX, gridY),
+      referencePointCoords,
+      -levelAngle as Radians,
+    );
+
+    // MyOC: in a turned view, a line that is at a step already has no custom
+    // angle, so that it locks evenly to both sides
+    const customSteps =
+      ((customLineAngle ?? 0) - levelAngle) / SHIFT_LOCKING_ANGLE;
+    const isAtStep =
+      Math.abs(customSteps - Math.round(customSteps)) < TURN_NOISE;
+
     const { width, height } = getLockedLinearCursorAlignSize(
       referencePointCoords[0],
       referencePointCoords[1],
-      gridX,
-      gridY,
-      customLineAngle,
+      pointerX,
+      pointerY,
+      levelAngle && isAtStep
+        ? undefined
+        : customLineAngle && customLineAngle - levelAngle,
     );
 
     return pointRotateRads(
       pointFrom(width, height),
       pointFrom(0, 0),
-      -element.angle as Radians,
+      (levelAngle - element.angle) as Radians,
     );
   }
 

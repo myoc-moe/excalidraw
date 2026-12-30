@@ -49,10 +49,6 @@
         display: flex;
         flex-direction: column;
         overflow-y: auto;
-
-        &.zen-mode {
-          box-shadow: none;
-        }
       }
     }
 

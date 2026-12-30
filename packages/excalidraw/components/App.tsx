@@ -40,13 +40,11 @@ import {
   ARROW_TYPE,
   DEFAULT_REDUCED_GLOBAL_ALPHA,
   DEFAULT_STICKY_NOTE_SIZE,
-  ZEN_MODE_TRANSITION_DURATION,
   isLocalLink,
   normalizeLink,
   toValidURL,
   getGridPoint,
   debounce,
-  distance,
   getFontString,
   getNearestScrollableContainer,
   isInputLike,
@@ -59,7 +57,6 @@ import {
   updateObject,
   updateActiveTool,
   isTransparent,
-  muteFSAbortError,
   isTestEnv,
   isDevEnv,
   updateStable,
@@ -70,7 +67,6 @@ import {
   arrayToMap,
   applyDarkModeFilter,
   AppEventBus,
-  type EXPORT_IMAGE_TYPES,
   CLASSES,
   Emitter,
   MINIMUM_ARROW_SIZE,
@@ -91,12 +87,20 @@ import {
   isSelectionLikeTool,
   oneOf,
   getStrokeWidthByKey,
-  getViewpointFlipSign,
+  getLevelAngle,
+  getSceneBoxVisualTopLeft,
+  getViewOrientationCSS,
+  roundViewToQuarterTurn,
+  sceneToViewDirection,
+  sceneVectorToViewportVector,
+  viewportVectorToSceneVector,
+  viewToSceneDirection,
 } from "@excalidraw/common";
 
 import {
   getObservedAppState,
   getCommonBounds,
+  getCommonBoundsInView,
   bindOrUnbindBindingElements,
   getHoveredElementForBinding,
   isBindingEnabled,
@@ -109,7 +113,6 @@ import {
   newFrameElement,
   newFreeDrawElement,
   newEmbeddableElement,
-  newMagicFrameElement,
   newStickyNoteElement,
   newIframeElement,
   newArrowElement,
@@ -126,6 +129,9 @@ import {
   isImageElement,
   isEmbeddableElement,
   isInitializedImageElement,
+  createGifPlaybackMetadata,
+  StoreChange,
+  StoreSnapshot,
   isLinearElement,
   isLinearElementType,
   isUsingAdaptiveRadius,
@@ -136,16 +142,26 @@ import {
   isBindableElement,
   isTextElement,
   isStickyNoteElement,
+  turnBoxAbout,
+  TURN_NOISE,
   getNormalizedDimensions,
   isElementCompletelyInViewport,
   isElementInViewport,
   isInvisiblySmallElement,
   generateThumbHash,
+  elementWithCanvasCache,
+  readImageDimensions,
+  type ImageDimensions,
+  createImageSource,
+  getBinaryFileBlob,
+  readFileOrReread,
+  toBlobFile,
   getCornerRadius,
   isPathALoop,
   embeddableURLValidator,
   getEmbedLink,
   getInitializedImageElements,
+  getLoadedThumbnail,
   normalizeSVG,
   updateImageCache as _updateImageCache,
   getContainerCenter,
@@ -160,6 +176,7 @@ import {
   isFrameClippable,
   addElementsToFrame,
   replaceAllElementsInFrame,
+  migrateMagicFrames,
   removeArrowsWithoutEndInFrame,
   removeElementsFromFrame,
   getElementsInResizingFrame,
@@ -210,7 +227,7 @@ import {
   isNonDeletedElement,
 } from "@excalidraw/element";
 
-import type { GlobalPoint, LocalPoint } from "@excalidraw/math";
+import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 
 import type {
   ExcalidrawElement,
@@ -261,8 +278,6 @@ import {
   actionSendToBack,
   actionSmartZoom,
   actionToggleGridMode,
-  actionToggleMinimap,
-  actionToggleStats,
   actionUnbindText,
   actionBindText,
   actionUngroup,
@@ -291,8 +306,11 @@ import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 import { ActionManager, matchesKeyBinding } from "../actions/manager";
 import { actions } from "../actions/register";
-import { trackEvent } from "../analytics";
-import { getDefaultAppState, isEraserActive } from "../appState";
+import {
+  getDefaultAppState,
+  isEraserActive,
+  isRotateViewToolActive,
+} from "../appState";
 import {
   captureDragEventData,
   copyTextToSystemClipboard,
@@ -302,7 +320,6 @@ import {
   type DragImageMetadata,
 } from "../clipboard";
 
-import { exportCanvas, loadFromBlob } from "../data";
 import { restoreAppState, restoreElements } from "../data/restore";
 import { getCenter, getDistance } from "../gesture";
 import {
@@ -319,11 +336,7 @@ import {
   isSomeElementSelected,
 } from "../scene";
 import {
-  dataURLToString,
   generateIdFromFile,
-  getDataURL,
-  getDataURL_sync,
-  isImageFileHandle,
   isSupportedImageFile,
   normalizeFile,
   resizeImageFile,
@@ -340,7 +353,7 @@ import {
 import { Fonts } from "../fonts";
 import { setGoogleFontCssSources } from "../fonts/googleFonts";
 import { editorJotaiStore, type WritableAtom } from "../editor-jotai";
-import { ImageSceneDataError, UnsupportedImageFileTypeError } from "../errors";
+import { CodedError, UnsupportedImageFileTypeError } from "../errors";
 import {
   getSnapLinesAtPointer,
   isActiveToolNonLinearSnappable,
@@ -354,6 +367,7 @@ import {
 import { Renderer } from "../scene/Renderer";
 import {
   type SetViewportOptions,
+  getScrollForPivot,
   getViewportForZoomWithScrollConstraints,
 } from "../viewport";
 import { LaserTrails } from "../laserTrails";
@@ -361,7 +375,6 @@ import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { LassoTrail } from "../lasso";
 import { EraserTrail } from "../eraser";
-import { getShortcutKey } from "../shortcut";
 import {
   getDefaultKeys,
   getShortcutEventKey,
@@ -374,6 +387,9 @@ import {
 import { getActionShortcut } from "../actions/shortcuts";
 
 import { getImageStatusOverlayPosition } from "../renderer/interactiveScene";
+import { resolveDotGridStyle } from "../renderer/dotGrid";
+import { CanvasLayers } from "../renderer/canvasLayers";
+import { ZoomRedraw } from "../renderer/zoomRedraw";
 
 import {
   getColorTargetAppStateUpdates,
@@ -391,15 +407,17 @@ import { AppClipboard } from "./App.clipboard";
 import { AppText } from "./App.text";
 import { AppTextTool } from "./App.textTool";
 import { AppBucketFill } from "./App.bucketFill";
-import { AppToolDrag, TOOL_DRAG_PREVIEW_OPACITY } from "./App.toolDrag";
 import { AppCursor, getViewpointAwareResizeCursor } from "./App.cursor";
 import { AppDrawShape } from "./App.drawshape";
 import { AppDuplicate } from "./App.duplicate";
 import { AppFlowchart } from "./App.flowchart";
 import { AppGifPlayback } from "./App.gif";
+import { AppLateImages } from "./App.lateImages";
+import { AppLostPictures } from "./App.lostPictures";
 import { AppSpoilers } from "./App.spoiler";
 import { AppModifiers } from "./App.modifiers";
 import { AppPan } from "./App.pan";
+import { AppRotate } from "./App.rotate";
 import { AppViewport, RIGHT_SIDEBAR_WIDTH } from "./App.viewport";
 import { AppWheel } from "./App.wheel";
 import {
@@ -412,13 +430,11 @@ import { AppWrap } from "./App.wrap";
 import BraveMeasureTextError from "./BraveMeasureTextError";
 import { ContextMenu, CONTEXT_MENU_SEPARATOR } from "./ContextMenu";
 import { activeEyeDropperAtom } from "./EyeDropper";
-import { FileDropOverlay } from "./FileDropOverlay";
 import { ViewportStatusBorder } from "./ViewportStatusFrame/ViewportStatusFrame";
 import LayerUI from "./LayerUI";
 import { SVGLayer } from "./SVGLayer";
 import { searchItemInFocusAtom } from "./SearchMenu";
 import { isSidebarDockedAtom } from "./Sidebar/Sidebar";
-import { hideTooltip } from "./Tooltip";
 import { StaticCanvas, InteractiveCanvas } from "./canvases";
 import NewElementCanvas from "./canvases/NewElementCanvas";
 import {
@@ -427,13 +443,14 @@ import {
 } from "./hyperlink/helpers";
 import { AppHost } from "./App.host";
 import { CursorHint, CursorHints } from "./CursorHint";
+import { ViewRotationIndicator } from "./ViewRotationIndicator";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 
 import {
   findShapeByKey,
   getToolShortcut,
-  MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-  MYOC_SIMPLIFIED_MAIN_TOOL_TYPES,
+  MYOC_EXTRA_TOOL_TYPES,
+  MYOC_MAIN_TOOL_TYPES,
   TOGGLE_TOOLS,
   TOOLS,
 } from "./Tools";
@@ -445,13 +462,15 @@ import type {
   ScrollBars,
 } from "../scene/types";
 
-import type { ExportedElements } from "../data";
 import type { ContextMenuItems } from "./ContextMenu";
 
 import type {
   AppClassProperties,
   AppProps,
   AppState,
+  BeforeInsertFilesRequest,
+  BeforeInsertFilesSource,
+  ExcalidrawErrorEvent,
   ElementRenderOffsets,
   ElementRenderOverrides,
   BinaryFileData,
@@ -479,6 +498,7 @@ import type {
   UIControl,
 } from "../types";
 import type { ToolbarToolType } from "./Tools";
+import type { StaticCanvasRepaint } from "./canvases/StaticCanvas";
 import type { BindingId } from "../keymap";
 import type { RoughCanvas } from "roughjs/bin/canvas";
 import type { Action, ActionResult } from "../actions/types";
@@ -555,6 +575,9 @@ export const useApp = () => useContext(AppContext);
 export const useAppProps = () => useContext(AppPropsContext);
 /** the user keymap of the editor; `undefined` shows the default keys */
 export const useKeymap = () => useAppProps()?.keymap;
+/** MyOC: whether the user can turn the view (`props.viewRotationEnabled`) */
+export const useIsViewRotationEnabled = () =>
+  useAppProps()?.viewRotationEnabled !== false;
 export const useEditorInterface = () =>
   useContext<EditorInterface>(EditorInterfaceContext);
 export const useStylesPanelMode = () =>
@@ -656,7 +679,6 @@ const normalizeShortcutKeyEvent = <
 class App extends React.Component<AppProps, AppState> {
   canvas: AppClassProperties["canvas"];
   interactiveCanvas: AppClassProperties["interactiveCanvas"] = null;
-  public sessionExportThemeOverride: AppState["theme"] | undefined;
   rc: RoughCanvas;
   unmounted: boolean = false;
   actionManager: ActionManager;
@@ -666,7 +688,6 @@ class App extends React.Component<AppProps, AppState> {
   );
 
   private excalidrawContainerRef = React.createRef<HTMLDivElement>();
-  private zenModeTransitionTimer = 0;
 
   public get ownerDocument(): Document {
     return (
@@ -715,7 +736,24 @@ class App extends React.Component<AppProps, AppState> {
   public imageLoadingProgressEmitter = new Emitter<[]>();
   public imageStatus = new Map<FileId, ImageStatus>();
   public imageStatusEmitter = new Emitter<[]>();
-  public imagePlaceholderUpdateEmitter = new Emitter<[]>();
+  /** repaints the static canvas. @default "content" */
+  public imagePlaceholderUpdateEmitter = new Emitter<
+    [repaint?: StaticCanvasRepaint]
+  >();
+  /** MyOC: public for `scripts/smooth-zoom-check.mjs` */
+  public zoomRedraw = new ZoomRedraw({
+    getWindow: () => this.ownerWindow,
+    requestRepaint: () =>
+      this.imagePlaceholderUpdateEmitter.trigger("sharpness"),
+    isOneByOne: () => this.props.imageOptions.decodeOneByOne,
+  });
+  public canvasLayers = new CanvasLayers({
+    isPointerDown: () =>
+      this.state.cursorButton === "down" ||
+      gesture.pointers.size > 0 ||
+      this.pan.isActive(),
+    requestRepaint: () => this.imagePlaceholderUpdateEmitter.trigger("panEnd"),
+  });
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();
   /**
    * Indicates whether the embeddable's url has been validated for rendering.
@@ -752,10 +790,11 @@ class App extends React.Component<AppProps, AppState> {
   public duplicate: AppDuplicate = new AppDuplicate(this, {
     getPointerCount: () => gesture.pointers.size,
   });
-  public toolDrag: AppToolDrag = new AppToolDrag(this);
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
-  private gifPlayback: AppGifPlayback = new AppGifPlayback(this);
+  public gifPlayback: AppGifPlayback = new AppGifPlayback(this);
+  lateImages: AppLateImages = new AppLateImages(this);
+  private lostPictures: AppLostPictures = new AppLostPictures(this);
   /** MyOC: the view state of spoilered files and the "Show spoiler" button */
   public spoilers: AppSpoilers = new AppSpoilers(this, {
     onChange: (changedFileIds) => {
@@ -776,6 +815,10 @@ class App extends React.Component<AppProps, AppState> {
     getPointerCount: () => gesture.pointers.size,
     isDraggingScrollBar: () => isDraggingScrollBar,
   });
+  /** MyOC: turns the view */
+  public rotate: AppRotate = new AppRotate(this, {
+    getPointerCount: () => gesture.pointers.size,
+  });
   public textTool: AppTextTool = new AppTextTool(this);
   public clipboard: AppClipboard = new AppClipboard(this, {
     getContainer: () => this.excalidrawContainerRef.current,
@@ -787,7 +830,10 @@ class App extends React.Component<AppProps, AppState> {
   public viewport: AppViewport = new AppViewport(this, {
     getContainer: () => this.excalidrawContainerRef.current,
     getStylesPanelMode: () => this.stylesPanelMode,
-    isGestureActive: () => gesture.pointers.size >= 2 || this.pan.isActive(),
+    isGestureActive: () =>
+      gesture.pointers.size >= 2 ||
+      this.pan.isActive() ||
+      this.rotate.isActive(),
   });
   public wheel: AppWheel = new AppWheel(this);
   public selection: AppSelection = new AppSelection(this);
@@ -820,6 +866,19 @@ class App extends React.Component<AppProps, AppState> {
   /** current frame pointer cords */
   lastPointerMoveCoords: { x: number; y: number } | null = null;
   private lastCompletedCanvasClicks: { x: number; y: number }[] = [];
+  /** MyOC: the last press of a finger or a pencil on iOS, as long as it can be
+      a tap on a button that is drawn on an image. Null after a drag, after a
+      pinch, and once a long press opened the context menu. */
+  private imageButtonPress: {
+    pointerId: number;
+    clientX: number;
+    clientY: number;
+    statusButtonId: string | null;
+    /** the pointer up, once the press ended as a tap */
+    release: React.PointerEvent<HTMLElement> | null;
+  } | null = null;
+  /** MyOC: the pointer up of the last tap that ran a button of an image */
+  private imageButtonTapEvent: React.PointerEvent<HTMLElement> | null = null;
 
   private lastKeyboardSmartZoomImageId: ExcalidrawElement["id"] | null = null;
   // MyOC: State for the press-and-hold Smart Zoom interaction.
@@ -873,7 +932,7 @@ class App extends React.Component<AppProps, AppState> {
   api: ExcalidrawImperativeAPI;
   private elementRenderOverrides: ElementRenderOverrides = new Map();
   /** offsets of `elementRenderOverrides`; keeps its identity while they don't change */
-  private elementRenderOffsets: ElementRenderOffsets = new Map();
+  public elementRenderOffsets: ElementRenderOffsets = new Map();
   private renderOverridesUpdatePending = false;
 
   private getRenderOverrideConfig = () => ({
@@ -890,13 +949,10 @@ class App extends React.Component<AppProps, AppState> {
       pendingFlowchartNodes: null,
     });
 
-  private getCommandToolTypes = (): readonly ToolbarToolType[] =>
-    this.state.myocSimplifiedMode
-      ? [
-          ...MYOC_SIMPLIFIED_MAIN_TOOL_TYPES,
-          ...MYOC_SIMPLIFIED_EXTRA_TOOL_TYPES,
-        ]
-      : (Object.keys(TOOLS) as ToolbarToolType[]);
+  private getCommandToolTypes = (): readonly ToolbarToolType[] => [
+    ...MYOC_MAIN_TOOL_TYPES,
+    ...MYOC_EXTRA_TOOL_TYPES,
+  ];
 
   private resolveCommandToolType = (type: string): ToolbarToolType | null => {
     if (!Object.prototype.hasOwnProperty.call(TOOLS, type)) {
@@ -929,15 +985,15 @@ class App extends React.Component<AppProps, AppState> {
   ): ExcalidrawCommandCatalogEntry | null => {
     // The host command bar can only execute editor commands without form data.
     // A keyboard command entry is a bindable action with default keys or an
-    // action with a `keyTest`; neither derives the display shortcut.
+    // action with a `keyTest`; neither derives the display shortcut. MyOC:
+    // `isCommand` lists an action without a key.
     const bindingId = `action:${action.name}`;
-    const isKeyboardCommand = isBindingId(bindingId)
-      ? getDefaultKeys(bindingId).length > 0
-      : Boolean(action.keyTest);
-    if (
-      !isKeyboardCommand ||
-      !this.actionManager.isActionAvailableForUI(action)
-    ) {
+    const isCommand =
+      action.isCommand ||
+      (isBindingId(bindingId)
+        ? getDefaultKeys(bindingId).length > 0
+        : Boolean(action.keyTest));
+    if (!isCommand || !this.actionManager.isActionAvailableForUI(action)) {
       return null;
     }
 
@@ -1099,10 +1155,36 @@ class App extends React.Component<AppProps, AppState> {
     return api;
   }
 
+  /**
+   * MyOC: with `viewRotationEnabled={false}` the view is upright and the rotate
+   * view tool is not active, whatever writes the state.
+   */
+  static getDerivedStateFromProps(
+    props: AppProps,
+    state: AppState,
+  ): Partial<AppState> | null {
+    if (props.viewRotationEnabled) {
+      return null;
+    }
+    const isToolActive = isRotateViewToolActive(state);
+    if (!state.viewpointRotation && !isToolActive) {
+      return null;
+    }
+    return {
+      viewpointRotation: 0 as Radians,
+      ...(isToolActive && {
+        activeTool: updateActiveTool(state, {
+          ...(state.activeTool.lastActiveTool || {
+            type: state.preferredSelectionTool.type,
+          }),
+          lastActiveTool: null,
+        }),
+      }),
+    };
+  }
+
   constructor(props: AppProps) {
     super(props);
-    // set before any scene font load kicks off
-    setGoogleFontCssSources(props.googleFonts?.fontCssUrls);
     const defaultAppState = getDefaultAppState();
     const {
       viewModeEnabled = false,
@@ -1205,6 +1287,25 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   /**
+   * MyOC: the dot grid fields of the static canvas render config. The style
+   * is flattened so the canvas memo compares it by value.
+   */
+  private getDotGridRenderConfig() {
+    const dotGrid = this.props.dotGrid;
+    const style = resolveDotGridStyle(dotGrid?.style, this.state.theme);
+    return {
+      renderDotGrid: (dotGrid?.enabled ?? true) && !isGridModeEnabled(this),
+      dotGridStrength: dotGrid?.strength,
+      dotGridSpacing: style.spacing,
+      dotGridBoldEvery: style.boldEvery,
+      dotGridRadius: style.radius,
+      dotGridBoldRadius: style.boldRadius,
+      dotGridColor: style.color,
+      dotGridBoldColor: style.boldColor,
+    };
+  }
+
+  /**
    * Whether element links render their link icon and are clickable.
    * True when fully interactive, or when `interaction: { enabled: { links:
    * true } }`
@@ -1282,9 +1383,12 @@ class App extends React.Component<AppProps, AppState> {
    */
   public isToolSupported = <T extends ToolType | "custom">(
     tool: T,
-    props: Pick<AppProps, "interaction" | "UIOptions"> = this.props,
+    props: Pick<
+      AppProps,
+      "interaction" | "UIOptions" | "viewRotationEnabled"
+    > = this.props,
   ): boolean => {
-    if (tool === "magicframe") {
+    if (tool === "rotateView" && !props.viewRotationEnabled) {
       return false;
     }
     if (
@@ -1341,14 +1445,9 @@ class App extends React.Component<AppProps, AppState> {
     );
   }
 
-  /**
-   * Whether Excalidraw's default UI is rendered (with `ui.disabled`, minus the
-   * controls it removes).
-   */
+  /** Whether Excalidraw's default UI is rendered. */
   public isDefaultUIEnabled(props: Pick<AppProps, "ui"> = this.props): boolean {
-    return (
-      props.ui !== false && !(isUIConfig(props.ui) && "enabled" in props.ui)
-    );
+    return props.ui !== false && !isUIConfig(props.ui);
   }
 
   /** Whether an individual default UI control is rendered. */
@@ -1357,13 +1456,7 @@ class App extends React.Component<AppProps, AppState> {
     props: Pick<AppProps, "ui"> = this.props,
   ): boolean => {
     if (isUIConfig(props.ui)) {
-      return "enabled" in props.ui
-        ? (props.ui.enabled as Partial<Record<UIControl, boolean>>)?.[
-            control
-          ] === true
-        : (props.ui.disabled as Partial<Record<UIControl, boolean>>)?.[
-            control
-          ] !== true;
+      return props.ui.enabled?.[control] === true;
     }
     return props.ui !== false;
   };
@@ -1835,6 +1928,8 @@ class App extends React.Component<AppProps, AppState> {
       this.lastPointerDownEvent.button !== POINTER_BUTTON.MAIN ||
       // panning
       this.pan.isSpaceHeld() ||
+      // MyOC: turning the view
+      this.rotate.areKeysHeld() ||
       // wrong tool
       !oneOf(this.state.activeTool.type, ["laser", "selection", "lasso"])
     ) {
@@ -2097,6 +2192,10 @@ class App extends React.Component<AppProps, AppState> {
             { sceneX: el.x, sceneY: el.y },
             this.state,
           );
+          const offset = sceneVectorToViewportVector(
+            renderState.offset,
+            this.state,
+          );
 
           const isVisible = isElementInViewport(
             getRenderElementWithPositionOverride(el, renderState.offset),
@@ -2145,21 +2244,15 @@ class App extends React.Component<AppProps, AppState> {
               })}
               style={{
                 transform: isVisible
-                  ? `translate(${
-                      x +
-                      renderState.offset.x * this.state.zoom.value -
-                      this.state.offsetLeft
-                    }px, ${
-                      y +
-                      renderState.offset.y * this.state.zoom.value -
-                      this.state.offsetTop
-                    }px) scale(${
-                      scale *
-                      getViewpointFlipSign(this.state.viewpointFlip.horizontal)
-                    }, ${
-                      scale *
-                      getViewpointFlipSign(this.state.viewpointFlip.vertical)
-                    })`
+                  ? [
+                      `translate(${x + offset.x - this.state.offsetLeft}px, ${
+                        y + offset.y - this.state.offsetTop
+                      }px)`,
+                      getViewOrientationCSS(this.state),
+                      `scale(${scale})`,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
                   : "none",
                 display: isVisible ? "block" : "none",
                 opacity:
@@ -2267,6 +2360,7 @@ class App extends React.Component<AppProps, AppState> {
         !bounds ||
         bounds.zoom !== this.state.zoom.value ||
         bounds.viewpointFlip !== this.state.viewpointFlip ||
+        bounds.viewpointRotation !== this.state.viewpointRotation ||
         bounds.versionNonce !== frameElement.versionNonce
       ) {
         const frameNameDiv = this.ownerDocument.getElementById(
@@ -2274,27 +2368,38 @@ class App extends React.Component<AppProps, AppState> {
         );
 
         if (frameNameDiv) {
-          const box = frameNameDiv.getBoundingClientRect();
           const zoom = this.state.zoom.value;
+          // the name is along a side of the frame, so its hit bounds are a box
+          // in the scene at any angle
+          const { quarterView, tilt } = this.getFrameNameOrientation();
+          // the client rect of a tilted name is the box around it
+          const box = tilt
+            ? {
+                width: frameNameDiv.offsetWidth,
+                height: frameNameDiv.offsetHeight,
+              }
+            : frameNameDiv.getBoundingClientRect();
 
           // Only the title's size comes from layout: its visual position may
           // have an override. Hit bounds stay anchored to the document frame,
           // with the title's bottom nameOffsetY screen pixels above it.
+          const anchor = getSceneBoxVisualTopLeft(frameElement, this.state);
+          const topLeft = viewportVectorToSceneVector(
+            { x: 0, y: -(box.height + FRAME_STYLE.nameOffsetY) },
+            { ...quarterView, zoom: this.state.zoom },
+          );
+          const bottomRight = viewportVectorToSceneVector(
+            { x: box.width, y: -FRAME_STYLE.nameOffsetY },
+            { ...quarterView, zoom: this.state.zoom },
+          );
           bounds = {
-            // MyOC: on a flipped viewpoint the title sits at the frame's
-            // visual top left, i.e. its far edge in scene coords
-            x: this.state.viewpointFlip.horizontal
-              ? frameElement.x + frameElement.width - box.width / zoom
-              : frameElement.x,
-            y: this.state.viewpointFlip.vertical
-              ? frameElement.y +
-                frameElement.height +
-                FRAME_STYLE.nameOffsetY / zoom
-              : frameElement.y - (box.height + FRAME_STYLE.nameOffsetY) / zoom,
-            width: box.width / zoom,
-            height: box.height / zoom,
+            x: anchor.x + Math.min(topLeft.x, bottomRight.x),
+            y: anchor.y + Math.min(topLeft.y, bottomRight.y),
+            width: Math.abs(topLeft.x - bottomRight.x),
+            height: Math.abs(topLeft.y - bottomRight.y),
             zoom,
             viewpointFlip: this.state.viewpointFlip,
+            viewpointRotation: this.state.viewpointRotation,
             versionNonce: frameElement.versionNonce,
           };
 
@@ -2313,6 +2418,19 @@ class App extends React.Component<AppProps, AppState> {
     _cache: new Map(),
   };
 
+  /**
+   * MyOC: a frame name reads along the side of its frame that is nearest to the
+   * top of the screen, tilted with it by at most 45 degrees.
+   */
+  private getFrameNameOrientation = () => {
+    const quarterView = roundViewToQuarterTurn(this.state);
+    return {
+      /** the view with that side level at the top */
+      quarterView,
+      tilt: this.state.viewpointRotation - quarterView.viewpointRotation,
+    };
+  };
+
   private resetEditingFrame = (frame: ExcalidrawFrameLikeElement | null) => {
     if (frame) {
       this.scene.mutateElement(frame, { name: frame.name?.trim() || null });
@@ -2328,6 +2446,7 @@ class App extends React.Component<AppProps, AppState> {
       return null;
     }
 
+    const { quarterView, tilt } = this.getFrameNameOrientation();
     const isDarkTheme = this.state.theme === THEME.DARK;
     const nonDeletedFramesLikes = this.scene.getNonDeletedFramesLikes();
 
@@ -2356,13 +2475,7 @@ class App extends React.Component<AppProps, AppState> {
           getRenderElementWithPositionOverride(f, renderState.offset),
           this.canvas.width / this.ownerWindow.devicePixelRatio,
           this.canvas.height / this.ownerWindow.devicePixelRatio,
-          {
-            offsetLeft: this.state.offsetLeft,
-            offsetTop: this.state.offsetTop,
-            scrollX: this.state.scrollX,
-            scrollY: this.state.scrollY,
-            zoom: this.state.zoom,
-          },
+          this.state,
           this.scene.getNonDeletedElementsMap(),
         )
       ) {
@@ -2373,17 +2486,12 @@ class App extends React.Component<AppProps, AppState> {
         return null;
       }
 
+      const anchor = getSceneBoxVisualTopLeft(
+        getRenderElementWithPositionOverride(f, renderState.offset),
+        this.state,
+      );
       const { x: x1, y: y1 } = sceneCoordsToViewportCoords(
-        {
-          sceneX:
-            f.x +
-            renderState.offset.x +
-            (this.state.viewpointFlip.horizontal ? f.width : 0),
-          sceneY:
-            f.y +
-            renderState.offset.y +
-            (this.state.viewpointFlip.vertical ? f.height : 0),
-        },
+        { sceneX: anchor.x, sceneY: anchor.y },
         this.state,
       );
 
@@ -2470,6 +2578,11 @@ class App extends React.Component<AppProps, AppState> {
               this.state.offsetTop
             }px`,
             left: `${x1 - this.state.offsetLeft}px`,
+            ...(tilt && {
+              // about the corner of the frame
+              transform: `rotate(${tilt}rad)`,
+              transformOrigin: `0 calc(100% + ${FRAME_STYLE.nameOffsetY}px)`,
+            }),
             zIndex: 2,
             fontSize: FRAME_STYLE.nameFontSize,
             color: isDarkTheme
@@ -2480,7 +2593,15 @@ class App extends React.Component<AppProps, AppState> {
             maxWidth:
               focusedSearchMatch?.id === f.id && focusedSearchMatch?.focus
                 ? "none"
-                : `${f.width * this.state.zoom.value}px`,
+                : `${
+                    // the length of the side
+                    Math.abs(
+                      sceneToViewDirection(
+                        { x: f.width, y: f.height },
+                        quarterView,
+                      ).x,
+                    ) * this.state.zoom.value
+                  }px`,
             overflow: f.id === this.state.editingFrame ? "visible" : "hidden",
             whiteSpace: "nowrap",
             textOverflow: "ellipsis",
@@ -2512,7 +2633,7 @@ class App extends React.Component<AppProps, AppState> {
 
   public render() {
     const selectedElements = this.scene.getSelectedElements(this.state);
-    const { renderTopRightUI, renderTopLeftUI, renderCustomStats } = this.props;
+    const { renderTopRightUI, renderTopLeftUI } = this.props;
 
     const {
       elementsMap: renderableElementsMap,
@@ -2531,6 +2652,8 @@ class App extends React.Component<AppProps, AppState> {
       scrollY: this.state.scrollY,
       height: this.state.height,
       width: this.state.width,
+      viewpointFlip: this.state.viewpointFlip,
+      viewpointRotation: this.state.viewpointRotation,
       editingTextElement: this.state.editingTextElement,
       newElement: this.state.newElement,
       selectedElements,
@@ -2542,10 +2665,6 @@ class App extends React.Component<AppProps, AppState> {
     this.hasRenderableElements = renderableElementsMap.size > 0;
 
     const allElementsMap = this.scene.getNonDeletedElementsMap();
-
-    // a tool dragged out of the toolbar previews on the new-element canvas
-    // (it is not in the scene until dropped)
-    const previewElement = newElementCanvasElement ?? this.toolDrag.preview;
 
     const shouldBlockPointerEvents =
       // default back to `--ui-pointerEvents` flow if setPointerCapture
@@ -2595,7 +2714,6 @@ class App extends React.Component<AppProps, AppState> {
               !!this.props.viewportStatusFrame?.border,
             "excalidraw--viewport-status-label":
               !!this.props.viewportStatusFrame?.label,
-            "excalidraw--zen-mode": this.state.zenModeEnabled,
           },
         )}
         style={{
@@ -2603,7 +2721,6 @@ class App extends React.Component<AppProps, AppState> {
             ? POINTER_EVENTS.disabled
             : POINTER_EVENTS.enabled,
           ["--right-sidebar-width" as any]: `${RIGHT_SIDEBAR_WIDTH}px`,
-          ["--zen-mode-transition-duration" as any]: `${ZEN_MODE_TRANSITION_DURATION}ms`,
         }}
         ref={this.excalidrawContainerRef}
         onDrop={this.isInteractionEnabled() ? this.handleAppOnDrop : undefined}
@@ -2658,24 +2775,18 @@ class App extends React.Component<AppProps, AppState> {
                             langCode={getLanguage().code}
                             renderTopLeftUI={renderTopLeftUI}
                             renderTopRightUI={renderTopRightUI}
-                            renderCustomStats={renderCustomStats}
-                            showExitZenModeBtn={false}
                             UIOptions={this.props.UIOptions}
-                            onExportImage={this.onExportImage}
                             renderWelcomeScreen={
                               !this.state.isLoading &&
                               this.state.showWelcomeScreen &&
                               this.state.activeTool.type ===
                                 this.state.preferredSelectionTool.type &&
-                              !this.state.zenModeEnabled &&
                               !this.scene.getElementsIncludingDeleted().length
                             }
                             app={this}
-                            isCollaborating={this.props.isCollaborating}
                             generateLinkForSelection={
                               this.props.generateLinkForSelection
                             }
-                            currentUserControls={this.props.currentUserControls}
                             uiLayout={this.props.uiLayout}
                           >
                             {this.props.children}
@@ -2694,8 +2805,12 @@ class App extends React.Component<AppProps, AppState> {
                           />
                           {this.isDefaultUIEnabled() && <CursorHint />}
                           {this.isDefaultUIEnabled() &&
-                            this.isInteractionEnabled() &&
-                            !this.state.viewModeEnabled && <FileDropOverlay />}
+                            this.props.viewRotationEnabled && (
+                              <ViewRotationIndicator
+                                app={this}
+                                viewpointRotation={this.state.viewpointRotation}
+                              />
+                            )}
                           {this.isDefaultUIEnabled() &&
                             selectedElements.length === 1 &&
                             this.state.openDialog?.name !==
@@ -2707,7 +2822,6 @@ class App extends React.Component<AppProps, AppState> {
                                 scene={this.scene}
                                 setAppState={this.setAppState}
                                 onLinkOpen={this.props.onLinkOpen}
-                                setToast={this.setToast}
                                 updateEmbedValidationStatus={
                                   this.updateEmbedValidationStatus
                                 }
@@ -2751,7 +2865,8 @@ class App extends React.Component<AppProps, AppState> {
                             appState={this.state}
                             renderConfig={{
                               imageCache: this.imageCache,
-                              getGifFrameIndex: this.gifPlayback.getFrameIndex,
+                              getGifFrameIndex:
+                                this.gifPlayback.getShownFrameIndex,
                               spoiler: this.spoilers.getRenderConfig(
                                 t("labels.showSpoiler"),
                               ),
@@ -2759,6 +2874,7 @@ class App extends React.Component<AppProps, AppState> {
                               scale: this.ownerWindow.devicePixelRatio,
                               renderEnvironment: this.renderEnvironment,
                               renderGrid: isGridModeEnabled(this),
+                              ...this.getDotGridRenderConfig(),
                               renderLinks: this.isLinksEnabled(),
                               imageTransitionDuration:
                                 this.props.imageOptions
@@ -2773,12 +2889,13 @@ class App extends React.Component<AppProps, AppState> {
                                 this.flowchart.pendingNodes,
                               theme: this.state.theme,
                               ...this.getRenderOverrideConfig(),
+                              zoomRedraw: this.zoomRedraw,
                             }}
                           />
-                          {previewElement && (
+                          {newElementCanvasElement && (
                             <NewElementCanvas
                               appState={this.state}
-                              newElement={previewElement}
+                              newElement={newElementCanvasElement}
                               scale={this.ownerWindow.devicePixelRatio}
                               rc={this.rc}
                               elementsMap={renderableElementsMap}
@@ -2786,7 +2903,7 @@ class App extends React.Component<AppProps, AppState> {
                               renderConfig={{
                                 imageCache: this.imageCache,
                                 getGifFrameIndex:
-                                  this.gifPlayback.getFrameIndex,
+                                  this.gifPlayback.getShownFrameIndex,
                                 spoiler: this.spoilers.getRenderConfig(
                                   t("labels.showSpoiler"),
                                 ),
@@ -2797,6 +2914,7 @@ class App extends React.Component<AppProps, AppState> {
                                 scale: this.ownerWindow.devicePixelRatio,
                                 renderEnvironment: this.renderEnvironment,
                                 renderGrid: false,
+                                renderDotGrid: false,
                                 canvasBackgroundColor:
                                   this.state.viewBackgroundColor,
                                 embedsValidationStatus:
@@ -2807,14 +2925,6 @@ class App extends React.Component<AppProps, AppState> {
                                 theme: this.state.theme,
                                 ...this.getRenderOverrideConfig(),
                               }}
-                              // a tool dragged out of the toolbar previews
-                              // translucently; the element itself is drawn
-                              // exactly as it will land
-                              opacity={
-                                this.toolDrag.preview
-                                  ? TOOL_DRAG_PREVIEW_OPACITY
-                                  : undefined
-                              }
                             />
                           )}
                           <InteractiveCanvas
@@ -2899,43 +3009,11 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   public onInsertElements = (elements: readonly ExcalidrawElement[]) => {
-    this.addElementsFromPasteOrLibrary({
+    void this.addElementsAfterInsertCheck("library", {
       elements,
       position: "center",
       files: null,
     });
-  };
-
-  public onExportImage = async (
-    type: keyof typeof EXPORT_IMAGE_TYPES,
-    elements: ExportedElements,
-    opts: { exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null },
-  ) => {
-    trackEvent("export", type, "ui");
-    const fileHandle = await exportCanvas(
-      type,
-      elements,
-      this.state,
-      this.files,
-      {
-        name: this.getName(),
-        exportingFrame: opts.exportingFrame,
-        renderEnvironment: this.renderEnvironment,
-      },
-    )
-      .catch(muteFSAbortError)
-      .catch((error) => {
-        console.error(error);
-        this.setState({ errorMessage: error.message });
-      });
-
-    if (
-      this.state.exportEmbedScene &&
-      fileHandle &&
-      isImageFileHandle(fileHandle)
-    ) {
-      this.setState({ fileHandle });
-    }
   };
 
   public openEyeDropper = ({
@@ -3110,7 +3188,10 @@ class App extends React.Component<AppProps, AppState> {
   // Lifecycle
 
   private onBlur = withBatchedUpdates(() => {
-    this.pan.setSpaceHeld(false);
+    if (this.isSpaceKeyDown) {
+      this.setSpaceKey(false);
+      this.cursor.reset();
+    }
     this.resetSmartZoomKey();
     this.modifiers.reset();
     this.setState({
@@ -3161,21 +3242,13 @@ class App extends React.Component<AppProps, AppState> {
     if (event.key !== KEYS.PAGE_UP && event.key !== KEYS.PAGE_DOWN) {
       return false;
     }
-    let offset =
-      (event.shiftKey ? this.state.width : this.state.height) /
-      this.state.zoom.value;
-    if (event.key === KEYS.PAGE_DOWN) {
-      offset = -offset;
-    }
-    if (event.shiftKey) {
-      this.viewport.translate((state) => ({
-        scrollX: state.scrollX + offset,
-      }));
-    } else {
-      this.viewport.translate((state) => ({
-        scrollY: state.scrollY + offset,
-      }));
-    }
+    const { width, height } = this.state;
+    const direction = event.key === KEYS.PAGE_DOWN ? -1 : 1;
+    this.viewport.panBy(
+      event.shiftKey
+        ? { x: direction * width, y: 0 }
+        : { x: 0, y: direction * height },
+    );
     return true;
   };
 
@@ -3200,7 +3273,7 @@ class App extends React.Component<AppProps, AppState> {
     // relies on. Among other things this tears down window-level listeners.
     this.maybeCleanupAfterMissingPointerUp(null);
 
-    this.pan.setSpaceHeld(false);
+    this.setSpaceKey(false);
     isHoldingZ = false;
     holdZoomKey = null;
     this.resetSmartZoomKey();
@@ -3212,6 +3285,8 @@ class App extends React.Component<AppProps, AppState> {
     gesture.lastCenter = null;
     gesture.initialDistance = null;
     gesture.initialScale = null;
+    this.rotate.endTwist();
+    this.endPinchDebounced.flush();
 
     clearTimeout(tappedTwiceTimer);
     tappedTwiceTimer = 0;
@@ -3332,6 +3407,15 @@ class App extends React.Component<AppProps, AppState> {
       if (!this.isEmbedsEnabled()) {
         this.setState({ activeEmbeddable: null });
       }
+    }
+
+    if (prevProps.viewRotationEnabled && !this.props.viewRotationEnabled) {
+      this.rotate.stop();
+      if (this.isSpaceKeyDown) {
+        // Shift+Space pans from here on
+        this.setSpaceKey(true, true);
+      }
+      this.cursor.reset();
     }
 
     if (
@@ -3463,25 +3547,6 @@ class App extends React.Component<AppProps, AppState> {
   );
 
   private initializeScene = async () => {
-    if (
-      "launchQueue" in this.ownerWindow &&
-      "LaunchParams" in this.ownerWindow
-    ) {
-      (this.ownerWindow as any).launchQueue.setConsumer(
-        async (launchParams: { files: any[] }) => {
-          if (!launchParams.files.length) {
-            return;
-          }
-          const fileHandle = launchParams.files[0];
-          const blob: Blob = await fileHandle.getFile();
-          this.loadFileToCanvas(
-            new File([blob], blob.name || "", { type: blob.type }),
-            fileHandle,
-          );
-        },
-      );
-    }
-
     if (this.props.theme) {
       this.setState({ theme: this.props.theme });
     }
@@ -3497,13 +3562,13 @@ class App extends React.Component<AppProps, AppState> {
       }
     } catch (error: any) {
       console.error(error);
-      initialData = {
-        appState: {
-          errorMessage:
-            error.message ||
-            "Encountered an error during importing or restoring scene data",
-        },
-      };
+      const message =
+        error.message ||
+        "Encountered an error during importing or restoring scene data";
+      initialData = this.props.onError
+        ? null
+        : { appState: { errorMessage: message } };
+      this.reportError({ code: "initialDataFailed", message, error }, () => {});
     }
     const restoredElements = restoreElements(initialData?.elements, null, {
       repairBindings: true,
@@ -3522,6 +3587,10 @@ class App extends React.Component<AppProps, AppState> {
 
     restoredAppState = {
       ...restoredAppState,
+      // MyOC: before the initial viewport is fitted
+      viewpointRotation: this.props.viewRotationEnabled
+        ? restoredAppState.viewpointRotation
+        : (0 as Radians),
       theme: this.props.theme || restoredAppState.theme,
       viewModeOnly: this.props.viewModeOnly || restoredAppState.viewModeOnly,
       viewModeEnabled:
@@ -3706,8 +3775,9 @@ class App extends React.Component<AppProps, AppState> {
     this.unmounted = false;
     this.unsubscribeSpoilerImageStatus?.();
     this.unsubscribeSpoilerImageStatus = this.spoilers.subscribeToImageStatus();
-    // also set here as unmount resets it (StrictMode remounts skip the constructor)
-    setGoogleFontCssSources(this.props.googleFonts?.fontCssUrls);
+    // Set before the scene fonts load. Not in the constructor: an instance that
+    // React drops before it mounts would never remove its sources.
+    setGoogleFontCssSources(this, this.props.googleFonts?.fontCssUrls);
     this.api = this.createExcalidrawAPI();
     this.host.sync();
 
@@ -3781,9 +3851,15 @@ class App extends React.Component<AppProps, AppState> {
 
     // note that this check seems to always pass in localhost
     if (isBrave() && !isMeasureTextSupported()) {
-      this.setState({
-        errorMessage: <BraveMeasureTextError />,
-      });
+      this.reportError(
+        {
+          code: "braveMeasureText",
+          message: `${t("errors.brave_measure_text_error.line1")} ${t(
+            "errors.brave_measure_text_error.line2",
+          )}`.replace(/<\/?bold>/g, ""),
+        },
+        () => this.setState({ errorMessage: <BraveMeasureTextError /> }),
+      );
     }
 
     const mountPayload = {
@@ -3797,7 +3873,9 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   public componentWillUnmount() {
-    setGoogleFontCssSources(undefined);
+    this.endPinchDebounced.cancel();
+    this.resetShouldCacheIgnoreZoomDebounced.cancel();
+    setGoogleFontCssSources(this, undefined);
     this.gifPlayback.stop();
     this.unsubscribeSpoilerImageStatus?.();
     this.unsubscribeSpoilerImageStatus = null;
@@ -3821,8 +3899,6 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    this.ownerWindow.clearTimeout(this.zenModeTransitionTimer);
-    this.unmarkZenModeTransition();
     this.editorLifecycleEvents.emit("editor:unmount");
     this.props.onUnmount?.();
     this.props.onExcalidrawAPI?.(null);
@@ -3831,6 +3907,7 @@ class App extends React.Component<AppProps, AppState> {
 
     (this.ownerWindow as any).launchQueue?.setConsumer(() => {});
 
+    this.rotate.destroy();
     this.host.destroy();
 
     this.renderer.destroy(this.canvas);
@@ -3840,6 +3917,9 @@ class App extends React.Component<AppProps, AppState> {
     this.renderer = new Renderer(this.scene);
     this.files = {};
     this.imageCache.clear();
+    this.lateImages.stop();
+    this.zoomRedraw.destroy();
+    this.canvasLayers.reset();
     this.resizeObserver?.disconnect();
     this.unmounted = true;
     this.text.destroy();
@@ -3847,7 +3927,6 @@ class App extends React.Component<AppProps, AppState> {
     this.removeEventListeners();
     this.laserTrails.stop();
     this.drawShape.stop();
-    this.toolDrag.cancel();
     this.eraserTrail.stop();
     this.onChangeEmitter.clear();
     this.store.onStoreIncrementEmitter.clear();
@@ -3892,6 +3971,7 @@ class App extends React.Component<AppProps, AppState> {
   private addEventListeners() {
     // remove first as we can add event listeners multiple times
     this.removeEventListeners();
+    this.onRemoveEventListenersEmitter.once(this.lostPictures.start());
 
     // -------------------------------------------------------------------------
     //          listeners active even when the editor is non-interactive
@@ -4071,6 +4151,8 @@ class App extends React.Component<AppProps, AppState> {
         this.wheel.handle,
         { passive: false },
       ),
+      // MyOC: in view mode too, where Shift+Space can be held
+      addEventListener(this.ownerWindow, EVENT.BLUR, this.onBlur, false),
       addEventListener(this.ownerDocument, EVENT.COPY, this.clipboard.onCopy, {
         passive: false,
       }),
@@ -4146,7 +4228,6 @@ class App extends React.Component<AppProps, AppState> {
       }),
       addEventListener(this.ownerWindow, EVENT.RESIZE, this.onResize, false),
       addEventListener(this.ownerWindow, EVENT.UNLOAD, this.onUnload, false),
-      addEventListener(this.ownerWindow, EVENT.BLUR, this.onBlur, false),
       addEventListener(
         this.excalidrawContainerRef.current,
         EVENT.WHEEL,
@@ -4167,43 +4248,6 @@ class App extends React.Component<AppProps, AppState> {
     }
   }
 
-  getSnapshotBeforeUpdate(prevProps: AppProps, prevState: AppState) {
-    // before the DOM update, so the transition styles are in place by the time
-    // the zen-mode class changes (layout reads during commit would otherwise
-    // resolve the new styles without them)
-    if (prevState.zenModeEnabled !== this.state.zenModeEnabled) {
-      this.markZenModeTransition();
-    }
-    return null;
-  }
-
-  /**
-   * Flags the container while toggling zen mode so that UI chrome
-   * (backgrounds etc.) animates only then, and hover transitions stay
-   * instant. A data attribute so that React doesn't reset it on re-render.
-   */
-  private markZenModeTransition() {
-    const container = this.excalidrawContainerRef.current;
-    if (!container) {
-      return;
-    }
-    // controls fade out or slide over without the pointer moving, so nothing
-    // would retract a tooltip anchored to one of them
-    hideTooltip();
-    container.setAttribute("data-zen-mode-transition", "");
-    this.ownerWindow.clearTimeout(this.zenModeTransitionTimer);
-    this.zenModeTransitionTimer = this.ownerWindow.setTimeout(() => {
-      this.unmarkZenModeTransition();
-      // slightly past the CSS transition so it isn't cut short
-    }, ZEN_MODE_TRANSITION_DURATION + 100);
-  }
-
-  private unmarkZenModeTransition() {
-    this.excalidrawContainerRef.current?.removeAttribute(
-      "data-zen-mode-transition",
-    );
-  }
-
   componentDidUpdate(prevProps: AppProps, prevState: AppState) {
     const renderOverridesUpdatePending = this.renderOverridesUpdatePending;
     this.renderOverridesUpdatePending = false;
@@ -4220,7 +4264,7 @@ class App extends React.Component<AppProps, AppState> {
     if (
       prevProps.googleFonts?.fontCssUrls !== this.props.googleFonts?.fontCssUrls
     ) {
-      setGoogleFontCssSources(this.props.googleFonts?.fontCssUrls);
+      setGoogleFontCssSources(this, this.props.googleFonts?.fontCssUrls);
     }
 
     // must be updated *before* state change listeners are triggered below
@@ -4248,8 +4292,7 @@ class App extends React.Component<AppProps, AppState> {
     const elements = this.scene.getElementsIncludingDeleted();
     const elementsMap = this.scene.getElementsMapIncludingDeleted();
 
-    const shouldExportWithDarkMode =
-      (this.sessionExportThemeOverride ?? this.state.theme) === THEME.DARK;
+    const shouldExportWithDarkMode = this.state.theme === THEME.DARK;
 
     if (this.state.exportWithDarkMode !== shouldExportWithDarkMode) {
       this.setState({ exportWithDarkMode: shouldExportWithDarkMode });
@@ -4273,7 +4316,10 @@ class App extends React.Component<AppProps, AppState> {
     if (
       prevState.zoom.value !== this.state.zoom.value ||
       prevState.scrollX !== this.state.scrollX ||
-      prevState.scrollY !== this.state.scrollY
+      prevState.scrollY !== this.state.scrollY ||
+      // MyOC: the pointer is on another scene point after these, too
+      prevState.viewpointFlip !== this.state.viewpointFlip ||
+      prevState.viewpointRotation !== this.state.viewpointRotation
     ) {
       this.props?.onScrollChange?.(
         this.state.scrollX,
@@ -4288,6 +4334,26 @@ class App extends React.Component<AppProps, AppState> {
       // the scene moved under a still pointer: what a text-tool click would
       // do there may have changed
       this.textTool.refresh();
+    }
+
+    if (
+      (prevState.viewpointFlip.horizontal !==
+        this.state.viewpointFlip.horizontal) !==
+      (prevState.viewpointFlip.vertical !== this.state.viewpointFlip.vertical)
+    ) {
+      this.rotate.onViewFlip();
+    }
+
+    // MyOC: a turned view covers another part of the box that it is locked to
+    if (
+      prevState.viewpointFlip !== this.state.viewpointFlip ||
+      prevState.viewpointRotation !== this.state.viewpointRotation
+    ) {
+      this.viewport.constrain(
+        this.rotate.isTwisting()
+          ? this.state.scrollConstraints?.overscroll
+          : undefined,
+      );
     }
 
     // MyOC: a scroll, a zoom or a scene change can move a "Show spoiler"
@@ -4441,6 +4507,7 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.scheduleImageRefresh();
+    this.lateImages.schedule();
   };
 
   private onScroll = debounce(() => {
@@ -4538,13 +4605,16 @@ class App extends React.Component<AppProps, AppState> {
       });
     } else {
       gesture.pointers.clear();
+      this.runTappedImageButton();
     }
   };
 
   /**
-   * MyOC: whether an image pasted or dropped in view mode is inserted. It
-   * leaves view mode unless the editor is `viewModeOnly` or the host rejects
-   * it (`viewModeImageInsertBehavior="reject"`).
+   * MyOC: whether an image pasted or dropped in view mode is inserted. It is,
+   * unless the editor is `viewModeOnly` or the host rejects it
+   * (`viewModeImageInsertBehavior="reject"`). It does not leave view mode:
+   * the insert does that (`leaveViewModeForInsert`) once
+   * `onBeforeInsertFiles` allows it, so a cancel keeps view mode.
    */
   public shouldInsertImageInViewMode({
     source,
@@ -4574,11 +4644,110 @@ class App extends React.Component<AppProps, AppState> {
       return false;
     }
 
-    flushSync(() => {
-      this.setState({ viewModeEnabled: false });
-    });
     return true;
   }
+
+  /**
+   * MyOC: leaves view mode for an allowed image paste or drop (see
+   * `shouldInsertImageInViewMode`).
+   */
+  public leaveViewModeForInsert = (exitViewMode: boolean) => {
+    if (
+      exitViewMode &&
+      this.state.viewModeEnabled &&
+      !this.state.viewModeOnly
+    ) {
+      flushSync(() => {
+        this.setState({ viewModeEnabled: false });
+      });
+    }
+  };
+
+  /**
+   * MyOC: asks the host (`onBeforeInsertFiles`) whether files may go into
+   * the scene. `false` or a rejected promise cancels the insert.
+   */
+  private confirmInsertFiles = async (
+    request: BeforeInsertFilesRequest,
+  ): Promise<boolean> => {
+    const { onBeforeInsertFiles } = this.props;
+    if (!onBeforeInsertFiles) {
+      return true;
+    }
+    try {
+      return (await onBeforeInsertFiles(request)) !== false;
+    } catch (error: any) {
+      console.error(error);
+      return false;
+    }
+  };
+
+  /**
+   * MyOC: adds pasted, merged or library elements, but first asks the host
+   * (`onBeforeInsertFiles`) when they hold images. The insert goes to the
+   * scene position the gesture had before the hook. With no hook or no
+   * image, the elements go in at once.
+   *
+   * @returns false if the host cancelled the insert
+   */
+  public addElementsAfterInsertCheck = async (
+    source: Extract<BeforeInsertFilesSource, "pasteElements" | "library">,
+    opts: Parameters<App["addElementsFromPasteOrLibrary"]>[0],
+    exitViewMode = false,
+  ): Promise<boolean> => {
+    const fileIds = Array.from(
+      new Set(
+        opts.elements.flatMap((element) =>
+          isImageElement(element) && element.fileId && !element.isDeleted
+            ? [element.fileId]
+            : [],
+        ),
+      ),
+    );
+    if (!fileIds.length || !this.props.onBeforeInsertFiles) {
+      this.leaveViewModeForInsert(exitViewMode);
+      this.addElementsFromPasteOrLibrary(opts);
+      return true;
+    }
+
+    const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
+      this.getInsertClientCoords(opts.position),
+      this.state,
+    );
+    if (!(await this.confirmInsertFiles({ fileIds, source, sceneX, sceneY }))) {
+      return false;
+    }
+    this.leaveViewModeForInsert(exitViewMode);
+
+    // the viewport can have changed while the host decided
+    const { x: clientX, y: clientY } = sceneCoordsToViewportCoords(
+      { sceneX, sceneY },
+      this.state,
+    );
+    this.addElementsFromPasteOrLibrary({
+      ...opts,
+      position: { clientX, clientY },
+    });
+    return true;
+  };
+
+  private getInsertClientCoords = (
+    position: { clientX: number; clientY: number } | "cursor" | "center",
+  ) => {
+    const clientX =
+      typeof position === "object"
+        ? position.clientX
+        : position === "cursor"
+        ? this.viewport.lastPosition.x
+        : this.state.width / 2 + this.state.offsetLeft;
+    const clientY =
+      typeof position === "object"
+        ? position.clientY
+        : position === "cursor"
+        ? this.viewport.lastPosition.y
+        : this.state.height / 2 + this.state.offsetTop;
+    return { clientX, clientY };
+  };
 
   addElementsFromPasteOrLibrary = (opts: {
     elements: readonly ExcalidrawElement[];
@@ -4591,18 +4760,7 @@ class App extends React.Component<AppProps, AppState> {
     const elements = restoreElements(opts.elements, null, {
       deleteInvisibleElements: true,
     });
-    const clientX =
-      typeof opts.position === "object"
-        ? opts.position.clientX
-        : opts.position === "cursor"
-        ? this.viewport.lastPosition.x
-        : this.state.width / 2 + this.state.offsetLeft;
-    const clientY =
-      typeof opts.position === "object"
-        ? opts.position.clientY
-        : opts.position === "cursor"
-        ? this.viewport.lastPosition.y
-        : this.state.height / 2 + this.state.offsetTop;
+    const { clientX, clientY } = this.getInsertClientCoords(opts.position);
 
     const duplication = this.duplicate.duplicateAtSceneCoords(
       elements,
@@ -4769,21 +4927,16 @@ class App extends React.Component<AppProps, AppState> {
     ) {
       this.viewport.releaseOverscroll();
     }
+    if (gesture.pointers.size < 2) {
+      this.rotate.endTwist();
+      this.endPinchDebounced.flush();
+    }
   };
 
   toggleLock = (source: "keyboard" | "ui" = "ui") => {
     if (this.props.activeTool) {
       // the active tool — including its lock state — is host-controlled
       return;
-    }
-    if (!this.state.activeTool.locked) {
-      trackEvent(
-        "toolbar",
-        "toggleLock",
-        `${source} (${
-          this.editorInterface.formFactor === "phone" ? "mobile" : "desktop"
-        })`,
-      );
     }
     this.setState((prevState) => {
       return {
@@ -4842,15 +4995,10 @@ class App extends React.Component<AppProps, AppState> {
       !elements.length ||
       isElementCompletelyInViewport(
         elements,
-        this.canvas.width / this.ownerWindow.devicePixelRatio,
-        this.canvas.height / this.ownerWindow.devicePixelRatio,
-        {
-          offsetLeft: this.state.offsetLeft,
-          offsetTop: this.state.offsetTop,
-          scrollX: this.state.scrollX,
-          scrollY: this.state.scrollY,
-          zoom: this.state.zoom,
-        },
+        // as the fit does: the size of the canvas is rounded
+        this.state.width,
+        this.state.height,
+        this.state,
         this.scene.getNonDeletedElementsMap(),
         this.viewport.getOffsets(),
       )
@@ -4859,7 +5007,11 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.viewport.setViewport({
-      target: getCommonBounds(elements),
+      target: getCommonBoundsInView(
+        elements,
+        this.scene.getNonDeletedElementsMap(),
+        this.state,
+      ),
       fit: "scale-down",
       animation: { duration: 300 },
       offsets: { ui: true },
@@ -4918,15 +5070,43 @@ class App extends React.Component<AppProps, AppState> {
     this.setState({ toast });
   };
 
-  private showSceneReplacedToast() {
-    this.setToast({
-      message: t("fileDrop.replacedToast", {
-        shortcut: getShortcutKey("CtrlOrCmd+Z"),
-      }),
-      closable: true,
-      duration: 8000,
+  /**
+   * MyOC: reports an error for the user. With `props.onError`, the host gets
+   * it and the editor shows nothing. Otherwise `showDefault` runs (by
+   * default, the error dialog with the message).
+   */
+  public reportError = (
+    event: ExcalidrawErrorEvent,
+    showDefault: () => void = () =>
+      this.setState({ errorMessage: event.message }),
+  ) => {
+    if (this.props.onError) {
+      this.props.onError(event);
+      return;
+    }
+    showDefault();
+  };
+
+  /** MyOC: reports an error as a toast when there is no `props.onError` */
+  public reportErrorToast = (
+    event: ExcalidrawErrorEvent,
+    toast: Omit<NonNullable<AppState["toast"]>, "message"> = {},
+  ) => {
+    this.reportError(event, () =>
+      this.setToast({ ...toast, message: event.message }),
+    );
+  };
+
+  /** MyOC: the code and message of an error that an image insert threw */
+  private reportImageInsertError = (error: unknown) => {
+    this.reportError({
+      code: error instanceof CodedError ? error.code : "imageInsertFailed",
+      message:
+        (error instanceof Error && error.message) ||
+        t("errors.imageInsertError"),
+      error,
     });
-  }
+  };
 
   /**
    * adds supplied files to existing files in the appState.
@@ -4943,12 +5123,13 @@ class App extends React.Component<AppProps, AppState> {
         const fileId = file.id as FileId;
         const cacheEntry = this.imageCache.get(fileId);
         if (cacheEntry && !this.files[fileId]) {
-          placeholderFileIds.add(fileId);
-          if (
-            cacheEntry.isPlaceholder &&
-            !(cacheEntry.image instanceof Promise)
-          ) {
+          if (getLoadedThumbnail(cacheEntry)) {
             loadedPlaceholderFileIds.add(fileId);
+          }
+          if (this.lateImages.canWait(file)) {
+            this.clearImageLoadingProgress(fileId);
+          } else {
+            placeholderFileIds.add(fileId);
           }
         }
       }
@@ -4965,6 +5146,7 @@ class App extends React.Component<AppProps, AppState> {
         onImageCacheUpdate: (fileId) => this.handleImageCacheUpdate(fileId),
         gifAutoDecodeMaxFileSizeBytes:
           this.props.imageOptions.gifAutoDecodeMaxFileSizeBytes,
+        rereadFile: this.props.rereadFile,
       });
 
       refreshImageCache.then(({ updatedFiles }) => {
@@ -4986,6 +5168,7 @@ class App extends React.Component<AppProps, AppState> {
       if (!placeholderFileIds.size) {
         this.addNewImagesToImageCache();
       }
+      this.lateImages.schedule();
     },
   );
 
@@ -5008,11 +5191,12 @@ class App extends React.Component<AppProps, AppState> {
         );
       }
 
-      await this.insertImages(
+      return this.insertImages(
         normalizedImageFiles.map(({ file }) => file),
         sceneX,
         sceneY,
         normalizedImageFiles.map(({ customData }) => customData),
+        { source: "api" },
       );
     };
 
@@ -5045,10 +5229,11 @@ class App extends React.Component<AppProps, AppState> {
       if (placeholderEntry.gifDecodeStatus === "pending") {
         this.imagePlaceholderUpdateEmitter.trigger();
       }
-      image.src = await getDataURL(normalizedFile);
+      const { src, release } = await createImageSource(normalizedFile);
+      image.src = src;
 
       try {
-        const loadedImage = await imagePromise;
+        const loadedImage = await imagePromise.finally(release);
         if (
           this.imageCache.get(fileId) !== placeholderEntry ||
           this.files[fileId]
@@ -5207,24 +5392,16 @@ class App extends React.Component<AppProps, AppState> {
         continue;
       }
 
-      addedFiles[fileData.id] = fileData;
-      nextFiles[fileData.id] = fileData;
-
-      if (fileData.mimeType === MIME_TYPES.svg) {
-        try {
-          const restoredDataURL = getDataURL_sync(
-            normalizeSVG(dataURLToString(fileData.dataURL)),
-            MIME_TYPES.svg,
-          );
-          if (fileData.dataURL !== restoredDataURL) {
-            // bump version so persistence layer can update the store
-            fileData.version = (fileData.version ?? 1) + 1;
-            fileData.dataURL = restoredDataURL;
-          }
-        } catch (error) {
-          console.error(error);
-        }
+      let file = fileData;
+      try {
+        file = toBlobFile(fileData);
+      } catch (error) {
+        // the image is then drawn as one that could not load
+        console.error(error);
       }
+
+      addedFiles[file.id] = file;
+      nextFiles[file.id] = file;
     }
 
     this.files = nextFiles;
@@ -5250,7 +5427,10 @@ class App extends React.Component<AppProps, AppState> {
        */
       captureUpdate?: SceneData["captureUpdate"];
     }) => {
-      const { elements, appState, collaborators, captureUpdate } = sceneData;
+      const { appState, collaborators, captureUpdate } = sceneData;
+      // the store must see the same elements as the scene
+      const elements =
+        sceneData.elements && migrateMagicFrames(sceneData.elements);
 
       if (captureUpdate) {
         const nextElements = elements ? elements : undefined;
@@ -5305,6 +5485,7 @@ class App extends React.Component<AppProps, AppState> {
     this.renderOverridesUpdatePending = true;
     // Preserve AppState identity and explicitly request a visual-only commit.
     this.forceUpdate();
+    this.lateImages.schedule();
   };
 
   public applyDeltas = (
@@ -5643,15 +5824,6 @@ class App extends React.Component<AppProps, AppState> {
           openDialog: { name: "help" },
         });
         return;
-      } else if (
-        event.key.toLowerCase() === KEYS.E &&
-        event.shiftKey &&
-        event[KEYS.CTRL_OR_CMD] &&
-        this.props.UIOptions.canvasActions.saveAsImage
-      ) {
-        event.preventDefault();
-        this.setState({ openDialog: { name: "imageExport" } });
-        return;
       }
 
       if (this.maybeHandlePageScrollKeyDown(event)) {
@@ -5692,6 +5864,9 @@ class App extends React.Component<AppProps, AppState> {
       // re-run it now instead of on the next pointer move
       if (event.key === KEYS.SHIFT && !event.repeat) {
         maybeHandleArrowPointlikeDrag({ app: this, event });
+        if (this.isSpaceKeyDown) {
+          this.setSpaceKey(true, true);
+        }
       }
 
       if (this.actionManager.handleKeyDown(event)) {
@@ -5708,6 +5883,20 @@ class App extends React.Component<AppProps, AppState> {
         holdZoomKey = getHeldKey(event);
         this.cursor.set("zoom-in");
         event.preventDefault();
+        return;
+      }
+
+      // MyOC: a drag pans in view mode with no key, but with Shift+Space it
+      // turns the view
+      if (
+        this.state.viewModeEnabled &&
+        event.key === KEYS.SPACE &&
+        gesture.pointers.size === 0
+      ) {
+        this.setSpaceKey(true, event.shiftKey);
+        if (event.shiftKey) {
+          event.preventDefault();
+        }
         return;
       }
 
@@ -5737,22 +5926,14 @@ class App extends React.Component<AppProps, AppState> {
         const hasCommandModifier =
           event.ctrlKey || event.metaKey || event.altKey;
 
-        if (this.state.viewModeEnabled && !oneOf(shape, ["laser", "hand"])) {
+        if (
+          this.state.viewModeEnabled &&
+          !oneOf(shape, ["laser", "hand", "rotateView"])
+        ) {
           return;
         }
 
         if (shape) {
-          if (this.state.activeTool.type !== shape) {
-            trackEvent(
-              "toolbar",
-              shape,
-              `keyboard (${
-                this.editorInterface.formFactor === "phone"
-                  ? "mobile"
-                  : "desktop"
-              })`,
-            );
-          }
           if (shape === "arrow" && this.state.activeTool.type === "arrow") {
             const nextArrowType =
               this.state.currentItemArrowType === ARROW_TYPE.sharp
@@ -5851,21 +6032,23 @@ class App extends React.Component<AppProps, AppState> {
             ? ELEMENT_SHIFT_TRANSLATE_AMOUNT
             : ELEMENT_TRANSLATE_AMOUNT);
 
-        let offsetX = 0;
-        let offsetY = 0;
+        // the arrow key's direction on screen, a step long in the scene
+        const screenOffset = { x: 0, y: 0 };
 
         if (event.key === KEYS.ARROW_LEFT) {
-          offsetX = -step;
+          screenOffset.x = -step;
         } else if (event.key === KEYS.ARROW_RIGHT) {
-          offsetX = step;
+          screenOffset.x = step;
         } else if (event.key === KEYS.ARROW_UP) {
-          offsetY = -step;
+          screenOffset.y = -step;
         } else if (event.key === KEYS.ARROW_DOWN) {
-          offsetY = step;
+          screenOffset.y = step;
         }
 
-        offsetX *= getViewpointFlipSign(this.state.viewpointFlip.horizontal);
-        offsetY *= getViewpointFlipSign(this.state.viewpointFlip.vertical);
+        const { x: offsetX, y: offsetY } = viewToSceneDirection(
+          screenOffset,
+          this.state,
+        );
 
         movedElements.forEach((element) => {
           if (frameArrowIds.has(element.id)) {
@@ -5945,8 +6128,7 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (event.key === KEYS.SPACE && gesture.pointers.size === 0) {
-        this.pan.setSpaceHeld(true);
-        this.cursor.set(CURSOR_TYPE.GRAB);
+        this.setSpaceKey(true, event.shiftKey);
         event.preventDefault();
       }
 
@@ -5999,6 +6181,27 @@ class App extends React.Component<AppProps, AppState> {
     },
   );
 
+  private isSpaceKeyDown = false;
+
+  /**
+   * While the space key is held, a drag pans. MyOC: with Shift held too, it
+   * turns the view, whichever key came first.
+   */
+  private setSpaceKey = (held: boolean, isShiftHeld = false) => {
+    const shift = isShiftHeld && this.props.viewRotationEnabled;
+    this.isSpaceKeyDown = held;
+    this.pan.setSpaceHeld(
+      held &&
+        !shift &&
+        // in view mode, the laser and custom tools keep the pointer
+        !(this.state.viewModeEnabled && this.isActiveToolPointerCapturing()),
+    );
+    this.rotate.setKeysHeld(held && shift);
+    if (held && !this.pan.isActive() && !this.rotate.isActive()) {
+      this.cursor.reset();
+    }
+  };
+
   private onKeyUp = withBatchedUpdates((event: KeyboardEvent) => {
     this.modifiers.sync(event);
     if (!this.isInteractionEnabled()) {
@@ -6009,8 +6212,16 @@ class App extends React.Component<AppProps, AppState> {
     if (this.handleSmartZoomKeyUp(event)) {
       return;
     }
+    if (event.key === KEYS.SHIFT && this.isSpaceKeyDown) {
+      this.setSpaceKey(true, false);
+    }
     if (event.key === KEYS.SPACE) {
-      if (
+      this.setSpaceKey(false);
+      if (this.rotate.isActive()) {
+        // the drag goes on, and resets the cursor when it ends
+      } else if (this.rotate.isReady()) {
+        this.cursor.reset();
+      } else if (
         (this.state.viewModeEnabled &&
           this.state.activeTool.type !== "laser") ||
         this.state.openDialog?.name === "elementLinkSelector"
@@ -6022,7 +6233,6 @@ class App extends React.Component<AppProps, AppState> {
         this.cursor.applyForTool();
         this.selection.clear();
       }
-      this.pan.setSpaceHeld(false);
     }
 
     // the modifiers are not compared: the user can release them first
@@ -6167,10 +6377,14 @@ class App extends React.Component<AppProps, AppState> {
   ) => {
     const { keepSelection = false } = opts;
 
+    if (tool.type === "rotateView" && !this.props.viewRotationEnabled) {
+      return;
+    }
+
     if (!this.isToolSupported(tool.type)) {
       console.warn(
         this.isInteractionEnabled()
-          ? `"${tool.type}" tool is disabled via "UIOptions.canvasActions.tools.${tool.type}"`
+          ? `"${tool.type}" tool is disabled via "UIOptions.tools.${tool.type}"`
           : `"${tool.type}" tool cannot be activated while the editor is non-interactive (see "interaction.enabled.tools")`,
       );
       return;
@@ -6196,13 +6410,14 @@ class App extends React.Component<AppProps, AppState> {
     const isToggleTool = TOGGLE_TOOLS.includes(tool.type);
     const toggle = opts.toggle === true && isToggleTool;
 
+    const { lastActiveTool } = this.state.activeTool;
     const nextActiveTool =
       toggle && this.state.activeTool.type === tool.type
         ? // toggle back to the tool that was active before this one
           updateActiveTool(this.state, {
-            ...(this.state.activeTool.lastActiveTool || {
-              type: this.state.preferredSelectionTool.type,
-            }),
+            ...(lastActiveTool && this.isToolSupported(lastActiveTool.type)
+              ? lastActiveTool
+              : { type: this.state.preferredSelectionTool.type }),
             lastActiveTool: null,
           })
         : isToggleTool && this.state.activeTool.type !== tool.type
@@ -6215,7 +6430,7 @@ class App extends React.Component<AppProps, AppState> {
         : updateActiveTool(this.state, tool);
     if (nextActiveTool.type === "hand") {
       this.cursor.set(CURSOR_TYPE.GRAB);
-    } else if (!this.pan.isSpaceHeld()) {
+    } else if (!this.pan.isSpaceHeld() && !this.rotate.areKeysHeld()) {
       this.cursor.applyForTool(nextActiveTool);
     }
     if (isToolIcon(this.ownerDocument.activeElement)) {
@@ -6649,6 +6864,10 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
+    if (this.rotate.handleDoubleClick(event.type)) {
+      return;
+    }
+
     if (this.state.viewModeEnabled) {
       const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
         event,
@@ -6935,16 +7154,23 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    // MyOC: the "Show spoiler" button of a hidden image
-    if (this.spoilers.handleClick(event, scenePointer)) {
+    // MyOC: the buttons that are drawn on an image. A tap can have run one
+    // already.
+    if (
+      (this.imageButtonTapEvent &&
+        this.imageButtonTapEvent === this.lastPointerUpEvent) ||
+      this.spoilers.handleClick(event, scenePointer)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
 
-    const imageStatusAction = this.getImageStatusActionAtPosition(scenePointer);
-    if (imageStatusAction) {
+    const imageStatusButton = this.getImageStatusButtonAtPosition(scenePointer);
+    if (imageStatusButton) {
       event.preventDefault();
       event.stopPropagation();
-      imageStatusAction();
+      imageStatusButton.onClick();
       return;
     }
 
@@ -6957,7 +7183,43 @@ class App extends React.Component<AppProps, AppState> {
     ];
   };
 
-  private getImageStatusActionAtPosition = (scenePointer: {
+  private isImageButtonDrag = (
+    press: { clientX: number; clientY: number },
+    event: { clientX: number; clientY: number },
+  ) =>
+    pointDistance(
+      pointFrom(press.clientX, press.clientY),
+      pointFrom(event.clientX, event.clientY),
+    ) >= DRAGGING_THRESHOLD;
+
+  /**
+   * MyOC: runs the button of an image that a finger or a pencil tapped on iOS.
+   * There `onTouchStart` prevents the default action, so the browser sends no
+   * click. Called on the touch end, which follows the pointer up as the click
+   * does elsewhere: the tool has ended its gesture by then (the eraser has
+   * erased, an empty new shape is gone).
+   */
+  private runTappedImageButton = () => {
+    const press = this.imageButtonPress;
+    this.imageButtonPress = null;
+    if (!press?.release) {
+      return;
+    }
+
+    const scenePointer = viewportCoordsToSceneCoords(press.release, this.state);
+    if (this.spoilers.handleClick(press.release, scenePointer)) {
+      this.imageButtonTapEvent = press.release;
+      return;
+    }
+
+    const button = this.getImageStatusButtonAtPosition(scenePointer);
+    if (button && button.id === press.statusButtonId) {
+      this.imageButtonTapEvent = press.release;
+      button.onClick();
+    }
+  };
+
+  private getImageStatusButtonAtPosition = (scenePointer: {
     x: number;
     y: number;
   }) => {
@@ -6986,7 +7248,10 @@ class App extends React.Component<AppProps, AppState> {
           "top-right",
         )
       ) {
-        return () => uploadAction(element.fileId!);
+        return {
+          id: `${element.id}:upload`,
+          onClick: () => uploadAction(element.fileId!),
+        };
       }
 
       const errorAction = imageStatus?.downloadError?.onClick;
@@ -6999,7 +7264,10 @@ class App extends React.Component<AppProps, AppState> {
           "center",
         )
       ) {
-        return () => errorAction(element.fileId!);
+        return {
+          id: `${element.id}:error`,
+          onClick: () => errorAction(element.fileId!),
+        };
       }
     }
 
@@ -7147,13 +7415,13 @@ class App extends React.Component<AppProps, AppState> {
     );
     if (lastPointerDownHittingLinkIcon && lastPointerUpHittingLinkIcon) {
       hideHyperlinkToolip(this.host.hyperlinkTooltipOwner);
-      this.openElementLink(this.hitLinkElement, event);
+      this.openElementLink(this.hitLinkElement, event.nativeEvent);
     }
   };
 
   private openElementLink = (
     element: NonDeletedExcalidrawElement,
-    event?: React.PointerEvent<HTMLCanvasElement>,
+    nativeEvent: MouseEvent,
   ) => {
     let url = element.link;
     if (!url) {
@@ -7161,25 +7429,23 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     url = normalizeLink(url);
-    let customEvent;
-    if (this.props.onLinkOpen && event) {
-      customEvent = wrapEvent(EVENT.EXCALIDRAW_LINK, event.nativeEvent);
-      this.props.onLinkOpen(
-        {
-          ...element,
-          link: url,
-        },
-        customEvent,
-      );
+    const customEvent = wrapEvent(EVENT.EXCALIDRAW_LINK, nativeEvent);
+    this.props.onLinkOpen?.(
+      {
+        ...element,
+        link: url,
+      },
+      customEvent,
+    );
+    if (customEvent.defaultPrevented) {
+      return;
     }
-    if (!customEvent?.defaultPrevented) {
-      const target = isLocalLink(url) ? "_self" : "_blank";
-      const newWindow = this.ownerWindow.open(undefined, target);
-      // https://mathiasbynens.github.io/rel-noopener/
-      if (newWindow) {
-        newWindow.opener = null;
-        newWindow.location = url;
-      }
+    // Open with the address already set: a desktop shell that denies new
+    // windows and opens their address elsewhere sees only this call.
+    if (isLocalLink(url)) {
+      this.ownerWindow.open(url, "_self");
+    } else {
+      this.ownerWindow.open(url, "_blank", "noopener");
     }
   };
 
@@ -7488,7 +7754,10 @@ class App extends React.Component<AppProps, AppState> {
       }),
       { zoomPreConstrained: true },
     );
-    this.resetShouldCacheIgnoreZoomDebounced();
+    this.resetShouldCacheIgnoreZoomDebounced({
+      x: origin.clientX,
+      y: origin.clientY,
+    });
   };
 
   private handleCanvasPointerMove = (
@@ -7513,6 +7782,12 @@ class App extends React.Component<AppProps, AppState> {
         this.handleInteractiveContentPointerMove(event);
       }
       return;
+    }
+    if (
+      this.imageButtonPress?.pointerId === event.pointerId &&
+      this.isImageButtonDrag(this.imageButtonPress, event)
+    ) {
+      this.imageButtonPress = null;
     }
     this.savePointer(event.clientX, event.clientY, this.state.cursorButton);
     this.lastPointerMoveEvent = event.nativeEvent;
@@ -7549,7 +7824,7 @@ class App extends React.Component<AppProps, AppState> {
         this.cursor.set(CURSOR_TYPE.AUTO);
       } else if (this.spoilers.getHoveredElementId()) {
         this.cursor.set(CURSOR_TYPE.POINTER);
-      } else if (this.getImageStatusActionAtPosition(scenePointer)) {
+      } else if (this.getImageStatusButtonAtPosition(scenePointer)) {
         this.cursor.set(CURSOR_TYPE.POINTER);
       } else {
         this.cursor.applyForTool();
@@ -7876,7 +8151,12 @@ class App extends React.Component<AppProps, AppState> {
     const editedTextResizeHandle =
       this.text.getEditedTextResizeHandleAt(scenePointer);
     if (editedTextResizeHandle) {
-      this.cursor.set(getCursorForResizingElement(editedTextResizeHandle));
+      this.cursor.set(
+        getViewpointAwareResizeCursor(
+          getCursorForResizingElement(editedTextResizeHandle),
+          this.state,
+        ),
+      );
       return;
     }
 
@@ -7905,7 +8185,7 @@ class App extends React.Component<AppProps, AppState> {
         this.cursor.set(
           getViewpointAwareResizeCursor(
             getCursorForResizingElement(transformHandle),
-            this.state.viewpointFlip,
+            this.state,
           ),
         );
         return;
@@ -8209,6 +8489,9 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerDown = (
     event: React.PointerEvent<HTMLElement>,
   ) => {
+    // MyOC: before the first scene point of what the press starts
+    this.rotate.finishAnimation();
+
     if (
       !this.isInteractionEnabled() &&
       !this.isToolSupported(this.state.activeTool.type)
@@ -8253,9 +8536,26 @@ class App extends React.Component<AppProps, AppState> {
     // MyOC: before every early return (pans in view mode, with the hand tool
     // or the space key), so that the click can check where the press started
     this.spoilers.onPointerDown(event, scenePointer);
+    this.imageButtonPress =
+      isIOS &&
+      event.pointerType !== "mouse" &&
+      event.button === POINTER_BUTTON.MAIN &&
+      // no other finger, also not on a frame name, whose pointer up does not
+      // reach the canvas
+      !gesture.pointers.size
+        ? {
+            pointerId: event.pointerId,
+            clientX: event.clientX,
+            clientY: event.clientY,
+            statusButtonId:
+              this.getImageStatusButtonAtPosition(scenePointer)?.id ?? null,
+            release: null,
+          }
+        : null;
 
     // MyOC: Intercept pointer-down for the held-F target-zoom gesture.
     if (this.handleSmartZoomPointerDown(event, scenePointer)) {
+      this.imageButtonPress = null;
       return;
     }
 
@@ -8392,7 +8692,7 @@ class App extends React.Component<AppProps, AppState> {
       });
     }
 
-    if (this.pan.isActive()) {
+    if (this.pan.isActive() || this.rotate.isActive()) {
       return;
     }
 
@@ -8401,7 +8701,7 @@ class App extends React.Component<AppProps, AppState> {
     // we must exit before we set `cursorButton` state and `savePointer`
     // else it will send pointer state & laser pointer events in collab when
     // panning
-    if (this.pan.start(event)) {
+    if (this.rotate.start(event) || this.pan.start(event)) {
       return;
     }
 
@@ -8582,14 +8882,8 @@ class App extends React.Component<AppProps, AppState> {
       );
     } else if (this.state.activeTool.type === "custom") {
       this.cursor.applyForTool();
-    } else if (
-      this.state.activeTool.type === TOOL_TYPE.frame ||
-      this.state.activeTool.type === TOOL_TYPE.magicframe
-    ) {
-      this.createFrameElementOnPointerDown(
-        pointerDownState,
-        this.state.activeTool.type,
-      );
+    } else if (this.state.activeTool.type === TOOL_TYPE.frame) {
+      this.createFrameElementOnPointerDown(pointerDownState);
     } else if (this.state.activeTool.type === "laser") {
       this.laserTrails.startPath(
         pointerDownState.lastCoords.x,
@@ -8611,6 +8905,7 @@ class App extends React.Component<AppProps, AppState> {
     } else if (
       this.state.activeTool.type !== "eraser" &&
       this.state.activeTool.type !== "hand" &&
+      this.state.activeTool.type !== "rotateView" &&
       this.state.activeTool.type !== "image"
     ) {
       this.createGenericElementOnPointerDown(
@@ -8728,6 +9023,17 @@ class App extends React.Component<AppProps, AppState> {
         selectedElementIds: {},
       });
     }
+
+    // MyOC: a tap on a button of an image runs on the touch end. The pointer up
+    // of another finger (a pinch) makes it no tap.
+    if (
+      this.imageButtonPress?.pointerId === event.pointerId &&
+      !this.isImageButtonDrag(this.imageButtonPress, event)
+    ) {
+      this.imageButtonPress.release = event;
+    } else {
+      this.imageButtonPress = null;
+    }
   };
 
   private maybeOpenContextMenuAfterPointerDownOnTouchDevices = (
@@ -8768,6 +9074,7 @@ class App extends React.Component<AppProps, AppState> {
    */
   private maybeCleanupAfterMissingPointerUp = (event: PointerEvent | null) => {
     this.pan.end();
+    this.rotate.end();
     this.host.runPendingPointerUp();
     this.missingPointerEventCleanupEmitter.trigger(event).clear();
   };
@@ -8782,10 +9089,15 @@ class App extends React.Component<AppProps, AppState> {
 
     if (gesture.pointers.size === 2) {
       gesture.lastCenter = getCenter(gesture.pointers);
+      this.rotate.startTwist(Array.from(gesture.pointers.values()));
       gesture.initialScale = this.state.zoom.value;
       gesture.initialDistance = getDistance(
         Array.from(gesture.pointers.values()),
       );
+    } else if (gesture.pointers.size > 2) {
+      // MyOC: a gesture of other fingers, when one of the first two lifts
+      gesture.lastCenter = null;
+      this.rotate.endTwist();
     }
   }
 
@@ -8816,14 +9128,22 @@ class App extends React.Component<AppProps, AppState> {
       gesture.lastCenter = center;
 
       const distance = getDistance(Array.from(gesture.pointers.values()));
-      const scaleFactor =
-        this.state.activeTool.type === "freedraw" && this.state.penMode
-          ? 1
-          : distance / gesture.initialDistance;
+      const isPanOnly =
+        this.state.activeTool.type === "freedraw" && this.state.penMode;
+      const scaleFactor = isPanOnly ? 1 : distance / gesture.initialDistance;
 
       const nextZoom = scaleFactor
         ? getNormalizedZoom(initialScale * scaleFactor)
         : this.state.zoom.value;
+
+      // MyOC: a pen that draws lets the fingers only pan
+      const turn = isPanOnly
+        ? null
+        : this.rotate.moveTwist(
+            Array.from(gesture.pointers.values()),
+            { clientX: center.x, clientY: center.y },
+            event[KEYS.CTRL_OR_CMD],
+          );
 
       this.setState((state) => {
         // Preserve any existing screen-space overscroll through the zoom,
@@ -8837,26 +9157,29 @@ class App extends React.Component<AppProps, AppState> {
           },
           state,
         );
-        const zoomValue = zoomedViewport.zoom.value;
+        // 2x multiplier is just a magic number that makes this work correctly
+        // on touchscreen devices (note: if we get report that panning is slower/faster
+        // than actual movement, consider swapping with devicePixelRatio)
+        const pan = viewportVectorToSceneVector(
+          { x: 2 * deltaX, y: 2 * deltaY },
+          { ...state, zoom: zoomedViewport.zoom },
+        );
 
         this.viewport.translate(
           {
             zoom: zoomedViewport.zoom,
-            // 2x multiplier is just a magic number that makes this work correctly
-            // on touchscreen devices (note: if we get report that panning is slower/faster
-            // than actual movement, consider swapping with devicePixelRatio)
-            scrollX:
-              zoomedViewport.scrollX +
-              (2 *
-                deltaX *
-                getViewpointFlipSign(state.viewpointFlip.horizontal)) /
-                zoomValue,
-            scrollY:
-              zoomedViewport.scrollY +
-              (2 *
-                deltaY *
-                getViewpointFlipSign(state.viewpointFlip.vertical)) /
-                zoomValue,
+            viewpointRotation: state.viewpointRotation,
+            scrollX: zoomedViewport.scrollX + pan.x,
+            scrollY: zoomedViewport.scrollY + pan.y,
+            // MyOC: a twist keeps its scene point between the fingers
+            ...(turn && {
+              viewpointRotation: turn.viewpointRotation,
+              ...getScrollForPivot(turn.pivot, {
+                ...state,
+                zoom: zoomedViewport.zoom,
+                viewpointRotation: turn.viewpointRotation,
+              }),
+            }),
             shouldCacheIgnoreZoom: true,
           },
           { zoomPreConstrained: true },
@@ -8865,13 +9188,15 @@ class App extends React.Component<AppProps, AppState> {
         return null;
       });
       if (!this.viewport.isLockedTransitionPending) {
-        this.resetShouldCacheIgnoreZoomDebounced();
+        this.resetShouldCacheIgnoreZoomDebounced.cancel();
+        this.endPinchDebounced(center);
       }
     } else {
       gesture.lastCenter =
         gesture.initialDistance =
         gesture.initialScale =
           null;
+      this.rotate.endTwist();
     }
   };
 
@@ -9126,10 +9451,14 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     if (embedLink.error instanceof URIError) {
-      this.setToast({
-        message: t("toast.unrecognizedLinkFormat"),
-        closable: true,
-      });
+      this.reportErrorToast(
+        {
+          code: "unrecognizedLinkFormat",
+          message: t("toast.unrecognizedLinkFormat"),
+          error: embedLink.error,
+        },
+        { closable: true },
+      );
     }
 
     const element = newEmbeddableElement({
@@ -9595,11 +9924,13 @@ class App extends React.Component<AppProps, AppState> {
       element = newStickyNoteElement({
         type: "stickynote",
         ...baseElementAttributes,
+        angle: getLevelAngle(this.state),
       });
     } else {
       element = newElement({
         type: elementType,
         ...baseElementAttributes,
+        angle: getLevelAngle(this.state),
       });
     }
 
@@ -9618,7 +9949,6 @@ class App extends React.Component<AppProps, AppState> {
 
   private createFrameElementOnPointerDown = (
     pointerDownState: PointerDownState,
-    type: Extract<ToolType, "frame" | "magicframe">,
   ): void => {
     const [gridX, gridY] = getGridPoint(
       pointerDownState.origin.x,
@@ -9636,10 +9966,7 @@ class App extends React.Component<AppProps, AppState> {
       ...FRAME_STYLE,
     } as const;
 
-    const frame =
-      type === TOOL_TYPE.magicframe
-        ? newMagicFrameElement(constructorOpts)
-        : newFrameElement(constructorOpts);
+    const frame = newFrameElement(constructorOpts);
 
     this.insertNewElement(frame);
 
@@ -10156,12 +10483,17 @@ class App extends React.Component<AppProps, AppState> {
     if (pointerDownState.scrollbars.isOverHorizontal) {
       const x = event.clientX;
       const dx = x - pointerDownState.lastCoords.x;
-      this.viewport.translate({
-        scrollX:
-          this.state.scrollX -
-          (dx * (currentScrollBars.horizontal?.deltaMultiplier || 1)) /
-            this.state.zoom.value,
-      });
+      const delta = viewportVectorToSceneVector(
+        {
+          x: dx * (currentScrollBars.horizontal?.deltaMultiplier || 1),
+          y: 0,
+        },
+        this.state,
+      );
+      this.viewport.translate(
+        { scrollX: this.state.scrollX - delta.x },
+        { isPanStep: true },
+      );
       pointerDownState.lastCoords.x = x;
       return true;
     }
@@ -10169,12 +10501,17 @@ class App extends React.Component<AppProps, AppState> {
     if (pointerDownState.scrollbars.isOverVertical) {
       const y = event.clientY;
       const dy = y - pointerDownState.lastCoords.y;
-      this.viewport.translate({
-        scrollY:
-          this.state.scrollY -
-          (dy * (currentScrollBars.vertical?.deltaMultiplier || 1)) /
-            this.state.zoom.value,
-      });
+      const delta = viewportVectorToSceneVector(
+        {
+          x: 0,
+          y: dy * (currentScrollBars.vertical?.deltaMultiplier || 1),
+        },
+        this.state,
+      );
+      this.viewport.translate(
+        { scrollY: this.state.scrollY - delta.y },
+        { isPanStep: true },
+      );
       pointerDownState.lastCoords.y = y;
       return true;
     }
@@ -10637,17 +10974,28 @@ class App extends React.Component<AppProps, AppState> {
             width = height = Math.max(width, height);
           }
           const { originInGrid } = pointerDownState;
+          const { angle } = newElement;
+          // MyOC: where the note is along its own axes, in a turned view
+          const { x, y } = turnBoxAbout(
+            newElement,
+            originInGrid,
+            -angle as Radians,
+          );
+          // less than the float noise of the turn is not before the origin
+          const noise = angle ? TURN_NOISE : 0;
           nextGeometry = {
-            // a drag toward the top/left put the note's origin before the
-            // pointer origin; that far edge stays put when the size grows
-            x:
-              newElement.x < originInGrid.x
-                ? originInGrid.x - width
-                : newElement.x,
-            y:
-              newElement.y < originInGrid.y
-                ? originInGrid.y - height
-                : newElement.y,
+            ...turnBoxAbout(
+              {
+                // a drag toward the top/left put the note's origin before the
+                // pointer origin; that far edge stays put when the size grows
+                x: x < originInGrid.x - noise ? originInGrid.x - width : x,
+                y: y < originInGrid.y - noise ? originInGrid.y - height : y,
+                width,
+                height,
+              },
+              originInGrid,
+              angle,
+            ),
             width,
             height,
           };
@@ -11123,22 +11471,23 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
-  private initializeImage = async (
-    placeholderImageElement: ExcalidrawImageElement,
+  /**
+   * MyOC: prepares an image file before it is inserted: SVG normalization or
+   * compression, the final file id (`generateIdForFile`), the size check and
+   * the dimensions. It runs before `onBeforeInsertFiles`, so the host gets the
+   * final ids.
+   */
+  private prepareImageFile = async (
     imageFile: File,
-  ) => {
-    // at this point this should be guaranteed image file, but we do this check
-    // to satisfy TS down the line
+  ): Promise<{ file: BinaryFileData; dimensions: ImageDimensions }> => {
+    imageFile = await normalizeFile(imageFile);
+
     if (!isSupportedImageFile(imageFile)) {
-      throw new Error(t("errors.unsupportedFileType"));
+      throw new CodedError(
+        "unsupportedFileType",
+        t("errors.unsupportedFileType"),
+      );
     }
-
-    this.cursor.set("wait");
-
-    const placeholderGifFileId = this.gifPlayback.createPlaceholderDecodeState(
-      placeholderImageElement,
-      imageFile,
-    );
 
     if (imageFile.type === MIME_TYPES.svg) {
       try {
@@ -11148,7 +11497,10 @@ class App extends React.Component<AppProps, AppState> {
         );
       } catch (error: any) {
         console.warn(error);
-        throw new Error(t("errors.svgImageInsertError"));
+        throw new CodedError(
+          "svgInsertFailed",
+          t("errors.svgImageInsertError"),
+        );
       }
     } else if (imageFile.type !== MIME_TYPES.gif) {
       const { maxWidthOrHeight } = this.props.imageOptions;
@@ -11163,9 +11515,6 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    const mimeType = imageFile.type as BinaryFileData["mimeType"];
-    const isGif = mimeType === MIME_TYPES.gif;
-
     const fileId = await ((this.props.generateIdForFile?.(
       imageFile,
     ) as Promise<FileId>) || generateIdFromFile(imageFile));
@@ -11178,11 +11527,12 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     const existingFileData = this.files[fileId];
-    if (!existingFileData?.dataURL) {
+    if (!existingFileData) {
       const { maxFileSizeBytes } = this.props.imageOptions;
 
       if (imageFile.size > maxFileSizeBytes) {
-        throw new Error(
+        throw new CodedError(
+          "fileTooBig",
           t("errors.fileTooBig", {
             maxSize: `${Math.trunc(maxFileSizeBytes / 1024 / 1024)}MB`,
           }),
@@ -11190,136 +11540,163 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    const dataURL =
-      this.files[fileId]?.dataURL || (await getDataURL(imageFile));
-
-    return new Promise<NonDeleted<InitializedExcalidrawImageElement>>(
-      async (resolve, reject) => {
-        try {
-          let initializedImageElement = this.getLatestInitializedImageElement(
-            placeholderImageElement,
-            fileId,
-          );
-
-          this.addMissingFiles([
-            {
-              mimeType,
-              id: fileId,
-              dataURL,
-              fileName: imageFile.name,
-              created: Date.now(),
-              lastRetrieved: Date.now(),
-            },
-          ]);
-
-          if (isGif) {
-            initializedImageElement =
-              this.gifPlayback.ensureElementPlaybackMetadata(
-                initializedImageElement,
-              );
-            this.scene.replaceAllElements(
-              this.scene
-                .getElementsIncludingDeleted()
-                .map((element) =>
-                  element.id === initializedImageElement.id
-                    ? initializedImageElement
-                    : element,
-                ),
-            );
-            this.imagePlaceholderUpdateEmitter.trigger();
-          }
-
-          if (!this.imageCache.get(fileId)) {
-            if (!isGif) {
-              this.addNewImagesToImageCache();
-            }
-
-            const { erroredFiles } = await this.updateImageCache([
-              initializedImageElement,
-            ]);
-
-            if (erroredFiles.size) {
-              throw new Error("Image cache update resulted with an error.");
-            }
-          }
-
-          const imageHTML = await this.imageCache.get(fileId)?.image;
-          const thumbHash = imageHTML ? generateThumbHash(imageHTML) : null;
-
-          if (
-            imageHTML &&
-            this.state.newElement?.id !== initializedImageElement.id
-          ) {
-            initializedImageElement = this.getLatestInitializedImageElement(
-              placeholderImageElement,
-              fileId,
-            );
-
-            const naturalDimensions = this.getImageNaturalDimensions(
-              initializedImageElement,
-              imageHTML,
-            );
-
-            // no need to create a new instance anymore, just assign the natural dimensions
-            Object.assign(initializedImageElement, naturalDimensions);
-          }
-
-          initializedImageElement = newElementWith(initializedImageElement, {
-            fileName: imageFile.name,
-            thumbHash,
-            gifPlayback: isGif
-              ? this.gifPlayback.ensureElementPlaybackMetadata(
-                  initializedImageElement,
-                  { playing: true },
-                ).gifPlayback
-              : null,
-            status: "saved",
-          });
-
-          this.files = {
-            ...this.files,
-            [fileId]: {
-              ...this.files[fileId],
-              fileName: imageFile.name,
-              thumbHash: thumbHash ?? undefined,
-            },
-          };
-
-          if (placeholderGifFileId && placeholderGifFileId !== fileId) {
-            this.gifPlayback.removePlaceholderDecodeState(placeholderGifFileId);
-          }
-
-          resolve(initializedImageElement);
-        } catch (error: any) {
-          this.gifPlayback.removePlaceholderDecodeState(placeholderGifFileId);
-          console.error(error);
-          reject(new Error(t("errors.imageInsertError")));
-        }
+    return {
+      file: {
+        // a copy in memory: the user can delete or change the file on the disk
+        blob:
+          existingFileData?.blob ??
+          new Blob([await imageFile.arrayBuffer()], { type: imageFile.type }),
+        mimeType: imageFile.type as BinaryFileData["mimeType"],
+        id: fileId,
+        fileName: imageFile.name,
+        created: Date.now(),
+        lastRetrieved: Date.now(),
       },
-    );
+      dimensions: await readImageDimensions(imageFile, () =>
+        this.renderEnvironment.createImage(),
+      ),
+    };
   };
 
   /**
-   * use during async image initialization,
-   * when the placeholder image could have been modified in the meantime,
-   * and when you don't want to loose those modifications
+   * MyOC: starts to load inserted images. Call it before they are in the scene: a
+   * draw loads what is missing, and each file must load once. A worker decodes them
+   * for the screen, and each one shows as soon as it is ready.
    */
-  private getLatestInitializedImageElement = (
-    imagePlaceholder: ExcalidrawImageElement,
-    fileId: FileId,
-  ) => {
-    const latestImageElement =
-      this.scene.getElement(imagePlaceholder.id) ?? imagePlaceholder;
-
-    return newElementWith(
-      latestImageElement as NonDeleted<InitializedExcalidrawImageElement>,
-      {
-        fileId,
-      },
+  private startInsertedImages = (
+    images: readonly NonDeleted<InitializedExcalidrawImageElement>[],
+  ) =>
+    this.updateImageCache(
+      images.filter(({ fileId }) => {
+        const entry = this.imageCache.get(fileId);
+        return (
+          !entry ||
+          (entry.isPlaceholder && !this.lateImages.canWait(this.files[fileId]))
+        );
+      }),
     );
+
+  /**
+   * MyOC: gives inserted images that are loaded their `thumbHash`, one after the
+   * other, because that decodes them on the main thread. An image that does not load
+   * is removed again.
+   */
+  private finishInsertedImages = async (
+    images: readonly NonDeleted<InitializedExcalidrawImageElement>[],
+  ) => {
+    const updates = new Map<
+      ExcalidrawElement["id"],
+      { thumbHash: string | null } | { isDeleted: true }
+    >();
+    const failedFiles = new Set<FileId>();
+    for (const { id, fileId } of images) {
+      try {
+        const image = await this.imageCache.get(fileId)?.image;
+        if (this.unmounted) {
+          return;
+        }
+        if (
+          !image ||
+          this.imageCache.get(fileId)?.gifDecodeStatus === "error"
+        ) {
+          throw new Error("The image could not be loaded.");
+        }
+        let thumbHash: string | null = null;
+        try {
+          thumbHash = generateThumbHash(image);
+        } catch (error: any) {
+          // the image itself is fine
+          console.error(error);
+        }
+        updates.set(id, { thumbHash });
+        this.files = {
+          ...this.files,
+          [fileId]: {
+            ...this.files[fileId],
+            thumbHash: thumbHash ?? undefined,
+          },
+        };
+      } catch (error: any) {
+        if (this.unmounted) {
+          return;
+        }
+        console.error(error);
+        this.reportImageInsertError(new Error(t("errors.imageInsertError")));
+        updates.set(id, { isDeleted: true });
+        failedFiles.add(fileId);
+      }
+      // lets the page draw, and answer to the user
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    if (this.unmounted) {
+      return;
+    }
+
+    // Not undoable, and only this goes into the store snapshot. The elements can have
+    // other changes that no undo step has yet, e.g. in the middle of a drag.
+    // Changes that wait for a commit, e.g. of the host, must be in the snapshot first.
+    flushSync(() => this.setState({}));
+    const { snapshot } = this.store;
+    const snapshotElements = new Map(snapshot.elements) as SceneElementsMap;
+    for (const element of this.scene.getElementsIncludingDeleted()) {
+      const update = updates.get(element.id);
+      if (!update) {
+        continue;
+      }
+      // the same object, so that it keeps its bitmap
+      this.scene.mutateElement(element as ExcalidrawImageElement, update, {
+        informMutation: false,
+        isDragging: false,
+      });
+      const inSnapshot = snapshotElements.get(element.id);
+      if (inSnapshot) {
+        const { version, versionNonce } = element;
+        snapshotElements.set(
+          element.id,
+          newElementWith(inSnapshot as Ordered<ExcalidrawImageElement>, {
+            ...update,
+            // the same change, unless the element has others that wait
+            ...(inSnapshot.version + 1 === version && {
+              version,
+              versionNonce,
+            }),
+          }),
+        );
+      }
+    }
+    this.store.scheduleMicroAction({
+      action: CaptureUpdateAction.NEVER,
+      change: StoreChange.create(
+        snapshot,
+        StoreSnapshot.create(snapshotElements, snapshot.appState),
+      ),
+    });
+    this.scene.replaceAllElements(this.scene.getElementsIncludingDeleted());
+
+    // so that a new insert of the file loads it again
+    for (const element of this.scene.getNonDeletedElements()) {
+      if (isInitializedImageElement(element)) {
+        failedFiles.delete(element.fileId);
+      }
+    }
+    failedFiles.forEach((fileId) => this.imageCache.delete(fileId));
   };
 
   private onImageToolbarButtonClick = async () => {
+    const resetImageTool = () => {
+      this.setState(
+        {
+          newElement: null,
+          activeTool: updateActiveTool(this.state, {
+            type: this.state.preferredSelectionTool.type,
+          }),
+        },
+        () => {
+          this.actionManager.executeAction(actionFinalize);
+        },
+      );
+    };
+
     try {
       const clientX = this.state.width / 2 + this.state.offsetLeft;
       const clientY = this.state.height / 2 + this.state.offsetTop;
@@ -11337,30 +11714,27 @@ class App extends React.Component<AppProps, AppState> {
         multiple: true,
       });
 
-      this.insertImages(imageFiles, x, y);
+      if (
+        !(await this.insertImages(imageFiles, x, y, undefined, {
+          source: "imageTool",
+        }))
+      ) {
+        // MyOC: a cancelled insert resets the tool as a cancelled picker does
+        resetImageTool();
+      }
     } catch (error: any) {
       if (error.name !== "AbortError") {
         console.error(error);
       } else {
         console.warn(error);
       }
-      this.setState(
-        {
-          newElement: null,
-          activeTool: updateActiveTool(this.state, {
-            type: this.state.preferredSelectionTool.type,
-          }),
-        },
-        () => {
-          this.actionManager.executeAction(actionFinalize);
-        },
-      );
+      resetImageTool();
     }
   };
 
   private getImageNaturalDimensions = (
     imageElement: ExcalidrawImageElement,
-    imageHTML: HTMLImageElement,
+    { naturalWidth, naturalHeight }: ImageDimensions,
   ) => {
     const minHeight = Math.max(this.state.height - 120, 160);
     // max 65% of canvas height, clamped to <300px, vh - 120px>
@@ -11369,8 +11743,8 @@ class App extends React.Component<AppProps, AppState> {
       Math.floor(this.state.height * 0.5) / this.state.zoom.value,
     );
 
-    const height = Math.min(imageHTML.naturalHeight, maxHeight);
-    const width = height * (imageHTML.naturalWidth / imageHTML.naturalHeight);
+    const height = Math.min(naturalHeight, maxHeight);
+    const width = height * (naturalWidth / naturalHeight);
 
     // add current imageElement width/height to account for previous centering
     // of the placeholder image
@@ -11413,7 +11787,7 @@ class App extends React.Component<AppProps, AppState> {
 
   /** updates image cache, refreshing updated elements and/or setting status
       to error for images that fail during <img> element creation */
-  private handleImageCacheUpdate = (fileId: FileId) => {
+  public handleImageCacheUpdate = (fileId: FileId) => {
     for (const element of this.scene.getNonDeletedElements()) {
       if (isInitializedImageElement(element) && element.fileId === fileId) {
         ShapeCache.delete(element);
@@ -11444,10 +11818,25 @@ class App extends React.Component<AppProps, AppState> {
       imageCache: this.imageCache,
       fileIds: elements.map((element) => element.fileId),
       files,
-      onImageCacheUpdate: (fileId) => this.handleImageCacheUpdate(fileId),
+      onImageCacheUpdate: (fileId) => {
+        if (!placeholderImages.has(fileId)) {
+          // MyOC: the bitmap of a placeholder. With it, the image would not count
+          // as new, and the main thread would decode it instead of a worker.
+          for (const element of this.scene.getNonDeletedElements()) {
+            if (
+              isInitializedImageElement(element) &&
+              element.fileId === fileId
+            ) {
+              elementWithCanvasCache.remove(element);
+            }
+          }
+        }
+        this.handleImageCacheUpdate(fileId);
+      },
       gifAutoDecodeMaxFileSizeBytes:
         this.props.imageOptions.gifAutoDecodeMaxFileSizeBytes,
       createImage: () => this.renderEnvironment.createImage(),
+      rereadFile: this.props.rereadFile,
     });
 
     for (const [fileId, placeholderImagePromise] of placeholderImages) {
@@ -11470,28 +11859,27 @@ class App extends React.Component<AppProps, AppState> {
       });
     }
 
-    if (erroredFiles.size || updatedFiles.size) {
+    const elementsBefore = this.scene.getElementsIncludingDeleted();
+    const nextElements = elementsBefore.map((element) => {
+      if (isInitializedImageElement(element)) {
+        if (erroredFiles.has(element.fileId)) {
+          return newElementWith(element, {
+            status: "error",
+          });
+        }
+        if (updatedFiles.has(element.fileId) && element.status === "error") {
+          return newElementWith(element, {
+            status: "saved",
+          });
+        }
+      }
+      return element;
+    });
+    // MyOC: only when a status changes. It takes the whole scene into the store
+    // snapshot, also an unfinished drag, which an undo would then not take back.
+    if (nextElements.some((element, i) => element !== elementsBefore[i])) {
       this.store.scheduleAction(CaptureUpdateAction.NEVER);
-      this.scene.replaceAllElements(
-        this.scene.getElementsIncludingDeleted().map((element) => {
-          if (isInitializedImageElement(element)) {
-            if (erroredFiles.has(element.fileId)) {
-              return newElementWith(element, {
-                status: "error",
-              });
-            }
-            if (
-              updatedFiles.has(element.fileId) &&
-              element.status === "error"
-            ) {
-              return newElementWith(element, {
-                status: "saved",
-              });
-            }
-          }
-          return element;
-        }),
-      );
+      this.scene.replaceAllElements(nextElements);
     }
 
     return { updatedFiles, erroredFiles };
@@ -11515,10 +11903,29 @@ class App extends React.Component<AppProps, AppState> {
     });
     this.handleImageCacheUpdate(fileId);
 
+    const gif = await readFileOrReread(
+      fileData,
+      this.props.rereadFile,
+      async (file) => {
+        // the decoder reads all of it a moment later
+        await getBinaryFileBlob(file).arrayBuffer();
+        return file;
+      },
+    );
+    if (!gif) {
+      // keep the still image, and let the user try again
+      this.imageCache.set(fileId, {
+        ...cacheEntry,
+        gifDecodeStatus: "deferred",
+      });
+      this.handleImageCacheUpdate(fileId);
+      return;
+    }
+
     await _updateImageCache({
       imageCache: this.imageCache,
       fileIds: [fileId],
-      files: this.files,
+      files: { [fileId]: gif },
       onImageCacheUpdate: (updatedFileId) =>
         this.handleImageCacheUpdate(updatedFileId),
       forceGifDecode: true,
@@ -11613,83 +12020,112 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
+  /**
+   * MyOC: prepares the files (final ids), asks the host
+   * (`onBeforeInsertFiles`), then inserts all images at once, in their final
+   * places, as one undo step. Each one is a placeholder until it is decoded. One
+   * call is all or nothing for the host's answer.
+   *
+   * `exitViewMode` leaves view mode once the host allows the insert (image
+   * paste or drop in view mode).
+   *
+   * @returns false if no image was inserted (host cancel, or no file could
+   * be prepared)
+   */
   public insertImages = async (
     imageFiles: File[],
     sceneX: number,
     sceneY: number,
     imageMetadata?: DragImageMetadata[],
-  ) => {
-    const gridPadding = 50 / this.state.zoom.value;
-    // Create, position, and insert placeholders
-    const placeholders = positionElementsOnGrid(
-      imageFiles.map((_, index) =>
-        this.newImagePlaceholder({
+    {
+      source = "api",
+      exitViewMode = false,
+    }: { source?: BeforeInsertFilesSource; exitViewMode?: boolean } = {},
+  ): Promise<boolean> => {
+    this.cursor.set("wait");
+
+    const prepared: (Awaited<ReturnType<typeof this.prepareImageFile>> & {
+      customData: DragImageMetadata | undefined;
+    })[] = [];
+    for (const [index, imageFile] of imageFiles.entries()) {
+      if (this.unmounted) {
+        return false;
+      }
+      try {
+        prepared.push({
+          ...(await this.prepareImageFile(imageFile)),
+          customData: imageMetadata?.[index],
+        });
+      } catch (error: any) {
+        this.reportImageInsertError(error);
+      }
+    }
+
+    // no busy cursor over the host's dialog
+    this.cursor.reset();
+    if (
+      !prepared.length ||
+      !(await this.confirmInsertFiles({
+        fileIds: Array.from(new Set(prepared.map(({ file }) => file.id))),
+        source,
+        sceneX,
+        sceneY,
+      })) ||
+      this.unmounted
+    ) {
+      this.cursor.reset();
+      return false;
+    }
+    this.leaveViewModeForInsert(exitViewMode);
+
+    const images = positionElementsOnGrid(
+      prepared.map(({ file, dimensions, customData }) => {
+        const placeholder = this.newImagePlaceholder({
           sceneX,
           sceneY,
-          customData: imageMetadata?.[index],
-        }),
-      ),
-      sceneX,
-      sceneY,
-      gridPadding,
-    );
-    this.insertNewElements(placeholders);
-
-    // Create, position, insert and select initialized (replacing placeholders)
-    const initialized = await Promise.all(
-      placeholders.map(async (placeholder, i) => {
-        try {
-          return await this.initializeImage(
-            placeholder,
-            await normalizeFile(imageFiles[i]),
-          );
-        } catch (error: any) {
-          this.setState({
-            errorMessage: error.message || t("errors.imageInsertError"),
-          });
-          return newElementWith(placeholder as ExcalidrawImageElement, {
-            isDeleted: true,
-          });
-        }
+          customData,
+        });
+        return newElementWith(placeholder, {
+          ...this.getImageNaturalDimensions(placeholder, dimensions),
+          fileId: file.id,
+          fileName: file.fileName,
+          status: "saved",
+          gifPlayback:
+            file.mimeType === MIME_TYPES.gif
+              ? createGifPlaybackMetadata({ playing: true })
+              : null,
+        });
       }),
-    );
-    const initializedMap = arrayToMap(initialized);
-
-    const positioned = positionElementsOnGrid(
-      initialized.filter((el) => !el.isDeleted),
       sceneX,
       sceneY,
-      gridPadding,
-    );
-    const positionedMap = arrayToMap(positioned);
-
-    const nextElements = this.scene
-      .getElementsIncludingDeleted()
-      .map((el) => positionedMap.get(el.id) ?? initializedMap.get(el.id) ?? el);
-
-    this.updateScene({
-      appState: {
+      50 / this.state.zoom.value,
+    ) as NonDeleted<InitializedExcalidrawImageElement>[];
+    this.addMissingFiles(prepared.map(({ file }) => file));
+    const loading = this.startInsertedImages(images);
+    this.store.scheduleCapture();
+    this.insertNewElements(images);
+    // one undo step, complete before anything else changes the images
+    flushSync(() => {
+      this.setState({
         selectedElementIds: makeNextSelectedElementIds(
-          Object.fromEntries(positioned.map((el) => [el.id, true])),
+          Object.fromEntries(images.map((el) => [el.id, true])),
           this.state,
         ),
-      },
-      elements: nextElements,
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
     });
-
-    this.setState({}, () => {
-      // actionFinalize after all state values have been updated
+    flushSync(() => {
       this.actionManager.executeAction(actionFinalize);
     });
+
+    await loading;
+    await this.finishInsertedImages(images);
+    return true;
   };
 
   private handleAppOnDrop = async (event: React.DragEvent<HTMLDivElement>) => {
     if (!this.isInteractionEnabled()) {
       return;
     }
-    const { shiftKey, clientX, clientY } = event;
-    const insertPosition = shiftKey ? { clientX, clientY } : undefined;
     const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
       event,
       this.state,
@@ -11719,7 +12155,7 @@ class App extends React.Component<AppProps, AppState> {
         return;
       }
 
-      return this.insertImages(
+      await this.insertImages(
         imageFiles,
         sceneX,
         sceneY,
@@ -11728,58 +12164,13 @@ class App extends React.Component<AppProps, AppState> {
           imageFiles.length,
           dragDataSnapshot,
         ),
+        { source: "drop", exitViewMode: true },
       );
-    }
-
-    if (fileItems.length === 1) {
-      const { file, fileHandle } = fileItems[0];
-
-      if (
-        file &&
-        (file.type === MIME_TYPES.png || file.type === MIME_TYPES.svg)
-      ) {
-        let scene;
-        try {
-          scene = await loadFromBlob(
-            file,
-            this.state,
-            this.scene.getElementsIncludingDeleted(),
-            fileHandle,
-          );
-        } catch (error: any) {
-          if (error.name !== "EncodingError") {
-            throw new Error(t("alerts.couldNotLoadInvalidFile"));
-          }
-          // if EncodingError, fall through to insert as regular image
-        }
-        if (scene) {
-          if (insertPosition) {
-            this.addElementsFromPasteOrLibrary({
-              elements: scene.elements,
-              files: scene.files,
-              position: insertPosition,
-              retainSeed: true,
-              preserveFrameChildrenOrder: true,
-            });
-            return;
-          }
-          this.syncActionResult({
-            ...scene,
-            appState: {
-              ...(scene.appState || this.state),
-              isLoading: false,
-            },
-            replaceFiles: true,
-            captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-          });
-          this.showSceneReplacedToast();
-          return;
-        }
-      }
+      return;
     }
 
     if (imageFiles.length > 0 && this.isToolSupported("image")) {
-      return this.insertImages(
+      await this.insertImages(
         imageFiles,
         sceneX,
         sceneY,
@@ -11788,16 +12179,30 @@ class App extends React.Component<AppProps, AppState> {
           imageFiles.length,
           dragDataSnapshot,
         ),
+        { source: "drop" },
       );
+      return;
     }
-    if (fileItems.length > 0) {
-      const { file, fileHandle } = fileItems[0];
-      if (file) {
-        // Attempt to parse an Excalidraw scene file.
-        if (await this.loadFileToCanvas(file, fileHandle, insertPosition)) {
-          this.showSceneReplacedToast();
-        }
-      }
+    // MyOC: a dropped scene file (or an image with a scene inside) never
+    // replaces or merges into the scene. Images insert as images, and other
+    // files are reported as `unsupportedFileType` (only to `onError`: the
+    // editor shows nothing for them).
+    if (imageFiles.length > 0) {
+      this.reportError(
+        {
+          code: "imageToolDisabled",
+          message: t("errors.imageToolNotSupported"),
+        },
+        () => {},
+      );
+    } else if (fileItems.length > 0) {
+      this.reportError(
+        {
+          code: "unsupportedFileType",
+          message: t("errors.unsupportedFileType"),
+        },
+        () => {},
+      );
     }
 
     const textItem = dataTransferList.findByType(MIME_TYPES.text);
@@ -11820,85 +12225,6 @@ class App extends React.Component<AppProps, AppState> {
           this.setState({ selectedElementIds: { [embeddable.id]: true } });
         }
       }
-    }
-  };
-
-  /** @returns true if the file replaced the scene */
-  loadFileToCanvas = async (
-    file: File,
-    fileHandle: FileSystemFileHandle | null,
-    insertPosition?: { clientX: number; clientY: number },
-  ) => {
-    file = await normalizeFile(file);
-    try {
-      const elements = this.scene.getElementsIncludingDeleted();
-      let ret;
-      try {
-        ret = await loadFromBlob(file, this.state, elements, fileHandle);
-      } catch (error: any) {
-        const imageSceneDataError = error instanceof ImageSceneDataError;
-        if (
-          imageSceneDataError &&
-          error.code === "IMAGE_NOT_CONTAINS_SCENE_DATA" &&
-          !this.isToolSupported("image")
-        ) {
-          this.setState({
-            isLoading: false,
-            errorMessage: t("errors.imageToolNotSupported"),
-          });
-          return;
-        }
-        const errorMessage = imageSceneDataError
-          ? t("alerts.cannotRestoreFromImage")
-          : t("alerts.couldNotLoadInvalidFile");
-        this.setState({
-          isLoading: false,
-          errorMessage,
-        });
-      }
-      if (!ret) {
-        return;
-      }
-
-      // eslint-disable-next-line no-lone-blocks
-      {
-        // shift-drop merges the scene into the current one
-        if (insertPosition) {
-          this.addElementsFromPasteOrLibrary({
-            elements: ret.elements,
-            files: ret.files,
-            position: insertPosition,
-            retainSeed: true,
-            preserveFrameChildrenOrder: true,
-          });
-          return;
-        }
-        // restore the fractional indices by mutating elements
-        syncInvalidIndices(elements.concat(ret.elements));
-
-        // don't capture and only update the store snapshot for old elements,
-        // otherwise we would end up with duplicated fractional indices on undo
-        this.store.scheduleMicroAction({
-          action: CaptureUpdateAction.NEVER,
-          elements,
-          appState: undefined,
-        });
-
-        this.setState({ isLoading: true });
-        this.syncActionResult({
-          elements: ret.elements,
-          files: ret.files,
-          appState: {
-            ...(ret.appState || this.state),
-            isLoading: false,
-          },
-          replaceFiles: true,
-          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-        });
-        return true;
-      }
-    } catch (error: any) {
-      this.setState({ isLoading: false, errorMessage: error.message });
     }
   };
 
@@ -11952,6 +12278,8 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
+    this.imageButtonPress = null;
+
     const { x, y } = viewportCoordsToSceneCoords(pointer, this.state);
     const element = this.getElementAtPosition(x, y, {
       preferSelected: true,
@@ -11982,8 +12310,6 @@ class App extends React.Component<AppProps, AppState> {
       container.getBoundingClientRect();
     const left = pointer.clientX - offsetLeft;
     const top = pointer.clientY - offsetTop;
-
-    trackEvent("contextMenu", "openContextMenu", type);
 
     // MyOC: the menu's element can also be a link hit or the selected linked
     // element, see contextMenuElement
@@ -12029,8 +12355,6 @@ class App extends React.Component<AppProps, AppState> {
         originY: pointerDownState.origin.y,
         x: pointerCoords.x,
         y: pointerCoords.y,
-        width: distance(pointerDownState.origin.x, pointerCoords.x),
-        height: distance(pointerDownState.origin.y, pointerCoords.y),
         shouldMaintainAspectRatio: shouldMaintainAspectRatio(event),
         shouldResizeFromCenter: false,
         scene: this.scene,
@@ -12098,8 +12422,6 @@ class App extends React.Component<AppProps, AppState> {
         originY: pointerDownState.originInGrid.y,
         x: gridX,
         y: gridY,
-        width: distance(pointerDownState.originInGrid.x, gridX),
-        height: distance(pointerDownState.originInGrid.y, gridY),
         // images and sticky notes are proportional by default — Shift frees
         // them; every other shape is free by default and Shift constrains it
         shouldMaintainAspectRatio:
@@ -12121,10 +12443,7 @@ class App extends React.Component<AppProps, AppState> {
     });
 
     // highlight elements that are to be added to frames on frames creation
-    if (
-      this.state.activeTool.type === TOOL_TYPE.frame ||
-      this.state.activeTool.type === TOOL_TYPE.magicframe
-    ) {
+    if (this.state.activeTool.type === TOOL_TYPE.frame) {
       this.setState({
         elementsToHighlight: getElementsInResizingFrame(
           this.scene.getNonDeletedElements(),
@@ -12190,7 +12509,8 @@ class App extends React.Component<AppProps, AppState> {
       {
         key: "goToLink",
         label: isObjectLink ? t("labels.link.goToElement") : "Go to link",
-        onSelect: () => this.openElementLink(hitElement),
+        onSelect: (event) =>
+          this.openElementLink(hitElement, event.nativeEvent),
       },
       !isObjectLink && {
         key: "copyLink",
@@ -12234,8 +12554,6 @@ class App extends React.Component<AppProps, AppState> {
           CONTEXT_MENU_SEPARATOR,
           actionToggleGridMode,
           actionToggleViewMode,
-          actionToggleMinimap,
-          actionToggleStats,
         ];
       }
 
@@ -12254,8 +12572,6 @@ class App extends React.Component<AppProps, AppState> {
         actionFlipViewpointVertical,
         CONTEXT_MENU_SEPARATOR,
         actionToggleViewMode,
-        actionToggleMinimap,
-        actionToggleStats,
       ];
     }
 
@@ -12333,9 +12649,10 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   public savePointer = (x: number, y: number, button: "up" | "down") => {
-    // Pan teardown broadcasts once the viewport has settled. Updates during
-    // the drag use a viewport that can lag behind the pointer and flicker.
-    if (this.pan.isActive()) {
+    // The teardown of a pan or a view rotation broadcasts once the viewport
+    // has settled. Updates during the drag use a viewport that can lag behind
+    // the pointer and flicker.
+    if (this.pan.isActive() || this.rotate.isActive()) {
       return;
     }
     // don't broadcast pointer updates (props.onPointerUpdate) when
@@ -12373,11 +12690,31 @@ class App extends React.Component<AppProps, AppState> {
     });
   };
 
-  public resetShouldCacheIgnoreZoomDebounced = debounce(() => {
-    if (!this.unmounted) {
-      this.setState({ shouldCacheIgnoreZoom: false });
-    }
-  }, 300);
+  /** Call it on each step of a zoom gesture, with the viewport position that
+   * the gesture zooms around. A pinch calls `endPinchDebounced`. */
+  public resetShouldCacheIgnoreZoomDebounced = debounce(
+    (zoomCenter: { x: number; y: number }) => {
+      if (!this.unmounted) {
+        this.zoomRedraw.setZoomCenter(zoomCenter);
+        this.setState({ shouldCacheIgnoreZoom: false });
+      }
+    },
+    // MyOC: a redraw over several frames can start sooner, because the next
+    // zoom step stops it after a frame
+    80,
+  );
+
+  /** MyOC: Call it on each step of a gesture with two fingers, and flush it when
+   * one lifts. That shows the end of the gesture, so a pause does not. On a large
+   * board, a step can take longer than the 80 ms above. All elements would then
+   * get new bitmaps in the middle of a pinch, for a zoom level that is gone a
+   * moment later. Fingers that stay still get a sharp canvas after this time and
+   * the 80 ms. */
+  private endPinchDebounced = debounce(
+    (center: { x: number; y: number }) =>
+      this.resetShouldCacheIgnoreZoomDebounced(center),
+    600,
+  );
 
   private updateDOMRect = (cb?: () => void) => {
     if (this.excalidrawContainerRef?.current) {

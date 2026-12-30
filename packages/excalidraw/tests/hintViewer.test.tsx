@@ -6,7 +6,7 @@ import React from "react";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { render } from "./test-utils";
+import { act, render } from "./test-utils";
 
 const hintViewerStyles = fs.readFileSync(
   path.resolve(__dirname, "../components/HintViewer.scss"),
@@ -65,5 +65,61 @@ describe("hint viewer", () => {
       "double click to smart zoom, or press Enter to crop",
     );
     expect(shortcuts).toEqual(["double click", "Enter"]);
+  });
+
+  it("MyOC regression: shows no canvas panning hint on a mobile device before its first touch", () => {
+    expect(document.querySelector(".HintViewer")).not.toBeNull();
+
+    act(() => {
+      window.h.app.editorInterface = {
+        ...window.h.app.editorInterface,
+        userAgent: {
+          ...window.h.app.editorInterface.userAgent,
+          isMobileDevice: true,
+        },
+      };
+      window.h.app.refresh();
+    });
+
+    expect(document.querySelector(".HintViewer")).toBeNull();
+  });
+
+  describe("on a touch device", () => {
+    beforeEach(() => {
+      act(() => {
+        window.h.app.editorInterface = {
+          ...window.h.app.editorInterface,
+          isTouchScreen: true,
+        };
+        window.h.app.refresh();
+      });
+    });
+
+    const getHint = () =>
+      document.querySelector<HTMLElement>(".HintViewer")?.textContent ?? "";
+
+    it("MyOC regression: shows no canvas panning hint", () => {
+      expect(document.querySelector(".HintViewer")).toBeNull();
+    });
+
+    it("MyOC regression: names the double-tap gesture for a selected text", () => {
+      const text = API.createElement({ type: "text", text: "hello" });
+      API.setElements([text]);
+      API.setAppState({ selectedElementIds: { [text.id]: true } });
+
+      expect(getHint()).toBe("Double-tap to edit text");
+    });
+
+    it("MyOC regression: names the double-tap gesture for a selected image", () => {
+      const image = API.createElement({
+        type: "image",
+        width: 120,
+        height: 90,
+      });
+      API.setElements([image]);
+      API.setAppState({ selectedElementIds: { [image.id]: true } });
+
+      expect(getHint()).toBe("Double-tap to smart zoom");
+    });
   });
 });

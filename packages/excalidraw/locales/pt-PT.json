@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "Colar",
     "pasteAsPlaintext": "Colar como texto simples",
@@ -15,9 +13,6 @@
     "moveCanvas": "Mover área de desenho",
     "cut": "Cortar",
     "copy": "Copiar",
-    "copyAsPng": "Copiar para a área de transferência como PNG",
-    "copyAsSvg": "Copiar para a área de transferência como SVG",
-    "copyText": "Copiar para área de transferência como texto",
     "copySource": "Copiar origem para área de transferência",
     "convertToCode": "Converter para código",
     "bringForward": "Subir para a frente de tudo",
@@ -25,8 +20,6 @@
     "bringToFront": "Subir",
     "sendBackward": "Baixar para trás de tudo",
     "delete": "Apagar",
-    "copyStyles": "Copiar estilos",
-    "pasteStyles": "Colar estilos",
     "stroke": "Contorno",
     "textColor": "",
     "changeStroke": "Alterar cor do traço",
@@ -95,16 +88,13 @@
     "architect": "Arquiteto",
     "artist": "Artista",
     "cartoonist": "Caricaturista",
-    "fileTitle": "Nome do ficheiro",
     "colorPicker": "Seletor de cores",
     "canvasColors": "Usado na área de desenho",
-    "canvasBackground": "Fundo da área de desenho",
     "drawingCanvas": "Área de desenho",
     "clearCanvas": "Apagar área de desenho",
     "layers": "Camadas",
     "actions": "Ações",
     "language": "Idioma",
-    "liveCollaboration": "Colaboração ao vivo...",
     "duplicateSelection": "Duplicar",
     "untitled": "Sem título",
     "name": "Nome",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Feito com Excalidraw",
     "group": "Agrupar seleção",
     "ungroup": "Desagrupar seleção",
-    "collaborators": "Colaboradores",
-    "you": "",
     "toggleGrid": "Ativar/desativar grelha",
-    "minimap": "",
     "zoom": "",
     "loadingScene": "A carregar a cena…",
     "loadScene": "Carregar cena de um ficheiro",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Inverter horizontalmente",
     "flipVertical": "Inverter verticalmente",
     "viewMode": "Modo de visualização",
-    "share": "Partilhar",
     "showStroke": "Mostrar seletor de cores do traço",
     "showBackground": "Mostrar seletor de cores do fundo",
     "showFonts": "Mostrar seletor de fonte",
-    "toggleTheme": "Alternar tema claro/escuro",
-    "theme": "Tema",
     "decreaseFontSize": "Reduzir o tamanho do tipo de letra",
     "increaseFontSize": "Aumentar o tamanho do tipo de letra",
     "unbindText": "Desligar texto",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "Selecionar todos os elementos na moldura",
     "removeAllElementsFromFrame": "Remover todos os elementos na moldura",
     "eyeDropper": "Escolher cor da área de desenho",
-    "followUs": "Siga-nos",
-    "discordChat": "Conversação no Discord",
     "zoomToFitViewport": "Aproximar para enquadrar no cisualizador",
     "zoomToFitSelection": "Aproximar para enquadrar a seleção",
     "zoomToFit": "Aproximar para enquadrar todos os elementos",
     "installPWA": "Instalar Excalidraw localmente (PWA)",
     "autoResize": "Ativar redimensionamento automático do texto",
     "toggleAutoResize": "",
-    "imageCropping": "Corte de imagem",
-    "unCroppedDimension": "Dimensão sem corte",
     "copyElementLink": "Copiar hiperligação para o objeto",
     "linkToElement": "Hiperligação para o objeto",
     "wrapSelectionInFrame": "Ajustar seleção no quadro",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Limpar a área de desenho",
     "exportJSON": "Exportar para ficheiro",
-    "exportImage": "Exportar imagem...",
-    "export": "Guardar para...",
     "copyToClipboard": "Copiar para a área de transferência",
     "copyLink": "Copiar hiperligação",
-    "save": "Guardar no ficheiro atual",
-    "saveAs": "Guardar como",
-    "load": "Abrir",
     "getShareableLink": "Obter uma hiperligação de partilha",
     "close": "Fechar",
     "selectLanguage": "Selecionar idioma",
@@ -239,12 +214,8 @@
     "reset": "",
     "createNewRoom": "Criar nova sala",
     "fullScreen": "Ecrã inteiro",
-    "darkMode": "Modo escuro",
-    "lightMode": "Modo claro",
-    "systemMode": "Modo do sistema",
     "zenMode": "Modo zen",
     "objectsSnapMode": "Atrair aos objetos",
-    "exitZenMode": "Sair do modo zen",
     "cancel": "Cancelar",
     "clear": "Limpar",
     "remove": "Remover",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Isto irá limpar toda a área de desenho. Tem a certeza?",
-    "couldNotCreateShareableLink": "Não foi possível criar uma hiperligação partilhável.",
-    "couldNotCreateShareableLinkTooBig": "Não foi possível criar uma hiperligação partilhável: a cena é muito grande",
-    "couldNotLoadInvalidFile": "Não foi possível carregar o ficheiro inválido",
-    "importBackendFailed": "A importação do servidor falhou.",
-    "cannotExportEmptyCanvas": "Não é possível exportar uma área de desenho vazia.",
-    "couldNotCopyToClipboard": "Não foi possível copiar para a área de transferência.",
-    "decryptFailed": "Não foi possível desencriptar os dados.",
-    "uploadedSecurly": "O envio foi protegido com encriptação de ponta a ponta, o que significa que o servidor do Excalidraw e terceiros não podem ler o conteúdo.",
     "loadSceneOverridePrompt": "Se carregar um desenho externo substituirá o conteúdo existente. Quer continuar?",
-    "collabStopOverridePrompt": "Ao interromper a sessão irá substituir o último desenho guardado. Tem a certeza?\n\n(Caso queira manter o último desenho, simplesmente feche a janela do navegador.)",
     "imageDoesNotContainScene": "Esta imagem parece não conter dados de cenas. Ativou a incorporação da cena durante a exportação?",
-    "cannotRestoreFromImage": "Não foi possível restaurar a cena deste ficheiro de imagem",
     "invalidSceneUrl": "Não foi possível importar a cena a partir do URL fornecido. Ou está mal formado ou não contém dados JSON do Excalidraw válidos.",
-    "invalidEncryptionKey": "A chave de encriptação deve ter 22 caracteres. A colaboração ao vivo está desativada.",
-    "collabOfflineWarning": "A ligação à Internet não está disponível.\nAs suas alterações não serão guardadas!",
     "localStorageQuotaExceeded": "A cota de armazenamento do navegador foi excedida. As alterações não serão guardadas."
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "Não foi possível inserir a imagem SVG. A marcação SVG parece inválida.",
     "failedToFetchImage": "Falha ao processar a imagem.",
     "cannotResolveCollabServer": "Não foi possível fazer a ligação ao servidor colaborativo. Por favor volte a carregar a página e tente novamente.",
-    "collabSaveFailed": "Não foi possível guardar na base de dados de backend. Se os problemas persistirem, guarde o ficheiro localmente para garantir que não perde o seu trabalho.",
-    "collabSaveFailed_sizeExceeded": "Não foi possível guardar na base de dados de backend, parece que a a área de desenho é muito grande. Deve guardar o ficheiro localmente para garantir que não perde o seu trabalho.",
     "imageToolNotSupported": "As imagens estão desativadas.",
     "brave_measure_text_error": {
       "line1": "Parece que está a utilizar o navegador Brave com a configuração <bold>Bloquear impressões digitais (fingerprinting) no modo restrito/agressivo</bold> ativada.",
-      "line2": "Isto pode resultar na quebra dos <bold>Elementos de texto</bold> nos seus desenhos.",
-      "line3": "Recomendamos vivamente a desativação desta configuração. Pode seguir <link>estes passos</link> para saber como o fazer.",
-      "line4": "Se a desativação desta configuração não corrigir a apresentação de elementos de texto, reporte um <issueLink>problema</issueLink> no nosso GitHub ou diga-nos no <discordLink>Discord</discordLink>"
+      "line2": "Isto pode resultar na quebra dos <bold>Elementos de texto</bold> nos seus desenhos."
     },
     "asyncPasteFailedOnRead": "Não foi possível colar (não foi possível ler da área de transferência do sistema).",
-    "asyncPasteFailedOnParse": "Não foi possível colar.",
-    "copyToSystemClipboardFailed": "Não foi possível copiar para a área de transferência."
+    "asyncPasteFailedOnParse": "Não foi possível colar."
   },
   "toolBar": {
     "selection": "Seleção",
@@ -321,24 +275,7 @@
     "noRegion": "",
     "tooComplex": ""
   },
-  "element": {
-    "rectangle": "Retângulo",
-    "diamond": "Diamante",
-    "ellipse": "Ellipse",
-    "arrow": "Seta",
-    "line": "Linha",
-    "freedraw": "Desenho livre",
-    "text": "Texto",
-    "image": "Imagem",
-    "group": "Grupo",
-    "frame": "Frame",
-    "stickynote": "",
-    "embeddable": "Web Embed",
-    "selection": "Seleção",
-    "iframe": "IFrame"
-  },
   "headings": {
-    "canvasActions": "Ações da área de desenho",
     "selectedShapeActions": "Ações das formas selecionadas",
     "shapes": "Formas"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "Clique duas vezes na imagem ou prima {{shortcut}} para recortar a imagem",
     "leaveCropEditor": "Clique fora da imagem ou prima {{shortcut_1}} ou {{shortcut_2}} para concluir o corte"
   },
-  "canvasError": {
-    "cannotShowPreview": "Não é possível mostrar uma pré-visualização",
-    "canvasTooBig": "A área de desenho pode ser muito grande.",
-    "canvasTooBigTip": "Dica: tente aproximar um pouco os elementos mais distantes."
-  },
   "errorSplash": {
     "headingMain": "Foi encontrado um erro. Tente <button>recarregar a página</button>.",
     "clearCanvasMessage": "Se o recarregar da página não funcionar, tente <button>limpar a área de desenho</button>.",
     "clearCanvasCaveat": " Isto resultará na perda do trabalho ",
-    "trackedToSentry": "O erro com o identificador {{eventId}} foi rastreado no nosso sistema.",
-    "openIssueMessage": "Tivemos muito cuidado para não incluir as informações da sua cena no erro. Se a sua cena não for privada, considere fazer o acompanhamento no nosso <button>rastreador de problemas</button>. Inclua as informações abaixo copiando e colando no problema do GitHub.",
     "sceneContent": "Conteúdo da cena:"
-  },
-  "shareDialog": {
-    "or": "Ou"
-  },
-  "roomDialog": {
-    "desc_intro": "Convide pessoas para colaborar no seu desenho.",
-    "desc_privacy": "Não se preocupe, a sessão é encriptada e totalmente privada. Nem mesmo o nosso servidor pode ver o que está a desenhar.",
-    "button_startSession": "Iniciar sessão",
-    "button_stopSession": "Parar sessão",
-    "desc_inProgressIntro": "A sessão de colaboração ao vivo está agora a decorrer.",
-    "desc_shareLink": "Partilhe esta hiperligação com qualquer pessoa com quem queira colaborar:",
-    "desc_exitSession": "Se interromper a sessão, será desconectado da sala, mas poderá continuar a trabalhar com a cena localmente. Tenha em atenção que isto não afetará as outras pessoas, que poderão continuar a colaborar na sua versão.",
-    "shareTitle": "Participe numa sessão de colaboração ao vivo no Excalidraw"
   },
   "errorDialog": {
     "title": "Erro"
   },
   "progressDialog": {
-    "title": "A gravar",
-    "defaultMessage": "A preparar gravação..."
-  },
-  "exportDialog": {
-    "disk_title": "Guardar no disco",
-    "disk_details": "Exportar os dados da cena para um ficheiro do qual poderá importar mais tarde.",
-    "disk_button": "Guardar num ficheiro",
-    "link_title": "Hiperligação partilhável",
-    "link_details": "Exportar como uma hiperligação de apenas leitura.",
-    "link_button": "Exportar para hiperligação",
-    "excalidrawplus_description": "Guardar a cena no seu espaço de trabalho do Excalidraw+.",
-    "excalidrawplus_button": "Exportar",
-    "excalidrawplus_exportError": "Não foi possível exportar para o Excalidraw+ neste momento..."
+    "title": "A gravar"
   },
   "helpDialog": {
-    "blog": "Leia o nosso blogue",
     "click": "clicar",
     "deepSelect": "Seleção profunda",
     "deepBoxSelect": "Seleção profunda dentro da caixa, impedindo que seja arrastada",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "Navegar num fluxograma",
     "curvedArrow": "Seta curva",
     "curvedLine": "Linha curva",
-    "documentation": "Documentação",
     "doubleClick": "clique duplo",
     "drag": "arrastar",
     "editor": "Editor",
     "editLineArrowPoints": "Editar pontos da linha / seta",
     "editText": "Editar texto / adicionar etiqueta",
-    "github": "Encontrou algum problema? Informe-nos",
     "howto": "Siga os nossos guias",
     "or": "ou",
     "preventBinding": "Prevenir fixação de seta",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Apagar área de desenho"
   },
-  "imageExportDialog": {
-    "header": "Exportar imagem",
-    "label": {
-      "withBackground": "Fundo",
-      "onlySelected": "Apenas o selecionado",
-      "darkMode": "Modo escuro",
-      "embedScene": "Cena incorporada",
-      "scale": "Redimensionar",
-      "padding": "Espaçamento"
-    },
-    "tooltip": {
-      "embedScene": "Os dados da cena serão guardados no ficheiro PNG / SVG exportado para que a cena possa ser restaurada a partir dele.\nIsto aumentará o tamanho do ficheiro exportado."
-    },
-    "title": {
-      "exportToPng": "Exportar em PNG",
-      "exportToSvg": "Exportar em SVG",
-      "copyPngToClipboard": "Copiar PNG para área de transferência"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiar para a área de transferência"
-    }
-  },
   "encrypted": {
     "tooltip": "Os seus desenhos são encriptados de ponta a ponta para que os servidores do Excalidraw nunca os vejam.",
     "link": "Publicação no blogue sobre a encriptação de ponta a ponta no Excalidraw"
   },
-  "stats": {
-    "angle": "Ângulo",
-    "shapes": "Formas",
-    "height": "Altura",
-    "scene": "Cena",
-    "selected": "Selecionado",
-    "storage": "Armazenamento",
-    "fullTitle": "Área de desenho e propriedades da forma",
-    "title": "Propriedades",
-    "generalStats": "Geral",
-    "elementProperties": "Propriedades da forma",
-    "total": "Total",
-    "version": "Versão",
-    "versionCopy": "Clique para copiar",
-    "versionNotAvailable": "Versão não disponível",
-    "width": "Largura"
-  },
   "toast": {
-    "copyStyles": "Estilos copiados.",
-    "copyToClipboard": "Copiado para a área de transferência.",
-    "copyToClipboardAsPng": "{{exportSelection}} copiado para a área de transferência como PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} copiado para a área de transferência como SVG\n({{exportColorScheme}})",
-    "fileSaved": "Ficheiro guardado.",
-    "fileSavedToFilename": "Guardado como {filename}",
-    "canvas": "área de desenho",
-    "selection": "seleção",
     "pasteAsSingleElement": "Usar {{shortcut}} para colar como um único elemento,\nou colar num editor de texto existente",
     "unableToEmbed": "A incorporação deste URL não é atualmente permitida. Reporte o problema no GitHub para solicitar a inclusão do URL na lista branca para deixar de o bloquear",
     "unrecognizedLinkFormat": "A ligação que incorporou não corresponde ao formato esperado. Tente colar a cadeia de caracteres 'incorporada' fornecida pelo sítio de origem",
@@ -538,7 +391,6 @@
       "center_heading": "Os seus desenhos estão guardados no armazenamento do seu navegador.",
       "center_heading_line2": "O armazenamento do navegador pode ser apagado inesperadamente.",
       "center_heading_line3": "Para não perder os seus desenhos, guarde-os num ficheiro.",
-      "center_heading_plus": "Queria antes ir para o Excalidraw+?",
       "menuHint": "Exportar, preferências, idiomas..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "",
     "resetTopPicks": ""
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exportar como imagem",
-        "button": "Exportar como imagem",
-        "description": "Exportar os dados da cena como uma imagem a partir da qual pode importar mais tarde."
-      },
-      "saveToDisk": {
-        "title": "Guardar no disco",
-        "button": "Guardar no disco",
-        "description": "Exportar os dados da cena para um ficheiro do qual poderá importar mais tarde."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exportar para Excalidraw+",
-        "description": "Guardar a cena no seu espaço de trabalho do Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Carregar a partir de ficheiro",
-        "button": "Carregar a partir de ficheiro",
-        "description": "Carregar a partir de um ficheiro irá <bold>substituir o conteúdo existente</bold>.<br></br>Pode fazer primeiro uma cópia de segurança do seu desenho utilizando uma das opções abaixo."
-      },
-      "shareableLink": {
-        "title": "Carregar da hiperligação",
-        "button": "Substituir o meu conteúdo",
-        "description": "Carregar um desenho externo irá <bold>substituir o conteúdo existente</bold>.<br></br>Pode fazer primeiro uma cópia de segurança do seu desenho utilizando uma das opções abaixo."
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
-  },
   "quickSearch": {
     "placeholder": "Pesquisa rápida"
   },
@@ -612,16 +424,6 @@
     "empty": "Nenhuma fonte encontrada",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "Nenhum utilizador encontrado",
-    "hint": {
-      "text": "Clique no utilizador para o seguir",
-      "followStatus": "Está a seguir este utilizador",
-      "inCall": "Utilizador está numa chamada de voz",
-      "micMuted": "O microfone do utilizador está desligado",
-      "isSpeaking": "O utilizador está a falar"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

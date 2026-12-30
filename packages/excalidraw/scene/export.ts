@@ -21,13 +21,19 @@ import { getCommonBounds, getElementAbsoluteCoords } from "@excalidraw/element";
 
 import {
   getInitializedImageElements,
+  gifFrames,
   getLineWidth,
   getNonDeletedElements,
   getRenderEnvironment,
   updateImageCache,
 } from "@excalidraw/element";
 
-import { newElementWith } from "@excalidraw/element";
+import {
+  blobToDataURL,
+  getDisplayBlob,
+  newElementWith,
+  readSerializableFile,
+} from "@excalidraw/element";
 
 import { isFrameLikeElement } from "@excalidraw/element";
 
@@ -44,9 +50,10 @@ import { type Mutable } from "@excalidraw/common/utility-types";
 
 import { newTextElement } from "@excalidraw/element";
 
-import type { RenderEnvironment } from "@excalidraw/element";
+import type { GifDemand, RenderEnvironment } from "@excalidraw/element";
 
 import type {
+  ExcalidrawGifCache,
   ExcalidrawFrameLikeElement,
   ExcalidrawTextElement,
   NonDeleted,
@@ -54,6 +61,7 @@ import type {
   NonDeletedSceneElementsMap,
   FileId,
   Theme,
+  ExcalidrawElement,
 } from "@excalidraw/element/types";
 
 import { cleanAppStateForExport } from "../appState";
@@ -75,7 +83,14 @@ import {
 
 import type { RenderableElementsMap, SpoilerRenderConfig } from "./types";
 
-import type { AppState, BinaryFiles, NormalizedZoomValue } from "../types";
+import type {
+  AppClassProperties,
+  AppState,
+  BinaryFileData,
+  BinaryFiles,
+  NormalizedZoomValue,
+  SerializedFileData,
+} from "../types";
 
 // Default minimum export size in pixels
 const DEFAULT_SMALLEST_EXPORT_SIZE = 20;
@@ -907,52 +922,116 @@ const exportToCanvas = async ({
     files: data.files || {},
     createImage: renderEnvironment.createImage,
   });
+  const gifOwner = {};
+  await gifFrames.load(
+    gifOwner,
+    getGifExportDemands(elementsForRender, imageCache),
+  );
 
-  renderStaticScene({
-    canvas,
-    rc: rough.canvas(canvas),
-    elementsMap: toBrandedType<RenderableElementsMap>(
-      arrayToMap(elementsForRender),
-    ),
-    allElementsMap: toBrandedType<NonDeletedSceneElementsMap>(
-      arrayToMap(syncInvalidIndices(elements)),
-    ),
-    visibleElements: elementsForRender,
-    scale: exportScale,
-    appState: {
-      ...appState,
-      frameRendering,
-      width,
-      height,
-      offsetLeft: 0,
-      offsetTop: 0,
-      scrollX: -x + normalizedPadding,
-      scrollY: -y + normalizedPadding,
-      zoom: { value: DEFAULT_ZOOM_VALUE },
-      shouldCacheIgnoreZoom: false,
-      theme,
-      // "transparent" makes bootstrapCanvas clear the canvas
-      viewBackgroundColor: paintedBackgroundColor,
-    },
-    renderConfig: {
-      canvasBackgroundColor: backgroundColor,
-      clipToFrame: cfg.exportingFrame ?? null,
+  try {
+    renderStaticScene({
+      canvas,
+      rc: rough.canvas(canvas),
+      elementsMap: toBrandedType<RenderableElementsMap>(
+        arrayToMap(elementsForRender),
+      ),
+      allElementsMap: toBrandedType<NonDeletedSceneElementsMap>(
+        arrayToMap(syncInvalidIndices(elements)),
+      ),
+      visibleElements: elementsForRender,
       scale: exportScale,
-      renderEnvironment,
-      imageCache,
-      renderGrid: false,
-      isExporting: true,
-      // an export draws no "Show spoiler" button
-      spoiler: spoiler && { ...spoiler, overlay: null },
-      // empty disables embeddable rendering
-      embedsValidationStatus: new Map(),
-      elementsPendingErasure: new Set(),
-      pendingFlowchartNodes: null,
-      theme,
-    },
-  });
+      appState: {
+        ...appState,
+        frameRendering,
+        width,
+        height,
+        offsetLeft: 0,
+        offsetTop: 0,
+        scrollX: -x + normalizedPadding,
+        scrollY: -y + normalizedPadding,
+        zoom: { value: DEFAULT_ZOOM_VALUE },
+        shouldCacheIgnoreZoom: false,
+        theme,
+        // "transparent" makes bootstrapCanvas clear the canvas
+        viewBackgroundColor: paintedBackgroundColor,
+      },
+      renderConfig: {
+        canvasBackgroundColor: backgroundColor,
+        clipToFrame: cfg.exportingFrame ?? null,
+        scale: exportScale,
+        renderEnvironment,
+        imageCache,
+        renderGrid: false,
+        renderDotGrid: false,
+        isExporting: true,
+        // an export draws no "Show spoiler" button
+        spoiler: spoiler && { ...spoiler, overlay: null },
+        // empty disables embeddable rendering
+        embedsValidationStatus: new Map(),
+        elementsPendingErasure: new Set(),
+        pendingFlowchartNodes: null,
+        theme,
+      },
+    });
+  } finally {
+    gifFrames.leave(gifOwner);
+  }
 
   return canvas;
+};
+
+/** the frame that each GIF stands on */
+const getGifExportDemands = (
+  elements: readonly ExcalidrawElement[],
+  imageCache: AppClassProperties["imageCache"],
+) => {
+  const demands = new Map<ExcalidrawGifCache, GifDemand>();
+  for (const { fileId, gifPlayback } of getInitializedImageElements(elements)) {
+    const gif = imageCache.get(fileId)?.gif;
+    if (gif) {
+      const demand = demands.get(gif) ?? {
+        gif,
+        shown: [],
+        playing: [],
+        isExport: true,
+      };
+      demand.shown.push(gifPlayback?.frameIndex ?? 0);
+      demands.set(gif, demand);
+    }
+  }
+  return [...demands.values()];
+};
+
+/** The files of the image elements, each read with `readFile`. */
+const serializeFiles = async (
+  elements: readonly ExcalidrawElement[],
+  files: BinaryFiles | null | undefined,
+  readFile: (file: BinaryFileData) => Promise<SerializedFileData>,
+) => {
+  const serializedFiles: Record<string, SerializedFileData> = {};
+  const fileIds = new Set(
+    getInitializedImageElements(elements).map(({ fileId }) => fileId),
+  );
+  await Promise.all(
+    Array.from(fileIds, async (fileId) => {
+      if (files?.[fileId]) {
+        serializedFiles[fileId] = await readFile(files[fileId]);
+      }
+    }),
+  );
+  return serializedFiles;
+};
+
+/** The file as an SVG draws it, see `getDisplayBlob`. */
+const readFileForSvg = async (
+  file: BinaryFileData,
+): Promise<SerializedFileData> => {
+  const displayBlob = await getDisplayBlob(file);
+  const { blob, dataURL, ...metadata } = file;
+  return {
+    ...metadata,
+    dataURL: displayBlob ? await blobToDataURL(displayBlob) : dataURL!,
+  };
 };
 
 // ---------------------------------------------------------------------------
@@ -1065,6 +1144,13 @@ const exportToSvg = async ({
   // we need to serialize the "original" elements before we put them through
   // the tempScene hack which duplicates and regenerates ids
   if (config?.embedScene) {
+    // outside the `try`: an image that cannot be read must not silently give an
+    // SVG without its scene
+    const files = await serializeFiles(
+      elements,
+      data.files,
+      readSerializableFile,
+    );
     try {
       encodeSvgBase64Payload({
         metadataElement,
@@ -1073,7 +1159,7 @@ const exportToSvg = async ({
         // keeps the ids stable. But it also requires that the exportToSvg is
         // being supplied with only the elements that we're exporting, and
         // no extra.
-        payload: serializeAsJSON(elements, appState, data.files || {}, "local"),
+        payload: serializeAsJSON(elements, appState, files, "local"),
       });
     } catch (error: any) {
       console.error(error);
@@ -1185,7 +1271,14 @@ const exportToSvg = async ({
     toBrandedType<RenderableElementsMap>(arrayToMap(elementsForRender)),
     rsvg,
     elementsRoot,
-    data.files || {},
+    await serializeFiles(
+      // a hidden file is not read, its image is never drawn
+      getInitializedImageElements(elementsForRender).filter(
+        ({ fileId }) => !cfg.spoileredFileIds?.includes(fileId),
+      ),
+      data.files,
+      readFileForSvg,
+    ),
     {
       offsetX,
       offsetY,
@@ -1333,33 +1426,37 @@ const exportToBlob = async (
     config = { ...config, canvasBackgroundColor: undefined };
   }
 
+  const embeddedFiles =
+    opts.type === "png" && opts.config?.embedScene
+      ? await serializeFiles(data.elements, data.files, readSerializableFile)
+      : null;
+
   const canvas = await exportToCanvas({ data, config });
 
-  return new Promise((resolve, reject) => {
+  const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      async (blob) => {
-        if (!blob) {
-          return reject(new Error("couldn't export to blob"));
-        }
-        if (opts.type === "png" && opts.config?.embedScene) {
-          blob = await encodePngMetadata({
-            blob,
-            metadata: serializeAsJSON(
-              // NOTE as long as we're using the Scene hack, we need to ensure
-              // we pass the original, uncloned elements when serializing
-              // so that we keep ids stable (restoring keeps the ids)
-              restoreElements(data.elements, null),
-              data.appState ?? {},
-              data.files || {},
-              "local",
-            ),
-          });
-        }
-        resolve(blob);
-      },
+      (blob) =>
+        blob ? resolve(blob) : reject(new Error("couldn't export to blob")),
       opts.type === "png" ? MIME_TYPES.png : MIME_TYPES.jpg,
       opts.type === "jpeg" ? opts.config?.quality || 0.92 : undefined,
     );
+  });
+
+  if (!embeddedFiles) {
+    return blob;
+  }
+
+  return encodePngMetadata({
+    blob,
+    metadata: serializeAsJSON(
+      // NOTE as long as we're using the Scene hack, we need to ensure
+      // we pass the original, uncloned elements when serializing
+      // so that we keep ids stable (restoring keeps the ids)
+      restoreElements(data.elements, null),
+      data.appState ?? {},
+      embeddedFiles,
+      "local",
+    ),
   });
 };
 

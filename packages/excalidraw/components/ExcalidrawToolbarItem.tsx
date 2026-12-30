@@ -118,7 +118,6 @@ export const ExcalidrawToolbarItem = ({
           activeTool={appState.activeTool}
           setAppState={setAppState}
           UIOptions={appProps.UIOptions}
-          isMyocSimplifiedMode={appState.myocSimplifiedMode}
           actionManager={actionManager}
           overflowItems={overflowItems}
         />
@@ -126,7 +125,12 @@ export const ExcalidrawToolbarItem = ({
     case "objectsSnapMode":
       return <ObjectsSnapModeButton app={app} actionManager={actionManager} />;
     case "strokeEyedropper":
-      return <StrokeEyeDropperButton app={app} />;
+      return (
+        <StrokeEyeDropperButton
+          app={app}
+          hideShortcut={toolProps.hideShortcut}
+        />
+      );
     case "penMode":
       return (
         <PenModeButton

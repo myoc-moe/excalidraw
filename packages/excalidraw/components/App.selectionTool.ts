@@ -2,8 +2,10 @@ import {
   CURSOR_TYPE,
   DRAGGING_THRESHOLD,
   getGridPoint,
+  getLevelAngle,
   isSelectionLikeTool,
   KEYS,
+  lockToViewAxis,
   shouldMaintainAspectRatio,
   shouldResizeFromCenter,
   shouldRotateWithDiscreteAngle,
@@ -715,6 +717,7 @@ export class AppSelectionTool {
         pointerDownState.resize.center.x,
         pointerDownState.resize.center.y,
         this.app.renderEnvironment,
+        getLevelAngle(this.app.state),
       )
     ) {
       const elementsToHighlight = new Set<NonDeletedExcalidrawElement>();
@@ -849,33 +852,18 @@ export class AppSelectionTool {
         !this.app.state.editingTextElement &&
         this.app.state.activeEmbeddable?.state !== "active"
       ) {
-        const dragOffset = {
+        const pointerOffset = {
           x: pointerCoords.x - pointerDownState.drag.origin.x,
           y: pointerCoords.y - pointerDownState.drag.origin.y,
         };
+        // We only drag in one direction if shift is pressed
+        const dragOffset = event.shiftKey
+          ? lockToViewAxis(pointerOffset, this.app.state)
+          : pointerOffset;
 
         const originalElements = [
           ...pointerDownState.originalElements.values(),
         ];
-
-        // We only drag in one direction if shift is pressed
-        const lockDirection = event.shiftKey;
-
-        if (lockDirection) {
-          const distanceX = Math.abs(dragOffset.x);
-          const distanceY = Math.abs(dragOffset.y);
-
-          const lockX = lockDirection && distanceX < distanceY;
-          const lockY = lockDirection && distanceX > distanceY;
-
-          if (lockX) {
-            dragOffset.x = 0;
-          }
-
-          if (lockY) {
-            dragOffset.y = 0;
-          }
-        }
 
         // #region move crop region
         if (this.app.state.croppingElementId) {

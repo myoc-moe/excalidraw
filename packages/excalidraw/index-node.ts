@@ -56,7 +56,6 @@ const elements = [
 ];
 
 registerFont("./public/Virgil.woff2", { family: "Virgil" });
-registerFont("./public/Cascadia.woff2", { family: "Cascadia" });
 
 (async () => {
   const canvas = await exportScene({

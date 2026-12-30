@@ -54,6 +54,27 @@ import type {
   NonDeletedExcalidrawElement,
 } from "./types";
 
+// ------------------------- Legacy magic frames ------------------------------
+
+/**
+ * MyOC: the `magicframe` type is removed, but stored data (for example
+ * elements pasted from excalidraw.com) can still hold one. Turns it into a
+ * plain frame with the same id, name, size and children, so it never reaches
+ * a renderer that does not know the type.
+ */
+export const migrateMagicFrame = <T extends ExcalidrawElement>(element: T): T =>
+  (element.type as string) === "magicframe"
+    ? { ...element, type: "frame" }
+    : element;
+
+/** Returns the same array when no element is a `magicframe`. */
+export const migrateMagicFrames = <T extends ExcalidrawElement>(
+  elements: readonly T[],
+): readonly T[] =>
+  elements.some((element) => (element.type as string) === "magicframe")
+    ? elements.map(migrateMagicFrame)
+    : elements;
+
 // --------------------------- Frame State ------------------------------------
 export const bindElementsToFramesAfterDuplication = (
   nextElements: readonly ExcalidrawElement[],

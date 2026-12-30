@@ -1,4 +1,7 @@
 import { COLOR_WHITE, THEME, applyDarkModeFilter } from "@excalidraw/common";
+import { isRightAngleRads } from "@excalidraw/math";
+
+import type { Radians } from "@excalidraw/math";
 
 import type { StaticCanvasRenderConfig } from "../scene/types";
 import type { AppState, StaticCanvasAppState } from "../types";
@@ -14,6 +17,89 @@ export const getSelectionColor = (element: Element | null | undefined) =>
   (element &&
     getComputedStyle(element).getPropertyValue("--color-selection").trim()) ||
   DEFAULT_SELECTION_COLOR;
+
+/**
+ * MyOC: how this client's solid selection border of an element is drawn, and
+ * the fill of the box that a drag on empty space draws.
+ * The CSS variables and their defaults are listed in `MyocReadme.MD`
+ * ("Selection style"). All sizes are in screen px (the renderer divides them
+ * by zoom).
+ */
+export type SelectionStyle = Readonly<{
+  /** outline width */
+  width: number;
+  /** gap between the element box and the inner edge of the outline. Not
+   * set: the outline stays centred on the renderer's own padding. */
+  offset?: number;
+  /** ring in the gap, from the element box outward. Not set: no ring. */
+  ring?: Readonly<{ color: string; width: number }>;
+  /** fill of the drag selection box. Not set: the old blue. */
+  boxFill?: string;
+}>;
+
+export const DEFAULT_SELECTION_STYLE: SelectionStyle = Object.freeze({
+  width: 1,
+});
+
+/** a non-negative number of px (`2`, `1.5px`), else `undefined` */
+const parsePixels = (value: string): number | undefined => {
+  const match = /^(\d+(?:\.\d+)?|\.\d+)(?:px)?$/.exec(value);
+  return match ? Number(match[1]) : undefined;
+};
+
+/** whether the browser takes `value` as a CSS colour. Without
+ * `CSS.supports`, every non-empty value is taken. */
+export const isCssColor = (value: string, view: Window) => {
+  // `CSS` is a property of the window, but the DOM types do not list it
+  const css = (view as Window & { CSS?: typeof CSS }).CSS;
+  return css?.supports ? css.supports("color", value) : true;
+};
+
+const parseSelectionStyle = (
+  style: CSSStyleDeclaration,
+  view: Window,
+): SelectionStyle => {
+  const read = (name: string) => style.getPropertyValue(name).trim();
+
+  const width = parsePixels(read("--color-selection-width"));
+  const offset = parsePixels(read("--color-selection-offset"));
+  const ringColor = read("--color-selection-ring");
+  const ringWidth = parsePixels(read("--color-selection-ring-width"));
+  const boxFill = read("--color-selection-fill");
+
+  return {
+    width:
+      width !== undefined && width > 0 ? width : DEFAULT_SELECTION_STYLE.width,
+    offset,
+    ring:
+      ringColor && ringWidth && isCssColor(ringColor, view)
+        ? { color: ringColor, width: ringWidth }
+        : undefined,
+    boxFill: boxFill && isCssColor(boxFill, view) ? boxFill : undefined,
+  };
+};
+
+/**
+ * Returns the selection color (as `getSelectionColor`) and the selection
+ * style (the `--color-selection-*` variables) from one computed style of the
+ * element. A missing or not valid variable gives its default, which keeps the
+ * look from before these variables.
+ */
+export const getSelectionColorAndStyle = (
+  element: Element | null | undefined,
+): { color: string; style: SelectionStyle } => {
+  const view = element?.ownerDocument.defaultView ?? null;
+  if (!element || !view) {
+    return { color: DEFAULT_SELECTION_COLOR, style: DEFAULT_SELECTION_STYLE };
+  }
+  const computed = view.getComputedStyle(element);
+  return {
+    color:
+      computed.getPropertyValue("--color-selection").trim() ||
+      DEFAULT_SELECTION_COLOR,
+    style: parseSelectionStyle(computed, view),
+  };
+};
 
 export const fillCircle = (
   context: CanvasRenderingContext2D,
@@ -42,17 +128,26 @@ export const fillCircle = (
  * browser scrolls a page: each element keeps its own, constant sub-pixel
  * phase and a pan never changes how anything is filtered. The difference
  * stays under half a device pixel, so hit-testing and DOM overlays keep
- * using the real scroll. Identity when nothing needs to change.
+ * using the real scroll. Identity when nothing needs to change, and in a view
+ * that is turned by an angle with no pixel grid to keep to.
  */
 export const snapScrollToDevicePixels = <
-  T extends { scrollX: number; scrollY: number; zoom: { value: number } },
+  T extends {
+    scrollX: number;
+    scrollY: number;
+    zoom: { value: number };
+    viewpointRotation?: Radians;
+  },
 >(
   appState: T,
   scale: number,
 ): T => {
   // device pixels per scene unit
   const devicePixels = appState.zoom.value * scale;
-  if (!(devicePixels > 0)) {
+  if (
+    !(devicePixels > 0) ||
+    !isRightAngleRads(appState.viewpointRotation ?? (0 as Radians))
+  ) {
     return appState;
   }
   const scrollX = Math.round(appState.scrollX * devicePixels) / devicePixels;

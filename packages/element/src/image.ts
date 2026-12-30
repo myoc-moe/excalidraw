@@ -11,13 +11,19 @@ import { rgbaToThumbHash, thumbHashToRGBA } from "thumbhash";
 
 import type {
   AppClassProperties,
-  DataURL,
+  BinaryFileData,
   BinaryFiles,
+  RereadFile,
 } from "@excalidraw/excalidraw/types";
 
 import { getRenderEnvironment } from "./renderEnvironment";
 import { isInitializedImageElement } from "./typeChecks";
-import { decodeGifFramesQueued, getDataURLByteLength } from "./gif";
+import {
+  createImageSource,
+  getBinaryFileBlob,
+  readFileOrReread,
+} from "./binaryFile";
+import { gifFrames } from "./gifFrames";
 
 import type {
   ExcalidrawElement,
@@ -72,6 +78,9 @@ export const generateThumbHash = (image: HTMLImageElement) => {
   return bytesToBase64(rgbaToThumbHash(width, height, imageData.data));
 };
 
+/** Call it when the browser has emptied the canvases. */
+export const clearThumbHashPlaceholders = () => thumbHashCanvasCache.clear();
+
 export const getThumbHashPlaceholder = (thumbHash: string) => {
   if (invalidThumbHashes.has(thumbHash)) {
     return null;
@@ -103,7 +112,7 @@ export const getThumbHashPlaceholder = (thumbHash: string) => {
 };
 
 export const loadHTMLImageElement = (
-  dataURL: DataURL,
+  src: string,
   createImage: () => HTMLImageElement = () =>
     getRenderEnvironment().createImage(),
 ) => {
@@ -115,8 +124,87 @@ export const loadHTMLImageElement = (
     image.onerror = (error) => {
       reject(error);
     };
-    image.src = dataURL;
+    image.src = src;
   });
+};
+
+/**
+ * The Blob to draw a file with: an SVG is made complete enough to draw.
+ * `null` when the file is best drawn from its `dataURL` as it is.
+ */
+export const getDisplayBlob = async (
+  file: BinaryFileData,
+): Promise<Blob | null> => {
+  if (file.mimeType !== MIME_TYPES.svg) {
+    return file.blob ? getBinaryFileBlob(file) : null;
+  }
+  try {
+    const text = await getBinaryFileBlob(file).text();
+    return new Blob([normalizeSVG(text)], { type: MIME_TYPES.svg });
+  } catch (error) {
+    // the browser can still accept what we cannot parse
+    console.error(error);
+    return file.blob ? getBinaryFileBlob(file) : null;
+  }
+};
+
+const loadFileImage = async (
+  file: BinaryFileData,
+  createImage?: () => HTMLImageElement,
+) => {
+  const blob = await getDisplayBlob(file);
+  if (!blob) {
+    return loadHTMLImageElement(file.dataURL!, createImage);
+  }
+  const { src, release } = await createImageSource(blob);
+  try {
+    return await loadHTMLImageElement(src, createImage);
+  } finally {
+    release();
+  }
+};
+
+export type ImageDimensions = Pick<
+  HTMLImageElement,
+  "naturalWidth" | "naturalHeight"
+>;
+
+/** MyOC: does not decode the pixels, so it is cheap for a large image */
+export const readImageDimensions = async (
+  file: Blob,
+  createImage?: () => HTMLImageElement,
+): Promise<ImageDimensions> => {
+  const { src, release } = await createImageSource(file);
+  try {
+    const image = await loadHTMLImageElement(src, createImage);
+    return {
+      naturalWidth: image.naturalWidth,
+      naturalHeight: image.naturalHeight,
+    };
+  } finally {
+    release();
+  }
+};
+
+/** MyOC: the thumbnail that shows in place of a file, once it has loaded */
+export const getLoadedThumbnail = (
+  entry: ReturnType<AppClassProperties["imageCache"]["get"]>,
+) =>
+  entry?.isPlaceholder && !(entry.image instanceof Promise)
+    ? entry.image
+    : undefined;
+
+/** `readFileOrReread`, but it fails when the bytes are gone. */
+const readImageFile = async <R extends {}>(
+  file: BinaryFileData,
+  rereadFile: RereadFile | undefined,
+  read: (file: BinaryFileData) => Promise<R>,
+): Promise<R> => {
+  const result = await readFileOrReread(file, rereadFile, read);
+  if (!result) {
+    throw new Error("Could not load the image file");
+  }
+  return result;
 };
 
 /** NOTE: updates cache even if already populated with given image. Thus,
@@ -129,6 +217,7 @@ export const updateImageCache = async ({
   gifAutoDecodeMaxFileSizeBytes = DEFAULT_GIF_AUTO_DECODE_MAX_FILE_SIZE_BYTES,
   forceGifDecode = false,
   createImage,
+  rereadFile,
 }: {
   fileIds: FileId[];
   files: BinaryFiles;
@@ -139,6 +228,8 @@ export const updateImageCache = async ({
   /** creates images in the owner window so cross-document scenes keep
    * runtime ownership of their HTMLImageElements */
   createImage?: () => HTMLImageElement;
+  /** asked for the bytes when a Blob cannot be read any more */
+  rereadFile?: RereadFile;
 }) => {
   const updatedFiles = new Map<FileId, true>();
   const erroredFiles = new Map<FileId, true>();
@@ -159,15 +250,16 @@ export const updateImageCache = async ({
               // MyOC: a placeholder (thumbnail) that has loaded stays in the
               // cache until the new image is ready, so the renderer keeps
               // drawing it instead of the blur or the GIF decode placeholder
-              const loadedPlaceholder =
-                previousCacheEntry?.isPlaceholder &&
-                !(previousCacheEntry.image instanceof Promise)
-                  ? previousCacheEntry.image
-                  : undefined;
+              const loadedPlaceholder = getLoadedThumbnail(previousCacheEntry);
               const isGif = fileData.mimeType === MIME_TYPES.gif;
-              const imagePromise = loadHTMLImageElement(
-                fileData.dataURL,
-                createImage,
+              let blob: Blob | undefined;
+              const imagePromise = readImageFile(
+                fileData,
+                rereadFile,
+                (file) => {
+                  blob = file.blob;
+                  return loadFileImage(file, createImage);
+                },
               );
               const data = {
                 image: imagePromise,
@@ -177,9 +269,7 @@ export const updateImageCache = async ({
 
               let image: HTMLImageElement | Promise<HTMLImageElement> =
                 imagePromise;
-              let gif:
-                | Awaited<ReturnType<typeof decodeGifFramesQueued>>
-                | undefined;
+              let gif: Awaited<ReturnType<typeof gifFrames.open>> | undefined;
               let gifDecodeStatus: "success" | "error" | "deferred" | undefined;
               let failed = false;
 
@@ -201,12 +291,20 @@ export const updateImageCache = async ({
                 if (
                   isGif &&
                   !forceGifDecode &&
-                  getDataURLByteLength(fileData.dataURL) >
+                  getBinaryFileBlob(fileData).size >
                     gifAutoDecodeMaxFileSizeBytes
                 ) {
                   gifDecodeStatus = "deferred";
                 } else if (isGif) {
-                  gif = await decodeGifFramesQueued(fileData.dataURL);
+                  gif = await readImageFile(fileData, rereadFile, (file) =>
+                    gifFrames.open(getBinaryFileBlob(file), async () => {
+                      const blob = await rereadFile?.(file);
+                      return (
+                        blob &&
+                        getBinaryFileBlob({ ...file, blob, dataURL: undefined })
+                      );
+                    }),
+                  );
                   gifDecodeStatus = "success";
                 }
               } catch (error: any) {
@@ -246,6 +344,7 @@ export const updateImageCache = async ({
               imageCache.set(fileId, {
                 ...data,
                 image,
+                blob,
                 gif,
                 gifDecodeStatus,
                 ...placeholderTransition,

@@ -128,6 +128,110 @@ export const getFontFamilyLabel = (
   );
 };
 
+/** Outside of the list: a component that is made during a render is a new one
+ * each time, and each hover would replace all buttons. A click is lost when its
+ * button is replaced between the press and the release. */
+const FontPickerListItem = ({
+  font,
+  order,
+  isHovered,
+  isSelected,
+  onSelect,
+  onHover,
+  onAddToLibrary,
+}: {
+  font: FontDescriptor;
+  order: number;
+  isHovered: boolean;
+  isSelected: boolean;
+  onSelect: (value: FontFamilyValues) => void;
+  onHover: (value: FontFamilyValues) => void;
+  onAddToLibrary: GoogleFontsConfig["onAddToLibrary"];
+}) => {
+  const { disabled } = font;
+  const ref = useRef<HTMLButtonElement>(null);
+  // present only when the top picks are customizable
+  const dnd = useFontPickerDnD();
+
+  useEffect(() => {
+    if (!isHovered) {
+      return;
+    }
+    if (order === 0) {
+      // scroll into the first item differently, so it's visible what is above (i.e. group title)
+      ref.current?.scrollIntoView?.({ block: "end" });
+    } else {
+      ref.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [isHovered, order]);
+
+  const addLabel =
+    font.addToLibrary?.state === "locked"
+      ? t("fontList.addToLibraryLocked")
+      : t("fontList.addToLibrary");
+
+  return (
+    <div className="FontPicker__row" data-testid="font-picker-row">
+      <button
+        ref={ref}
+        type="button"
+        value={font.value}
+        disabled={disabled}
+        data-testid={`font-picker-item-${font.value}`}
+        className={getDropdownMenuItemClassName("", isSelected, isHovered)}
+        title={font.title ?? font.text}
+        // allow to tab between search and selected font
+        tabIndex={isSelected ? 0 : -1}
+        onClick={() => {
+          if (!disabled) {
+            onSelect(font.value);
+          }
+        }}
+        onMouseMove={() => {
+          // don't live-preview fonts the dragged one merely passes over
+          if (!disabled && !dnd?.dragState && !isHovered) {
+            onHover(font.value);
+          }
+        }}
+        onPointerDown={
+          dnd && !disabled
+            ? (event) => dnd.startSourceDrag(event, font.value)
+            : undefined
+        }
+      >
+        <MenuItemContent
+          icon={font.icon}
+          badge={
+            font.badge && (
+              <DropDownMenuItemBadge type={font.badge.type}>
+                {font.badge.placeholder}
+              </DropDownMenuItemBadge>
+            )
+          }
+          textStyle={{
+            fontFamily: getFontFamilyString({ fontFamily: font.value }),
+          }}
+        >
+          {font.text}
+        </MenuItemContent>
+      </button>
+      {font.addToLibrary && (
+        <button
+          type="button"
+          className="FontPicker__row-action"
+          data-testid={`font-picker-add-${font.value}`}
+          data-locked={font.addToLibrary.state === "locked" || undefined}
+          title={addLabel}
+          aria-label={addLabel}
+          onClick={() => onAddToLibrary?.(font.addToLibrary!.family)}
+        >
+          {font.addToLibrary.state === "locked" ? LockedIcon : PlusIcon}
+        </button>
+      )}
+    </div>
+  );
+};
+
 export const FontPickerList = React.memo(
   ({
     googleFonts,
@@ -146,8 +250,7 @@ export const FontPickerList = React.memo(
     const { showDeprecatedFonts } = useAppProps();
     const canManageLibrary = !!googleFonts && !app.state.viewModeEnabled;
     const stylesPanelMode = useStylesPanelMode();
-    // present only when the top picks are customizable
-    const dnd = useFontPickerDnD();
+    const hasTopPicksDnD = !!useFontPickerDnD();
 
     const [searchTerm, setSearchTerm] = useState("");
     const inputRef = useRef<HTMLInputElement>(null);
@@ -417,102 +520,18 @@ export const FontPickerList = React.memo(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const FontPickerListItem = ({
-      font,
-      order,
-    }: {
-      font: FontDescriptor;
-      order: number;
-    }) => {
-      const { disabled } = font;
-      const ref = useRef<HTMLButtonElement>(null);
-      const isHovered = font.value === hoveredFont?.value;
-      const isSelected = font.value === selectedFontFamily;
-
-      useEffect(() => {
-        if (!isHovered) {
-          return;
-        }
-        if (order === 0) {
-          // scroll into the first item differently, so it's visible what is above (i.e. group title)
-          ref.current?.scrollIntoView?.({ block: "end" });
-        } else {
-          ref.current?.scrollIntoView?.({ block: "nearest" });
-        }
-      }, [isHovered, order]);
-
-      const addLabel =
-        font.addToLibrary?.state === "locked"
-          ? t("fontList.addToLibraryLocked")
-          : t("fontList.addToLibrary");
-
-      return (
-        <div className="FontPicker__row" data-testid="font-picker-row">
-          <button
-            ref={ref}
-            type="button"
-            value={font.value}
-            disabled={disabled}
-            data-testid={`font-picker-item-${font.value}`}
-            className={getDropdownMenuItemClassName("", isSelected, isHovered)}
-            title={font.title ?? font.text}
-            // allow to tab between search and selected font
-            tabIndex={isSelected ? 0 : -1}
-            onClick={() => {
-              if (!disabled) {
-                wrappedOnSelect(font.value);
-              }
-            }}
-            onMouseMove={() => {
-              // don't live-preview fonts the dragged one merely passes over
-              if (
-                !disabled &&
-                !dnd?.dragState &&
-                hoveredFont?.value !== font.value
-              ) {
-                handleHover(font.value);
-              }
-            }}
-            onPointerDown={
-              dnd && !disabled
-                ? (event) => dnd.startSourceDrag(event, font.value)
-                : undefined
-            }
-          >
-            <MenuItemContent
-              icon={font.icon}
-              badge={
-                font.badge && (
-                  <DropDownMenuItemBadge type={font.badge.type}>
-                    {font.badge.placeholder}
-                  </DropDownMenuItemBadge>
-                )
-              }
-              textStyle={{
-                fontFamily: getFontFamilyString({ fontFamily: font.value }),
-              }}
-            >
-              {font.text}
-            </MenuItemContent>
-          </button>
-          {font.addToLibrary && (
-            <button
-              type="button"
-              className="FontPicker__row-action"
-              data-testid={`font-picker-add-${font.value}`}
-              data-locked={font.addToLibrary.state === "locked" || undefined}
-              title={addLabel}
-              aria-label={addLabel}
-              onClick={() =>
-                googleFonts?.onAddToLibrary?.(font.addToLibrary!.family)
-              }
-            >
-              {font.addToLibrary.state === "locked" ? LockedIcon : PlusIcon}
-            </button>
-          )}
-        </div>
-      );
-    };
+    const renderItem = (font: FontDescriptor, order: number) => (
+      <FontPickerListItem
+        key={font.value}
+        font={font}
+        order={order}
+        isHovered={font.value === hoveredFont?.value}
+        isSelected={font.value === selectedFontFamily}
+        onSelect={wrappedOnSelect}
+        onHover={handleHover}
+        onAddToLibrary={googleFonts?.onAddToLibrary}
+      />
+    );
 
     const groups = [];
     let offset = 0;
@@ -520,9 +539,7 @@ export const FontPickerList = React.memo(
     if (sections.scene.length) {
       groups.push(
         <DropdownMenuGroup title={t("fontList.sceneFonts")} key="group_1">
-          {sections.scene.map((font, index) => (
-            <FontPickerListItem key={font.value} font={font} order={index} />
-          ))}
+          {sections.scene.map(renderItem)}
         </DropdownMenuGroup>,
       );
       offset += sections.scene.length;
@@ -531,13 +548,9 @@ export const FontPickerList = React.memo(
     if (sections.library.length) {
       groups.push(
         <DropdownMenuGroup title={t("fontList.myFonts")} key="group_2">
-          {sections.library.map((font, index) => (
-            <FontPickerListItem
-              key={font.value}
-              font={font}
-              order={index + offset}
-            />
-          ))}
+          {sections.library.map((font, index) =>
+            renderItem(font, index + offset),
+          )}
         </DropdownMenuGroup>,
       );
       offset += sections.library.length;
@@ -546,13 +559,9 @@ export const FontPickerList = React.memo(
     if (sections.available.length) {
       groups.push(
         <DropdownMenuGroup title={t("fontList.builtInFonts")} key="group_3">
-          {sections.available.map((font, index) => (
-            <FontPickerListItem
-              key={font.value}
-              font={font}
-              order={index + offset}
-            />
-          ))}
+          {sections.available.map((font, index) =>
+            renderItem(font, index + offset),
+          )}
         </DropdownMenuGroup>,
       );
     }
@@ -617,7 +626,7 @@ export const FontPickerList = React.memo(
         >
           {groups.length ? groups : null}
         </ScrollableList>
-        {dnd && (
+        {hasTopPicksDnD && (
           <TopPicksTip
             className="FontPicker__tip"
             tip={t("fontList.topPicksTip")}

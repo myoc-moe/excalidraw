@@ -1,7 +1,4 @@
-import {
-  SHIFT_LOCKING_ANGLE,
-  viewportCoordsToSceneCoords,
-} from "@excalidraw/common";
+import { createViewportBoxTest, SHIFT_LOCKING_ANGLE } from "@excalidraw/common";
 import {
   normalizeRadians,
   radiansBetweenAngles,
@@ -11,9 +8,15 @@ import {
 
 import { pointsEqual } from "@excalidraw/math";
 
-import type { AppState, Offsets, Zoom } from "@excalidraw/excalidraw/types";
+import type { ViewportTransformState } from "@excalidraw/common";
 
-import { getCommonBounds, getElementBounds } from "./bounds";
+import type { AppState, Offsets } from "@excalidraw/excalidraw/types";
+
+import {
+  getCommonBoundsInView,
+  getElementBounds,
+  getViewportBox,
+} from "./bounds";
 import {
   isArrowElement,
   isFreeDrawElement,
@@ -77,78 +80,60 @@ export const isInvisiblySmallElement = (
   return element.width === 0 && element.height === 0;
 };
 
+/** Whether the element is at least partly in the view. */
 export const isElementInViewport = (
   element: ExcalidrawElement,
   width: number,
   height: number,
-  viewTransformations: {
-    zoom: Zoom;
-    offsetLeft: number;
-    offsetTop: number;
-    scrollX: number;
-    scrollY: number;
-  },
+  viewTransformations: Required<ViewportTransformState>,
   elementsMap: ElementsMap,
-) => {
-  const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates
-  const topLeftSceneCoords = viewportCoordsToSceneCoords(
+) =>
+  createViewportBoxTest(
     {
-      clientX: viewTransformations.offsetLeft,
-      clientY: viewTransformations.offsetTop,
+      left: viewTransformations.offsetLeft,
+      top: viewTransformations.offsetTop,
+      right: viewTransformations.offsetLeft + width,
+      bottom: viewTransformations.offsetTop + height,
     },
     viewTransformations,
-  );
-  const bottomRightSceneCoords = viewportCoordsToSceneCoords(
-    {
-      clientX: viewTransformations.offsetLeft + width,
-      clientY: viewTransformations.offsetTop + height,
-    },
-    viewTransformations,
-  );
+  )(getElementBounds(element, elementsMap));
 
-  return (
-    topLeftSceneCoords.x <= x2 &&
-    topLeftSceneCoords.y <= y2 &&
-    bottomRightSceneCoords.x >= x1 &&
-    bottomRightSceneCoords.y >= y1
-  );
-};
+/**
+ * In screen px. A fit can end exactly at the edges of the view, and its zoom
+ * is rounded: without this, the fitted elements do not count as visible.
+ */
+const VIEWPORT_TOLERANCE = 0.1;
 
 export const isElementCompletelyInViewport = (
   elements: ExcalidrawElement[],
   width: number,
   height: number,
-  viewTransformations: {
-    zoom: Zoom;
-    offsetLeft: number;
-    offsetTop: number;
-    scrollX: number;
-    scrollY: number;
-  },
+  viewTransformations: Required<ViewportTransformState>,
   elementsMap: ElementsMap,
   padding?: Offsets,
 ) => {
-  const [x1, y1, x2, y2] = getCommonBounds(elements, elementsMap); // scene coordinates
-  const topLeftSceneCoords = viewportCoordsToSceneCoords(
-    {
-      clientX: viewTransformations.offsetLeft + (padding?.left || 0),
-      clientY: viewTransformations.offsetTop + (padding?.top || 0),
-    },
-    viewTransformations,
-  );
-  const bottomRightSceneCoords = viewportCoordsToSceneCoords(
-    {
-      clientX: viewTransformations.offsetLeft + width - (padding?.right || 0),
-      clientY: viewTransformations.offsetTop + height - (padding?.bottom || 0),
-    },
+  const box = {
+    left: viewTransformations.offsetLeft + (padding?.left || 0),
+    top: viewTransformations.offsetTop + (padding?.top || 0),
+    right: viewTransformations.offsetLeft + width - (padding?.right || 0),
+    bottom: viewTransformations.offsetTop + height - (padding?.bottom || 0),
+  };
+  if (box.left > box.right || box.top > box.bottom) {
+    // the padding leaves no room
+    return false;
+  }
+  // Compared on screen: the scene bounds of a turned view are larger than what
+  // it shows.
+  const elementsBox = getViewportBox(
+    getCommonBoundsInView(elements, elementsMap, viewTransformations),
     viewTransformations,
   );
 
   return (
-    x1 >= topLeftSceneCoords.x &&
-    y1 >= topLeftSceneCoords.y &&
-    x2 <= bottomRightSceneCoords.x &&
-    y2 <= bottomRightSceneCoords.y
+    elementsBox.left >= box.left - VIEWPORT_TOLERANCE &&
+    elementsBox.top >= box.top - VIEWPORT_TOLERANCE &&
+    elementsBox.right <= box.right + VIEWPORT_TOLERANCE &&
+    elementsBox.bottom <= box.bottom + VIEWPORT_TOLERANCE
   );
 };
 

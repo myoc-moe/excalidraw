@@ -44,23 +44,31 @@ export const formatGoogleFontId = (
 
 type GoogleFontCssSources = (family: string) => readonly string[];
 
-let cssSources: GoogleFontCssSources | undefined;
+// Font loads are shared by all editors on the page, so each mounted editor
+// keeps its own entry. The last one added is used.
+const cssSourcesByEditor = new Map<object, GoogleFontCssSources>();
 
 // CSS sources that failed during this session; later families skip them
 const failedCssSources = new Set<string>();
 
 /**
  * Host-provided CSS2 base URLs per family, tried in order. The `family` and
- * `display` params are set by the fork. `undefined` restores the default.
+ * `display` params are set by the fork. `undefined` removes the sources of
+ * this editor only. Without any, the Google CSS2 URL is used.
  */
 export const setGoogleFontCssSources = (
+  editor: object,
   sources: GoogleFontCssSources | undefined,
 ) => {
-  cssSources = sources;
+  if (sources) {
+    cssSourcesByEditor.set(editor, sources);
+  } else {
+    cssSourcesByEditor.delete(editor);
+  }
 };
 
 const getCssSources = (family: string) => {
-  const sources = cssSources?.(family);
+  const sources = [...cssSourcesByEditor.values()].at(-1)?.(family);
   return sources?.length ? sources : [GOOGLE_FONTS_CSS_URL];
 };
 

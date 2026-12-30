@@ -7,12 +7,13 @@ import {
   DEFAULT_TEXT_ALIGN,
   DEFAULT_GRID_SIZE,
   EXPORT_SCALES,
-  STATS_PANELS,
   THEME,
   DEFAULT_GRID_STEP,
   isTestEnv,
   DEFAULT_STICKY_NOTE_BG,
 } from "@excalidraw/common";
+
+import type { Radians } from "@excalidraw/math";
 
 import type { AppState, InputDevice, NormalizedZoomValue } from "./types";
 
@@ -32,10 +33,10 @@ export const getDefaultAppState = (): Omit<
 > => {
   return {
     showWelcomeScreen: false,
-    myocSimplifiedMode: true,
     dontResizeLimitMBs: 5,
     hideMainMenus: false,
     viewpointFlip: { horizontal: false, vertical: false },
+    viewpointRotation: 0 as Radians,
     alignConfiguration: {
       stacking: false,
     },
@@ -90,7 +91,6 @@ export const getDefaultAppState = (): Omit<
     exportScale: getDefaultExportScale(),
     exportEmbedScene: false,
     exportWithDarkMode: false,
-    fileHandle: null,
     gridSize: DEFAULT_GRID_SIZE,
     gridStep: DEFAULT_GRID_STEP,
     gridModeEnabled: false,
@@ -105,7 +105,6 @@ export const getDefaultAppState = (): Omit<
     isResizing: false,
     isRotating: false,
     lastPointerDownWith: "mouse",
-    minimapEnabled: false,
     multiElement: null,
     name: null,
     contextMenu: null,
@@ -125,10 +124,6 @@ export const getDefaultAppState = (): Omit<
     selectedElementsAreBeingDragged: false,
     selectionElement: null,
     shouldCacheIgnoreZoom: false,
-    stats: {
-      open: false,
-      panels: STATS_PANELS.generalStats | STATS_PANELS.elementProperties,
-    },
     suggestedBinding: null,
     textToolHover: null,
     frameRendering: { enabled: true, clip: true, name: true, outline: true },
@@ -187,11 +182,11 @@ const APP_STATE_STORAGE_CONF = (<
 >(config: { [K in keyof T]: K extends keyof AppState ? T[K] : never }) =>
   config)({
   showWelcomeScreen: { browser: true, export: false, server: false },
-  myocSimplifiedMode: { browser: true, export: false, server: false },
   dontResizeLimitMBs: { browser: true, export: false, server: false },
   hideMainMenus: { browser: true, export: false, server: false },
   wheelZoomsOnDefault: { browser: true, export: false, server: false },
   viewpointFlip: { browser: false, export: false, server: false },
+  viewpointRotation: { browser: false, export: false, server: false },
   alignConfiguration: { browser: true, export: false, server: false },
   arrangeConfiguration: { browser: true, export: false, server: false },
   normaliseConfiguration: { browser: true, export: false, server: false },
@@ -249,7 +244,6 @@ const APP_STATE_STORAGE_CONF = (<
   exportEmbedScene: { browser: true, export: false, server: false },
   exportScale: { browser: true, export: false, server: false },
   exportWithDarkMode: { browser: true, export: false, server: false },
-  fileHandle: { browser: false, export: false, server: false },
   gridSize: { browser: true, export: true, server: true },
   gridStep: { browser: true, export: true, server: true },
   gridModeEnabled: { browser: true, export: true, server: true },
@@ -270,7 +264,6 @@ const APP_STATE_STORAGE_CONF = (<
   isResizing: { browser: false, export: false, server: false },
   isRotating: { browser: false, export: false, server: false },
   lastPointerDownWith: { browser: true, export: false, server: false },
-  minimapEnabled: { browser: true, export: false, server: false },
   multiElement: { browser: false, export: false, server: false },
   name: { browser: true, export: false, server: false },
   offsetLeft: { browser: false, export: false, server: false },
@@ -296,7 +289,6 @@ const APP_STATE_STORAGE_CONF = (<
   },
   selectionElement: { browser: false, export: false, server: false },
   shouldCacheIgnoreZoom: { browser: true, export: false, server: false },
-  stats: { browser: true, export: false, server: false },
   suggestedBinding: { browser: false, export: false, server: false },
   textToolHover: { browser: false, export: false, server: false },
   frameRendering: { browser: false, export: false, server: false },
@@ -374,6 +366,13 @@ export const isHandToolActive = ({
 }) => {
   return activeTool.type === "hand";
 };
+
+/** MyOC: the tool that turns the view */
+export const isRotateViewToolActive = ({
+  activeTool,
+}: {
+  activeTool: AppState["activeTool"];
+}) => activeTool.type === "rotateView";
 
 /**
  * The device the wheel mappings follow for the given preference.

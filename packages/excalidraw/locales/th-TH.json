@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "สมัครสมาชิก",
-    "signIn": "เข้าสู่ระบบ",
     "upgrade": "อัปเกรด",
     "paste": "วาง",
     "pasteAsPlaintext": "วางโดยไม่มีการจัดรูปแบบ",
@@ -15,9 +13,6 @@
     "moveCanvas": "เคลื่อนย้ายผ้าใบ",
     "cut": "ตัด",
     "copy": "คัดลอก",
-    "copyAsPng": "คัดลองไปยังคลิปบอร์ดเป็น PNG",
-    "copyAsSvg": "คัดลองไปยังคลิปบอร์ดเป็น SVG",
-    "copyText": "คัดลองไปยังคลิปบอร์ดเป็นข้อความ",
     "copySource": "คัดลอกไปยังคลิปบอร์ด",
     "convertToCode": "แปลงไปยังโค้ด",
     "bringForward": "นำขึ้นข้างบน",
@@ -25,8 +20,6 @@
     "bringToFront": "นำขึ้นข้างหน้า",
     "sendBackward": "ย้ายไปข้างหลัง",
     "delete": "ลบ",
-    "copyStyles": "คัดลอกรูปแบบ",
-    "pasteStyles": "วางรูปแบบ",
     "stroke": "เส้นขอบ",
     "textColor": "สีข้อความ",
     "changeStroke": "เปลี่ยนสีเส้น",
@@ -95,16 +88,13 @@
     "architect": "สถาปนิก",
     "artist": "ศิลปิน",
     "cartoonist": "นักวาดการ์ตูน",
-    "fileTitle": "ชื่อไฟล์",
     "colorPicker": "เลือกสีที่กำหนดเอง",
     "canvasColors": "ใช้บนผืนผ้าใบ",
-    "canvasBackground": "พื้นหลังผ้าใบ",
     "drawingCanvas": "กำลังวาดผืนผ้าใบ",
     "clearCanvas": "ล้างผืนผ้าใบ",
     "layers": "เลเยอร์",
     "actions": "การกระทำ",
     "language": "ภาษา",
-    "liveCollaboration": "ผู้ทำงานร่วมกันขณะนี้",
     "duplicateSelection": "ทำสำเนา",
     "untitled": "ไม่มีชื่อ",
     "name": "ชื่อ",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "เพิ่มลายน้ำ \"สร้างด้วย Excalidraw\"",
     "group": "จัดกลุ่ม",
     "ungroup": "ยกเลิกการจัดกลุ่ม",
-    "collaborators": "ผู้ทำงานร่วมกัน",
-    "you": "คุณ",
     "toggleGrid": "แสดงกริด",
-    "minimap": "แผนที่ย่อ",
     "zoom": "ซูม",
     "loadingScene": "กำลังโหลดฉาก",
     "loadScene": "โหลดฉากจากไฟล์",
@@ -131,12 +118,9 @@
     "flipHorizontal": "พลิกแนวนอน",
     "flipVertical": "พลิกแนวตั้ง",
     "viewMode": "โหมดมุมมอง",
-    "share": "แชร์",
     "showStroke": "แสดงตัวเลือกสีเส้นขอบ",
     "showBackground": "แสดงตัวเลือกสีพื้นหลัง",
     "showFonts": "แสดงตัวเลือกแบบอักษร",
-    "toggleTheme": "สลับธีมสว่าง/มืด",
-    "theme": "ธีม",
     "decreaseFontSize": "ลดขนาดตัวอักษร",
     "increaseFontSize": "เพิ่มขนาดตัวอักษร",
     "unbindText": "ยกเลิกการผูกติด",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "เลือกองค์ประกอบทั้งหมดในกรอบ",
     "removeAllElementsFromFrame": "ลบองค์ประกอบทั้งหมดในกรอบ",
     "eyeDropper": "เลือกสีผืนผ้าใบ",
-    "followUs": "ติดตามเรา",
-    "discordChat": "แชทดิสคอร์ด",
     "zoomToFitViewport": "ซูมให้พอดีกับพื้นที่แสดงผล",
     "zoomToFitSelection": "ซูมให้พอดีกับสิ่งที่เลือก",
     "zoomToFit": "ซูมให้พอดีกับองค์ประกอบทั้งหมด",
     "installPWA": "ติดตั้ง Excalidraw ในเครื่อง (PWA)",
     "autoResize": "เปิดใช้การปรับขนาดข้อความอัตโนมัติ",
     "toggleAutoResize": "",
-    "imageCropping": "การครอบตัดรูปภาพ",
-    "unCroppedDimension": "ขนาดก่อนครอบตัด",
     "copyElementLink": "คัดลอกลิงค์ไปสู่วัตถุ",
     "linkToElement": "ลิงค์ไปสู่วัตถุ",
     "wrapSelectionInFrame": "ครอบสิ่งที่เลือกด้วยกรอบ",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "รีเซ็ทผืนผ้าใบ",
     "exportJSON": "ส่งออกไปยังไฟล์",
-    "exportImage": "ส่งออกเป็นรูปภาพ",
-    "export": "บันทึกไปยัง",
     "copyToClipboard": "คัดลอกไปยังคลิปบอร์ด",
     "copyLink": "คัดลอกลิงก์",
-    "save": "บันทึกเป็นไฟล์ปัจจุบัน",
-    "saveAs": "บันทึกเป็น",
-    "load": "เปิด",
     "getShareableLink": "สร้างลิงค์ที่แชร์ได้",
     "close": "ปิด",
     "selectLanguage": "เลือกภาษา",
@@ -239,12 +214,8 @@
     "reset": "รีเซ็ต",
     "createNewRoom": "สร้างห้องใหม่",
     "fullScreen": "เต็มหน้าจอ",
-    "darkMode": "โหมดกลางคืน",
-    "lightMode": "โหมดกลางวัน",
-    "systemMode": "โหมดตามระบบ",
     "zenMode": "โหมด Zen",
     "objectsSnapMode": "สแนปกับวัตถุ",
-    "exitZenMode": "ออกจากโหมด Zen",
     "cancel": "ยกเลิก",
     "clear": "เคลียร์",
     "remove": "ลบ",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "การดำเนินการนี้จะล้างผืนผ้าใบทั้งหมด คุณแน่ใจหรือไม่?",
-    "couldNotCreateShareableLink": "ไม่สามารถสร้างลิงค์ได้",
-    "couldNotCreateShareableLinkTooBig": "ไม่สามารถสร้างลิงก์สำหรับแชร์ได้: ฉากมีขนาดใหญ่เกินไป",
-    "couldNotLoadInvalidFile": "ไม่สามารถโหลดไฟล์ที่ผิดพลาดได้",
-    "importBackendFailed": "เกิดข้อผิดพลาดจากการนำเข้าจากระบบหลังบ้าน",
-    "cannotExportEmptyCanvas": "ไม่สามารถนำออกจากผืนผ้าใบที่ว่างเปล่าได้",
-    "couldNotCopyToClipboard": "ไม่สามารถคัดลอกไปยังคลิปบอร์ดได้",
-    "decryptFailed": "ไม่สามารถถอดรหัสข้อมูลได้",
-    "uploadedSecurly": "การอัพโหลดได้ถูกเข้ารหัสแบบ end-to-end หมายความว่าเซิร์ฟเวอร์ของ Excalidraw และบุคคลอื่นไม่สามารถอ่านข้อมูลได้",
     "loadSceneOverridePrompt": "การโหลดภาพวาดจากภายนอกจะแทนที่เนื้อหาปัจจุบันของคุณ ต้องการดำเนินการต่อหรือไม่?",
-    "collabStopOverridePrompt": "การหยุดเซสชันจะเขียนทับภาพวาดก่อนหน้าของคุณที่บันทึกไว้ในเครื่อง คุณแน่ใจหรือไม่?\n\n(หากต้องการเก็บภาพวาดในเครื่องไว้ เพียงปิดแท็บเบราว์เซอร์แทน)",
     "imageDoesNotContainScene": "รูปภาพนี้ดูเหมือนจะไม่มีข้อมูลฉากอยู่ คุณได้เปิดใช้การฝังฉากตอนส่งออกหรือไม่?",
-    "cannotRestoreFromImage": "ไม่สามารถกู้คืนฉากจากไฟล์รูปภาพนี้ได้",
     "invalidSceneUrl": "ไม่สามารถนำเข้าฉากจาก URL ที่ระบุได้ เนื่องจาก URL มีรูปแบบไม่ถูกต้อง หรือไม่มีข้อมูล JSON ของ Excalidraw ที่ถูกต้อง",
-    "invalidEncryptionKey": "คีย์เข้ารหัสต้องมีความยาว 22 ตัวอักษร จึงปิดใช้งานการทำงานร่วมกันแบบเรียลไทม์แล้ว",
-    "collabOfflineWarning": "ไม่มีการเชื่อมต่ออินเทอร์เน็ต\nการเปลี่ยนแปลงของคุณจะไม่ถูกบันทึก!",
     "localStorageQuotaExceeded": "พื้นที่จัดเก็บข้อมูลของเบราว์เซอร์เต็มแล้ว การเปลี่ยนแปลงจะไม่ถูกบันทึก"
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "ไม่สามารถแทรกรูปภาพ SVG ได้ มาร์กอัป SVG ดูเหมือนจะไม่ถูกต้อง",
     "failedToFetchImage": "ดึงรูปภาพไม่สำเร็จ",
     "cannotResolveCollabServer": "ไม่สามารถเชื่อต่อกับ collab เซิร์ฟเวอร์ได้ โปรดลองโหลดหน้านี้ใหม่และลองอีกครั้ง",
-    "collabSaveFailed": "ไม่สามารถบันทึกลงในฐานข้อมูลแบ็กเอนด์ได้ หากยังมีปัญหาอยู่ คุณควรบันทึกไฟล์ลงในเครื่องของคุณเพื่อให้แน่ใจว่างานของคุณจะไม่สูญหาย",
-    "collabSaveFailed_sizeExceeded": "ไม่สามารถบันทึกลงฐานข้อมูลแบ็กเอนด์ได้ เนื่องจากผืนผ้าใบดูเหมือนจะมีขนาดใหญ่เกินไป คุณควรบันทึกไฟล์ลงในเครื่องเพื่อไม่ให้งานของคุณสูญหาย",
     "imageToolNotSupported": "รูปภาพถูกปิดใช้งาน",
     "brave_measure_text_error": {
       "line1": "ดูเหมือนว่าคุณกำลังใช้เบราว์เซอร์ Brave โดยเปิดใช้การตั้งค่า <bold>Aggressively Block Fingerprinting</bold>",
-      "line2": "ซึ่งอาจทำให้<bold>องค์ประกอบข้อความ</bold>ในภาพวาดของคุณแสดงผลผิดพลาด",
-      "line3": "เราขอแนะนำอย่างยิ่งให้ปิดการตั้งค่านี้ คุณสามารถทำตาม<link>ขั้นตอนเหล่านี้</link>เพื่อปิดได้",
-      "line4": "หากการปิดใช้งานการตั้งค่านี้ไม่สามารถแก้ไขการแสดงผลขององค์ประกอบข้อความได้ โปรดเปิด <issueLink>issue</issueLink> บน GitHub ของเรา หรือเขียนถึงเราผ่าน <discordLink>Discord</discordLink>"
+      "line2": "ซึ่งอาจทำให้<bold>องค์ประกอบข้อความ</bold>ในภาพวาดของคุณแสดงผลผิดพลาด"
     },
     "asyncPasteFailedOnRead": "ไม่สามารถวางได้ (อ่านจากคลิปบอร์ดของระบบไม่ได้)",
-    "asyncPasteFailedOnParse": "ไม่สามารถวางได้",
-    "copyToSystemClipboardFailed": "ไม่สามารถคัดลอกไปยังคลิปบอร์ดได้"
+    "asyncPasteFailedOnParse": "ไม่สามารถวางได้"
   },
   "toolBar": {
     "selection": "การเลือก",
@@ -321,24 +275,7 @@
     "noRegion": "ไม่พบบริเวณที่ปิดล้อมให้เติมสีตรงนี้",
     "tooComplex": "บริเวณนี้ซับซ้อนเกินกว่าจะเติมสีได้"
   },
-  "element": {
-    "rectangle": "สี่เหลี่ยม",
-    "diamond": "รูปเพชร",
-    "ellipse": "วงรี",
-    "arrow": "ลูกศร",
-    "line": "เส้น",
-    "freedraw": "วาดอิสระ",
-    "text": "ข้อความ",
-    "image": "รูปภาพ",
-    "group": "จัดกลุ่ม",
-    "frame": "กรอบ",
-    "stickynote": "กระดาษโน้ต",
-    "embeddable": "ฝังเว็บ",
-    "selection": "การเลือก",
-    "iframe": "ไอเฟรม"
-  },
   "headings": {
-    "canvasActions": "การกระทำบนผืนผ้าใบ",
     "selectedShapeActions": "การกระทำกับรูปร่างที่เลือก",
     "shapes": "รูปร่าง"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "ดับเบิลคลิกที่รูปภาพหรือกด {{shortcut}} เพื่อครอบตัดรูปภาพ",
     "leaveCropEditor": "คลิกนอกรูปภาพหรือกด {{shortcut_1}} หรือ {{shortcut_2}} เพื่อเสร็จสิ้นการครอบตัด"
   },
-  "canvasError": {
-    "cannotShowPreview": "ไม่สามารถแสดงตัวอย่างได้",
-    "canvasTooBig": "ผืนผ้าใบอาจมีขนาดใหญ่เกินไป",
-    "canvasTooBigTip": "เคล็ดลับ: ลองเลื่อนองค์ประกอบที่อยู่ไกลที่สุดให้เข้ามาใกล้กันมากขึ้น"
-  },
   "errorSplash": {
     "headingMain": "<button>กำลังรีโหลดหน้า</button>",
     "clearCanvasMessage": "ถ้าโหลดไม่ได้ ให้ลอง <button>เคลียร์ผืนผ้าใบ</button>",
     "clearCanvasCaveat": " ซึ่งจะทำให้งานที่ทำไว้สูญหาย ",
-    "trackedToSentry": "ข้อผิดพลาดที่มีตัวระบุ {{eventId}} ถูกบันทึกไว้ในระบบของเราแล้ว",
-    "openIssueMessage": "เราระมัดระวังอย่างยิ่งที่จะไม่รวมข้อมูลฉากของคุณไว้ในรายงานข้อผิดพลาด หากฉากของคุณไม่ใช่ข้อมูลส่วนตัว โปรดพิจารณาแจ้งต่อที่<button>ระบบติดตามบั๊ก</button>ของเรา โดยคัดลอกข้อมูลด้านล่างไปวางใน GitHub issue",
     "sceneContent": "เนื้อหาของฉาก:"
-  },
-  "shareDialog": {
-    "or": "หรือ"
-  },
-  "roomDialog": {
-    "desc_intro": "เชิญผู้อื่นมาทำงานร่วมกันบนภาพวาดของคุณ",
-    "desc_privacy": "ไม่ต้องกังวล เซสชันนี้เข้ารหัสแบบ end-to-end และเป็นส่วนตัวอย่างสมบูรณ์ แม้แต่เซิร์ฟเวอร์ของเราก็มองไม่เห็นสิ่งที่คุณวาด",
-    "button_startSession": "เริ่มเซสชัน",
-    "button_stopSession": "หยุดเซสชัน",
-    "desc_inProgressIntro": "เซสชันการทำงานร่วมกันแบบเรียลไทม์กำลังดำเนินอยู่",
-    "desc_shareLink": "แชร์ลิงก์นี้กับผู้ที่คุณต้องการทำงานร่วมด้วย:",
-    "desc_exitSession": "การหยุดเซสชันจะตัดการเชื่อมต่อของคุณจากห้อง แต่คุณยังทำงานกับฉากต่อได้ในเครื่อง โปรดทราบว่าการหยุดนี้จะไม่ส่งผลต่อผู้อื่น และพวกเขายังคงทำงานร่วมกันบนเวอร์ชันของตนเองได้",
-    "shareTitle": "เข้าร่วมเซสชันการทำงานร่วมกันแบบเรียลไทม์บน Excalidraw"
   },
   "errorDialog": {
     "title": "ข้อผิดพลาด"
   },
   "progressDialog": {
-    "title": "กำลังบันทึก",
-    "defaultMessage": "กำลังเตรียมบันทึก..."
-  },
-  "exportDialog": {
-    "disk_title": "บันทึกไปยังดิสก์",
-    "disk_details": "ส่งออกข้อมูลฉากเป็นไฟล์ที่สามารถนำเข้าได้ภายหลัง",
-    "disk_button": "บันทึกเป็นไฟล์",
-    "link_title": "ลิงก์ที่สามารถแชร์ได้",
-    "link_details": "ส่งออกเป็นลิงก์แบบอ่านอย่างเดียว",
-    "link_button": "ส่งออกไปยังไฟล์",
-    "excalidrawplus_description": "บันทึกฉากไปยังพื้นที่ทำงาน Excalidraw+ ของคุณ",
-    "excalidrawplus_button": "ส่งออก",
-    "excalidrawplus_exportError": "ไม่สามารถส่งออกไปที่ Excalidraw+ ได้ในขณะนี้"
+    "title": "กำลังบันทึก"
   },
   "helpDialog": {
-    "blog": "อ่านบล็อกของพวกเรา",
     "click": "คลิก",
     "deepSelect": "การเลือเชิงลึก",
     "deepBoxSelect": "เลือกเชิงลึกภายในกรอบการเลือก และป้องกันการลาก",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "นำทางในผังงาน",
     "curvedArrow": "ลูกศรโค้ง",
     "curvedLine": "เส้นโค้ง",
-    "documentation": "เอกสารคู่มือ",
     "doubleClick": "ดับเบิลคลิก",
     "drag": "ลาก",
     "editor": "ตัวแก้ไข",
     "editLineArrowPoints": "แก้ไขจุดของเส้น/ลูกศร",
     "editText": "แก้ไขข้อความ / เพิ่มข้อความ",
-    "github": "พบปัญหา? ส่งรายงาน",
     "howto": "ดูคู่มือของเรา",
     "or": "หรือ",
     "preventBinding": "ป้องกันการผูกลูกศร",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "ล้างผืนผ้าใบ"
   },
-  "imageExportDialog": {
-    "header": "ส่งออกเป็นรูปภาพ",
-    "label": {
-      "withBackground": "พื้นหลัง",
-      "onlySelected": "เฉพาะที่เลือก",
-      "darkMode": "โหมดกลางคืน",
-      "embedScene": "ฝังฉาก",
-      "scale": "อัตราส่วน",
-      "padding": "การเว้นระยะ"
-    },
-    "tooltip": {
-      "embedScene": "ข้อมูลฉากจะถูกบันทึกลงในไฟล์ PNG/SVG ที่ส่งออก เพื่อให้กู้คืนฉากจากไฟล์นั้นได้\nจะทำให้ไฟล์ที่ส่งออกมีขนาดใหญ่ขึ้น"
-    },
-    "title": {
-      "exportToPng": "ส่งออกไปเป็น SVG",
-      "exportToSvg": "ส่งออกไปเป็น SVG",
-      "copyPngToClipboard": "คัดลอก PNG ไปยังคลิปบอร์ด"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "คัดลอกไปยังคลิปบอร์ด"
-    }
-  },
   "encrypted": {
     "tooltip": "ภาพวาดของคุณเข้ารหัสแบบ end-to-end เซิร์ฟเวอร์ของ Excalidraw จึงไม่มีทางเห็นภาพวาดเหล่านั้น",
     "link": "บทความบล็อกเกี่ยวกับการเข้ารหัสแบบ end-to-end ใน Excalidraw"
   },
-  "stats": {
-    "angle": "องศา",
-    "shapes": "รูปร่าง",
-    "height": "ความสูง",
-    "scene": "ฉาก",
-    "selected": "ถูกเลือกแล้ว",
-    "storage": "การจัดเก็บข้อมูล",
-    "fullTitle": "คุณสมบัติของผืนผ้าใบและรูปร่าง",
-    "title": "คุณสมบัติ",
-    "generalStats": "ทั่วไป",
-    "elementProperties": "คุณสมบัติของรูปร่าง",
-    "total": "รวมทั้งหมด",
-    "version": "เวอร์ชั่น",
-    "versionCopy": "คลิกเพื่อคัดลอก",
-    "versionNotAvailable": "ไม่มีข้อมูลเวอร์ชัน",
-    "width": "ความกว้าง"
-  },
   "toast": {
-    "copyStyles": "คัดลอกรูปแบบสำเร็จแล้ว",
-    "copyToClipboard": "คัดลอกไปยังคลิปบอร์ดแล้ว",
-    "copyToClipboardAsPng": "คัดลอก{{exportSelection}}ไปยังคลิปบอร์ดเป็น PNG แล้ว\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "คัดลอก{{exportSelection}}ไปยังคลิปบอร์ดเป็น SVG แล้ว\n({{exportColorScheme}})",
-    "fileSaved": "ข้อมูลได้รับการบันทึก",
-    "fileSavedToFilename": "บันทึกเป็น {filename}",
-    "canvas": "ผืนผ้าใบ",
-    "selection": "การเลือก",
     "pasteAsSingleElement": "ใช้ {{shortcut}} เพื่อวางเป็นองค์ประกอบเดียว\nหรือวางลงในตัวแก้ไขข้อความที่มีอยู่",
     "unableToEmbed": "ขณะนี้ไม่อนุญาตให้ฝัง URL นี้ โปรดเปิด issue บน GitHub เพื่อขอให้เพิ่ม URL นี้ในรายการที่อนุญาต",
     "unrecognizedLinkFormat": "ลิงก์ที่คุณฝังไม่ตรงกับรูปแบบที่คาดไว้ โปรดลองวางสตริง 'embed' ที่เว็บไซต์ต้นทางให้มา",
@@ -538,7 +391,6 @@
       "center_heading": "ภาพวาดของคุณถูกบันทึกไว้ในพื้นที่จัดเก็บข้อมูลของเบราว์เซอร์",
       "center_heading_line2": "พื้นที่จัดเก็บข้อมูลของเบราว์เซอร์อาจถูกล้างได้โดยไม่คาดคิด",
       "center_heading_line3": "บันทึกงานของคุณเป็นไฟล์เป็นประจำเพื่อไม่ให้สูญหาย",
-      "center_heading_plus": "คุณต้องการไปที่ Excalidraw+ แทนหรือไม่?",
       "menuHint": "ส่งออก การตั้งค่า ภาษา ..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "เคล็ดลับ: ลากสีใดก็ได้ไปวางที่สีโปรดเพื่อปักหมุด",
     "resetTopPicks": "รีเซ็ตสีโปรดเป็นค่าเริ่มต้น"
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "ส่งออกเป็นภาพ",
-        "button": "ส่งออกเป็นภาพ",
-        "description": "ส่งออกข้อมูลฉากเป็นรูปภาพที่สามารถนำเข้าได้ภายหลัง"
-      },
-      "saveToDisk": {
-        "title": "บันทึกไปยังดิสก์",
-        "button": "บันทึกไปยังดิสก์",
-        "description": "ส่งออกข้อมูลฉากเป็นไฟล์ที่สามารถนำเข้าได้ภายหลัง"
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "นำออกไปยัง Excalidraw+",
-        "description": "บันทึกฉากไปยังพื้นที่ทำงาน Excalidraw+ ของคุณ"
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "โหลดจากไฟล์",
-        "button": "โหลดจากไฟล์",
-        "description": "การโหลดจากไฟล์จะ<bold>แทนที่เนื้อหาเดิมของคุณ</bold><br></br>คุณสามารถสำรองภาพวาดไว้ก่อนได้ด้วยตัวเลือกด้านล่าง"
-      },
-      "shareableLink": {
-        "title": "โหลดจากลิงก์",
-        "button": "แทนที่เนื้อหาของฉัน",
-        "description": "การโหลดภาพวาดจากภายนอกจะ<bold>แทนที่เนื้อหาเดิมของคุณ</bold><br></br>คุณสามารถสำรองภาพวาดไว้ก่อนได้ด้วยตัวเลือกด้านล่าง"
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "วางเพื่อแทนที่เนื้อหา",
-    "add": "วางเพื่อเพิ่มลงในผืนผ้าใบ",
-    "importLibrary": "วางเพื่อนำเข้าคลัง",
-    "replaceHint": "กด <shift>Shift</shift> ค้างไว้เพื่อคงเนื้อหาเดิม",
-    "keepHint": "เนื้อหาเดิมของคุณจะยังคงอยู่",
-    "libraryHint": "ไฟล์คลังจะถูกเพิ่มต่อท้าย",
-    "replacedToast": "แทนที่เนื้อหาแล้ว กด {{shortcut}} เพื่อเลิกทำ"
-  },
   "quickSearch": {
     "placeholder": "ค้นหาด่วน"
   },
@@ -612,16 +424,6 @@
     "empty": "ไม่พบแบบอักษร",
     "topPicksTip": "เคล็ดลับ: ลากแบบอักษรใดก็ได้ไปวางที่แบบอักษรโปรดเพื่อปักหมุด",
     "resetTopPicks": "รีเซ็ตแบบอักษรโปรดเป็นค่าเริ่มต้น"
-  },
-  "userList": {
-    "empty": "ไม่พบผู้ใช้",
-    "hint": {
-      "text": "คลิกที่ผู้ใช้เพื่อติดตาม",
-      "followStatus": "คุณกำลังติดตามผู้ใช้นี้",
-      "inCall": "ผู้ใช้นี้กำลังอยู่ในการโทรด้วยเสียง",
-      "micMuted": "ไมโครโฟนของผู้ใช้ถูกปิดเสียง",
-      "isSpeaking": "ผู้ใช้งานกำลังสนทนาอยู่"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

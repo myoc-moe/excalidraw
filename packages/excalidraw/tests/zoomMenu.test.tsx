@@ -36,6 +36,10 @@ describe("zoom menu", () => {
   it("lists the zoom actions with their shortcuts, and runs the selected one", async () => {
     await render(<Excalidraw />);
 
+    // MyOC regression: no minimap, and no minimap toggle next to the menu
+    expect(document.querySelector("[data-testid='button-minimap']")).toBe(null);
+    expect(document.querySelector(".minimap")).toBe(null);
+
     expect(getTrigger().textContent).toBe("100%");
     expect(getMenu()).toBe(null);
 
@@ -71,11 +75,8 @@ describe("zoom menu", () => {
     expect(getMenu()).toBe(null);
   });
 
-  it.each([
-    ["the reduced UI", { enabled: { zoom: true } }],
-    ["ui.disabled.minimap", { disabled: { minimap: true } }],
-  ] as const)(
-    "is replaced by the zoom buttons without the minimap toggle (%s)",
+  it.each([["the reduced UI", { enabled: { zoom: true } }]] as const)(
+    "is replaced by the zoom buttons (%s)",
     async (_, ui) => {
       await render(<Excalidraw ui={ui} />);
 

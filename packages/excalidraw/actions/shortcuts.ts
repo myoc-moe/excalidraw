@@ -18,13 +18,9 @@ import type { ActionName } from "./types";
 export type ShortcutName =
   | SubtypeOf<
       ActionName,
-      | "toggleTheme"
-      | "loadScene"
       | "cut"
       | "copy"
       | "paste"
-      | "copyStyles"
-      | "pasteStyles"
       | "selectAll"
       | "deleteSelectedElements"
       | "duplicateSelection"
@@ -32,12 +28,10 @@ export type ShortcutName =
       | "bringForward"
       | "sendToBack"
       | "bringToFront"
-      | "copyAsPng"
       | "group"
       | "ungroup"
       | "gridMode"
       | "objectsSnapMode"
-      | "stats"
       | "viewMode"
       | "flipHorizontal"
       | "flipVertical"
@@ -52,16 +46,12 @@ export type ShortcutName =
       | "zoomToFitSelectionInViewport"
       | "zoomToFitSelection"
       | "smartZoom"
-      | "saveFileToDisk"
-      | "saveToActiveFile"
       | "toggleShortcuts"
       | "wrapSelectionInFrame"
       | "arrangeElements"
       | "toggleWrap"
       | "autoResize"
     >
-  | "saveScene"
-  | "imageExport"
   | "searchMenu"
   | "toolLock";
 
@@ -102,28 +92,19 @@ export const joinLabels = (labels: readonly string[]) =>
 
 /** commands that have a fixed key, which the user cannot change */
 const FIXED_SHORTCUTS: Partial<Record<ShortcutName, string[]>> = {
-  saveScene: [getShortcutKey("CtrlOrCmd+S")],
-  imageExport: [getShortcutKey("CtrlOrCmd+Shift+E")],
   // the browser fires its copy, cut and paste events on these keys
   cut: [getShortcutKey("CtrlOrCmd+X")],
   copy: [getShortcutKey("CtrlOrCmd+C")],
   paste: [getShortcutKey("CtrlOrCmd+V")],
-  copyStyles: [getShortcutKey("CtrlOrCmd+Alt+C")],
-  pasteStyles: [getShortcutKey("CtrlOrCmd+Alt+V")],
   deleteSelectedElements: [getShortcutKey("Delete")],
   flipViewpointHorizontal: [getShortcutKey("Shift+R")],
   flipViewpointVertical: [getShortcutKey("Alt+Shift+R")],
-  saveToActiveFile: [getShortcutKey("CtrlOrCmd+S")],
 };
 
 const SHORTCUT_NAMES: Record<ShortcutName, true> = {
-  toggleTheme: true,
-  loadScene: true,
   cut: true,
   copy: true,
   paste: true,
-  copyStyles: true,
-  pasteStyles: true,
   selectAll: true,
   deleteSelectedElements: true,
   duplicateSelection: true,
@@ -131,12 +112,10 @@ const SHORTCUT_NAMES: Record<ShortcutName, true> = {
   bringForward: true,
   sendToBack: true,
   bringToFront: true,
-  copyAsPng: true,
   group: true,
   ungroup: true,
   gridMode: true,
   objectsSnapMode: true,
-  stats: true,
   viewMode: true,
   flipHorizontal: true,
   flipVertical: true,
@@ -151,15 +130,11 @@ const SHORTCUT_NAMES: Record<ShortcutName, true> = {
   zoomToFitSelectionInViewport: true,
   zoomToFitSelection: true,
   smartZoom: true,
-  saveFileToDisk: true,
-  saveToActiveFile: true,
   toggleShortcuts: true,
   wrapSelectionInFrame: true,
   arrangeElements: true,
   toggleWrap: true,
   autoResize: true,
-  saveScene: true,
-  imageExport: true,
   searchMenu: true,
   toolLock: true,
 };

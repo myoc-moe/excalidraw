@@ -21,7 +21,6 @@ import {
   newIframeElement,
   newImageElement,
   newLinearElement,
-  newMagicFrameElement,
   newStickyNoteElement,
   newTextElement,
 } from "@excalidraw/element";
@@ -41,7 +40,6 @@ import type {
   FileId,
   ExcalidrawFrameElement,
   ExcalidrawElementType,
-  ExcalidrawMagicFrameElement,
   ExcalidrawElbowArrowElement,
   ExcalidrawArrowElement,
   ExcalidrawStickyNoteElement,
@@ -253,8 +251,6 @@ export class API {
       ? ExcalidrawImageElement
       : T extends "frame"
       ? ExcalidrawFrameElement
-      : T extends "magicframe"
-      ? ExcalidrawMagicFrameElement
       : T extends "stickynote"
       ? ExcalidrawStickyNoteElement
       : ExcalidrawGenericElement
@@ -410,9 +406,6 @@ export class API {
         break;
       case "frame":
         element = newFrameElement({ ...base, width, height });
-        break;
-      case "magicframe":
-        element = newMagicFrameElement({ ...base, width, height });
         break;
       default:
         assertNever(

@@ -4,8 +4,11 @@ import {
   FRAME_STYLE,
   THEME,
   throttleRAF,
+  viewportBoxToSceneBounds,
 } from "@excalidraw/common";
-import { isElementLink } from "@excalidraw/element";
+import { isRightAngleRads } from "@excalidraw/math";
+
+import { elementWithCanvasCache, isElementLink } from "@excalidraw/element";
 import { createPlaceholderEmbeddableLabel } from "@excalidraw/element";
 import { getBoundTextElement } from "@excalidraw/element";
 import {
@@ -31,6 +34,8 @@ import { getRenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
 import { getElementAbsoluteCoords } from "@excalidraw/element";
 
+import type { Bounds } from "@excalidraw/common";
+
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
 import type { ElementRenderState } from "@excalidraw/element";
@@ -53,7 +58,7 @@ import {
   getNormalizedCanvasDimensions,
   snapScrollToDevicePixels,
 } from "./helpers";
-import { applyZoomAndViewpointFlip } from "./viewpoint";
+import { applyViewTransform } from "./viewpoint";
 
 import type {
   StaticCanvasRenderConfig,
@@ -91,6 +96,21 @@ const GridLineColor = {
   },
 } as const;
 
+/**
+ * MyOC: the part of the context, `[minX, minY, maxX, maxY]` in zoomed units,
+ * that the canvas shows: more than the canvas size when the view is turned.
+ */
+const getVisibleContextBounds = (
+  appState: StaticCanvasAppState,
+  width: number,
+  height: number,
+): Bounds =>
+  viewportBoxToSceneBounds(
+    { left: 0, top: 0, right: width, bottom: height },
+    // the context has its origin at the scroll
+    { ...appState, scrollX: 0, scrollY: 0, offsetLeft: 0, offsetTop: 0 },
+  );
+
 const strokeGrid = (
   context: CanvasRenderingContext2D,
   /** grid cell pixel size */
@@ -102,12 +122,18 @@ const strokeGrid = (
   zoom: Zoom,
   gridColorBold: string,
   gridColorRegular: string,
-  width: number,
-  height: number,
+  [minX, minY, maxX, maxY]: Bounds,
   scale: number,
+  /** off when the lines are not along the pixel grid */
+  snapToPixels: boolean,
 ) => {
-  const offsetX = (scrollX % gridSize) - gridSize;
-  const offsetY = (scrollY % gridSize) - gridSize;
+  // the cell of the grid at the top left of the visible part
+  const startX = Math.floor(minX / gridSize) * gridSize;
+  const startY = Math.floor(minY / gridSize) * gridSize;
+  const width = maxX - startX;
+  const height = maxY - startY;
+  const offsetX = startX + (scrollX % gridSize) - gridSize;
+  const offsetY = startY + (scrollY % gridSize) - gridSize;
 
   const actualGridSize = gridSize * zoom.value;
 
@@ -129,7 +155,7 @@ const strokeGrid = (
       scale,
       maxWidthInCssPixels * devicePixels,
     );
-    if (widthInDevicePixels < 1) {
+    if (widthInDevicePixels < 1 || !snapToPixels) {
       return { position, lineWidth: widthInDevicePixels / devicePixels };
     }
     const wholeWidth = Math.round(widthInDevicePixels);
@@ -213,10 +239,14 @@ export const frameClip = (
 
 type LinkIconCanvasCacheType = "regularLink" | "elementLink";
 
-const linkIconCanvasCache = new WeakMap<
+let linkIconCanvasCache = new WeakMap<
   RenderEnvironment,
   Map<string, HTMLCanvasElement>
 >();
+/** Call it when the browser has emptied the canvases. */
+export const clearLinkIcons = () => {
+  linkIconCanvasCache = new WeakMap();
+};
 const LINK_ICON_CACHE_MAX_ENTRIES = 8;
 
 const getLinkIconCacheKey = (
@@ -329,26 +359,103 @@ const renderLinkIcon = (
     context.restore();
   }
 };
-const _renderStaticScene = ({
+
+/** MyOC: the line grid, on its own canvas under the elements. See `Ground`. */
+export const renderLineGrid = ({
   canvas,
-  rc,
-  elementsMap,
-  allElementsMap,
-  visibleElements,
   scale,
-  appState: unsnappedAppState,
+  appState,
   renderConfig,
-}: StaticSceneRenderConfig) => {
+}: Pick<
+  StaticSceneRenderConfig,
+  "canvas" | "scale" | "appState" | "renderConfig"
+>) => {
+  const [width, height] = getNormalizedCanvasDimensions(canvas, scale);
+  const context = bootstrapCanvas({
+    canvas,
+    scale,
+    normalizedWidth: width,
+    normalizedHeight: height,
+    viewBackgroundColor: "transparent",
+  });
+  applyViewTransform(context, appState);
+  strokeGrid(
+    context,
+    appState.gridSize,
+    appState.gridStep,
+    appState.scrollX,
+    appState.scrollY,
+    appState.zoom,
+    renderConfig.gridColorBold ?? GridLineColor[renderConfig.theme].bold,
+    renderConfig.gridColorRegular ?? GridLineColor[renderConfig.theme].regular,
+    getVisibleContextBounds(appState, width, height),
+    scale,
+    isRightAngleRads(appState.viewpointRotation),
+  );
+};
+
+/** MyOC: an editor draws in a React effect, where an error would take all of
+ * the app down. WebKit throws when no memory is left for a canvas. */
+const _renderStaticScene = (scene: StaticSceneRenderConfig) => {
+  try {
+    drawStaticScene(scene);
+  } catch (error) {
+    if (scene.renderConfig.isExporting) {
+      throw error;
+    }
+    console.error(error);
+    scene.layers?.canvasLayers.recover();
+  }
+};
+
+const drawStaticScene = (scene: StaticSceneRenderConfig) => {
+  const {
+    canvas,
+    elementsMap,
+    allElementsMap,
+    scale,
+    appState: unsnappedAppState,
+    renderConfig,
+    layers,
+  } = scene;
   if (canvas === null) {
     return;
   }
 
-  const { renderGrid = true, isExporting } = renderConfig;
+  const { isExporting } = renderConfig;
   // export draws vectors, not cached bitmaps — nothing to keep on the grid
   const appState = isExporting
     ? unsnappedAppState
     : snapScrollToDevicePixels(unsnappedAppState, scale);
 
+  const drawing = layers
+    ? layers.canvasLayers.update({ ...scene, appState, layers })
+    : { shrink: null, visibleElements: scene.visibleElements };
+  if (drawing && !isExporting) {
+    elementWithCanvasCache.startDraw(
+      drawing.visibleElements,
+      scale * appState.zoom.value,
+    );
+  }
+  renderConfig.zoomRedraw?.prepare(
+    {
+      visibleElements: drawing?.visibleElements ?? scene.visibleElements,
+      elementsMap,
+      allElementsMap,
+      renderConfig,
+      appState,
+    },
+    {
+      isDrawn: !!drawing,
+      isPanning: !!layers?.canvasLayers.isPanning(),
+      isMissing: (element) => !!layers?.canvasLayers.isMissing(element),
+    },
+  );
+  if (!drawing) {
+    return;
+  }
+
+  const { shrink, visibleElements } = drawing;
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
     scale,
@@ -361,33 +468,19 @@ const _renderStaticScene = ({
     normalizedHeight,
     theme: appState.theme,
     isExporting,
-    viewBackgroundColor: appState.viewBackgroundColor,
+    // the layers draw the background on their own canvas
+    viewBackgroundColor: layers ? "transparent" : appState.viewBackgroundColor,
   });
 
-  // Keep exports in canonical document orientation. The viewpoint flip is a
-  // local viewing aid and must not leak into exported output.
+  // Keep exports in canonical document orientation. The viewpoint flip and
+  // rotation are local viewing aids and must not leak into exported output.
   if (isExporting) {
     context.scale(appState.zoom.value, appState.zoom.value);
   } else {
-    applyZoomAndViewpointFlip(context, appState);
-  }
-
-  // Grid
-  if (renderGrid) {
-    strokeGrid(
-      context,
-      appState.gridSize,
-      appState.gridStep,
-      appState.scrollX,
-      appState.scrollY,
-      appState.zoom,
-      renderConfig.gridColorBold ?? GridLineColor[renderConfig.theme].bold,
-      renderConfig.gridColorRegular ??
-        GridLineColor[renderConfig.theme].regular,
-      normalizedWidth / appState.zoom.value,
-      normalizedHeight / appState.zoom.value,
-      scale,
-    );
+    if (shrink) {
+      context.transform(...shrink);
+    }
+    applyViewTransform(context, appState);
   }
 
   if (renderConfig.clipToFrame) {
@@ -402,6 +495,31 @@ const _renderStaticScene = ({
     context.clip();
   }
 
+  renderSceneElements(context, {
+    ...scene,
+    visibleElements,
+    appState: shrink
+      ? // resamples the bitmaps, which do not fit on the pixels of the canvas
+        { ...appState, shouldCacheIgnoreZoom: true }
+      : appState,
+  });
+};
+
+/** Draws the elements on a context that has the transform of the view, without
+ * the scroll. */
+export const renderSceneElements = (
+  context: CanvasRenderingContext2D,
+  {
+    rc,
+    elementsMap,
+    allElementsMap,
+    visibleElements,
+    scale,
+    appState,
+    renderConfig,
+  }: Omit<StaticSceneRenderConfig, "canvas">,
+) => {
+  const { isExporting } = renderConfig;
   const groupsToBeAddedToFrame = new Set<string>();
 
   visibleElements.forEach((element) => {

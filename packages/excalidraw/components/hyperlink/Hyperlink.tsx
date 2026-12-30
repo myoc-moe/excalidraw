@@ -15,7 +15,11 @@ import {
   getTargetWindow,
 } from "@excalidraw/common";
 
-import { getElementAbsoluteCoords } from "@excalidraw/element";
+import {
+  getCommonBoundsInView,
+  getElementAbsoluteCoords,
+  getViewportBox,
+} from "@excalidraw/element";
 
 import { hitElementBoundingBox } from "@excalidraw/element";
 
@@ -24,7 +28,7 @@ import { isElementLink } from "@excalidraw/element";
 import { getEmbedLink, embeddableURLValidator } from "@excalidraw/element";
 
 import {
-  sceneCoordsToViewportCoords,
+  sceneBoundsToViewportBox,
   viewportCoordsToSceneCoords,
   wrapEvent,
   isLocalLink,
@@ -33,6 +37,7 @@ import {
 
 import { isEmbeddableElement } from "@excalidraw/element";
 
+import type { Bounds } from "@excalidraw/common";
 import type { Scene } from "@excalidraw/element";
 
 import type {
@@ -41,7 +46,6 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import { trackEvent } from "../../analytics";
 import {
   TOOLTIP_VISIBLE_CLASS,
   getTooltipDiv,
@@ -121,16 +125,12 @@ export const Hyperlink = ({
   scene,
   setAppState,
   onLinkOpen,
-  setToast,
   updateEmbedValidationStatus,
 }: {
   element: NonDeletedExcalidrawElement;
   scene: Scene;
   setAppState: React.Component<any, AppState>["setState"];
   onLinkOpen: ExcalidrawProps["onLinkOpen"];
-  setToast: (
-    toast: { message: string; closable?: boolean; duration?: number } | null,
-  ) => void;
   updateEmbedValidationStatus: (
     element: ExcalidrawEmbeddableElement,
     status: boolean,
@@ -155,10 +155,6 @@ export const Hyperlink = ({
 
     const link = normalizeLink(inputRef.current.value) || null;
 
-    if (!element.link && link) {
-      trackEvent("hyperlink", "create");
-    }
-
     if (isEmbeddableElement(element)) {
       if (appState.activeEmbeddable?.element === element) {
         setAppState({ activeEmbeddable: null });
@@ -173,7 +169,10 @@ export const Hyperlink = ({
 
       if (!embeddableURLValidator(link, appProps.validateEmbeddable)) {
         if (link) {
-          setToast({ message: t("toast.unableToEmbed"), closable: true });
+          app.reportErrorToast(
+            { code: "unableToEmbed", message: t("toast.unableToEmbed") },
+            { closable: true },
+          );
         }
         element.link && embeddableLinkCache.set(element.id, element.link);
         scene.mutateElement(element, {
@@ -184,10 +183,14 @@ export const Hyperlink = ({
         const { width, height } = element;
         const embedLink = getEmbedLink(link);
         if (embedLink?.error instanceof URIError) {
-          setToast({
-            message: t("toast.unrecognizedLinkFormat"),
-            closable: true,
-          });
+          app.reportErrorToast(
+            {
+              code: "unrecognizedLinkFormat",
+              message: t("toast.unrecognizedLinkFormat"),
+              error: embedLink.error,
+            },
+            { closable: true },
+          );
         }
         const ar = embedLink
           ? embedLink.intrinsicSize.w / embedLink.intrinsicSize.h
@@ -224,7 +227,7 @@ export const Hyperlink = ({
   }, [
     element,
     scene,
-    setToast,
+    app,
     appProps.validateEmbeddable,
     appState.activeEmbeddable,
     setAppState,
@@ -287,13 +290,11 @@ export const Hyperlink = ({
   }, [app, appState, element, isEditing, setAppState, elementsMap]);
 
   const handleRemove = useCallback(() => {
-    trackEvent("hyperlink", "delete");
     scene.mutateElement(element, { link: null });
     setAppState({ showHyperlinkPopup: false });
   }, [setAppState, element, scene]);
 
   const onEdit = () => {
-    trackEvent("hyperlink", "edit", "popup-ui");
     setAppState({ showHyperlinkPopup: "editor" });
   };
   const { x, y } = getCoordsForPopover(element, appState, elementsMap);
@@ -414,18 +415,37 @@ export const Hyperlink = ({
   );
 };
 
+/**
+ * MyOC: the box on screen of an element. An upright view ignores the angle of the
+ * element, as upstream does.
+ */
+const getElementScreenBox = (
+  element: NonDeletedExcalidrawElement,
+  boundsWithoutAngle: Bounds,
+  appState: AppState,
+  elementsMap: ElementsMap,
+) =>
+  getViewportBox(
+    appState.viewpointRotation
+      ? getCommonBoundsInView([element], elementsMap, appState)
+      : boundsWithoutAngle,
+    appState,
+  );
+
 const getCoordsForPopover = (
   element: NonDeletedExcalidrawElement,
   appState: AppState,
   elementsMap: ElementsMap,
 ) => {
   const [x1, y1] = getElementAbsoluteCoords(element, elementsMap);
-  const { x: viewportX, y: viewportY } = sceneCoordsToViewportCoords(
-    { sceneX: x1 + element.width / 2, sceneY: y1 },
+  const { left, right, top } = getElementScreenBox(
+    element,
+    [x1, y1, x1 + element.width, y1 + element.height],
     appState,
+    elementsMap,
   );
-  const x = viewportX - appState.offsetLeft - POPUP_WIDTH / 2;
-  const y = viewportY - appState.offsetTop - SPACE_BOTTOM;
+  const x = (left + right) / 2 - appState.offsetLeft - POPUP_WIDTH / 2;
+  const y = top - appState.offsetTop - SPACE_BOTTOM;
   return { x, y };
 };
 
@@ -510,22 +530,21 @@ const renderTooltip = (
     appState,
   );
 
-  const linkViewportCoords = sceneCoordsToViewportCoords(
-    { sceneX: linkX, sceneY: linkY },
+  const linkBox = sceneBoundsToViewportBox(
+    [linkX, linkY, linkX + linkWidth, linkY + linkHeight],
     appState,
   );
 
   updateTooltipPosition(
     tooltipDiv,
     {
-      left: linkViewportCoords.x,
-      top: linkViewportCoords.y,
+      left: linkBox.left,
+      top: linkBox.top,
       width: linkWidth,
       height: linkHeight,
     },
     "top",
   );
-  trackEvent("hyperlink", "tooltip", "link-icon");
 
   IS_HYPERLINK_TOOLTIP_VISIBLE = true;
 };
@@ -568,13 +587,20 @@ const shouldHideLinkPopup = (
   if (hitElementBoundingBox(pointFrom(sceneX, sceneY), element, elementsMap)) {
     return false;
   }
-  const [x1, y1, x2] = getElementAbsoluteCoords(element, elementsMap);
+  const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
+  const box = getElementScreenBox(
+    element,
+    [x1, y1, x2, y2],
+    appState,
+    elementsMap,
+  );
   // hit box to prevent hiding when hovered in the vertical area between element and popover
+  // (down to the bottom: in a turned view the box is higher than the element)
   if (
-    sceneX >= x1 &&
-    sceneX <= x2 &&
-    sceneY >= y1 - SPACE_BOTTOM &&
-    sceneY <= y1
+    clientX >= box.left &&
+    clientX <= box.right &&
+    clientY >= box.top - SPACE_BOTTOM * appState.zoom.value &&
+    clientY <= box.bottom
   ) {
     return false;
   }

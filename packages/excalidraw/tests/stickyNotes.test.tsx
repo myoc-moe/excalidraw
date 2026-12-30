@@ -7,11 +7,9 @@ import {
   STICKY_NOTE_MIN_FONT_SIZE,
   arrayToMap,
 } from "@excalidraw/common";
-import { queryByTestId } from "@testing-library/react";
 import { pointFrom } from "@excalidraw/math";
 
 import {
-  getStickyNoteLayout,
   getTransformHandles,
   getBaseFontSize,
   resizeMultipleElements,
@@ -26,14 +24,13 @@ import type {
   NonDeleted,
 } from "@excalidraw/element/types";
 
-import { actionBindText, actionGroup, actionUnbindText } from "../actions";
+import { actionBindText, actionUnbindText } from "../actions";
 import {
   actionChangeBackgroundColor,
   actionChangeFontSize,
   actionChangeRoundness,
   actionIncreaseFontSize,
 } from "../actions/actionProperties";
-import { actionCopyStyles, actionPasteStyles } from "../actions/actionStyles";
 import { activeEyeDropperAtom } from "../components/EyeDropper";
 import { getShapeActionPredicates } from "../components/shapeActionPredicates";
 import { editorJotaiStore } from "../editor-jotai";
@@ -43,14 +40,7 @@ import { exportScene } from "../scene/export";
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
 import { getTextEditor, updateTextEditor } from "./queries/dom";
-import {
-  act,
-  fireEvent,
-  GlobalTestState,
-  mockBoundingClientRect,
-  render,
-  restoreOriginalGetBoundingClientRect,
-} from "./test-utils";
+import { act, fireEvent, render } from "./test-utils";
 
 const { h } = window;
 const mouse = new Pointer("mouse");
@@ -229,40 +219,6 @@ describe("sticky notes", () => {
     expect(freed.baseFontSize).toBe(null);
     expect(emptied.boundElements ?? []).toEqual([]);
     expect(emptied.height).toBe(DEFAULT_STICKY_NOTE_SIZE);
-  });
-
-  it("pasting styles onto a grown note lays out the note together with its label", () => {
-    const source = createNote({
-      id: "source",
-      x: 600,
-      text: "source",
-      fontSize: 10,
-    });
-    const target = createNote({ id: "target", text: LONG_TEXT, fontSize: 28 });
-    API.setElements([source.note, source.label, target.note, target.label]);
-    layoutNotes(source.note.id, target.note.id);
-
-    const grownHeight = getElement<ExcalidrawStickyNoteElement>(
-      target.note.id,
-    ).height;
-    expect(grownHeight).toBeGreaterThan(DEFAULT_STICKY_NOTE_SIZE);
-
-    API.setSelectedElements([getElement(source.note.id)]);
-    API.executeAction(actionCopyStyles);
-    API.setSelectedElements([getElement(target.note.id)]);
-    API.executeAction(actionPasteStyles);
-
-    const note = getElement<ExcalidrawStickyNoteElement>(target.note.id);
-    const label = getElement<ExcalidrawTextElement>(target.label.id);
-    // the user's ceiling was copied, not the source's fitted size
-    expect(label.baseFontSize).toBe(10);
-    // the note shrank with its smaller label, and the pair is self-consistent
-    // (no phantom container: the returned note carries the new layout)
-    expect(note.height).toBeLessThan(grownHeight);
-    const layout = getStickyNoteLayout(note, label);
-    expect(note.height).toBeCloseTo(layout.container.height);
-    expect(label.fontSize).toBe(layout.text!.fontSize);
-    expect(label.y).toBeCloseTo(layout.text!.y);
   });
 
   it("leaves unselected notes untouched by property actions", () => {
@@ -714,69 +670,6 @@ describe("sticky notes", () => {
     });
   });
 
-  describe("paste styles", () => {
-    it("resolves the source ceiling from the copied snapshot after the source is gone", () => {
-      const source = createNote({
-        id: "source",
-        x: 600,
-        text: LONG_TEXT,
-        fontSize: 28,
-      });
-      const target = createNote({ id: "target", text: "hi", fontSize: 10 });
-      API.setElements([source.note, source.label, target.note, target.label]);
-      layoutNotes(source.note.id, target.note.id);
-
-      API.setSelectedElements([getElement(source.note.id)]);
-      API.executeAction(actionCopyStyles);
-      API.setElements([
-        getElement(target.note.id),
-        getElement(target.label.id),
-      ]);
-      API.setSelectedElements([getElement(target.note.id)]);
-      API.executeAction(actionPasteStyles);
-
-      expect(
-        getElement<ExcalidrawTextElement>(target.label.id).baseFontSize,
-      ).toBe(28);
-    });
-
-    it("gives a note one ink when the copied styles carry two colors", () => {
-      // a rectangle with a differently colored label: the label's color is
-      // the visible text color, so it becomes the note's ink
-      const rectangle = API.createElement({
-        type: "rectangle",
-        id: "rect",
-        x: 600,
-        y: 100,
-        width: 200,
-        height: 100,
-        strokeColor: COLOR_PALETTE.blue[4],
-        boundElements: [{ type: "text", id: "rect-label" }],
-      });
-      const rectangleLabel = API.createElement({
-        type: "text",
-        id: "rect-label",
-        x: 650,
-        y: 130,
-        text: "hi",
-        fontSize: 20,
-        containerId: "rect",
-        strokeColor: RED,
-      });
-      const target = createNote({ id: "target", text: "hi", fontSize: 20 });
-      API.setElements([rectangle, rectangleLabel, target.note, target.label]);
-      layoutNotes(target.note.id);
-
-      API.setSelectedElements([getElement(rectangle.id)]);
-      API.executeAction(actionCopyStyles);
-      API.setSelectedElements([getElement(target.note.id)]);
-      API.executeAction(actionPasteStyles);
-
-      expect(getElement(target.label.id).strokeColor).toBe(RED);
-      expect(getElement(target.note.id).strokeColor).toBe(RED);
-    });
-  });
-
   describe("ceiling lifecycle", () => {
     it("ignores a stale ceiling on text that is no longer bound to a note", () => {
       const text = API.createElement({
@@ -1076,64 +969,6 @@ describe("sticky notes", () => {
       expect(ceiling(label.id)).toBeCloseTo(
         (28 * resized.width) / DEFAULT_STICKY_NOTE_SIZE,
       );
-    });
-  });
-
-  describe("Stats", () => {
-    beforeAll(() => {
-      mockBoundingClientRect();
-    });
-    afterAll(() => {
-      restoreOriginalGetBoundingClientRect();
-    });
-
-    const openStats = () => {
-      fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-        button: 2,
-        clientX: 1,
-        clientY: 1,
-      });
-      const contextMenu = UI.queryContextMenu();
-      fireEvent.click(queryByTestId(contextMenu!, "stats")!);
-    };
-    const statsInput = (label: string) =>
-      UI.queryStatsProperty(label)?.querySelector(
-        ".drag-input",
-      ) as HTMLInputElement;
-
-    it("keeps the base height on a width edit and scales the ceiling on a group edit", () => {
-      const { note, label } = createNote({
-        id: "note",
-        text: LONG_TEXT,
-        fontSize: 28,
-      });
-      const rectangle = API.createElement({
-        type: "rectangle",
-        id: "rectangle",
-        x: 400,
-        y: 100,
-        width: 100,
-        height: DEFAULT_STICKY_NOTE_SIZE,
-      });
-      API.setElements([note, label, rectangle]);
-      layoutNotes(note.id);
-      openStats();
-
-      API.setSelectedElements([getElement(note.id)]);
-      UI.updateInput(statsInput("W"), "400");
-      let updated = getElement<ExcalidrawStickyNoteElement>(note.id);
-      expect(updated.width).toBe(400);
-      expect(updated.baseHeight).toBe(DEFAULT_STICKY_NOTE_SIZE);
-
-      API.setSelectedElements([getElement(note.id), getElement(rectangle.id)]);
-      // a group is one atomic unit with a common width (an ungrouped pair
-      // shows "Mixed"); group scaling is uniform
-      API.executeAction(actionGroup);
-      const groupWidth = statsInput("W");
-      UI.updateInput(groupWidth, String(Number(groupWidth.value) * 2));
-      updated = getElement<ExcalidrawStickyNoteElement>(note.id);
-      expect(updated.width).toBe(800);
-      expect(getElement<ExcalidrawTextElement>(label.id).baseFontSize).toBe(56);
     });
   });
 

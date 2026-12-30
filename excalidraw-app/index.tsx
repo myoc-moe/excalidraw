@@ -5,8 +5,6 @@ import { configureGifWorkerUrl } from "@excalidraw/element";
 
 import gifWorkerUrl from "../packages/element/src/gif.worker.ts?worker&url";
 
-import "../excalidraw-app/sentry";
-
 import ExcalidrawApp from "./App";
 
 configureGifWorkerUrl(gifWorkerUrl);

@@ -7,6 +7,8 @@ import {
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 
+import type { Radians } from "@excalidraw/math";
+
 import { Excalidraw } from "../index";
 import {
   actionResetZoom,
@@ -48,13 +50,22 @@ const makeState = (
   },
 ): Pick<
   AppState,
-  "scrollX" | "scrollY" | "zoom" | "width" | "height" | "scrollConstraints"
+  | "scrollX"
+  | "scrollY"
+  | "zoom"
+  | "width"
+  | "height"
+  | "viewpointFlip"
+  | "viewpointRotation"
+  | "scrollConstraints"
 > => ({
   scrollX: 0,
   scrollY: 0,
   zoom: { value: getNormalizedZoom(1) },
   width: VIEWPORT.width,
   height: VIEWPORT.height,
+  viewpointFlip: { horizontal: false, vertical: false },
+  viewpointRotation: 0 as Radians,
   ...overrides,
 });
 

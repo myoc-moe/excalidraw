@@ -41,7 +41,6 @@ export const distanceToElement = (
     case "iframe":
     case "embeddable":
     case "frame":
-    case "magicframe":
       return distanceToRectanguloidElement(element, elementsMap, p);
     case "diamond":
       return distanceToDiamondElement(element, elementsMap, p);

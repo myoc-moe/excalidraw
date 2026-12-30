@@ -34,7 +34,6 @@ export const SHAPES = [
     key: KEYS.V,
     numericKey: undefined,
     fillable: true,
-    myocSimplifiedMode: true,
   },
   {
     icon: RectangleIcon,
@@ -42,7 +41,6 @@ export const SHAPES = [
     key: KEYS.R,
     numericKey: undefined,
     fillable: true,
-    myocSimplifiedMode: false,
   },
   {
     icon: DiamondIcon,
@@ -50,7 +48,6 @@ export const SHAPES = [
     key: KEYS.D,
     numericKey: undefined,
     fillable: true,
-    myocSimplifiedMode: false,
   },
   {
     icon: EllipseIcon,
@@ -58,7 +55,6 @@ export const SHAPES = [
     key: KEYS.O,
     numericKey: undefined,
     fillable: true,
-    myocSimplifiedMode: false,
   },
   {
     icon: ArrowIcon,
@@ -66,7 +62,6 @@ export const SHAPES = [
     key: KEYS.A,
     numericKey: undefined,
     fillable: true,
-    myocSimplifiedMode: false,
   },
   {
     icon: LineIcon,
@@ -74,7 +69,6 @@ export const SHAPES = [
     key: KEYS.L,
     numericKey: undefined,
     fillable: true,
-    myocSimplifiedMode: false,
   },
   {
     icon: FreedrawIcon,
@@ -82,7 +76,6 @@ export const SHAPES = [
     key: [KEYS.P, KEYS.X],
     numericKey: undefined,
     fillable: false,
-    myocSimplifiedMode: true,
   },
   {
     icon: TextIcon,
@@ -90,7 +83,6 @@ export const SHAPES = [
     key: KEYS.T,
     numericKey: undefined,
     fillable: false,
-    myocSimplifiedMode: true,
   },
   {
     icon: ImageIcon,
@@ -98,7 +90,6 @@ export const SHAPES = [
     key: [KEYS.I],
     numericKey: undefined,
     fillable: false,
-    myocSimplifiedMode: true,
   },
   {
     icon: EraserIcon,
@@ -106,7 +97,6 @@ export const SHAPES = [
     key: KEYS.E,
     numericKey: undefined,
     fillable: false,
-    myocSimplifiedMode: true,
   },
 ] as const;
 
@@ -118,7 +108,6 @@ export const getToolbarTools = (app: AppClassProperties) => {
           icon: SelectionIcon,
           key: KEYS.V,
           fillable: true,
-          myocSimplifiedMode: true,
         },
         ...SHAPES.slice(1),
       ] as const)

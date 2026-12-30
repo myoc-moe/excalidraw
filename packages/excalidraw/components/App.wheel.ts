@@ -1,10 +1,4 @@
-import {
-  CLASSES,
-  getViewpointFlipSign,
-  KEYS,
-  MIN_ZOOM,
-  ZOOM_STEP,
-} from "@excalidraw/common";
+import { CLASSES, KEYS, MIN_ZOOM, ZOOM_STEP } from "@excalidraw/common";
 
 import { resolveInputDevice } from "../appState";
 import { withBatchedUpdates } from "../reactUtils";
@@ -65,6 +59,11 @@ export class AppWheel {
     // drag-pan the button itself started
     const isWheelButtonHeld = !!(event.buttons & WHEEL_BUTTON_MASK);
 
+    // MyOC: Ctrl/Cmd, which locks the angle of a view rotation, would zoom
+    if (this.app.rotate.isActive()) {
+      return;
+    }
+
     // a drag-pan (wheel button, space+drag, hand tool) in progress owns the
     // viewport; wheel input is ignored meanwhile — except for the wheel
     // button's own zoom
@@ -106,35 +105,14 @@ export class AppWheel {
     if (event.shiftKey) {
       // on Mac, shift+wheel tends to result in deltaX
       const delta = deltaY || deltaX;
-      this.app.viewport.translate(
-        ({ zoom, scrollX, scrollY, viewpointFlip }) => ({
-          // MyOC: a flipped viewpoint moves the scene the other way
-          scrollX: hasZoomModifier
-            ? scrollX
-            : scrollX -
-              (delta * getViewpointFlipSign(viewpointFlip.horizontal)) /
-                zoom.value,
-          scrollY: hasZoomModifier
-            ? scrollY -
-              (delta * getViewpointFlipSign(viewpointFlip.vertical)) /
-                zoom.value
-            : scrollY,
-        }),
+      this.app.viewport.panBy(
+        hasZoomModifier ? { x: 0, y: -delta } : { x: -delta, y: 0 },
+        { isPanStep: true },
       );
       return;
     }
 
-    this.app.viewport.translate(
-      ({ zoom, scrollX, scrollY, viewpointFlip }) => ({
-        scrollX:
-          scrollX -
-          (deltaX * getViewpointFlipSign(viewpointFlip.horizontal)) /
-            zoom.value,
-        scrollY:
-          scrollY -
-          (deltaY * getViewpointFlipSign(viewpointFlip.vertical)) / zoom.value,
-      }),
-    );
+    this.app.viewport.panBy({ x: -deltaX, y: -deltaY }, { isPanStep: true });
   });
 
   /**
@@ -148,12 +126,8 @@ export class AppWheel {
     }
   };
 
-  /**
-   * Zooms by a wheel delta (positive = zoom out) — around the pointer, or
-   * around the center of the viewport (when wheeling elsewhere than over
-   * the canvas, e.g. over the minimap).
-   */
-  zoomBy = (deltaY: number, anchor: "pointer" | "center" = "pointer") => {
+  /** Zooms by a wheel delta (positive = zoom out) around the pointer. */
+  zoomBy = (deltaY: number) => {
     const { viewport } = this.app;
 
     const sign = Math.sign(deltaY);
@@ -191,13 +165,7 @@ export class AppWheel {
           return null;
         }
 
-        const { x: viewportX, y: viewportY } =
-          anchor === "center"
-            ? {
-                x: state.width / 2 + state.offsetLeft,
-                y: state.height / 2 + state.offsetTop,
-              }
-            : pointer;
+        const { x: viewportX, y: viewportY } = pointer;
 
         return {
           ...getViewportForZoomWithScrollConstraints(
@@ -213,7 +181,7 @@ export class AppWheel {
       },
     );
     if (didTranslate) {
-      this.app.resetShouldCacheIgnoreZoomDebounced();
+      this.app.resetShouldCacheIgnoreZoomDebounced(pointer);
     }
   };
 }

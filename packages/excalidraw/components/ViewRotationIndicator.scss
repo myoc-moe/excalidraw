@@ -1,0 +1,48 @@
+@use "../css/variables.module" as *;
+
+.excalidraw {
+  .ViewRotationIndicator {
+    // the host can move it clear of its own controls
+    --default-bottom: 1.25rem;
+    position: absolute;
+    left: 50%;
+    bottom: var(--view-rotation-indicator-bottom, var(--default-bottom));
+    z-index: var(--zIndex-canvasButtons);
+    box-sizing: border-box;
+    width: 3.5rem;
+    height: 3.5rem;
+    display: grid;
+    place-items: center;
+    transform: translateX(-50%);
+    pointer-events: none;
+
+    // as the islands, so that the theme of the host applies
+    color: var(--icon-fill-color);
+    background-color: var(--island-bg-color);
+    border-radius: 50%;
+    box-shadow: var(--shadow-island);
+
+    opacity: 0;
+    // its duration is a style (see `viewRotationOptions`)
+    transition: opacity linear;
+
+    @include isMobile {
+      // above the bottom toolbar and the undo row
+      --default-bottom: 6.5rem;
+    }
+
+    &--visible {
+      opacity: 1;
+    }
+
+    svg {
+      width: 1.875rem;
+      height: 1.875rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+}

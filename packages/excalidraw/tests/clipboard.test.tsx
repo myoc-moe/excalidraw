@@ -18,6 +18,7 @@ import {
 import type {
   ExcalidrawArrowElement,
   ExcalidrawTextElement,
+  FileId,
 } from "@excalidraw/element/types";
 
 import {
@@ -31,6 +32,7 @@ import { Excalidraw } from "../index";
 import { API } from "./helpers/api";
 import { Pointer, Keyboard } from "./helpers/ui";
 import {
+  act,
   fireEvent,
   render,
   waitFor,
@@ -38,7 +40,7 @@ import {
   unmountComponent,
 } from "./test-utils";
 
-import type { DataURL, NormalizedZoomValue } from "../types";
+import type { DataURL, ExcalidrawProps, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
@@ -226,10 +228,10 @@ describe("copy behavior", () => {
     const json = serializeAsClipboardJSON({ elements: [image], files });
     expect(clipboardWrite).toHaveBeenCalledTimes(1);
     expect(clipboardItemData).toBeDefined();
-    expect(clipboardItemData?.[MIME_TYPES.png]).toBeInstanceOf(File);
-    const excalidrawBlob = clipboardItemData?.[
+    expect(await clipboardItemData?.[MIME_TYPES.png]).toBeInstanceOf(File);
+    const excalidrawBlob = await clipboardItemData![
       `web ${MIME_TYPES.excalidrawClipboard}`
-    ] as Blob;
+    ];
     const clipboardJSON = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result as string);
@@ -732,104 +734,6 @@ describe("paste text as a single element", () => {
       Math.min(1000 - 216 - 2 * TEXT_VIEWPORT_PADDING, TEXT_MAX_WRAP_WIDTH),
     );
   });
-  describe("next to the stats panel (desktop)", () => {
-    const { getBoundingClientRect } = HTMLElement.prototype;
-    /** the stats panel's bottom: it grows to show a selection's properties */
-    let getStatsBottom = () => 200;
-
-    beforeEach(async () => {
-      unmountComponent();
-      await render(
-        <Excalidraw
-          autoFocus={true}
-          handleKeyboardGlobally={true}
-          UIOptions={{ getFormFactor: () => "desktop" }}
-        />,
-      );
-      API.setAppState({
-        width: 1000,
-        height: 800,
-        stats: { ...h.state.stats, open: true },
-      });
-      // the styles panel up to 216px, the stats panel from 700px
-      getStatsBottom = () => 200;
-      HTMLElement.prototype.getBoundingClientRect = function (
-        this: HTMLElement,
-      ) {
-        switch (this.dataset.viewportUiName) {
-          case "stylesPanel":
-            return {
-              left: 16,
-              right: 216,
-              width: 200,
-              top: 0,
-              bottom: 400,
-            } as DOMRect;
-          case "stats":
-            return {
-              left: 700,
-              right: 904,
-              width: 204,
-              top: 0,
-              bottom: getStatsBottom(),
-            } as DOMRect;
-        }
-        return getBoundingClientRect.call(this);
-      };
-    });
-
-    afterEach(() => {
-      HTMLElement.prototype.getBoundingClientRect = getBoundingClientRect;
-    });
-
-    const pasteAt = async (y: number) => {
-      API.setSelectedElements([]);
-      h.app.viewport.lastPosition.x = 500;
-      h.app.viewport.lastPosition.y = y;
-      const count = h.elements.length;
-      pasteWithCtrlCmdShiftV(
-        "Excalidraw is an opensource virtual collaborative whiteboard for sketching hand-drawn like diagrams! Excalidraw is an opensource virtual collaborative whiteboard for sketching hand-drawn like diagrams!",
-      );
-      await waitFor(() => {
-        expect(h.elements.length).toEqual(count + 1);
-      });
-      return h.elements[count] as ExcalidrawTextElement;
-    };
-    const getRight = (text: ExcalidrawTextElement) =>
-      (text.x + text.width + h.state.scrollX) * h.state.zoom.value;
-    // the view less the styles panel's room, and some room at each side
-    const maxWidth = 1000 - 216 - 2 * TEXT_VIEWPORT_PADDING;
-    // and the stats panel's
-    const maxWidthBesideStats = maxWidth - (1000 - 700);
-
-    it("should keep a pasted text clear of the stats panel only where it lands beside it", async () => {
-      // below it, it's wrapped past it
-      let text = await pasteAt(600);
-      expect(text.width).toBeGreaterThan(maxWidthBesideStats);
-      expect(text.width).toBeLessThanOrEqual(maxWidth);
-
-      // beside it, it's wrapped, and moved, clear of it
-      text = await pasteAt(100);
-      expect(text.width).toBeLessThanOrEqual(maxWidthBesideStats);
-      expect(getRight(text)).toBeLessThanOrEqual(
-        700 - TEXT_VIEWPORT_PADDING + 0.01,
-      );
-    });
-
-    it("should keep a pasted text clear of the stats panel grown to show it, as one step", async () => {
-      getStatsBottom = () =>
-        Object.keys(h.state.selectedElementIds).length ? 500 : 200;
-      const undoSteps = h.history.undoStack.length;
-
-      // below it as it is before the paste, beside it as it is after
-      const text = await pasteAt(350);
-      expect(text.width).toBeLessThanOrEqual(maxWidthBesideStats);
-      expect(getRight(text)).toBeLessThanOrEqual(
-        700 - TEXT_VIEWPORT_PADDING + 0.01,
-      );
-      expect(h.history.undoStack.length).toBe(undoSteps + 1);
-    });
-  });
   it("should move a pasted text that wraps into view, not the view", async () => {
     API.setAppState({ width: 1000, height: 800 });
     const { scrollX, scrollY } = h.state;
@@ -1328,5 +1232,127 @@ describe("paste routing", () => {
         "hello\n\nworld",
       ]);
     });
+  });
+});
+
+describe("MyOC regression: onBeforeInsertFiles for pasted elements", () => {
+  const imageClipboard = (fileId: string) => {
+    const image = API.createElement({
+      type: "image",
+      fileId: fileId as FileId,
+      status: "saved",
+      width: 100,
+      height: 80,
+    });
+    const files = {
+      [fileId]: {
+        id: fileId as FileId,
+        mimeType: MIME_TYPES.png,
+        fileName: "pasted.png",
+        dataURL: "data:image/png;base64,AA==" as DataURL,
+        created: Date.now(),
+      },
+    };
+    return serializeAsClipboardJSON({ elements: [image], files });
+  };
+
+  const renderWithHook = async (
+    onBeforeInsertFiles: ExcalidrawProps["onBeforeInsertFiles"],
+  ) => {
+    unmountComponent();
+    await render(
+      <Excalidraw
+        autoFocus={true}
+        handleKeyboardGlobally={true}
+        onBeforeInsertFiles={onBeforeInsertFiles}
+        initialData={{
+          appState: { zoom: { value: 1 as NormalizedZoomValue } },
+        }}
+      />,
+    );
+  };
+
+  const pasteClipboardJSON = (clipboardJSON: string) => {
+    document.dispatchEvent(
+      createPasteEvent({
+        types: { [MIME_TYPES.excalidrawClipboard]: clipboardJSON },
+      }),
+    );
+  };
+
+  it("asks with the image file ids and inserts at the original position after a late answer", async () => {
+    let allow: (value: boolean) => void = () => {};
+    const onBeforeInsertFiles = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          allow = resolve;
+        }),
+    );
+    await renderWithHook(onBeforeInsertFiles);
+
+    pasteClipboardJSON(imageClipboard("pasted-image"));
+
+    await waitFor(() => {
+      expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+    });
+    expect(onBeforeInsertFiles).toHaveBeenCalledWith({
+      fileIds: ["pasted-image"],
+      source: "pasteElements",
+      sceneX: expect.any(Number),
+      sceneY: expect.any(Number),
+    });
+    const [{ sceneX, sceneY }] = onBeforeInsertFiles.mock.calls[0] as any;
+    await sleep(50);
+    expect(h.elements).toEqual([]);
+
+    // the user pans while the host decides
+    API.setAppState({ scrollX: h.state.scrollX + 400, scrollY: 250 });
+    await act(async () => {
+      allow(true);
+    });
+
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({ type: "image", fileId: "pasted-image" }),
+      ]);
+    });
+    const [minX, minY, maxX, maxY] = getCommonBounds(h.elements);
+    expect((minX + maxX) / 2).toBeCloseTo(sceneX);
+    expect((minY + maxY) / 2).toBeCloseTo(sceneY);
+    expect(h.app.files["pasted-image" as FileId]).toBeDefined();
+  });
+
+  it("a cancel leaves no element, no file and no undo entry", async () => {
+    const onBeforeInsertFiles = vi.fn(async () => false);
+    await renderWithHook(onBeforeInsertFiles);
+
+    pasteClipboardJSON(imageClipboard("pasted-image"));
+
+    await waitFor(() => {
+      expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+    });
+    await sleep(50);
+    expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+    expect(h.app.files).toEqual({});
+    expect(API.getUndoStack()).toHaveLength(0);
+  });
+
+  it("does not ask for pasted elements without images", async () => {
+    const onBeforeInsertFiles = vi.fn(async () => false);
+    await renderWithHook(onBeforeInsertFiles);
+
+    pasteClipboardJSON(
+      serializeAsClipboardJSON({
+        elements: [API.createElement({ type: "rectangle" })],
+        files: null,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({ type: "rectangle" }),
+      ]);
+    });
+    expect(onBeforeInsertFiles).not.toHaveBeenCalled();
   });
 });

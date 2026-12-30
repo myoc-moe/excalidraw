@@ -15,7 +15,10 @@ import type {
 
 import type { MakeBrand } from "@excalidraw/common/utility-types";
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
+import type { Radians } from "@excalidraw/math";
 
+import type { SelectionStyle } from "../renderer/helpers";
+import type { Matrix } from "../renderer/viewMatrix";
 import type {
   AppClassProperties,
   AppState,
@@ -55,10 +58,86 @@ export type StaticCanvasSpoilerConfig = SpoilerRenderConfig & {
      interactive canvas owns the centre of the images of this file. Those
      images draw no icon and no button, only the cover. */
     hasCenterStatus: (fileId: FileId) => boolean;
-    /** the viewport flip of the screen canvas, which the overlay cancels so
-     that it stays unmirrored on screen */
+    /** the orientation of the view, which the overlay cancels so that it
+     stays level and unmirrored on screen */
     viewpointFlip: ViewpointFlip;
+    viewpointRotation: Radians;
   } | null;
+};
+
+/** MyOC: see `ZoomRedraw` */
+export interface ZoomRedrawRenderConfig {
+  /** Called before each draw of the scene, and with `isDrawn` off when its
+   last drawing is only moved. */
+  prepare: (
+    scene: Pick<
+      StaticSceneRenderConfig,
+      | "visibleElements"
+      | "elementsMap"
+      | "allElementsMap"
+      | "renderConfig"
+      | "appState"
+    >,
+    step: {
+      isDrawn: boolean;
+      isPanning: boolean;
+      /** see `CanvasLayersRenderConfig` */
+      isMissing: (element: NonDeletedExcalidrawElement) => boolean;
+    },
+  ) => void;
+  /** whether the scene shows only the placeholder of the image now, because it
+   was never drawn */
+  isNewImage: (
+    element: ExcalidrawElement,
+    renderConfig: StaticCanvasRenderConfig,
+    zoom: number,
+  ) => boolean;
+  /** whether to draw the element from its bitmap of another zoom level, or
+   the placeholder when it has none */
+  isPending: (element: ExcalidrawElement) => boolean;
+  hasPending: () => boolean;
+  /** Called for each bitmap that is drawn. Gives a smaller copy of the image
+   with enough pixels for the zoom level, if there is one. */
+  getReducedImage: (
+    element: ExcalidrawElement,
+    renderConfig: StaticCanvasRenderConfig,
+    zoom: number,
+  ) => ImageBitmap | HTMLCanvasElement | undefined;
+}
+
+/** MyOC: see `CanvasLayers` */
+export interface CanvasLayersRenderConfig {
+  /** Called before each draw of the scene. Gives what to draw, or null when
+   the scene needs no draw. */
+  update: (scene: LayeredSceneRenderConfig) => SceneDrawing | null;
+  /** whether the user moves the view by hand now, without a zoom */
+  isPanning: () => boolean;
+  /** whether neither the last drawing nor the overview shows the element, or
+   only a placeholder of it */
+  isMissing: (element: NonDeletedExcalidrawElement) => boolean;
+  /** Call it when a draw failed. Frees the memory and tries again. */
+  recover: () => void;
+}
+
+/** MyOC: a drawing on the scene canvas */
+export type SceneDrawing = Readonly<{
+  /** From the view to the canvas, when the canvas shows more than the view. It
+   keeps its size, so the drawing is softer then. */
+  shrink: Matrix | null;
+  visibleElements: readonly NonDeletedExcalidrawElement[];
+}>;
+
+export type StaticSceneLayers = {
+  canvasLayers: CanvasLayersRenderConfig;
+  /** changes with everything that changes the picture of an element */
+  content: number;
+  /** changes with everything but the view that the scene canvas shows: with
+   `content`, and also e.g. with each frame of a GIF or with the selection */
+  frame: number;
+};
+
+export type LayeredSceneRenderConfig = StaticSceneRenderConfig & {
+  layers: StaticSceneLayers;
 };
 
 export type StaticCanvasRenderConfig = {
@@ -87,6 +166,20 @@ export type StaticCanvasRenderConfig = {
    files (the App always sets it). */
   spoiler?: StaticCanvasSpoilerConfig;
   renderGrid: boolean;
+  /** MyOC: canvas dots. @default false */
+  renderDotGrid?: boolean;
+  /** MyOC: multiplies the alpha of the dot colors, 0-1. @default 1 */
+  dotGridStrength?: number;
+  /** MyOC: the resolved `dotGrid.style` (flat, so the canvas memo compares it
+   * by value). Unset fields use `DEFAULT_DOT_GRID_STYLE`. */
+  dotGridSpacing?: number;
+  dotGridBoldEvery?: number;
+  dotGridRadius?: number;
+  dotGridBoldRadius?: number;
+  /** MyOC: dot colors (CSS colors with alpha): the style's, else the CSS vars
+   * `--color-dot-grid` and `--color-dot-grid-bold` */
+  dotGridColor?: string;
+  dotGridBoldColor?: string;
   /** whether to render link icons on elements with links (never rendered
    when exporting). @default true */
   renderLinks?: boolean;
@@ -100,6 +193,16 @@ export type StaticCanvasRenderConfig = {
   gridColorBold?: string;
   gridColorRegular?: string;
   elementRenderOverrides?: ElementRenderOverrides;
+  /** MyOC: spreads the redraw after a zoom over several frames. Only the
+   static canvas of an editor sets it, an export never does. */
+  zoomRedraw?: ZoomRedrawRenderConfig | null;
+  /** MyOC: when set, no element bitmap is made. Called once for each element
+   that has none:
+   - `direct`: draw it without a bitmap, as for an export
+   - `withhold`: leave it out, but show the placeholder of an image */
+  getMissingBitmapMode?: (
+    element: NonDeletedExcalidrawElement,
+  ) => "direct" | "withhold";
 };
 
 export type SVGRenderConfig = {
@@ -139,6 +242,9 @@ export type InteractiveCanvasRenderConfig = {
   remotePointerUsernames: Map<SocketId, string>;
   remotePointerButton: Map<SocketId, string | undefined>;
   selectionColor: string;
+  /** MyOC: width, gap and ring of the local selection border, and the fill of
+   * the drag selection box */
+  selectionStyle: SelectionStyle;
   lastViewportPosition: { x: number; y: number };
   // extra options passed to the renderer
   // ---------------------------------------------------------------------------
@@ -158,6 +264,9 @@ export type StaticSceneRenderConfig = {
   scale: number;
   appState: StaticCanvasAppState;
   renderConfig: StaticCanvasRenderConfig;
+  /** MyOC: null when the canvas also shows the background and the grid, as
+   for an export */
+  layers?: StaticSceneLayers | null;
 };
 
 export type InteractiveSceneRenderAnimationState = {
@@ -195,13 +304,6 @@ export type SceneScroll = {
   scrollX: number;
   scrollY: number;
 };
-
-export type ExportType =
-  | "png"
-  | "clipboard"
-  | "clipboard-svg"
-  | "backend"
-  | "svg";
 
 export type ScrollBars = {
   horizontal: {
@@ -242,5 +344,4 @@ export type ElementShapes = {
   stickynote: null;
   image: null;
   frame: null;
-  magicframe: null;
 };

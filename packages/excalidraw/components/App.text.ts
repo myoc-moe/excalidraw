@@ -9,12 +9,14 @@ import {
   VERTICAL_ALIGN,
   getFontString,
   getGridPoint,
+  getLevelAngle,
   getLineHeight,
+  getSceneBoxVisualTopLeft,
   KEYS,
   sceneCoordsToViewportCoords,
   viewportCoordsToSceneCoords,
-  type Bounds,
   type StylesPanelMode,
+  sceneToViewDirection,
 } from "@excalidraw/common";
 import {
   pointFrom,
@@ -36,7 +38,7 @@ import {
   getContainerElement,
   getCursorForResizingElement,
   getElementAbsoluteCoords,
-  getElementBounds,
+  getCommonBoundsInView,
   getLineHeightInPx,
   getResizeOffsetXY,
   getStickyNoteLayout,
@@ -54,6 +56,7 @@ import {
   newTextElement,
   refreshTextDimensions,
   transformElements,
+  turnBoxAbout,
   updateBoundElements,
 } from "@excalidraw/element";
 
@@ -67,6 +70,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
+import { updateLineHeightOnFontLoad } from "../fonts/redrawTextOnFontLoad";
 import { withBatchedUpdates } from "../reactUtils";
 import { SnapCache, snapResizingElements } from "../snapping";
 import {
@@ -138,48 +142,38 @@ export class AppText {
       return topLeftGridPoint;
     };
 
-    return {
-      x: getTextCreationGridCoordinate(x),
-      y: getTextCreationGridCoordinate(y),
-    };
+    // MyOC: the corner of the grid cell where a level text starts
+    return getSceneBoxVisualTopLeft(
+      {
+        x: getTextCreationGridCoordinate(x),
+        y: getTextCreationGridCoordinate(y),
+        width: effectiveGridSize,
+        height: effectiveGridSize,
+      },
+      { viewpointRotation: -getLevelAngle(this.app.state) as Radians },
+    );
   };
 
   /**
    * The side panels, besides the sidebar, that a typed or pasted text is
-   * kept clear of: the stats panel, and the full styles panel (desktop),
-   * which shows next to a text while it's edited, and once it's pasted and
-   * selected.
+   * kept clear of: the full styles panel (desktop), which shows next to a
+   * text while it's edited, and once it's pasted and selected.
    */
   public getTextSidePanels = (): ViewportUIName[] =>
     this.dependencies.getStylesPanelMode() === "full" &&
-    this.app.isDefaultUIEnabled() &&
-    !this.app.state.zenModeEnabled
-      ? ["stats", "stylesPanel"]
-      : ["stats"];
+    this.app.isDefaultUIEnabled()
+      ? ["stylesPanel"]
+      : [];
 
   /**
    * The part of the canvas a typed or pasted text is kept within, as offsets
    * from its edges (screen px): all of it but the sidebar and the side
-   * panels (see getTextSidePanels), less some room at each side. The stats
-   * panel covers the top of a side only, and counts only for a text beside
-   * it: one (given by its scene bounds) with rows within that room of it.
+   * panels (see getTextSidePanels), less some room at each side.
    */
-  public getTextViewportOffsets = (textBounds?: Bounds): Required<Offsets> => {
+  public getTextViewportOffsets = (): Required<Offsets> => {
     const padding = TEXT_VIEWPORT_PADDING;
-    const stats = textBounds && this.app.viewport.getSideUIRect("stats");
-    const { scrollY, zoom } = this.app.state;
-    const isBesideStats =
-      !!stats &&
-      !!textBounds &&
-      (textBounds[1] + scrollY) * zoom.value < stats.bottom + padding &&
-      (textBounds[3] + scrollY) * zoom.value > stats.top - padding;
     const { left, right } = this.app.viewport.getSideInsets(
-      [
-        "sidebar",
-        ...this.getTextSidePanels().filter(
-          (name) => name !== "stats" || isBesideStats,
-        ),
-      ],
+      ["sidebar", ...this.getTextSidePanels()],
       // the styles panel isn't shown yet when pasting with nothing selected
       { reserve: { stylesPanel: true } },
     );
@@ -195,12 +189,24 @@ export class AppText {
    * The widest a text may grow to as it's typed or pasted, in scene units:
    * TEXT_MAX_WRAP_WIDTH — when zoomed out, that much on screen, up to
    * TEXT_MAX_WRAP_WIDTH_ZOOMED_OUT — or less, so that a text never outgrows
-   * the part of the canvas it's kept within.
+   * the part of the canvas it's kept within. In a turned view that is the
+   * room along the lines of the text, so it depends on the text's angle.
    */
-  public getMaxTextWidth = (offsets: Required<Offsets>) => {
-    const { left, right } = offsets;
+  public getMaxTextWidth = (offsets: Required<Offsets>, angle: Radians) => {
+    const { left, right, top, bottom } = offsets;
+    const { width, height, viewpointRotation } = this.app.state;
     const zoom = this.app.state.zoom.value;
-    const viewWidth = this.app.state.width - left - right;
+    let viewWidth = width - left - right;
+    if (viewpointRotation) {
+      const line = sceneToViewDirection(
+        { x: Math.cos(angle), y: Math.sin(angle) },
+        this.app.state,
+      );
+      viewWidth = Math.min(
+        viewWidth / Math.abs(line.x),
+        (height - top - bottom) / Math.abs(line.y),
+      );
+    }
     return Math.min(
       viewWidth > 0 ? viewWidth / zoom : Infinity,
       zoom < 1
@@ -252,11 +258,12 @@ export class AppText {
           })
         : null;
       // a free text stops growing at the view's width (between the side
-      // panels beside its rows), or TEXT_MAX_WRAP_WIDTH, and wraps from there
-      const textViewportOffsets = this.getTextViewportOffsets(
-        getElementBounds(latestTextElement, elementsMap),
+      // panels), or TEXT_MAX_WRAP_WIDTH, and wraps from there
+      const textViewportOffsets = this.getTextViewportOffsets();
+      const maxWidth = this.getMaxTextWidth(
+        textViewportOffsets,
+        latestTextElement.angle,
       );
-      const maxWidth = this.getMaxTextWidth(textViewportOffsets);
 
       this.app.scene.replaceAllElements([
         // Not sure why we include deleted elements as well hence using deleted elements map
@@ -301,9 +308,10 @@ export class AppText {
         // side panels (with the same room at the edges as the width left)
         // — vertically only if it fits; the caret follows the rest
         const scroll = scrollBoundsIntoView({
-          bounds: getElementBounds(
-            updatedTextElement,
+          bounds: getCommonBoundsInView(
+            [updatedTextElement],
             this.app.scene.getNonDeletedElementsMap(),
+            this.app.state,
           ),
           appState: this.app.state,
           offsets: textViewportOffsets,
@@ -650,7 +658,7 @@ export class AppText {
             element,
             transformHandleType: toLeft < toRight ? "w" : "e",
           }),
-          this.app.state.viewpointFlip,
+          this.app.state,
         ),
       );
     } else {
@@ -833,8 +841,20 @@ export class AppText {
       ) {
         continue;
       }
-      const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
+      const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+        element,
+        elementsMap,
+      );
       const isArrow = isArrowElement(element);
+      // MyOC: in a turned view, along the axes of the container: a level one
+      // has an angle. An upright view ignores the angle, as upstream does.
+      const [localX, localY] = this.app.state.viewpointRotation
+        ? pointRotateRads(
+            pointFrom<GlobalPoint>(x, y),
+            pointFrom<GlobalPoint>(cx, cy),
+            -element.angle as Radians,
+          )
+        : [x, y];
       if (
         isArrow
           ? // an arrow has no inside to hit
@@ -844,7 +864,7 @@ export class AppText {
               elementsMap,
               threshold: this.app.getElementHitThreshold(element),
             })
-          : !(x1 < x && x < x2 && y1 < y && y < y2)
+          : !(x1 < localX && localX < x2 && y1 < localY && localY < y2)
       ) {
         continue;
       }
@@ -1012,6 +1032,21 @@ export class AppText {
       this.app.scene.mutateElement(container, {
         height: newHeight,
         width: newWidth,
+        // MyOC: the top left corner of a level shape stays in place
+        ...(this.app.state.viewpointRotation &&
+          turnBoxAbout(
+            {
+              x: container.x,
+              y: container.y,
+              width: newWidth,
+              height: newHeight,
+            },
+            {
+              x: container.x + container.width / 2,
+              y: container.y + container.height / 2,
+            },
+            container.angle,
+          )),
       });
       sceneX = container.x + newWidth / 2;
       sceneY = container.y + newHeight / 2;
@@ -1050,10 +1085,25 @@ export class AppText {
           y: sceneY,
         };
 
-    const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords({
-      x: newTextElementPosition.x,
-      y: newTextElementPosition.y,
-    });
+    const angle =
+      !shouldBindToContainer || !container
+        ? getLevelAngle(this.app.state)
+        : isArrowElement(container)
+        ? (0 as Radians)
+        : container.angle;
+    // MyOC: the point that the text turns about, in a turned view
+    const pivot =
+      arrowEndpointBinding || parentCenterPosition
+        ? newTextElementPosition
+        : textCreationGridPoint ?? { x: sceneX, y: sceneY };
+
+    const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords(
+      turnBoxAbout(
+        { ...newTextElementPosition, width: 0, height: 0 },
+        pivot,
+        angle,
+      ),
+    );
 
     // container has higher priority. Only add to frame if container is in the same frame.
     const frameId =
@@ -1064,9 +1114,8 @@ export class AppText {
         ? topLayerFrame.id
         : null;
 
-    const element =
-      existingTextElement ||
-      newTextElement({
+    const createTextElement = () => {
+      const text = newTextElement({
         x: newTextElementPosition.x,
         y: newTextElementPosition.y,
         // a note's stroke color is its text color: the label inherits it
@@ -1104,13 +1153,14 @@ export class AppText {
             : null,
         groupIds: shouldBindToContainer ? container?.groupIds ?? [] : [],
         lineHeight,
-        angle:
-          shouldBindToContainer && container && !isArrowElement(container)
-            ? container.angle
-            : (0 as Radians),
+        angle,
         frameId,
         renderEnvironment: this.app.renderEnvironment,
       });
+      return newElementWith(text, turnBoxAbout(text, pivot, angle));
+    };
+
+    const element = existingTextElement || createTextElement();
 
     if (!existingTextElement && shouldBindToContainer && container) {
       this.app.scene.mutateElement(container, {
@@ -1140,6 +1190,10 @@ export class AppText {
         element,
         arrowEndpointBinding.fixedPoint,
       );
+    }
+
+    if (!existingTextElement) {
+      updateLineHeightOnFontLoad(this.app, [element]);
     }
 
     // A nearby container only skips drag sizing when the text binds to it.

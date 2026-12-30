@@ -17,6 +17,8 @@ import {
 
 import { isNodeInFlowchart } from "@excalidraw/element";
 
+import { round } from "@excalidraw/math";
+
 import type { EditorInterface } from "@excalidraw/common";
 
 import {
@@ -27,10 +29,11 @@ import { useAtomValue } from "../editor-jotai";
 import { formatCombo, resolveKeys } from "../keymap";
 import { t } from "../i18n";
 import { getShortcutKey } from "../shortcut";
-import { isEraserActive } from "../appState";
+import { isEraserActive, isRotateViewToolActive } from "../appState";
 import { isGridModeEnabled } from "../snapping";
 
 import { useKeymap } from "./App";
+import { resolveViewRotationOptions } from "./App.rotate";
 
 import "./HintViewer.scss";
 
@@ -59,6 +62,33 @@ const getBindingTaggedKey = (id: BindingId, keymap?: Keymap) => {
     : null;
 };
 
+/** MyOC: a touch device has no keyboard or mouse buttons, so its hints name
+ * gestures. `isTouchScreen` is set only after the first touch, so the user agent
+ * check covers the hints shown before it. */
+const isTouchEditor = (editorInterface: EditorInterface) =>
+  editorInterface.isTouchScreen || editorInterface.userAgent.isMobileDevice;
+
+/** MyOC: with the magnet on, the key turns the lock to 15 degrees off */
+const getRotateViewHint = (
+  appState: UIAppState,
+  editorInterface: EditorInterface,
+  app: AppClassProperties,
+) =>
+  isTouchEditor(editorInterface)
+    ? t("hints.rotateViewTouch")
+    : t(
+        appState.objectsSnapModeEnabled
+          ? "hints.rotateViewLocked"
+          : "hints.rotateView",
+        {
+          shortcut: getTaggedShortcutKey("CtrlOrCmd"),
+          degrees: round(
+            resolveViewRotationOptions(app.props.viewRotationOptions).lockStep,
+            2,
+          ),
+        },
+      );
+
 const getHints = ({
   appState,
   isMobile,
@@ -72,6 +102,7 @@ const getHints = ({
 }): null | string | string[] => {
   const { activeTool, isResizing, isRotating, lastPointerDownWith } = appState;
   const multiMode = appState.multiElement !== null;
+  const isTouchDevice = isTouchEditor(editorInterface);
 
   if (
     appState.openSidebar?.name === DEFAULT_SIDEBAR.name &&
@@ -218,9 +249,11 @@ const getHints = ({
   }
 
   if (selectedElements.length === 1 && isTextElement(selectedElements[0])) {
-    const editText = t("hints.text_selected", {
-      shortcut: getTaggedShortcutKey("Enter"),
-    });
+    const editText = isTouchDevice
+      ? t("hints.text_selected_touch")
+      : t("hints.text_selected", {
+          shortcut: getTaggedShortcutKey("Enter"),
+        });
     // a wrapped text: its handle unwraps it too, but only on desktop
     return selectedElements[0].autoResize || !toggleTextAutoResize
       ? editText
@@ -236,6 +269,9 @@ const getHints = ({
 
   if (selectedElements.length === 1 && isImageElement(selectedElements[0])) {
     // MyOC: Keep Smart Zoom and image cropping as separate, explicit hints.
+    if (isTouchDevice) {
+      return t("hints.enterCropEditor_touch");
+    }
     return t("hints.enterCropEditor", {
       shortcut_1: getTaggedShortcutKey("double click"),
       shortcut_2: getTaggedShortcutKey("Enter"),
@@ -262,7 +298,7 @@ const getHints = ({
 
     // MyOC: The canvas-panning translation may contain a deliberate newline;
     // HintViewer.scss preserves it inside the hint badge.
-    if (!selectedElements.length && !isMobile) {
+    if (!selectedElements.length && !isMobile && !isTouchDevice) {
       return t("hints.canvasPanning", {
         shortcut_1: getTaggedShortcutKey(t("keys.mmb")),
         shortcut_2: getTaggedShortcutKey("Space"),
@@ -347,12 +383,18 @@ export const HintViewer = ({
   const smartZoomKeyHeld = useAtomValue(smartZoomKeyHeldAtom);
   const keymap = useKeymap();
   const altHeld = app.modifiers.useHeld("alt");
+  const { areKeysHeld: areRotateViewKeysHeld } = app.rotate.useStatus();
   // MyOC: Held-F guidance must remain available in view mode as well as edit
   // mode, where the regular contextual hints are intentionally hidden. It is
-  // also shown when the user turned the regular toolbar hints off.
+  // also shown when the user turned the regular toolbar hints off. The hint of
+  // the rotate view tool shows in view mode, too, where the tool works.
   const hints = smartZoomKeyHeld
     ? SMART_ZOOM_KEY_HINT
-    : appState.viewModeEnabled || !appState.showHints
+    : !appState.showHints
+    ? null
+    : areRotateViewKeysHeld || isRotateViewToolActive(appState)
+    ? getRotateViewHint(appState, editorInterface, app)
+    : appState.viewModeEnabled
     ? null
     : getHints({
         appState,

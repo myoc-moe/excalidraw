@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Registrer deg",
-    "signIn": "Logg inn",
     "upgrade": "Oppgrader",
     "paste": "Lim inn",
     "pasteAsPlaintext": "Lim inn som rein tekst",
@@ -15,9 +13,6 @@
     "moveCanvas": "Flytt lerretet",
     "cut": "Klipp ut",
     "copy": "Kopier",
-    "copyAsPng": "Kopier til utklippstavla som PNG",
-    "copyAsSvg": "Kopier til utklippstavla som SVG",
-    "copyText": "Kopier til utklippstavla som tekst",
     "copySource": "Kopier kjelda til utklippstavla",
     "convertToCode": "Konverter til kode",
     "bringForward": "Flytt framover",
@@ -25,8 +20,6 @@
     "bringToFront": "Flytt heilt fram",
     "sendBackward": "Send bakover",
     "delete": "Slett",
-    "copyStyles": "Kopier stilar",
-    "pasteStyles": "Lim inn stilar",
     "stroke": "Strek",
     "textColor": "Tekstfarge",
     "changeStroke": "Endre strekfarge",
@@ -95,16 +88,13 @@
     "architect": "Arkitekt",
     "artist": "Kunstnar",
     "cartoonist": "Teiknar",
-    "fileTitle": "Filnamn",
     "colorPicker": "Fargeveljar",
     "canvasColors": "Brukt på lerretet",
-    "canvasBackground": "Lerretsbakgrunn",
     "drawingCanvas": "Lerret",
     "clearCanvas": "Tøm lerret",
     "layers": "Lag",
     "actions": "Handlingar",
     "language": "Språk",
-    "liveCollaboration": "Sanntidssamarbeid …",
     "duplicateSelection": "Dupliser",
     "untitled": "Utan namn",
     "name": "Namn",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Laga med Excalidraw",
     "group": "Grupper utval",
     "ungroup": "Avgrupper utval",
-    "collaborators": "Samarbeidarar",
-    "you": "Du",
     "toggleGrid": "Slå rutenett av/på",
-    "minimap": "",
     "zoom": "",
     "loadingScene": "Laster scene…",
     "loadScene": "Last scene frå fil",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Vipp vassrett",
     "flipVertical": "Vipp loddrett",
     "viewMode": "Visningsmodus",
-    "share": "Del",
     "showStroke": "Vis fargeveljar for linjer",
     "showBackground": "Vis fargeveljar for bakgrunn",
     "showFonts": "Vis skriftveljar",
-    "toggleTheme": "Skift mellom lyst og mørkt tema",
-    "theme": "Tema",
     "decreaseFontSize": "Gjer skriftstorleik mindre",
     "increaseFontSize": "Gjer skriftstorleik større",
     "unbindText": "Avbind tekst",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "Vel alle element i ramma",
     "removeAllElementsFromFrame": "Fjern alle element frå ramma",
     "eyeDropper": "Vel farge frå lerretet",
-    "followUs": "Følg oss",
-    "discordChat": "Discord chat",
     "zoomToFitViewport": "Skaler til å passe i visingsområdet",
     "zoomToFitSelection": "Skaler til å passe utvalet",
     "zoomToFit": "Skaler til å passe alle element",
     "installPWA": "Installer Excalidraw lokalt (PWA)",
     "autoResize": "Slå på automatisk storleiksendring av tekst",
     "toggleAutoResize": "",
-    "imageCropping": "Biletbeskjæring",
-    "unCroppedDimension": "Dimensjon utan beskjæring",
     "copyElementLink": "Kopier lenkje til objekt",
     "linkToElement": "Lenkje til objekt",
     "wrapSelectionInFrame": "Pakk utvalet inn i ei ramme",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Tilbakestill lerretet",
     "exportJSON": "Eksporter til fil",
-    "exportImage": "Eksporter bilete …",
-    "export": "Lagre til …",
     "copyToClipboard": "Kopier til utklippstavla",
     "copyLink": "Kopier lenkje",
-    "save": "Lagre til noverande fil",
-    "saveAs": "Lagre som",
-    "load": "Opne",
     "getShareableLink": "Hent delingslenke",
     "close": "Lukk",
     "selectLanguage": "Vel språk",
@@ -239,12 +214,8 @@
     "reset": "Tilbakestill",
     "createNewRoom": "Lag nytt rom",
     "fullScreen": "Fullskjerm",
-    "darkMode": "Mørk modus",
-    "lightMode": "Lys modus",
-    "systemMode": "Systemmodus",
     "zenMode": "Zen-modus",
     "objectsSnapMode": "Fest til objekt",
-    "exitZenMode": "Avslutt zen-modus",
     "cancel": "Avbryt",
     "clear": "Tøm",
     "remove": "Fjern",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Dette vil tømme lerretet. Er du sikker?",
-    "couldNotCreateShareableLink": "Kunne ikkje lage delingslenke.",
-    "couldNotCreateShareableLinkTooBig": "Kunne ikkje opprette deleleg lenke: scena er for stor",
-    "couldNotLoadInvalidFile": "Kunne ikkje laste inn ugyldig fil",
-    "importBackendFailed": "Importering av backend feila.",
-    "cannotExportEmptyCanvas": "Kan ikkje eksportere eit tomt lerret.",
-    "couldNotCopyToClipboard": "Klarte ikkje kopiere til utklippstavla.",
-    "decryptFailed": "Kunne ikkje dekryptere data.",
-    "uploadedSecurly": "Opplastinga er kryptert og er ikkje mogleg å lese av Excalidraw-serveren eller tredjepartar.",
     "loadSceneOverridePrompt": "Innlasting av ekstern teikning erstattar ditt eksisterande innhald. Ynskjer du å fortsette?",
-    "collabStopOverridePrompt": "Viss du avsluttar økta overskriv du den førre, lokalt lagra teikninga di. Er du sikker?\n\n(Ønsker du å halde fram med denne? Då er det berre å lukke denne fana.)",
     "imageDoesNotContainScene": "Dette biletet ser ikkje ut til å ha noko scenedata. Har du skrutt på innbygging av scene medan eksporteringa heldt på?",
-    "cannotRestoreFromImage": "Scena kunne ikkje gjenopprettast frå denne biletfila",
     "invalidSceneUrl": "Kunne ikkje hente noko scene frå den URL-en. Ho er anten øydelagd eller inneheld ikkje gyldig Excalidraw JSON-data.",
-    "invalidEncryptionKey": "Krypteringsnøkkelen må ha 22 teikn. Sanntidssamarbeid er deaktivert.",
-    "collabOfflineWarning": "Inga Internett-tilkopling tilgjengeleg.\nEndringane dine vert ikkje lagra!",
     "localStorageQuotaExceeded": "Lagringskvoten til nettlesaren er overskriden. Endringane vert ikkje lagra."
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "Kunne ikkje sette inn SVG-biletet. SVG-koden ser ugyldig ut.",
     "failedToFetchImage": "Klarte ikkje hente biletet.",
     "cannotResolveCollabServer": "Kunne ikkje kople til samarbeidsserveren. Ver vennleg å oppdatere inn sida og prøv på nytt.",
-    "collabSaveFailed": "Klarte ikkje lagre i databasen på tenaren. Viss problema held fram, bør du lagre fila lokalt så du ikkje mistar arbeidet.",
-    "collabSaveFailed_sizeExceeded": "Klarte ikkje lagre i databasen på tenaren. Lerretet ser ut til å vere for stort. Lagre fila lokalt så du ikkje mistar arbeidet.",
     "imageToolNotSupported": "Bilete er slått av.",
     "brave_measure_text_error": {
       "line1": "Det ser ut til at du bruker nettlesaren Brave med innstillinga <bold>Aggressively Block Fingerprinting</bold> slått på.",
-      "line2": "Dette kan føre til at <bold>tekstelementa</bold> i teikningane dine vert øydelagde.",
-      "line3": "Vi rår sterkt til å slå av denne innstillinga. Du kan følgje <link>desse stega</link> for å gjere det.",
-      "line4": "Viss det ikkje hjelper å slå av innstillinga, og tekstelementa framleis ikkje vert viste rett, kan du opne ei <issueLink>sak</issueLink> på GitHub eller skrive til oss på <discordLink>Discord</discordLink>"
+      "line2": "Dette kan føre til at <bold>tekstelementa</bold> i teikningane dine vert øydelagde."
     },
     "asyncPasteFailedOnRead": "Klarte ikkje lime inn (klarte ikkje lese frå utklippstavla i systemet).",
-    "asyncPasteFailedOnParse": "Klarte ikkje lime inn.",
-    "copyToSystemClipboardFailed": "Klarte ikkje kopiere til utklippstavla."
+    "asyncPasteFailedOnParse": "Klarte ikkje lime inn."
   },
   "toolBar": {
     "selection": "Vel",
@@ -321,24 +275,7 @@
     "noRegion": "Fann ikkje noko avgrensa område å fylle her.",
     "tooComplex": "Dette området er for komplekst til å fyllast."
   },
-  "element": {
-    "rectangle": "Rektangel",
-    "diamond": "Diamant",
-    "ellipse": "Ellipse",
-    "arrow": "Pil",
-    "line": "Linje",
-    "freedraw": "Frihandsteikning",
-    "text": "Tekst",
-    "image": "Bilete",
-    "group": "Gruppe",
-    "frame": "Ramme",
-    "stickynote": "Klistrelapp",
-    "embeddable": "Nettinnbygging",
-    "selection": "Utval",
-    "iframe": "IFrame"
-  },
   "headings": {
-    "canvasActions": "Handlingar: lerret",
     "selectedShapeActions": "Handlingar: valt objekt",
     "shapes": "Formar"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "Dobbeltklikk på biletet eller trykk {{shortcut}} for å beskjere biletet",
     "leaveCropEditor": "Klikk utanfor biletet eller trykk {{shortcut_1}} eller {{shortcut_2}} for å avslutte beskjeringa"
   },
-  "canvasError": {
-    "cannotShowPreview": "Kan ikkje vise førehandsvising",
-    "canvasTooBig": "Lerretet er mogleg for stort.",
-    "canvasTooBigTip": "Tips: prøv å flytte elementa som er lengst frå kvarandre, litt nærare kvarandre."
-  },
   "errorSplash": {
     "headingMain": "Ein feil oppstod. Prøv <button>å laste sida på nytt.</button>",
     "clearCanvasMessage": "Om ny sidelasting ikkje fungerer, prøv <button>å tømme lerretet.</button>",
     "clearCanvasCaveat": " Dette vil føre til tap av arbeid ",
-    "trackedToSentry": "Feilen med identifikator {{eventId}} vart logga i systemet vårt.",
-    "openIssueMessage": "Vi er veldig nøye med å ikkje inkludere scene-opplysingane dine i feilmeldinga. Viss scena di ikkje er privat kan du vurdere å følge opp i <button>feilrapporteringssystemet vårt.</button> Ta med opplysingane nedanfor ved å kopiere og lime inn i GitHub-saka.",
     "sceneContent": "Scene-innhald:"
-  },
-  "shareDialog": {
-    "or": "Eller"
-  },
-  "roomDialog": {
-    "desc_intro": "Inviter folk til å samarbeide om teikninga di.",
-    "desc_privacy": "Ta det med ro, økta er ende-til-ende-kryptert og heilt privat. Ikkje eingong tenaren vår kan sjå kva du teiknar.",
-    "button_startSession": "Start økt",
-    "button_stopSession": "Stopp økt",
-    "desc_inProgressIntro": "Sanntids-samarbeidsøkt er no i gang.",
-    "desc_shareLink": "Del denne lenka med dei du vil samarbeide med:",
-    "desc_exitSession": "Dersom du avsluttar økta blir du kopla frå rommet, men du kan halde fram med å arbeide med scena lokalt. Ver merksam på at dette ikkje vil påverke andre personar, og desse vil framleis ha moglegheit til å samarbeide på deira eigen versjon.",
-    "shareTitle": "Bli med på eit sanntidssamarbeid på Excalidraw"
   },
   "errorDialog": {
     "title": "Feil"
   },
   "progressDialog": {
-    "title": "Lagrar",
-    "defaultMessage": "Førebur lagring …"
-  },
-  "exportDialog": {
-    "disk_title": "Lagre til disk",
-    "disk_details": "Eksporter scenedataa til ei fil du kan importere seinare.",
-    "disk_button": "Lagre til fil",
-    "link_title": "Deleleg lenke",
-    "link_details": "Eksporter som skrivebeskytta lenke.",
-    "link_button": "Eksporter til lenke",
-    "excalidrawplus_description": "Lagre scena til Excalidraw+-arbeidsområdet ditt.",
-    "excalidrawplus_button": "Eksporter",
-    "excalidrawplus_exportError": "Kunne ikkje eksportere til Excalidraw+ akkurat no..."
+    "title": "Lagrar"
   },
   "helpDialog": {
-    "blog": "Les bloggen vår",
     "click": "klikk",
     "deepSelect": "Marker djupt",
     "deepBoxSelect": "Marker djupt inni boksen og forhindr flytting",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "Naviger i eit flytdiagram",
     "curvedArrow": "Boga pil",
     "curvedLine": "Boga linje",
-    "documentation": "Dokumentasjon",
     "doubleClick": "dobbelklikk",
     "drag": "dra",
     "editor": "Redigering",
     "editLineArrowPoints": "Rediger linje-/pilpunkt",
     "editText": "Rediger tekst / legg til etikett",
-    "github": "Funne eit problem? Send inn",
     "howto": "Følg vegleiinga vår",
     "or": "eller",
     "preventBinding": "Hindre pilkopling",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Tøm lerretet"
   },
-  "imageExportDialog": {
-    "header": "Eksporter bilete",
-    "label": {
-      "withBackground": "Bakgrunn",
-      "onlySelected": "Berre valde",
-      "darkMode": "Mørk modus",
-      "embedScene": "Bygg inn scene",
-      "scale": "Skala",
-      "padding": "Avstand"
-    },
-    "tooltip": {
-      "embedScene": "Scenedata vert lagra i den eksporterte PNG/SVG-fila, slik at scenen kan gjenopprettast frå henne.\nDet gjer den eksporterte fila større."
-    },
-    "title": {
-      "exportToPng": "Eksporter til PNG",
-      "exportToSvg": "Eksporter til SVG",
-      "copyPngToClipboard": "Kopier PNG til utklippstavla"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopier til utklippstavle"
-    }
-  },
   "encrypted": {
     "tooltip": "Teikningane dine er ende-til-ende-krypterte slik at Excalidraw sine serverar aldri får sjå dei.",
     "link": "Blogginnlegg om ende-til-ende-kryptering i Excalidraw"
   },
-  "stats": {
-    "angle": "Vinkel",
-    "shapes": "Former",
-    "height": "Høgde",
-    "scene": "Scene",
-    "selected": "Valde",
-    "storage": "Lagring",
-    "fullTitle": "Eigenskapar for lerret og former",
-    "title": "Eigenskapar",
-    "generalStats": "Generelt",
-    "elementProperties": "Formeigenskapar",
-    "total": "Totalt",
-    "version": "Versjon",
-    "versionCopy": "Klikk for å kopiere",
-    "versionNotAvailable": "Versjonen er ikkje tilgjengeleg",
-    "width": "Breidde"
-  },
   "toast": {
-    "copyStyles": "Kopierte stilane.",
-    "copyToClipboard": "Kopiert til utklippstavla.",
-    "copyToClipboardAsPng": "Kopierte {{exportSelection}} til utklippstavla som PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Kopierte {{exportSelection}} til utklippstavla som SVG\n({{exportColorScheme}})",
-    "fileSaved": "Fila er lagra.",
-    "fileSavedToFilename": "Lagra som {filename}",
-    "canvas": "lerret",
-    "selection": "val",
     "pasteAsSingleElement": "Bruk {{shortcut}} for å lime inn som eitt element,\neller lim inn i eit eksisterande tekstredigeringsprogram",
     "unableToEmbed": "Innebygging av denne nettadressa er ikkje tillate for tida. Opprett ei sak på GitHub og be om at nettadressa vert lagd på kvitlista",
     "unrecognizedLinkFormat": "Lenkja du bygde inn, har ikkje det forventa formatet. Prøv å lime inn «embed»-strengen frå kjeldenettstaden",
@@ -538,7 +391,6 @@
       "center_heading": "Teikningane dine vert lagra i lagringsområdet til nettlesaren din.",
       "center_heading_line2": "Lagringsområdet til nettlesaren kan verte tømt uventa.",
       "center_heading_line3": "Lagre arbeidet jamleg i ei fil, så du ikkje mistar det.",
-      "center_heading_plus": "Ville du heller gå til Excalidraw+?",
       "menuHint": "Eksporter, innstillingar, språk …"
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "Tips: Dra ein farge til toppvala dine for å feste han",
     "resetTopPicks": "Tilbakestill til standard toppval"
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Eksporter som bilete",
-        "button": "Eksporter som bilete",
-        "description": "Eksporter scenedata som eit bilete du kan importere seinare."
-      },
-      "saveToDisk": {
-        "title": "Lagre på disk",
-        "button": "Lagre på disk",
-        "description": "Eksporter scenedata til ei fil du kan importere seinare."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Eksporter til Excalidraw+",
-        "description": "Lagre scenen i Excalidraw+-arbeidsområdet ditt."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Last inn frå fil",
-        "button": "Last inn frå fil",
-        "description": "Når du lastar inn frå ei fil, vert <bold>det eksisterande innhaldet erstatta</bold>.<br></br>Du kan ta ein sikkerheitskopi av teikninga først med eit av vala nedanfor."
-      },
-      "shareableLink": {
-        "title": "Last inn frå lenkje",
-        "button": "Erstatt innhaldet mitt",
-        "description": "Når du lastar inn ei ekstern teikning, vert <bold>det eksisterande innhaldet erstatta</bold>.<br></br>Du kan ta ein sikkerheitskopi av teikninga først med eit av vala nedanfor."
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "Slepp for å erstatte innhaldet",
-    "add": "Slepp for å leggje til på lerretet",
-    "importLibrary": "Slepp for å importere biblioteket",
-    "replaceHint": "Hald nede <shift>Shift</shift> for å behalde eksisterande innhald",
-    "keepHint": "Det eksisterande innhaldet ditt vert behalde",
-    "libraryHint": "Bibliotekfilene vert lagde til",
-    "replacedToast": "Innhaldet er erstatta. {{shortcut}} for å angre"
-  },
   "quickSearch": {
     "placeholder": "Hurtigsøk"
   },
@@ -612,16 +424,6 @@
     "empty": "Fann ingen skrifter",
     "topPicksTip": "Tips: Dra ei skrift til toppvala dine for å feste henne",
     "resetTopPicks": "Tilbakestill til standard toppval"
-  },
-  "userList": {
-    "empty": "Fann ingen brukarar",
-    "hint": {
-      "text": "Klikk på ein brukar for å følgje han",
-      "followStatus": "Du følgjer denne brukaren no",
-      "inCall": "Brukaren er i eit taleanrop",
-      "micMuted": "Mikrofonen til brukaren er dempa",
-      "isSpeaking": "Brukaren snakkar"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

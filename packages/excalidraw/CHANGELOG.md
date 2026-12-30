@@ -17,6 +17,10 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
+- MyOC: an insert of several images puts all of them in the scene at once, in their final places, with their files, as one undo step. Each one shows as soon as it is decoded. `onChange` now gets the elements with their `fileId`, `fileName` and status `saved` before the images show; their `thumbHash` follows later. An image of a file that cannot be loaded is removed again.
+
+- MyOC: add the `onBeforeInsertFiles` prop. The editor calls it before image files go into the scene (drop, paste, image tool, pasted image elements, Shift-drop scene merge, library insert, `addImageElementsToScene`) with the final file ids, the source and the scene position, and waits for it. `false` cancels the insert with no element, no file and no undo entry, and keeps view mode for a paste or drop in view mode. `addImageElementsToScene` now resolves to `false` when no image was inserted. The editor now compresses and hashes image files before it creates their placeholders. An image paste or drop in view mode now keeps view mode when the host `onPaste` vetoes it or when no file can be prepared.
+
 - Add the spoiler API for images: `markFileSpoilered`, `setSpoileredFileVisibility`, `setAllSpoileredFilesVisibility` and `getSpoileredFiles` on the imperative API, the `onSpoileredFilesChange` prop, a "Show spoiler" button on hidden images, "Show spoiler" and "Hide spoiler" context menu items, and the `spoileredFileIds` option of `exportToCanvas`, `exportToBlob` and `exportToSvg` [#14](https://github.com/myoc-moe/excalidraw/pull/14)
 
 - Add ability to turn off compression for files that are smaller than a given size
@@ -34,6 +38,46 @@ Please add the latest change on the top under the correct section.
 - Add top picks to appProps for both stoke color and background color
 
 ### Fixes
+
+- MyOC: an editor that opens or closes no longer removes the `googleFonts.fontCssUrls` of another editor on the page. Before, the other editor loaded its next fonts directly from Google. When several editors on a page have addresses, those that were added last are used.
+
+- MyOC: a pinch, or a pan with two fingers, ends when a finger lifts or the fingers rest for about 0.7 s, not after 80 ms without a step. On a board with hundreds of images, a step can take longer than that, and all images were then drawn again in the middle of the pinch. A wheel zoom still ends after 80 ms.
+
+- MyOC: a photo that has a thumbnail (`addImagePlaceholder`) loads its original only when it is on or near the screen and larger than the thumbnail. When the loaded originals take more than 150 MB on iPhones and iPads or 300 MB elsewhere, those that were near the screen the longest ago go back to their thumbnail. An original that does not load is tried again later. A file that can be transparent waits only when its thumbnail is not a JPEG. GIF and SVG files load at once as before. `getFiles`, exports and copies always have the original files.
+
+- MyOC: a large photo shows its thumbnail until a worker has decoded it, with no cross-fade. The cross-fade decoded it on the main thread, so a board with large photos froze when it opened. `placeholderTransitionDuration` applies only to images that no worker decodes.
+
+- MyOC: a zoom in on large photos ends with a shorter freeze on Android phones. There, the editor no longer makes the browser finish each new picture at once.
+
+- MyOC: photos come back by themselves when an iPad has emptied the pictures of the canvas, for example while other apps need the memory. Before, only a reload helped. The images on screen have a memory limit on iOS and Android now, and a page in the background keeps less in memory. New prop `onPicturesLost`.
+
+- MyOC: a board that is closed no longer stays in memory. Its canvases are freed at once, and nothing holds its elements for a minute any more.
+
+- MyOC: the buttons on an image ("Show spoiler", and the upload and download error buttons of the image status) work with a finger and a pencil on iPads and iPhones. The browser sends no click there.
+
+- MyOC: a click on a font in the font list is no longer lost when the list updates between the press and the release of the mouse. The list stayed open then, with the font only as a preview.
+
+- MyOC: a text that gets a Google font has the line height of that font. A text that got the font before its file was read (picked, typed or pasted) kept the line height of the default font (1.25). The picker now stays open until the font is loaded and a paste waits for it, both for at most 2 seconds, so the font and its line height are one undo step. Texts that were saved with the wrong line height keep it until the font is picked again.
+
+- MyOC: a zoom in a turned view is smooth on an iPad. The dots have a layer of their own there, and elements that are only in the corners outside of the screen are not drawn. `isElementInViewBounds` is gone: use `createViewportBoxTest` with `getElementBounds`. A move over large photos no longer pauses for half a second in Safari.
+
+- MyOC: the editor finds out how many large images the device can decode at the same time: from two to four on phones and iPads, from three to eight on computers (three before). One more after a zoom that stayed smooth, one less after a jerky one. The number is kept until the page closes. New option `imageOptions.decodeOneByOne` (default false) decodes one at a time. Computers hold at most 768 MB of decoded images at the same time in one editor, or one image.
+
+- MyOC: phones and iPads hold at most 240 MB of decoded images at the same time in one editor, or one image. An image whose worker fails while others run is tried once more. The image nearest to the zoom center is decoded in a worker too, so a zoom out ends with a shorter freeze.
+
+- MyOC: limit the memory of the element canvases, lower on iOS and Android. A board with hundreds of large photos no longer loses photos or crashes on an iPad. Canvases of elements that are off screen shrink to a small copy, and a draw that fails no longer throws in a React effect.
+
+- MyOC: the canvas takes less memory: the background color and the dots are CSS, not a canvas of the size of the view (about 90 MB less for a view of 1440 x 900 on a 2x screen, in Chromium without a GPU). The dots stay sharp while the view moves. The first child of `.excalidraw__canvas-wrapper` is now a `div`. The line grid still has a canvas, only while it shows. The eyedropper gives the background color on a dot.
+
+- MyOC: the smooth zoom and pan and the redraw over several frames (the entries below) are now on in every browser, also in Safari, on iPad and iPhone, and in Firefox. The way that drew the whole canvas on each step is removed.
+
+- MyOC: after a zoom, the canvas no longer freezes while it redraws the large images that it has shown before. It starts 80 ms after the last zoom step instead of 300 ms, redraws the elements over several frames from the zoom center outwards, and decodes images in `blob:` workers. A host with a Content-Security-Policy needs `worker-src blob:` for the workers. Without it, images are decoded on the main thread, still over several frames. A large image that comes into view for the first time shows its placeholder until a worker has decoded it.
+
+- MyOC: no picture is cut off at the edge of the old view while the view moves (zoom out, pan, viewport animation). When the small picture of the board that fills the edges is not ready, the canvas is drawn with more than the view shows, on a canvas of the same size.
+
+- MyOC: a zoom and a pan are smooth on phones. The canvas is no longer drawn on each step of a zoom gesture, a pan by hand or a viewport animation: its last drawing is moved and scaled with CSS, and it is drawn when the movement ends. The background color and the dots or the grid are below it, so the pixels of `canvas.static` have no background there. Exports do not change.
+
+- MyOC: the link icon of an element and "Go to link" in the context menu open the link with its address already set, so a desktop shell that denies new windows can open it elsewhere. "Go to link" and "Go to element" now call `onLinkOpen`, and `preventDefault` stops them. The `onSelect` of a custom context menu item now gets the click event.
 
 - Issues
 

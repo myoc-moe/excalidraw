@@ -1,12 +1,7 @@
 import clsx from "clsx";
 import React from "react";
 
-import {
-  CLASSES,
-  TOOL_TYPE,
-  arrayToMap,
-  isShallowEqual,
-} from "@excalidraw/common";
+import { CLASSES, arrayToMap, isShallowEqual } from "@excalidraw/common";
 
 import { getColorUpdate, mutateElement, ShapeCache } from "@excalidraw/element";
 
@@ -14,11 +9,7 @@ import { showSelectedShapeActions } from "@excalidraw/element";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import {
-  actionShortcuts,
-  actionToggleMinimap,
-  actionToggleStats,
-} from "../actions";
+import { actionShortcuts } from "../actions";
 import { TunnelsContext, useInitializeTunnels } from "../context/tunnels";
 import { UIAppStateContext } from "../context/ui-appState";
 import { useAtom } from "../editor-jotai";
@@ -32,7 +23,6 @@ import {
 } from "../actions/colorTargets";
 
 import {
-  ExitZenModeButton,
   SelectedShapeActions,
   CompactShapeActions,
   ZoomActions,
@@ -42,24 +32,16 @@ import { MobileMenu } from "./MobileMenu";
 import { PasteChartDialog } from "./PasteChartDialog";
 import { Section } from "./Section";
 import Stack from "./Stack";
-import { UserList } from "./UserList";
 import { PenModeButton } from "./PenModeButton";
-import { Minimap, MINIMAP_RESERVED_HEIGHT } from "./Minimap/Minimap";
-import MainMenu from "./main-menu/MainMenu";
 import { useAppProps, useEditorInterface, useStylesPanelMode } from "./App";
-import { OverwriteConfirmDialog } from "./OverwriteConfirm/OverwriteConfirm";
-import { Stats } from "./Stats";
 import ElementLinkDialog from "./ElementLinkDialog";
 import { ErrorDialog } from "./ErrorDialog";
 import { EyeDropper, activeEyeDropperAtom } from "./EyeDropper";
 import { GifPlaybackControls } from "./GifPlaybackControls";
 import { HelpDialog } from "./HelpDialog";
 import { HintViewer } from "./HintViewer";
-import { ImageExportDialog } from "./ImageExportDialog";
 import { Island } from "./Island";
 import { DefaultSidebar } from "./DefaultSidebar";
-import { JSONExportDialog } from "./JSONExportDialog";
-import { LaserPointerButton } from "./LaserPointerButton";
 import { Toast } from "./Toast";
 import { Toolbar } from "./Toolbar";
 import { HelpButton } from "./HelpButton";
@@ -105,65 +87,19 @@ interface LayerUIProps {
   elements: readonly NonDeletedExcalidrawElement[];
   onLockToggle: () => void;
   onPenModeToggle: AppClassProperties["togglePenMode"];
-  showExitZenModeBtn: boolean;
   langCode: Language["code"];
   renderTopLeftUI?: ExcalidrawProps["renderTopLeftUI"];
   renderTopRightUI?: ExcalidrawProps["renderTopRightUI"];
-  renderCustomStats?: ExcalidrawProps["renderCustomStats"];
   UIOptions: AppProps["UIOptions"];
-  onExportImage: AppClassProperties["onExportImage"];
   renderWelcomeScreen: boolean;
   children?: React.ReactNode;
   app: AppClassProperties;
   defaultUIEnabled: boolean;
   zoomUIEnabled: boolean;
   scrollBackToContentUIEnabled: boolean;
-  isCollaborating: boolean;
   generateLinkForSelection?: AppProps["generateLinkForSelection"];
-  currentUserControls?: ExcalidrawProps["currentUserControls"];
   uiLayout?: ExcalidrawProps["uiLayout"];
 }
-
-/**
- * The space (px) the floating pen mode button of the compact UI takes up
- * below the styles panel: the button (`--lg-button-size`) + the gap above.
- */
-const PEN_MODE_BUTTON_RESERVED_HEIGHT = 54;
-
-const DefaultMainMenu: React.FC<{
-  UIOptions: AppProps["UIOptions"];
-}> = ({ UIOptions }) => {
-  return (
-    <MainMenu __fallback>
-      <MainMenu.DefaultItems.LoadScene />
-      <MainMenu.DefaultItems.SaveToActiveFile />
-      {/* FIXME we should to test for this inside the item itself */}
-      {UIOptions.canvasActions.export && <MainMenu.DefaultItems.Export />}
-      {/* FIXME we should to test for this inside the item itself */}
-      {UIOptions.canvasActions.saveAsImage && (
-        <MainMenu.DefaultItems.SaveAsImage />
-      )}
-      <MainMenu.DefaultItems.SearchMenu />
-      <MainMenu.DefaultItems.Help />
-      <MainMenu.Separator />
-      <MainMenu.Group title="Excalidraw links">
-        <MainMenu.DefaultItems.Socials />
-      </MainMenu.Group>
-      <MainMenu.Separator />
-      <MainMenu.DefaultItems.ToggleTheme allowSystemTheme={false} />
-      <MainMenu.DefaultItems.ChangeCanvasBackground />
-    </MainMenu>
-  );
-};
-
-const DefaultOverwriteConfirmDialog = () => {
-  return (
-    <OverwriteConfirmDialog __fallback>
-      <OverwriteConfirmDialog.Actions.SaveToDisk />
-      <OverwriteConfirmDialog.Actions.ExportToImage />
-    </OverwriteConfirmDialog>
-  );
-};
 
 const LayerUI = ({
   actionManager,
@@ -174,21 +110,16 @@ const LayerUI = ({
   canvas,
   onLockToggle,
   onPenModeToggle,
-  showExitZenModeBtn,
   renderTopLeftUI,
   renderTopRightUI,
-  renderCustomStats,
   UIOptions,
-  onExportImage,
   renderWelcomeScreen,
   children,
   app,
   defaultUIEnabled,
   zoomUIEnabled,
   scrollBackToContentUIEnabled,
-  isCollaborating,
   generateLinkForSelection,
-  currentUserControls,
   uiLayout,
 }: LayerUIProps) => {
   const editorInterface = useEditorInterface();
@@ -218,47 +149,6 @@ const LayerUI = ({
 
   const [eyeDropperState, setEyeDropperState] = useAtom(activeEyeDropperAtom);
 
-  const renderJSONExportDialog = () => {
-    if (!UIOptions.canvasActions.export) {
-      return null;
-    }
-
-    return (
-      <JSONExportDialog
-        elements={elements}
-        appState={appState}
-        files={files}
-        actionManager={actionManager}
-        exportOpts={UIOptions.canvasActions.export}
-        canvas={canvas}
-        setAppState={setAppState}
-      />
-    );
-  };
-
-  const renderImageExportDialog = () => {
-    if (
-      !UIOptions.canvasActions.saveAsImage ||
-      appState.openDialog?.name !== "imageExport"
-    ) {
-      return null;
-    }
-
-    return (
-      <ImageExportDialog
-        elements={elements}
-        appState={appState}
-        files={files}
-        actionManager={actionManager}
-        onExportImage={onExportImage}
-        onCloseRequest={() => setAppState({ openDialog: null })}
-        name={app.getName()}
-      />
-    );
-  };
-
-  const minimapUIEnabled = actionManager.isActionEnabled(actionToggleMinimap);
-
   const renderCanvasActions = (includeSidebarTrigger = true) => (
     <div className="excalidraw-ui-top-left" style={{ position: "relative" }}>
       <tunnels.MainMenuTunnel.Out />
@@ -270,26 +160,12 @@ const LayerUI = ({
   const renderSelectedShapeActions = () => {
     // we want to make sure this doesn't overflow so subtracting the
     // approximate height of hamburgerMenu + footer
-    let stylesPanelMaxHeight = appState.height - 166;
-    // the minimap sits above the footer, in the way of this column
-    if (minimapUIEnabled && appState.minimapEnabled) {
-      stylesPanelMaxHeight -= MINIMAP_RESERVED_HEIGHT;
-      // ...which, in compact UI, ends with the pen mode button (see below)
-      if (
-        isCompactStylesPanel &&
-        appState.penDetected &&
-        !appState.viewModeEnabled
-      ) {
-        stylesPanelMaxHeight -= PEN_MODE_BUTTON_RESERVED_HEIGHT;
-      }
-    }
+    const stylesPanelMaxHeight = appState.height - 166;
 
     return (
       <Section
         heading="selectedShapeActions"
-        className={clsx("selected-shape-actions zen-mode-transition", {
-          "transition-left": appState.zenModeEnabled,
-        })}
+        className="selected-shape-actions"
       >
         {isCompactStylesPanel ? (
           <Island
@@ -329,12 +205,6 @@ const LayerUI = ({
 
   const shouldRenderSelectedShapeActions =
     defaultUIEnabled && showSelectedShapeActions(appState, elements);
-  const shouldShowStats =
-    defaultUIEnabled &&
-    appState.stats.open &&
-    !appState.zenModeEnabled &&
-    !appState.viewModeEnabled &&
-    appState.openDialog?.name !== "elementLinkSelector";
 
   const renderStylePanel = () =>
     defaultUIEnabled && shouldRenderSelectedShapeActions ? (
@@ -381,9 +251,7 @@ const LayerUI = ({
                   <Stack.Col gap={spacing.toolbarColGap} align="start">
                     <Stack.Row
                       gap={spacing.toolbarRowGap}
-                      className={clsx("App-toolbar-container", {
-                        "zen-mode": appState.zenModeEnabled,
-                      })}
+                      className="App-toolbar-container"
                     >
                       <Toolbar
                         app={app}
@@ -396,25 +264,6 @@ const LayerUI = ({
                         heading={heading}
                         showPenMode={showPenMode}
                       />
-                      {isCollaborating && (
-                        <Island
-                          style={{
-                            alignSelf: "center",
-                            height: "fit-content",
-                          }}
-                        >
-                          <LaserPointerButton
-                            title={t("toolBar.laser")}
-                            checked={
-                              appState.activeTool.type === TOOL_TYPE.laser
-                            }
-                            onChange={() =>
-                              app.setActiveTool({ type: TOOL_TYPE.laser })
-                            }
-                            isMobile
-                          />
-                        </Island>
-                      )}
                     </Stack.Row>
                   </Stack.Col>
                 </div>
@@ -424,27 +273,6 @@ const LayerUI = ({
       </>
     );
   };
-
-  const renderCollaborators = () => (
-    <div className="layer-ui__wrapper__top-right">
-      {defaultUIEnabled && appState.collaborators.size > 0 && (
-        <UserList
-          collaborators={appState.collaborators}
-          userToFollow={appProps.userToFollow?.socketId || null}
-          currentUserControls={currentUserControls}
-        />
-      )}
-    </div>
-  );
-
-  const renderStats = () =>
-    shouldShowStats ? (
-      <Stats
-        app={app}
-        onClose={() => actionManager.executeAction(actionToggleStats)}
-        renderCustomStats={renderCustomStats}
-      />
-    ) : null;
 
   const renderFooterCenter = () => <tunnels.FooterCenterTunnel.Out />;
 
@@ -509,16 +337,6 @@ const LayerUI = ({
         content: renderTopRightUI?.(false, appState),
       },
       {
-        id: "collaborators" as const,
-        defaultRegion: "topRight" as const,
-        content: renderCollaborators(),
-      },
-      {
-        id: "stats" as const,
-        defaultRegion: "topRight" as const,
-        content: renderStats(),
-      },
-      {
         id: "viewMode" as const,
         defaultRegion: "bottomLeft" as const,
         islandGroup: DESKTOP_CANVAS_CONTROLS_ISLAND,
@@ -552,16 +370,11 @@ const LayerUI = ({
         defaultRegion: "bottomLeft" as const,
         islandGroup: DESKTOP_CANVAS_CONTROLS_ISLAND,
         content:
-          (zoomUIEnabled || minimapUIEnabled) && app.isNavigationEnabled() ? (
-            <>
-              {minimapUIEnabled && appState.minimapEnabled && <Minimap />}
-              <ZoomActions
-                actionManager={actionManager}
-                zoomUIEnabled={zoomUIEnabled}
-                minimapUIEnabled={minimapUIEnabled}
-                zenModeEnabled={false}
-              />
-            </>
+          zoomUIEnabled && app.isNavigationEnabled() ? (
+            <ZoomActions
+              actionManager={actionManager}
+              zoomMenu={defaultUIEnabled}
+            />
           ) : null,
       },
       {
@@ -634,16 +447,6 @@ const LayerUI = ({
       {/* make sure we render host app components first so that we can detect
           them first on initial render to optimize layout shift */}
       {children}
-      {/* Fallback entry points are the default UI. Host components above keep
-          rendering into the outlets below even when defaults are disabled. */}
-      {defaultUIEnabled && (
-        <>
-          <DefaultMainMenu UIOptions={UIOptions} />
-        </>
-      )}
-      {/* Keep supporting surfaces available to host-supplied UI, including
-          MainMenu.DefaultItems. */}
-      <DefaultOverwriteConfirmDialog />
       {/* ------------------------------------------------------------------ */}
 
       {defaultUIEnabled && appState.isLoading && <LoadingMessage delay={250} />}
@@ -735,9 +538,6 @@ const LayerUI = ({
           generateLinkForSelection={generateLinkForSelection}
         />
       )}
-      <tunnels.OverwriteConfirmDialogTunnel.Out />
-      {renderImageExportDialog()}
-      {renderJSONExportDialog()}
       {defaultUIEnabled && appState.openDialog?.name === "charts" && (
         <PasteChartDialog
           data={appState.openDialog.data}
@@ -762,8 +562,6 @@ const LayerUI = ({
           appState={appState}
           elements={elements}
           actionManager={actionManager}
-          renderJSONExportDialog={renderJSONExportDialog}
-          renderImageExportDialog={renderImageExportDialog}
           setAppState={setAppState}
           onPenModeToggle={onPenModeToggle}
           renderTopLeftUI={renderTopLeftUI}
@@ -802,9 +600,6 @@ const LayerUI = ({
           >
             {renderWelcomeScreen && <tunnels.WelcomeScreenCenterTunnel.Out />}
             {renderConfiguredLayout()}
-            {defaultUIEnabled && (
-              <ExitZenModeButton showExitZenModeBtn={showExitZenModeBtn} />
-            )}
             {(appState.toast ||
               (scrollBackToContentUIEnabled && appState.scrolledOutside) ||
               appProps.viewportStatusFrame?.label) && (

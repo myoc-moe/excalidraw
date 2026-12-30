@@ -165,8 +165,13 @@ export type ExcalidrawGifPlayback = {
   playing: boolean;
 };
 
+/** a whole picture, not only what changed since the frame before */
+export type GifFrame = HTMLCanvasElement | ImageBitmap;
+
 export type ExcalidrawGifCache = {
-  frames: HTMLCanvasElement[];
+  /** One place for each frame. Only the frames that are in memory now are set, see
+   * `gifFrames`. */
+  frames: (GifFrame | undefined)[];
   delays: number[];
   width: number;
   height: number;
@@ -198,14 +203,7 @@ export type ExcalidrawFrameElement = _ExcalidrawElementBase & {
   name: string | null;
 };
 
-export type ExcalidrawMagicFrameElement = _ExcalidrawElementBase & {
-  type: "magicframe";
-  name: string | null;
-};
-
-export type ExcalidrawFrameLikeElement =
-  | ExcalidrawFrameElement
-  | ExcalidrawMagicFrameElement;
+export type ExcalidrawFrameLikeElement = ExcalidrawFrameElement;
 
 /**
  * These are elements that don't have any additional properties.
@@ -247,7 +245,6 @@ export type ExcalidrawElement =
   | ExcalidrawFreeDrawElement
   | ExcalidrawImageElement
   | ExcalidrawFrameElement
-  | ExcalidrawMagicFrameElement
   | ExcalidrawIframeElement
   | ExcalidrawEmbeddableElement;
 
@@ -317,8 +314,7 @@ export type ExcalidrawBindableElement =
   | ExcalidrawImageElement
   | ExcalidrawIframeElement
   | ExcalidrawEmbeddableElement
-  | ExcalidrawFrameElement
-  | ExcalidrawMagicFrameElement;
+  | ExcalidrawFrameElement;
 
 export type ExcalidrawTextContainer =
   | ExcalidrawRectangleElement
@@ -503,7 +499,10 @@ export type ArrangeAlgorithms =
   | "bin-packing"
   | "bin-packing-center"
   | "bin-packing-max-rects"
-  | "bin-packing-binary-tree";
+  | "bin-packing-binary-tree"
+  | "settle"
+  | "settle-groups"
+  | "tighten";
 
 export type NonDeletedElementsMapOrArray =
   | readonly NonDeletedExcalidrawElement[]

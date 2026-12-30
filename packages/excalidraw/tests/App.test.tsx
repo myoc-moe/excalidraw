@@ -36,11 +36,12 @@ describe("Test <App/>", () => {
     };
 
     await render(<Excalidraw compressImageFile={async (file) => file} />);
-    expect(
-      queryByTestId(
-        document.querySelector(".excalidraw-modal-container")!,
-        "brave-measure-text-error",
-      ),
-    ).toMatchSnapshot();
+    const braveError = queryByTestId(
+      document.querySelector(".excalidraw-modal-container")!,
+      "brave-measure-text-error",
+    );
+    expect(braveError).toMatchSnapshot();
+    // MyOC regression: no Excalidraw docs, GitHub or Discord links
+    expect(braveError?.querySelectorAll("a")).toHaveLength(0);
   });
 });

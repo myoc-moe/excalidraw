@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Aanmelden",
-    "signIn": "Inloggen",
     "upgrade": "Upgraden",
     "paste": "Plakken",
     "pasteAsPlaintext": "Plakken als platte tekst",
@@ -15,9 +13,6 @@
     "moveCanvas": "Canvas verplaatsen",
     "cut": "Knippen",
     "copy": "Kopiëren",
-    "copyAsPng": "Kopieer als PNG",
-    "copyAsSvg": "Kopieer naar klembord als SVG",
-    "copyText": "Kopieer naar klembord als tekst",
     "copySource": "Bron kopiëren naar klembord",
     "convertToCode": "Zet om naar code",
     "bringForward": "Naar voren brengen",
@@ -25,8 +20,6 @@
     "bringToFront": "Naar voorgrond brengen",
     "sendBackward": "Naar achteren sturen",
     "delete": "Verwijderen",
-    "copyStyles": "Stijlen kopiëren",
-    "pasteStyles": "Stijlen plakken",
     "stroke": "Lijn",
     "textColor": "Tekstkleur",
     "changeStroke": "Verander lijn kleur",
@@ -95,16 +88,13 @@
     "architect": "Architect",
     "artist": "Artiest",
     "cartoonist": "Cartoonist",
-    "fileTitle": "Bestandsnaam",
     "colorPicker": "Kleurenkiezer",
     "canvasColors": "Gebruikt op canvas",
-    "canvasBackground": "Canvas achtergrond",
     "drawingCanvas": "Canvas",
     "clearCanvas": "Canvas legen",
     "layers": "Lagen",
     "actions": "Acties",
     "language": "Taal",
-    "liveCollaboration": "Live Samenwerking...",
     "duplicateSelection": "Dupliceren",
     "untitled": "Naamloos",
     "name": "Naam",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Gemaakt met Excalidraw",
     "group": "Groeperen",
     "ungroup": "Groep opheffen",
-    "collaborators": "Deelnemers",
-    "you": "Jij",
     "toggleGrid": "Raster in-/uitschakelen",
-    "minimap": "Minikaart",
     "zoom": "Zoom",
     "loadingScene": "Scène laden…",
     "loadScene": "Laad scène van uit bestand",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Horizontaal spiegelen",
     "flipVertical": "Verticaal spiegelen",
     "viewMode": "Weergavemodus",
-    "share": "Delen",
     "showStroke": "Toon lijn kleur kiezer",
     "showBackground": "Toon achtergrondkleur kiezer",
     "showFonts": "Lettertype kiezer weergeven",
-    "toggleTheme": "Licht-/donkerthema in-/uitschakelen",
-    "theme": "Thema",
     "decreaseFontSize": "Letters verkleinen",
     "increaseFontSize": "Letters vergroten",
     "unbindText": "Ontkoppel tekst",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "Selecteer alle elementen in het kader",
     "removeAllElementsFromFrame": "Verwijder alle elementen in het kader",
     "eyeDropper": "Kies kleur van canvas",
-    "followUs": "Volg ons",
-    "discordChat": "Discord chat",
     "zoomToFitViewport": "Zoom om in het venster te laten passen",
     "zoomToFitSelection": "Zoom om in selectie te laten passen",
     "zoomToFit": "Zoom om alle element te laten passen",
     "installPWA": "Installeer Excalidraw lokaal (PWA)",
     "autoResize": "Automatisch aanpassen van tekst inschakelen",
     "toggleAutoResize": "Autom. tekstgrootte in-/uitschakelen",
-    "imageCropping": "Afbeelding bijsnijden",
-    "unCroppedDimension": "Niet bijgesneden dimensie",
     "copyElementLink": "Kopieer link naar object",
     "linkToElement": "Link naar object",
     "wrapSelectionInFrame": "Regelterugloop selectie binnen kader",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Canvas opnieuw instellen",
     "exportJSON": "Exporteren naar bestand",
-    "exportImage": "Exporteer afbeelding...",
-    "export": "Opslaan in...",
     "copyToClipboard": "Kopieer",
     "copyLink": "Link kopiëren",
-    "save": "Opslaan naar huidige bestand",
-    "saveAs": "Opslaan als",
-    "load": "Openen",
     "getShareableLink": "Maak een deelbare link",
     "close": "Sluiten",
     "selectLanguage": "Taal selecteren",
@@ -239,12 +214,8 @@
     "reset": "Herstellen",
     "createNewRoom": "Creëer live-samenwerkingssessie",
     "fullScreen": "Volledig scherm",
-    "darkMode": "Donkere modus",
-    "lightMode": "Lichte modus",
-    "systemMode": "Systeemmodus",
     "zenMode": "Zen modus",
     "objectsSnapMode": "Uitlijnen op objecten",
-    "exitZenMode": "Verlaat zen modus",
     "cancel": "Annuleren",
     "clear": "Wissen",
     "remove": "Verwijderen",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Dit zal het hele canvas verwijderen. Weet je het zeker?",
-    "couldNotCreateShareableLink": "Kon geen deelbare link aanmaken.",
-    "couldNotCreateShareableLinkTooBig": "Kan geen deelbare link aanmaken: de scène is te groot",
-    "couldNotLoadInvalidFile": "Kan ongeldig bestand niet laden",
-    "importBackendFailed": "Importeren vanuit backend mislukt.",
-    "cannotExportEmptyCanvas": "Kan geen leeg canvas exporteren.",
-    "couldNotCopyToClipboard": "Kon niet naar klembord kopiëren.",
-    "decryptFailed": "Kan gegevens niet decoderen.",
-    "uploadedSecurly": "De upload is beveiligd met end-to-end encryptie, wat betekent dat de Excalidraw server en derden de inhoud niet kunnen lezen.",
     "loadSceneOverridePrompt": "Het inladen van een externe tekening zal je bestaande inhoud vervangen. Wil je verdergaan?",
-    "collabStopOverridePrompt": "Wanneer de sessie wordt gestopt, overschrijft u de eerdere, lokaal opgeslagen tekening. Weet je het zeker?\n\n(Als je de lokale tekening wilt behouden, sluit je in plaats daarvan het browsertabblad)",
     "imageDoesNotContainScene": "Deze afbeelding lijkt geen scène gegevens te bevatten. Heb je scène embedding tijdens het exporteren ingeschakeld?",
-    "cannotRestoreFromImage": "Scène kan niet worden hersteld vanuit dit afbeeldingsbestand",
     "invalidSceneUrl": "Kan scène niet importeren vanuit de opgegeven URL. Het is onjuist of bevat geen geldige Excalidraw JSON-gegevens.",
-    "invalidEncryptionKey": "Encryptiesleutel moet 22 tekens zijn. Live samenwerking is uitgeschakeld.",
-    "collabOfflineWarning": "Geen internetverbinding beschikbaar.\nJe wijzigingen worden niet opgeslagen!",
     "localStorageQuotaExceeded": "Limiet voor browser opslag overschreden. Wijzigingen worden niet opgeslagen."
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "SVG-afbeelding invoegen mislukt. De SVG-opmaak ziet er niet geldig uit.",
     "failedToFetchImage": "Afbeeldingen ophalen mislukt.",
     "cannotResolveCollabServer": "Kan geen verbinding maken met de collab server. Herlaad de pagina en probeer het opnieuw.",
-    "collabSaveFailed": "Kan niet opslaan in de backend database. Als de problemen blijven bestaan, moet u het bestand lokaal opslaan om ervoor te zorgen dat u uw werk niet verliest.",
-    "collabSaveFailed_sizeExceeded": "Kan de backend database niet opslaan, het canvas lijkt te groot te zijn. U moet het bestand lokaal opslaan om ervoor te zorgen dat u uw werk niet verliest.",
     "imageToolNotSupported": "Afbeeldingen zijn uitgeschakeld.",
     "brave_measure_text_error": {
       "line1": "Het lijkt erop dat je de Brave browser gebruikt met de instelling <bold>Agressief vingerafdrukken blokkeren</bold> ingeschakeld.",
-      "line2": "Dit kan leiden tot het breken van de <bold>Tekst Elementen</bold> in je tekening.",
-      "line3": "We raden sterk aan om deze instelling uit te zetten. Je kan <link>deze stappen</link> volgen om te zien hoe.",
-      "line4": "Als het uitschakelen van deze instelling het weergeven van tekstelementen niet oplost, open dan een <issueLink>issue</issueLink> op onze GitHub, of stuur ons een bericht op <discordLink>Discord</discordLink>"
+      "line2": "Dit kan leiden tot het breken van de <bold>Tekst Elementen</bold> in je tekening."
     },
     "asyncPasteFailedOnRead": "Plakken mislukt (kan niet van het systeem klembord lezen).",
-    "asyncPasteFailedOnParse": "Kon niet plakken.",
-    "copyToSystemClipboardFailed": "Kon niet naar klembord kopiëren."
+    "asyncPasteFailedOnParse": "Kon niet plakken."
   },
   "toolBar": {
     "selection": "Selectie",
@@ -321,24 +275,7 @@
     "noRegion": "Ik kon hier geen afgesloten gebied vinden om te vullen.",
     "tooComplex": "Deze regio is te complex om te vullen."
   },
-  "element": {
-    "rectangle": "Rechthoek",
-    "diamond": "Ruit",
-    "ellipse": "Ellips",
-    "arrow": "Pijl",
-    "line": "Lijn",
-    "freedraw": "Los tekenen",
-    "text": "Tekst",
-    "image": "Afbeelding",
-    "group": "Groep",
-    "frame": "Kader",
-    "stickynote": "Plaknotitie",
-    "embeddable": "Web Embed",
-    "selection": "Selectie",
-    "iframe": "IFrame"
-  },
   "headings": {
-    "canvasActions": "Canvasacties",
     "selectedShapeActions": "Acties van geselecteerde vorm",
     "shapes": "Vormen"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "Dubbelklik op de afbeelding of druk op {{shortcut}} om de afbeelding bij te snijden",
     "leaveCropEditor": "Klik buiten de afbeelding of druk op {{shortcut_1}} of {{shortcut_2}} om het bijsnijden te voltooien"
   },
-  "canvasError": {
-    "cannotShowPreview": "Kan voorbeeld niet tonen",
-    "canvasTooBig": "Het canvas is mogelijk te groot.",
-    "canvasTooBigTip": "Tip: beweeg de verste elementen iets dichter bij elkaar."
-  },
   "errorSplash": {
     "headingMain": "Fout opgetreden. Probeer <button>de pagina opnieuw laden.</button>",
     "clearCanvasMessage": "Als herladen niet werkt, probeer <button>het canvas te wissen.</button>",
     "clearCanvasCaveat": " Dit zal leiden tot verlies van je werk ",
-    "trackedToSentry": "De fout met ID {{eventId}} was gevolgd op ons systeem.",
-    "openIssueMessage": "We waren voorzichtig om je scène-informatie niet in de fout toe te voegen. Als je scène niet privé is, overweeg dan alstublieft het opvolgen op onze <button>bugtracker.</button> Kopieer de informatie hieronder naar de GitHub issue.",
     "sceneContent": "Scène-inhoud:"
-  },
-  "shareDialog": {
-    "or": "Of"
-  },
-  "roomDialog": {
-    "desc_intro": "Nodig mensen uit om samen te werken aan je tekening.",
-    "desc_privacy": "Geen zorgen, de sessie is end-to-end versleuteld en volledig privé. Niet eens onze server kan zien wat je tekent.",
-    "button_startSession": "Start sessie",
-    "button_stopSession": "Stop sessie",
-    "desc_inProgressIntro": "De live-samenwerkingssessie is nu gestart.",
-    "desc_shareLink": "Deel deze link met iedereen waarmee je wil samenwerken:",
-    "desc_exitSession": "Het stoppen van de sessie zal je loskoppelen van de kamer, maar je kunt lokaal doorwerken met de scène.\nPas op: dit heeft geen invloed op andere mensen en dat zij nog steeds in staat zullen zijn om samen te werken aan hun versie.",
-    "shareTitle": "Neem deel aan een live samenwerkingssessie op Excalidraw"
   },
   "errorDialog": {
     "title": "Fout"
   },
   "progressDialog": {
-    "title": "Bezig met opslaan",
-    "defaultMessage": "Voorbereiden om op te slaan..."
-  },
-  "exportDialog": {
-    "disk_title": "Opslaan op schijf",
-    "disk_details": "De scènegegevens exporteren naar een bestand waaruit u later kunt importeren.",
-    "disk_button": "Opslaan naar bestand",
-    "link_title": "Deelbare link",
-    "link_details": "Exporteren als een alleen-lezen link.",
-    "link_button": "Exporteer naar link",
-    "excalidrawplus_description": "Sla de scène op in je Excalidraw+ werkruimte.",
-    "excalidrawplus_button": "Exporteer",
-    "excalidrawplus_exportError": "Kan op dit moment niet exporteren naar Excalidraw+..."
+    "title": "Bezig met opslaan"
   },
   "helpDialog": {
-    "blog": "Lees onze blog",
     "click": "klik",
     "deepSelect": "Deep selecteer",
     "deepBoxSelect": "Diep selecteren binnen het kader en slepen voorkomen",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "Navigeer naar een flowchart",
     "curvedArrow": "Gebogen pijl",
     "curvedLine": "Kromme lijn",
-    "documentation": "Documentatie",
     "doubleClick": "dubbelklikken",
     "drag": "slepen",
     "editor": "Editor",
     "editLineArrowPoints": "Lijn/pijl punten bewerken",
     "editText": "Tekst bewerken / label toevoegen",
-    "github": "Probleem gevonden? Verzenden",
     "howto": "Volg onze handleidingen",
     "or": "of",
     "preventBinding": "Pijlbinding voorkomen",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Wis canvas"
   },
-  "imageExportDialog": {
-    "header": "Exporteer afbeelding",
-    "label": {
-      "withBackground": "Achtergrond",
-      "onlySelected": "Alleen geselecteerd",
-      "darkMode": "Donkere modus",
-      "embedScene": "Scène embedden",
-      "scale": "Schaal",
-      "padding": "Opvulling"
-    },
-    "tooltip": {
-      "embedScene": "Scènegegevens worden opgeslagen in het geëxporteerde PNG/SVG-bestand, zodat de scène hieruit kan worden hersteld.\nDit zal de geëxporteerde bestandsgrootte verhogen."
-    },
-    "title": {
-      "exportToPng": "Exporteer naar PNG",
-      "exportToSvg": "Exporteer naar SVG",
-      "copyPngToClipboard": "Kopieer PNG naar klembord"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopieer naar klembord"
-    }
-  },
   "encrypted": {
     "tooltip": "Je tekeningen zijn beveiligd met end-to-end encryptie, dus Excalidraw's servers zullen nooit zien wat je tekent.",
     "link": "Blog post over end-to-end versleuteling in Excalidraw"
   },
-  "stats": {
-    "angle": "Hoek",
-    "shapes": "Vormen",
-    "height": "Hoogte",
-    "scene": "Scene",
-    "selected": "Geselecteerd",
-    "storage": "Opslag",
-    "fullTitle": "Canvas & Vorm eigenschappen",
-    "title": "Eigenschappen",
-    "generalStats": "Algemeen",
-    "elementProperties": "Vorm eigenschappen",
-    "total": "Totaal",
-    "version": "Versie",
-    "versionCopy": "Klik om te kopiëren",
-    "versionNotAvailable": "Versie niet beschikbaar",
-    "width": "Breedte"
-  },
   "toast": {
-    "copyStyles": "Stijlen gekopieerd.",
-    "copyToClipboard": "Gekopieerd naar het klembord.",
-    "copyToClipboardAsPng": "{{exportSelection}} naar klembord gekopieerd als PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} gekopieerd naar klembord als SVG\n({{exportColorScheme}})",
-    "fileSaved": "Bestand opgeslagen.",
-    "fileSavedToFilename": "Opgeslagen als {filename}",
-    "canvas": "canvas",
-    "selection": "selectie",
     "pasteAsSingleElement": "Gebruik {{shortcut}} om te plakken als een enkel element,\nof plak in een bestaande teksteditor",
     "unableToEmbed": "Het insluiten van deze URL is momenteel niet toegestaan. Zet een probleem op GitHub om de URL op de whitelist te zetten",
     "unrecognizedLinkFormat": "De link die u hebt ingesloten komt niet overeen met het verwachte formaat. Probeer de 'embed' string van de bronsite te plakken",
@@ -538,7 +391,6 @@
       "center_heading": "Je tekeningen worden bewaard in de opslag van je browser.",
       "center_heading_line2": "Browser opslag kan onverwacht gewist worden.",
       "center_heading_line3": "Sla je werk regelmatig op in een bestand om te voorkomen dat je het kwijtraakt.",
-      "center_heading_plus": "Wil je in plaats daarvan naar Excalidraw+ gaan?",
       "menuHint": "Exporteren, voorkeuren en meer, ..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "Tip: sleep een kleur naar je topkiezer om deze vast te zetten",
     "resetTopPicks": "Standaard topkiezer herstellen"
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exporteer als afbeelding",
-        "button": "Exporteer als afbeelding",
-        "description": "Exporteer de scènegegevens als een afbeelding die je later weer kunt importeren."
-      },
-      "saveToDisk": {
-        "title": "Opslaan op schijf",
-        "button": "Opslaan op schijf",
-        "description": "Exporteer de scènegegevens als bestand die je later weer kunt importeren."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exporteer naar Excalidraw+",
-        "description": "Sla de scène op in je Excalidraw+ werkruimte."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Laden uit bestand",
-        "button": "Laden uit bestand",
-        "description": "Het laden van een bestand zal <bold>je bestaande inhoud vervangen</bold>.<br></br>Je kunt eerst een back-up van je tekening maken via een van de onderstaande opties."
-      },
-      "shareableLink": {
-        "title": "Laden van link",
-        "button": "Vervang mijn inhoud",
-        "description": "Het laden van externe tekening zal <bold>je bestaande inhoud vervangen</bold>.<br></br>Je kunt eerst een back-up van je tekening maken via een van de onderstaande opties."
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "Neerzetten om inhoud te vervangen",
-    "add": "Neerzetten om aan canvas toe te voegen",
-    "importLibrary": "Neerzetten om bibliotheek te importeren",
-    "replaceHint": "Houd <shift>Shift</shift> om bestaande inhoud te behouden",
-    "keepHint": "De bestaande inhoud blijft behouden",
-    "libraryHint": "Bibliotheekbestanden worden toegevoegd",
-    "replacedToast": "Inhoud vervangen. {{shortcut}} om ongedaan te maken"
-  },
   "quickSearch": {
     "placeholder": "Snel Zoeken"
   },
@@ -612,16 +424,6 @@
     "empty": "Geen lettertypes gevonden",
     "topPicksTip": "Tip: sleep een lettertype naar je topkiezer om deze vast te zetten",
     "resetTopPicks": "Standaard topkiezer herstellen"
-  },
-  "userList": {
-    "empty": "Geen gebruikers gevonden",
-    "hint": {
-      "text": "Klik op de gebruiker om te volgen",
-      "followStatus": "Je volgt momenteel deze gebruiker",
-      "inCall": "Gebruiker is in een spraakoproep",
-      "micMuted": "Microfoon van gebruiker is gedempt",
-      "isSpeaking": "Gebruiker praat"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

@@ -1,19 +1,14 @@
-import { actionLoadScene, actionShortcuts } from "../../actions";
-import {
-  getBindingLabels,
-  getShortcutFromShortcutName,
-  joinLabels,
-} from "../../actions/shortcuts";
+import { actionShortcuts } from "../../actions";
+import { getBindingLabels, joinLabels } from "../../actions/shortcuts";
 import { useTunnels } from "../../context/tunnels";
-import { useUIAppState } from "../../context/ui-appState";
-import { t, useI18n } from "../../i18n";
+import { t } from "../../i18n";
 import {
   useEditorInterface,
   useExcalidrawActionManager,
   useKeymap,
 } from "../App";
 import { ExcalidrawLogo } from "../ExcalidrawLogo";
-import { HelpIcon, LoadIcon, usersIcon } from "../icons";
+import { HelpIcon } from "../icons";
 
 import type { JSX } from "react";
 
@@ -106,7 +101,6 @@ const Center = ({ children }: { children?: React.ReactNode }) => {
             <Logo />
             <Heading>{t("welcomeScreen.defaults.center_heading")}</Heading>
             <Menu>
-              <MenuItemLoadScene />
               <MenuItemHelp />
             </Menu>
           </>
@@ -156,42 +150,6 @@ const MenuItemHelp = () => {
 };
 MenuItemHelp.displayName = "MenuItemHelp";
 
-const MenuItemLoadScene = () => {
-  const appState = useUIAppState();
-  const actionManager = useExcalidrawActionManager();
-  const keymap = useKeymap();
-
-  if (appState.viewModeEnabled) {
-    return null;
-  }
-
-  return (
-    <WelcomeScreenMenuItem
-      onSelect={() => actionManager.executeAction(actionLoadScene)}
-      shortcut={getShortcutFromShortcutName("loadScene", undefined, keymap)}
-      icon={LoadIcon}
-    >
-      {t("buttons.load")}
-    </WelcomeScreenMenuItem>
-  );
-};
-MenuItemLoadScene.displayName = "MenuItemLoadScene";
-
-const MenuItemLiveCollaborationTrigger = ({
-  onSelect,
-}: {
-  onSelect: () => any;
-}) => {
-  const { t } = useI18n();
-  return (
-    <WelcomeScreenMenuItem shortcut={null} onSelect={onSelect} icon={usersIcon}>
-      {t("labels.liveCollaboration")}
-    </WelcomeScreenMenuItem>
-  );
-};
-MenuItemLiveCollaborationTrigger.displayName =
-  "MenuItemLiveCollaborationTrigger";
-
 // -----------------------------------------------------------------------------
 
 Center.Logo = Logo;
@@ -200,7 +158,5 @@ Center.Menu = Menu;
 Center.MenuItem = WelcomeScreenMenuItem;
 Center.MenuItemLink = WelcomeScreenMenuItemLink;
 Center.MenuItemHelp = MenuItemHelp;
-Center.MenuItemLoadScene = MenuItemLoadScene;
-Center.MenuItemLiveCollaborationTrigger = MenuItemLiveCollaborationTrigger;
 
 export { Center };

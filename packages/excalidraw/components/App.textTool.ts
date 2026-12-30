@@ -4,6 +4,7 @@ import {
   CURSOR_TYPE,
   EVENT,
   KEYS,
+  sceneVectorToViewportVector,
   TEXT_AUTOWRAP_THRESHOLD,
   updateActiveTool,
   viewportCoordsToSceneCoords,
@@ -391,10 +392,14 @@ export class AppTextTool {
     );
   };
 
-  private isDrag = (pointerCoords: ScenePoint) =>
-    Math.abs(pointerCoords.x - this.pending!.origin.x) *
-      this.app.state.zoom.value >
-    TEXT_AUTOWRAP_THRESHOLD;
+  private isDrag = (pointerCoords: ScenePoint) => {
+    const { origin } = this.pending!;
+    const { x } = sceneVectorToViewportVector(
+      { x: pointerCoords.x - origin.x, y: pointerCoords.y - origin.y },
+      this.app.state,
+    );
+    return Math.abs(x) > TEXT_AUTOWRAP_THRESHOLD;
+  };
 
   private resolvePending = (
     isDrag: boolean,

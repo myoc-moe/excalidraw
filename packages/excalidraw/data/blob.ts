@@ -4,7 +4,6 @@ import {
   IMAGE_MIME_TYPES,
   MIME_TYPES,
   bytesToHexString,
-  isPromiseLike,
 } from "@excalidraw/common";
 
 import { getRenderEnvironment } from "@excalidraw/element/renderEnvironment";
@@ -14,12 +13,10 @@ import type { ExcalidrawElement, FileId } from "@excalidraw/element/types";
 
 import { cleanAppStateForExport } from "../appState";
 
-import { CanvasError, ImageSceneDataError } from "../errors";
+import { ImageSceneDataError } from "../errors";
 import { getScrollToContentState } from "../scene";
 import { decodeSvgBase64Payload } from "../scene/export";
 
-import { base64ToString, stringToBase64, toByteString } from "./encode";
-import { nativeFileSystemSupported } from "./filesystem";
 import { isValidExcalidrawData } from "./json";
 import { restoreAppState, restoreElements } from "./restore";
 
@@ -99,27 +96,6 @@ export const getMimeType = (blob: Blob | string): string => {
   return "";
 };
 
-export const getFileHandleType = (handle: FileSystemFileHandle | null) => {
-  if (!handle) {
-    return null;
-  }
-
-  return handle.name.match(/\.(json|excalidraw|png|svg|gif)$/)?.[1] || null;
-};
-
-export const isImageFileHandleType = (
-  type: string | null,
-): type is "png" | "svg" | "gif" => {
-  return type === "png" || type === "svg" || type === "gif";
-};
-
-export const isImageFileHandle = (
-  handle: FileSystemFileHandle | null,
-): handle is FileSystemFileHandle => {
-  const type = getFileHandleType(handle);
-  return type === "png" || type === "svg" || type === "gif";
-};
-
 export const isSupportedImageFileType = (type: string | null | undefined) => {
   return !!type && (Object.values(IMAGE_MIME_TYPES) as string[]).includes(type);
 };
@@ -136,8 +112,6 @@ export const loadFromBlob = async (
   /** @see restore.localAppState */
   localAppState: AppState | null,
   localElements: readonly ExcalidrawElement[] | null,
-  /** FileSystemFileHandle. Defaults to `blob.handle` if defined, otherwise null. */
-  fileHandle?: FileSystemFileHandle | null,
 ) => {
   const contents = await parseFileContents(blob);
   let data;
@@ -163,7 +137,6 @@ export const loadFromBlob = async (
         appState: restoreAppState(
           {
             theme: localAppState?.theme,
-            fileHandle: fileHandle || blob.handle || null,
             ...cleanAppStateForExport(data.appState || {}),
             ...(localAppState
               ? getScrollToContentState(elements, localAppState)
@@ -183,28 +156,6 @@ export const loadFromBlob = async (
   }
 };
 
-export const canvasToBlob = async (
-  canvas: HTMLCanvasElement | Promise<HTMLCanvasElement>,
-): Promise<Blob> => {
-  return new Promise(async (resolve, reject) => {
-    try {
-      if (isPromiseLike(canvas)) {
-        canvas = await canvas;
-      }
-      canvas.toBlob((blob) => {
-        if (!blob) {
-          return reject(
-            new CanvasError("Error: Canvas too big", "CANVAS_POSSIBLY_TOO_BIG"),
-          );
-        }
-        resolve(blob);
-      });
-    } catch (error: any) {
-      reject(error);
-    }
-  });
-};
-
 /** generates SHA-1 digest from supplied file (if not supported, falls back
     to a 40-char base64 random id) */
 export const generateIdFromFile = async (file: File): Promise<FileId> => {
@@ -221,7 +172,6 @@ export const generateIdFromFile = async (file: File): Promise<FileId> => {
   }
 };
 
-/** async. For sync variant, use getDataURL_sync */
 export const getDataURL = async (file: Blob | File): Promise<DataURL> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -232,33 +182,6 @@ export const getDataURL = async (file: Blob | File): Promise<DataURL> => {
     reader.onerror = (error) => reject(error);
     reader.readAsDataURL(file);
   });
-};
-
-export const getDataURL_sync = (
-  data: string | Uint8Array | ArrayBuffer,
-  mimeType: ValueOf<typeof MIME_TYPES>,
-): DataURL => {
-  return `data:${mimeType};base64,${stringToBase64(
-    toByteString(data),
-    true,
-  )}` as DataURL;
-};
-
-export const dataURLToFile = (dataURL: DataURL, filename = "") => {
-  const dataIndexStart = dataURL.indexOf(",");
-  const byteString = atob(dataURL.slice(dataIndexStart + 1));
-  const mimeType = dataURL.slice(0, dataIndexStart).split(":")[1].split(";")[0];
-
-  const ab = new ArrayBuffer(byteString.length);
-  const ia = new Uint8Array(ab);
-  for (let i = 0; i < byteString.length; i++) {
-    ia[i] = byteString.charCodeAt(i);
-  }
-  return new File([ab], filename, { type: mimeType });
-};
-
-export const dataURLToString = (dataURL: DataURL) => {
-  return base64ToString(dataURL.slice(dataURL.indexOf(",") + 1));
 };
 
 const getImageFileDimensions = async (file: File) => {
@@ -385,28 +308,6 @@ export const ImageURLToFile = async (
   }
 
   throw new Error("Error: unsupported file type", { cause: "UNSUPPORTED" });
-};
-
-export const getFileHandle = async (
-  event: DragEvent | React.DragEvent | DataTransferItem,
-): Promise<FileSystemFileHandle | null> => {
-  if (nativeFileSystemSupported) {
-    try {
-      const dataTransferItem =
-        event instanceof DataTransferItem
-          ? event
-          : (event as DragEvent).dataTransfer?.items?.[0];
-
-      const handle: FileSystemFileHandle | null =
-        (await (dataTransferItem as any).getAsFileSystemHandle()) || null;
-
-      return handle;
-    } catch (error: any) {
-      console.warn(error.name, error.message);
-      return null;
-    }
-  }
-  return null;
 };
 
 /**

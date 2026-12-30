@@ -260,9 +260,7 @@ const ColorPickerPopupContent = ({
 const isColorPickerPopup = (
   popup: AppState["openPopup"],
 ): popup is ColorPickerType =>
-  popup === "elementStroke" ||
-  popup === "elementBackground" ||
-  popup === "canvasBackground";
+  popup === "elementStroke" || popup === "elementBackground";
 
 const ColorPickerTrigger = ({
   label,

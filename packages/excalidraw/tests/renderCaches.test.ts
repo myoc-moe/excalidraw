@@ -2,7 +2,8 @@
 
 import { RoughCanvas } from "roughjs/bin/canvas";
 
-import { newElement } from "@excalidraw/element";
+import { newElement, newLinearElement, ShapeCache } from "@excalidraw/element";
+import { pointFrom } from "@excalidraw/math";
 
 import { vi } from "vitest";
 
@@ -183,6 +184,29 @@ describe("element canvas cache", () => {
   });
 });
 
+it("MyOC regression: draws a line after another editor has emptied the shapes", () => {
+  const { env } = makeEnv();
+  const line = newLinearElement({
+    type: "line",
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 50,
+    points: [pointFrom(0, 0), pointFrom(100, 50)],
+  }) as NonDeletedExcalidrawElement;
+  const config = makeConfig([line], { scale: 1, renderEnvironment: env });
+  renderStaticScene(config);
+  // an editor that unmounts does this
+  ShapeCache.destroy();
+  const widths: number[] = [];
+  vi.spyOn(config.canvas.getContext("2d")!, "drawImage").mockImplementation(((
+    source: HTMLCanvasElement,
+  ) => widths.push(source.width)) as any);
+  renderStaticScene(config);
+  expect(widths).toEqual([expect.any(Number)]);
+  expect(widths[0]).toBeGreaterThan(0);
+});
+
 describe("link icon cache", () => {
   const linkedRect = () =>
     newElement({
@@ -201,7 +225,9 @@ describe("link icon cache", () => {
     getDrawImageSources(scene).filter(
       (source): source is HTMLCanvasElement =>
         canvases.includes(source as HTMLCanvasElement) &&
-        (source as HTMLCanvasElement).width < 64,
+        (source as HTMLCanvasElement).width < 64 &&
+        // the freed bitmap of an element
+        (source as HTMLCanvasElement).width > 0,
     );
 
   it("bakes a separate icon per backing-store scale", () => {

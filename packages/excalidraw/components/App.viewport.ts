@@ -2,18 +2,26 @@ import {
   debounce,
   easeOut,
   isBounds,
+  normalizeViewRotation,
   type Bounds,
   type StylesPanelMode,
+  viewportVectorToSceneVector,
 } from "@excalidraw/common";
 import { clamp } from "@excalidraw/math";
 
 import {
   getCommonBounds,
+  getCommonBoundsInView,
+  isBoundsInView,
   getElementsInGroup,
   isElementLink,
   isExcalidrawElement,
   parseElementLinkFromURL,
 } from "@excalidraw/element";
+
+import type { Radians } from "@excalidraw/math";
+import type { Merge } from "@excalidraw/common/utility-types";
+import type { BoundsInView } from "@excalidraw/element";
 
 import type {
   ExcalidrawElement,
@@ -80,6 +88,9 @@ const STYLES_PANEL_APPROX_WIDTH = { full: 216, compact: 64 };
 
 type Viewport = Pick<AppState, "scrollX" | "scrollY" | "zoom">;
 
+/** MyOC: the rotation and the flip of a viewport that changes them */
+type Orientation = Pick<AppState, "viewpointFlip" | "viewpointRotation">;
+
 const isSetViewportRect = (target: unknown): target is SetViewportRect => {
   if (!target || typeof target !== "object" || Array.isArray(target)) {
     return false;
@@ -110,16 +121,24 @@ type ResolvedViewportTarget = {
   /** null when the target couldn't be resolved (unknown id/link, or all
    * supplied elements deleted) */
   bounds: Bounds | null;
+  /** MyOC: what a fit has to show, if not the bounds: in a turned view, the box
+   * around the target elements on screen */
+  fitBounds?: Bounds | BoundsInView;
   /** how the target was specified, so callers can react to unresolved
    * targets themselves (e.g. toast on a broken element link) */
   type: "element" | "area" | "link";
 };
 
+type ResolvableTarget = SetViewportOptions["target"] | BoundsInView;
+
 /** Resolves a `setViewport` target to a scene-coordinate box. */
 const resolveViewportTarget = (
-  target: SetViewportOptions["target"],
+  target: ResolvableTarget,
   elementsMap: NonDeletedSceneElementsMap,
-  appState: Pick<AppState, "width" | "height">,
+  appState: Pick<
+    AppState,
+    "width" | "height" | "viewpointFlip" | "viewpointRotation"
+  >,
 ): ResolvedViewportTarget => {
   if (typeof target === "string") {
     const isLink = isElementLink(target);
@@ -131,7 +150,25 @@ const resolveViewportTarget = (
       return { bounds: null, type };
     }
 
-    return { bounds: getCommonBounds(resolved, elementsMap), type };
+    return {
+      bounds: getCommonBounds(resolved, elementsMap),
+      fitBounds: getCommonBoundsInView(resolved, elementsMap, appState),
+      type,
+    };
+  }
+
+  if (isBoundsInView(target)) {
+    const { center, width, height } = target;
+    return {
+      bounds: [
+        center.x - width / 2,
+        center.y - height / 2,
+        center.x + width / 2,
+        center.y + height / 2,
+      ],
+      fitBounds: target,
+      type: "area",
+    };
   }
 
   if (isBounds(target)) {
@@ -175,7 +212,11 @@ const resolveViewportTarget = (
     return { bounds: null, type: "element" };
   }
 
-  return { bounds: getCommonBounds(elements, elementsMap), type: "element" };
+  return {
+    bounds: getCommonBounds(elements, elementsMap),
+    fitBounds: getCommonBoundsInView(elements, elementsMap, appState),
+    type: "element",
+  };
 };
 
 const resolveOverscroll = (
@@ -194,7 +235,7 @@ const resolveOverscroll = (
  * based on the requested fit behavior. */
 const getTargetViewport = (
   state: AppState,
-  bounds: Bounds,
+  bounds: Bounds | BoundsInView,
   fit: SetViewportOptions["fit"] = "scale-down",
   offsets?: Offsets,
   viewportZoomFactor?: SetViewportOptions["viewportZoomFactor"],
@@ -227,13 +268,15 @@ const getConstrainedTargetViewport = (
     offsets,
     lock,
     viewportZoomFactor,
+    fitBounds = bounds,
   }: Pick<SetViewportOptions, "fit" | "lock" | "viewportZoomFactor"> & {
     offsets?: Offsets;
+    fitBounds?: Bounds | BoundsInView;
   },
 ): Viewport & { scrollConstraints: ScrollConstraints | null } => {
   const viewport = getTargetViewport(
     appState,
-    bounds,
+    fitBounds,
     fit,
     offsets,
     viewportZoomFactor,
@@ -259,6 +302,60 @@ const getConstrainedTargetViewport = (
   return {
     ...constrainScrollState({ ...appState, ...viewport, scrollConstraints }),
     scrollConstraints,
+  };
+};
+
+/**
+ * Computes the viewport patch for `setViewport` options, or `null` for its
+ * bounds when the target couldn't be resolved.
+ *
+ * MyOC: with the `viewpoint` option the target is the box of the upright view,
+ * so it needs the same room on screen at any angle.
+ */
+const resolveTargetViewport = (
+  opts: Merge<SetViewportOptions, { target: ResolvableTarget }>,
+  elementsMap: NonDeletedSceneElementsMap,
+  currentAppState: AppState,
+  offsets: Offsets | undefined,
+  isRotationEnabled: boolean,
+) => {
+  const orientation: Orientation | null = opts.viewpoint
+    ? {
+        viewpointRotation: normalizeViewRotation(
+          (isRotationEnabled ? opts.viewpoint.rotation : 0) as Radians,
+        ),
+        viewpointFlip: opts.viewpoint.flip,
+      }
+    : null;
+  const appState = {
+    ...currentAppState,
+    ...orientation,
+  };
+  const { bounds, fitBounds, type } = resolveViewportTarget(
+    opts.target,
+    elementsMap,
+    appState,
+  );
+  if (!bounds) {
+    return { viewport: null, type };
+  }
+  const [x1, y1, x2, y2] = bounds;
+  return {
+    viewport: {
+      ...getConstrainedTargetViewport(appState, bounds, {
+        ...opts,
+        offsets,
+        fitBounds: opts.viewpoint
+          ? {
+              center: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 },
+              width: x2 - x1,
+              height: y2 - y1,
+            }
+          : fitBounds,
+      }),
+      ...orientation,
+    },
+    type,
   };
 };
 
@@ -386,7 +483,14 @@ const animateToViewport = (
 export const snapBackToConstraints = (
   state: Pick<
     AppState,
-    "scrollX" | "scrollY" | "zoom" | "width" | "height" | "scrollConstraints"
+    | "scrollX"
+    | "scrollY"
+    | "zoom"
+    | "width"
+    | "height"
+    | "viewpointFlip"
+    | "viewpointRotation"
+    | "scrollConstraints"
   >,
   onFrame: (
     updater: (
@@ -397,6 +501,8 @@ export const snapBackToConstraints = (
         | "zoom"
         | "width"
         | "height"
+        | "viewpointFlip"
+        | "viewpointRotation"
         | "scrollConstraints"
       >,
     ) => Viewport | null,
@@ -470,9 +576,6 @@ export class AppViewport {
     ViewportUIName,
     { side: "left" | "right" | "top" | "bottom"; offset: number }
   >();
-
-  /** @see beginGesture */
-  private activeExternalGestures = 0;
 
   /** Unique per instance (see `ViewportAnimationKeys`); exposed for tests
    * observing the animations. */
@@ -595,7 +698,6 @@ export class AppViewport {
           this.uiLastMeasured.set(name, footprint);
         }
       } else if (
-        name !== "stats" &&
         opts?.reserve?.[name] &&
         this.app.editorInterface.formFactor !== "phone"
       ) {
@@ -775,29 +877,31 @@ export class AppViewport {
     elementsMap: NonDeletedSceneElementsMap,
     appState: AppState,
   ) => {
-    const { bounds } = resolveViewportTarget(
-      opts.target,
+    return resolveTargetViewport(
+      opts,
       elementsMap,
       appState,
-    );
-
-    if (!bounds) {
-      return null;
-    }
-
-    return getConstrainedTargetViewport(appState, bounds, {
-      ...opts,
       // Initial state is resolved post-mount so UI-derived offsets measure
       // the actually-rendered editor UI.
-      offsets: this.resolveOffsets(opts.offsets),
-    });
+      this.resolveOffsets(opts.offsets),
+      this.app.props.viewRotationEnabled,
+    ).viewport;
   };
 
   /**
    * Navigates to a target and optionally installs scroll/zoom constraints.
    * Navigating stops following a collaborator, as a user's pan does.
    */
-  setViewport = (opts: SetViewportOptions | null) => {
+  setViewport = (
+    opts:
+      | SetViewportOptions
+      // no lock: these bounds are no box on the axes of the scene
+      | Merge<
+          SetViewportOptions,
+          { target: Bounds | BoundsInView; lock?: undefined }
+        >
+      | null,
+  ) => {
     if (opts === null) {
       this.cancelTransition();
       AnimationController.cancel(this.snapBackAnimationKey);
@@ -809,23 +913,28 @@ export class AppViewport {
       return;
     }
 
-    const { target, fit, lock, animation, viewportZoomFactor } = opts;
-    const offsets = this.resolveOffsets(opts.offsets);
-    const { bounds, type } = resolveViewportTarget(
-      target,
+    const { state } = this.app;
+    // MyOC: a turn in progress goes on, so fit the view at its end
+    const pendingRotation = this.app.rotate.getPendingRotation();
+    const { viewport: viewportUpdate, type } = resolveTargetViewport(
+      opts,
       this.app.scene.getNonDeletedElementsMap(),
-      this.app.state,
+      pendingRotation === null
+        ? state
+        : { ...state, viewpointRotation: pendingRotation },
+      this.resolveOffsets(opts.offsets),
+      this.app.props.viewRotationEnabled,
     );
 
-    if (!bounds) {
+    if (!viewportUpdate) {
       if (type === "link") {
-        this.app.setState({
-          toast: {
+        this.app.reportErrorToast(
+          {
+            code: "elementLinkNotFound",
             message: t("elementLink.notFound"),
-            duration: 3000,
-            closable: true,
           },
-        });
+          { duration: 3000, closable: true },
+        );
       }
       return;
     }
@@ -834,17 +943,25 @@ export class AppViewport {
     // user sees
     this.app.requestUnfollow();
 
-    const viewportUpdate = getConstrainedTargetViewport(
-      this.app.state,
-      bounds,
-      { fit, offsets, lock, viewportZoomFactor },
-    );
-    const duration = resolveAnimationDuration(animation);
+    const { viewpointFlip = state.viewpointFlip, viewpointRotation } =
+      viewportUpdate;
+    const isFlipped =
+      viewpointFlip.horizontal !== state.viewpointFlip.horizontal ||
+      viewpointFlip.vertical !== state.viewpointFlip.vertical;
+    const duration =
+      isFlipped || (opts.viewpoint && this.app.rotate.isMotionReduced())
+        ? null
+        : resolveAnimationDuration(opts.animation);
     const from = {
-      scrollX: this.app.state.scrollX,
-      scrollY: this.app.state.scrollY,
-      zoom: this.app.state.zoom,
+      scrollX: state.scrollX,
+      scrollY: state.scrollY,
+      zoom: state.zoom,
     };
+    if (viewpointRotation === undefined) {
+      this.app.rotate.detachAnimation();
+    } else {
+      this.app.rotate.stop();
+    }
 
     // A new programmatic navigation supersedes the previous one and starts
     // from whatever viewport its last rendered frame reached.
@@ -853,15 +970,18 @@ export class AppViewport {
     this.snapBackDebounced.cancel();
 
     if (duration === null) {
-      this.app.setState({
+      this.app.setState((state) => ({
+        ...state,
         ...viewportUpdate,
         shouldCacheIgnoreZoom: false,
-      });
+      }));
       return;
     }
 
+    const { scrollX, scrollY, zoom, scrollConstraints } = viewportUpdate;
     const transition = {
-      target: viewportUpdate,
+      // the flip does not change: that would not animate
+      target: { scrollX, scrollY, zoom, scrollConstraints },
     };
     this.activeTransition = transition;
 
@@ -889,12 +1009,31 @@ export class AppViewport {
         }
 
         this.activeTransition = null;
-        this.app.setState({
-          ...transition.target,
-          shouldCacheIgnoreZoom: false,
-        });
+        this.land(transition.target);
       },
     );
+    // MyOC: next to it, so that it goes on when the user takes over the scroll
+    if (viewpointRotation !== undefined) {
+      this.app.rotate.turnWith(viewpointRotation, duration);
+    }
+  };
+
+  /** MyOC: goes to the end of the transition in progress, if any */
+  finishTransition = () => {
+    const transition = this.activeTransition;
+    if (transition) {
+      this.cancelTransition();
+      this.land(transition.target);
+    }
+  };
+
+  private land = (target: Viewport & Pick<AppState, "scrollConstraints">) => {
+    this.app.setState((state) => ({
+      ...target,
+      // MyOC: the view may have been flipped or turned meanwhile
+      ...constrainScrollState({ ...state, ...target }),
+      shouldCacheIgnoreZoom: false,
+    }));
   };
 
   /** Use when changing scrollX/scrollY/zoom based on user interaction. */
@@ -910,10 +1049,17 @@ export class AppViewport {
     opts?: {
       zoomPreConstrained?: boolean;
       preserveScrollConstraintsSnapBack?: boolean;
+      /** MyOC: a step of a pan by hand, with more steps likely to follow. The
+       * canvas is moved then and drawn at the end (see `CanvasLayers`). Not
+       * for a single move by code, which has to draw at once. */
+      isPanStep?: boolean;
     },
   ) => {
     if (this.isLockedTransitionPending) {
       return false;
+    }
+    if (opts?.isPanStep) {
+      this.app.canvasLayers.addPanStep();
     }
 
     // a user gesture interrupting an animated `setViewport` takes over from
@@ -955,6 +1101,19 @@ export class AppViewport {
     return true;
   };
 
+  /** Moves the content by a screen vector, in px, on user interaction. */
+  panBy = (
+    screenVector: { x: number; y: number },
+    opts?: { isPanStep?: boolean },
+  ) =>
+    this.translate((state) => {
+      const delta = viewportVectorToSceneVector(screenVector, state);
+      return {
+        scrollX: state.scrollX + delta.x,
+        scrollY: state.scrollY + delta.y,
+      };
+    }, opts);
+
   /** Clamps the viewport into the active scroll constraints. */
   constrain = (overscroll = 0) => {
     this.app.setState((prevState) =>
@@ -962,26 +1121,6 @@ export class AppViewport {
         ? constrainScrollState(prevState, overscroll)
         : null,
     );
-  };
-
-  /**
-   * Marks a viewport gesture driven from outside of the canvas (e.g. dragging
-   * the minimap) as active, so that a rubberband overscroll is held for as
-   * long as it lasts, same as during a pan — including one that's snapping
-   * back already. Returns the function ending it, which releases the
-   * overscroll.
-   */
-  beginGesture = () => {
-    let isActive = true;
-    this.activeExternalGestures++;
-    AnimationController.cancel(this.snapBackAnimationKey);
-    return () => {
-      if (isActive) {
-        isActive = false;
-        this.activeExternalGestures--;
-        this.releaseOverscroll();
-      }
-    };
   };
 
   /** Releases a held rubberband overscroll. */
@@ -994,11 +1133,7 @@ export class AppViewport {
   };
 
   private snapBack = () => {
-    if (
-      this.app.unmounted ||
-      this.dependencies.isGestureActive() ||
-      this.activeExternalGestures > 0
-    ) {
+    if (this.app.unmounted || this.dependencies.isGestureActive()) {
       return;
     }
     snapBackToConstraints(

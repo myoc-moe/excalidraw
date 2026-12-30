@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "Ielīmēt",
     "pasteAsPlaintext": "Ielīmēt kā vienkāršu tekstu",
@@ -15,9 +13,6 @@
     "moveCanvas": "Pārvietot tāfeli",
     "cut": "Izgriezt",
     "copy": "Kopēt",
-    "copyAsPng": "Kopēt starpliktuvē kā PNG",
-    "copyAsSvg": "Kopēt starpliktuvē kā SVG",
-    "copyText": "Kopēt starpliktuvē kā tekstu",
     "copySource": "",
     "convertToCode": "",
     "bringForward": "Pārvietot vienu slāni augstāk",
@@ -25,8 +20,6 @@
     "bringToFront": "Pārvietot uz virsējo slāni",
     "sendBackward": "Pārvietot par vienu slāni zemāk",
     "delete": "Dzēst",
-    "copyStyles": "Kopēt stilus",
-    "pasteStyles": "Ielīmēt stilus",
     "stroke": "Svītras krāsa",
     "textColor": "",
     "changeStroke": "",
@@ -95,16 +88,13 @@
     "architect": "Arhitekts",
     "artist": "Mākslinieks",
     "cartoonist": "Karikatūrists",
-    "fileTitle": "Datnes nosaukums",
     "colorPicker": "Krāsu atlasītājs",
     "canvasColors": "Izmantots tāfelei",
-    "canvasBackground": "Ainas fons",
     "drawingCanvas": "Tāfele",
     "clearCanvas": "",
     "layers": "Slāņi",
     "actions": "Darbības",
     "language": "Valoda",
-    "liveCollaboration": "Sadarbība tiešsaistē...",
     "duplicateSelection": "Izveidot kopiju",
     "untitled": "Bez nosaukuma",
     "name": "Vārds",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Radīts ar Excalidraw",
     "group": "Grupēt atlasīto",
     "ungroup": "Atgrupēt atlasīto",
-    "collaborators": "Dalībnieki",
-    "you": "",
     "toggleGrid": "",
-    "minimap": "",
     "zoom": "",
     "loadingScene": "Ielādē ainu…",
     "loadScene": "",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Apmest horizontāli",
     "flipVertical": "Apmest vertikāli",
     "viewMode": "Skata režīms",
-    "share": "Kopīgot",
     "showStroke": "Rādīt svītras krāsas atlasītāju",
     "showBackground": "Rādīt fona krāsas atlasītāju",
     "showFonts": "",
-    "toggleTheme": "",
-    "theme": "",
     "decreaseFontSize": "Samazināt fonta izmēru",
     "increaseFontSize": "Palielināt fonta izmēru",
     "unbindText": "Atdalīt tekstu",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
     "installPWA": "",
     "autoResize": "",
     "toggleAutoResize": "",
-    "imageCropping": "",
-    "unCroppedDimension": "",
     "copyElementLink": "",
     "linkToElement": "",
     "wrapSelectionInFrame": "",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Atiestatīt tāfeli",
     "exportJSON": "Eksportēt kā failu",
-    "exportImage": "Eksportēt attēlu...",
-    "export": "Saglabāt uz...",
     "copyToClipboard": "Kopēt starpliktuvē",
     "copyLink": "",
-    "save": "Saglabāt pašreizējo datni",
-    "saveAs": "Saglabāt kā",
-    "load": "Atvērt",
     "getShareableLink": "Iegūt kopīgošanas saiti",
     "close": "Aizvērt",
     "selectLanguage": "Izvēlieties valodu",
@@ -239,12 +214,8 @@
     "reset": "",
     "createNewRoom": "Izveidot jaunu telpu",
     "fullScreen": "Pilnekrāna režīms",
-    "darkMode": "Tumšais režīms",
-    "lightMode": "Gaišais režīms",
-    "systemMode": "",
     "zenMode": "Zen režīms",
     "objectsSnapMode": "",
-    "exitZenMode": "Pamest Zen režīmu",
     "cancel": "Atcelt",
     "clear": "Notīrīt",
     "remove": "Noņemt",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Šī funkcija notīrīs visu tāfeli. Vai turpināt?",
-    "couldNotCreateShareableLink": "Nevarēja izveidot kopīgojamo saiti.",
-    "couldNotCreateShareableLinkTooBig": "Nevarēja izveidot kopīgojamo saiti – aina ir par lielu",
-    "couldNotLoadInvalidFile": "Nevarēja ielādēt nederīgu datni",
-    "importBackendFailed": "Ielāde no krātuves neizdevās.",
-    "cannotExportEmptyCanvas": "Nevar eksportēt tukšu tāfeli.",
-    "couldNotCopyToClipboard": "Nevarēja nokopēt starpliktuvē.",
-    "decryptFailed": "Nevarēja atšifrēt datus.",
-    "uploadedSecurly": "Augšuplāde nodrošināta ar šifrēšanu no gala līdz galam, kas nozīmē, ka Excalidraw serveri un trešās puses nevar lasīt saturu.",
     "loadSceneOverridePrompt": "Ārēja satura ielāde aizstās jūsu pašreizējo saturu. Vai vēlaties turpināt?",
-    "collabStopOverridePrompt": "Sesijas pārtraukšana pārrakstīs jūsu iepriekšējo zīmējumu, kas saglabāts jūsu pārlūkā. Vai turpināt?\n\n(Ja vēlaties paturēt zīmējumu, kas saglabāts jūsu pārlūkā, vienkārši aizveriet pārlūka cilni.)",
     "imageDoesNotContainScene": "Šķiet, ka attēls nesatur ainas datus. Vai iespējojāt ainas iegulšanu, kad eksportējāt?",
-    "cannotRestoreFromImage": "Ainu nevarēja atgūt no attēla datnes",
     "invalidSceneUrl": "Nevarēja importēt ainu no norādītā URL. Vai nu tas ir nederīgs, vai nesatur derīgus Excalidraw JSON datus.",
-    "invalidEncryptionKey": "Šifrēšanas atslēgai jābūt 22 simbolus garai. Tiešsaistes sadarbība ir izslēgta.",
-    "collabOfflineWarning": "Nav pieejams interneta pieslēgums.\nJūsu izmaiņas netiks saglabātas!",
     "localStorageQuotaExceeded": ""
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "Nevarēja ievietot SVG attēlu. Šķiet, ka SVG marķējums nav derīgs.",
     "failedToFetchImage": "",
     "cannotResolveCollabServer": "Nevarēja savienoties ar sadarbošanās serveri. Lūdzu, pārlādējiet lapu un mēģiniet vēlreiz.",
-    "collabSaveFailed": "Darbs nav saglabāts datubāzē. Ja problēma turpinās, saglabājiet datni lokālajā krātuvē, lai nodrošinātos pret darba pazaudēšanu.",
-    "collabSaveFailed_sizeExceeded": "Darbs nav saglabāts datubāzē, šķiet, ka tāfele ir pārāk liela. Saglabājiet datni lokālajā krātuvē, lai nodrošinātos pret darba pazaudēšanu.",
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
-      "line2": "",
-      "line3": "",
-      "line4": ""
+      "line2": ""
     },
     "asyncPasteFailedOnRead": "",
-    "asyncPasteFailedOnParse": "",
-    "copyToSystemClipboardFailed": ""
+    "asyncPasteFailedOnParse": ""
   },
   "toolBar": {
     "selection": "Atlase",
@@ -321,24 +275,7 @@
     "noRegion": "",
     "tooComplex": ""
   },
-  "element": {
-    "rectangle": "",
-    "diamond": "",
-    "ellipse": "",
-    "arrow": "",
-    "line": "",
-    "freedraw": "",
-    "text": "",
-    "image": "",
-    "group": "",
-    "frame": "",
-    "stickynote": "",
-    "embeddable": "",
-    "selection": "",
-    "iframe": ""
-  },
   "headings": {
-    "canvasActions": "Tāfeles darbības",
     "selectedShapeActions": "Izvēlētās formas darbības",
     "shapes": "Formas"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "cannotShowPreview": "Nevar rādīt priekšskatījumu",
-    "canvasTooBig": "Iespējams, tāfele ir par lielu.",
-    "canvasTooBigTip": "Ieteikums: mēģiniet satuvināt pašus tālākos elementus."
-  },
   "errorSplash": {
     "headingMain": "Notikusi kļūda. Mēģiniet <button>pārlādēt lapu.</button>",
     "clearCanvasMessage": "Ja pārlādēšana nestrādā, mēģiniet <button>notīrot tāfeli.</button>",
     "clearCanvasCaveat": " Tas novedīs pie darba zaudēšanas ",
-    "trackedToSentry": "Kļūda ar kodu {{eventId}} tika noteikta mūsu sistēmā.",
-    "openIssueMessage": "Mēs uzmanījāmies, lai neiekļautu jūsu ainas informāciju šajā kļūdā. Ja jūsu aina nav privāta, lūdzu ziņojiet par šo kļūdu mūsu <button>kļūdu uzskaitē.</button> Lūdzu, miniet sekojošo informāciju to kopējot un ielīmējot jūsu ziņojumā platformā GitHub.",
     "sceneContent": "Ainas saturs:"
-  },
-  "shareDialog": {
-    "or": ""
-  },
-  "roomDialog": {
-    "desc_intro": "",
-    "desc_privacy": "",
-    "button_startSession": "Sākt sesiju",
-    "button_stopSession": "Beigt sesiju",
-    "desc_inProgressIntro": "Notiek tiešsaistes sadarbības sesija.",
-    "desc_shareLink": "Dalieties ar šo saiti ar jebkuru, ar ko vēlaties sadarboties:",
-    "desc_exitSession": "Sesijas beigšana jūs atvienos no sadarbošanās, bet jūs vēl joprojām varēsiet strādāt ar ainu savā datorā. Ievērojiet, ka šis neietekmēs citus dalībniekus, un viņi vēl joprojām varēs sadarboties savā ainas versijā.",
-    "shareTitle": "Pievienoties tiešsaistes sadarbībai programmā Excalidraw"
   },
   "errorDialog": {
     "title": "Kļūda"
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
-  },
-  "exportDialog": {
-    "disk_title": "Saglabāt diskā",
-    "disk_details": "Eksportēt ainas datus datnē, ko vēlāk varēsiet importēt.",
-    "disk_button": "Saglabāt datnē",
-    "link_title": "Kopīgošanas saite",
-    "link_details": "Eksportēt kā tikai lasāmu saiti.",
-    "link_button": "Eksportēt kā saiti",
-    "excalidrawplus_description": "Saglabāt ainu savā Excalidraw+ darbvietā.",
-    "excalidrawplus_button": "Eksportēt",
-    "excalidrawplus_exportError": "Pašreiz nevarēja eksportēt uz Excalidraw+..."
+    "title": ""
   },
   "helpDialog": {
-    "blog": "Lasīt mūsu blogu",
     "click": "klikšķis",
     "deepSelect": "Atlasīt dziļumā",
     "deepBoxSelect": "Atlasīt dziļumā kastes ietvaros, un nepieļaut pavilkšanu",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "Liekta bulta",
     "curvedLine": "Liekta līnija",
-    "documentation": "Dokumentācija",
     "doubleClick": "dubultklikšķis",
     "drag": "vilkt",
     "editor": "Redaktors",
     "editLineArrowPoints": "Rediģēt līniju/bultu punktus",
     "editText": "Rediģēt tekstu/pievienot birku",
-    "github": "Sastapāt kļūdu? Ziņot",
     "howto": "Sekojiet mūsu instrukcijām",
     "or": "vai",
     "preventBinding": "Novērst bultu piesaistīšanos",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Notīrīt tāfeli"
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "Jūsu zīmējumi ir šifrēti no gala līdz galam; līdz ar to Excalidraw serveri tos nekad neredzēs.",
     "link": "Ieraksts par šifrēšanu no gala līdz galam Excalidraw blogā"
   },
-  "stats": {
-    "angle": "Leņķis",
-    "shapes": "",
-    "height": "Augstums",
-    "scene": "Aina",
-    "selected": "Atlasīti",
-    "storage": "Krātuve",
-    "fullTitle": "",
-    "title": "",
-    "generalStats": "",
-    "elementProperties": "",
-    "total": "Kopā",
-    "version": "Versija",
-    "versionCopy": "Klikšķiniet, lai nokopētu",
-    "versionNotAvailable": "Versija nav pieejama",
-    "width": "Platums"
-  },
   "toast": {
-    "copyStyles": "Nokopēja stilus.",
-    "copyToClipboard": "Nokopēja starpliktuvē.",
-    "copyToClipboardAsPng": "Nokopēja {{exportSelection}} starpliktuvē kā PNG ({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "",
-    "fileSaved": "Datne saglabāta.",
-    "fileSavedToFilename": "Saglabāts kā {filename}",
-    "canvas": "tāfeli",
-    "selection": "atlasi",
     "pasteAsSingleElement": "Izmantojiet {{shortcut}}, lai ielīmētu kā jaunu elementu, vai ielīmētu esošā teksta lauciņā",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
@@ -538,7 +391,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "Vai tā vietā vēlies doties uz Excalidraw+?",
       "menuHint": "Eksportēšana, iestatījumi, valodas..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "",
     "resetTopPicks": ""
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
-  },
   "quickSearch": {
     "placeholder": ""
   },
@@ -612,16 +424,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

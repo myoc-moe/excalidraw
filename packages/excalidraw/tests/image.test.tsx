@@ -1,19 +1,30 @@
+import { createHash, webcrypto } from "node:crypto";
+
 import {
+  KEYS,
   MIME_TYPES,
   randomId,
   reseed,
   sceneCoordsToViewportCoords,
 } from "@excalidraw/common";
-import { hasActiveGifDecode } from "@excalidraw/element";
-import { decodeAnimated } from "@discourse/gif";
+
+import {
+  CaptureUpdateAction,
+  gifFrames,
+  hasActiveGifDecode,
+  newElementWith,
+} from "@excalidraw/element";
 
 import type {
+  ExcalidrawImageElement,
   FileId,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
 import * as blobModule from "../data/blob";
 import * as filesystemModule from "../data/filesystem";
+import { serializeAsJSON } from "../data/json";
+import { encodePngMetadata } from "../data/image";
 import { Excalidraw } from "../index";
 import {
   clipOutOccludersAbove,
@@ -23,77 +34,49 @@ import {
 
 import { createPasteEvent } from "../clipboard";
 
+import { encodeGif } from "../../element/tests/encodeGif";
+
 import { API } from "./helpers/api";
 import { mockMultipleHTMLImageElements } from "./helpers/mocks";
-import { UI } from "./helpers/ui";
+import { Keyboard, Pointer, UI } from "./helpers/ui";
 import {
   act,
   fireEvent,
   GlobalTestState,
   render,
   screen,
+  unmountComponent,
   waitFor,
 } from "./test-utils";
 import {
   DEER_IMAGE_DIMENSIONS,
   SMILEY_IMAGE_DIMENSIONS,
 } from "./fixtures/constants";
+
 import { INITIALIZED_IMAGE_PROPS } from "./helpers/constants";
 
 import type { MockInstance } from "vitest";
 
 import type { UnsupportedImageFileTypeError } from "../errors";
 
-import type { DataURL, ExcalidrawProps } from "../types";
+import type { BinaryFiles, DataURL, ExcalidrawProps } from "../types";
 
 const { h } = window;
 
-vi.mock("@discourse/gif", () => ({
-  decodeAnimated: vi.fn(async () => [
-    {
-      duration: 100,
-      imageData: {
-        width: 100,
-        height: 100,
-        data: new Uint8ClampedArray(100 * 100 * 4),
-      },
-      free: vi.fn(),
-    },
-    {
-      duration: 100,
-      imageData: {
-        width: 100,
-        height: 100,
-        data: new Uint8ClampedArray(100 * 100 * 4),
-      },
-      free: vi.fn(),
-    },
-  ]),
-}));
+// captured before any test stubs it
+const realGenerateIdFromFile = blobModule.generateIdFromFile;
 
-const mockSuccessfulGifDecode = () => {
-  vi.mocked(decodeAnimated).mockReset();
-  vi.mocked(decodeAnimated).mockResolvedValue([
-    {
-      duration: 100,
-      imageData: {
-        width: 100,
-        height: 100,
-        data: new Uint8ClampedArray(100 * 100 * 4),
-      },
-      free: vi.fn(),
-    },
-    {
-      duration: 100,
-      imageData: {
-        width: 100,
-        height: 100,
-        data: new Uint8ClampedArray(100 * 100 * 4),
-      },
-      free: vi.fn(),
-    },
-  ] as unknown as Awaited<ReturnType<typeof decodeAnimated>>);
-};
+/** a file with 2 frames */
+const GIF_BYTES = encodeGif({
+  width: 100,
+  height: 100,
+  palette: [0, 0, 0, 255, 0, 0],
+  frames: [0, 1].map((color) => ({
+    width: 100,
+    height: 100,
+    colors: new Uint8Array(100 * 100).fill(color),
+  })),
+});
 
 export const setupImageTest = async (
   sizes: { width: number; height: number }[],
@@ -847,7 +830,7 @@ describe("image insertion", () => {
     });
 
     const GIF_DATA_URL = `data:${MIME_TYPES.gif};base64,${btoa(
-      "GIF89a-full",
+      String.fromCharCode(...GIF_BYTES),
     )}` as DataURL;
 
     const createImageElement = (fileId: FileId) => {
@@ -861,10 +844,13 @@ describe("image insertion", () => {
       ]);
     };
 
-    const addLoadedPlaceholder = async (fileId: FileId) => {
+    const addLoadedPlaceholder = async (
+      fileId: FileId,
+      thumbnailFile?: File,
+    ) => {
       createImageElement(fileId);
       const file = await API.loadFile("./fixtures/deer.png");
-      await h.app.api.addImagePlaceholder(fileId, file);
+      await h.app.api.addImagePlaceholder(fileId, thumbnailFile ?? file);
       const thumbnail = h.app.imageCache.get(fileId)?.image;
       expect(thumbnail).toBeInstanceOf(HTMLImageElement);
       return { file, thumbnail };
@@ -970,7 +956,6 @@ describe("image insertion", () => {
     });
 
     it("MyOC regression: never shows the blur or GIF decode placeholder after a placeholder thumbnail", async () => {
-      mockSuccessfulGifDecode();
       await setupImageTest(
         [
           { width: 32, height: 32 },
@@ -1058,12 +1043,17 @@ describe("image insertion", () => {
     });
 
     it("MyOC regression: still writes the error entry when the full image fails to load after a placeholder thumbnail", async () => {
-      // one size only: the full image `new Image()` throws, so its load fails
       await setupImageTest([{ width: 32, height: 32 }]);
       const fileId = "progressive-failed-file" as FileId;
-      const { file, thumbnail } = await addLoadedPlaceholder(fileId);
+      const { file, thumbnail } = await addLoadedPlaceholder(
+        fileId,
+        // a PNG does not load late with a JPEG thumbnail
+        new File(["thumbnail"], "thumbnail.jpg", { type: MIME_TYPES.jpg }),
+      );
 
       spyOnImageCache();
+      // the full image `new Image()` throws, so its load fails
+      mockMultipleHTMLImageElements([]);
       await addFullImage(fileId, file, MIME_TYPES.png);
 
       await waitFor(() => {
@@ -1077,9 +1067,6 @@ describe("image insertion", () => {
     });
 
     it("MyOC regression: still writes the GIF error entry when the full GIF fails to decode after a placeholder thumbnail", async () => {
-      vi.mocked(decodeAnimated).mockRejectedValueOnce(
-        new Error("malformed GIF"),
-      );
       await setupImageTest([
         { width: 32, height: 32 },
         { width: 64, height: 64 },
@@ -1088,7 +1075,12 @@ describe("image insertion", () => {
       const { file, thumbnail } = await addLoadedPlaceholder(fileId);
 
       spyOnImageCache();
-      await addFullImage(fileId, file, MIME_TYPES.gif, GIF_DATA_URL);
+      await addFullImage(
+        fileId,
+        file,
+        MIME_TYPES.gif,
+        `data:${MIME_TYPES.gif};base64,${btoa("malformed")}` as DataURL,
+      );
 
       await waitFor(() => {
         expect(h.app.imageCache.get(fileId)?.gifDecodeStatus).toBe("error");
@@ -1178,12 +1170,11 @@ describe("image insertion", () => {
 
     const fileData = h.app.api.getFiles()[compressedFileId];
     expect(fileData.id).toBe(compressedFileId);
-    const encodedBytes = fileData.dataURL.split(",")[1];
-    expect(atob(encodedBytes)).toBe("compressed");
+    expect(await fileData.blob!.text()).toBe("compressed");
   });
 
   it("MyOC regression: preserves original GIF bytes and skips compression", async () => {
-    const originalGif = new File(["original-gif"], "animated.gif", {
+    const originalGif = new File([GIF_BYTES], "animated.gif", {
       type: MIME_TYPES.gif,
     });
     const gifFileId = "gif-file-id" as FileId;
@@ -1219,14 +1210,15 @@ describe("image insertion", () => {
 
     const fileData = h.app.api.getFiles()[gifFileId];
     expect(fileData.mimeType).toBe(MIME_TYPES.gif);
-    expect(atob(fileData.dataURL.split(",")[1])).toBe("original-gif");
+    expect(new Uint8Array(await fileData.blob!.arrayBuffer())).toEqual(
+      GIF_BYTES,
+    );
     expect(JSON.stringify(fileData)).not.toContain("frames");
     expect(JSON.stringify(h.elements[0])).not.toContain("Uint8ClampedArray");
   });
 
   it("stops treating a failed GIF decode as active", async () => {
     const gifFileId = "failed-gif-file-id" as FileId;
-    vi.mocked(decodeAnimated).mockRejectedValueOnce(new Error("malformed GIF"));
 
     await setupImageTest([DEER_IMAGE_DIMENSIONS], {
       generateIdForFile: async () => gifFileId,
@@ -1250,9 +1242,35 @@ describe("image insertion", () => {
     ).toBe(false);
   });
 
+  it("MyOC regression: decodes the bytes of the host when the first GIF decode fails", async () => {
+    const gifFileId = "reread-gif-file-id" as FileId;
+    const openGif = vi
+      .spyOn(gifFrames, "open")
+      .mockRejectedValueOnce(new Error("NotFoundError"));
+    const rereadFile = vi.fn(
+      async () => new Blob([GIF_BYTES], { type: MIME_TYPES.gif }),
+    );
+
+    await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+      generateIdForFile: async () => gifFileId,
+      rereadFile,
+    });
+    await API.drop([
+      {
+        kind: "file",
+        file: new File([GIF_BYTES], "a.gif", { type: MIME_TYPES.gif }),
+      },
+    ]);
+
+    await waitFor(() => {
+      expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("success");
+    });
+    expect(rereadFile).toHaveBeenCalledTimes(1);
+    openGif.mockRestore();
+  });
+
   it("MyOC regression: loads deferred GIFs from view mode without selection", async () => {
     const gifFileId = "large-gif-file-id" as FileId;
-    mockSuccessfulGifDecode();
 
     await setupImageTest(
       [DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS],
@@ -1265,7 +1283,7 @@ describe("image insertion", () => {
     await API.drop([
       {
         kind: "file",
-        file: new File(["large-gif"], "large.gif", {
+        file: new File([GIF_BYTES], "large.gif", {
           type: MIME_TYPES.gif,
         }),
       },
@@ -1275,7 +1293,7 @@ describe("image insertion", () => {
       expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("deferred");
     });
 
-    expect(decodeAnimated).not.toHaveBeenCalled();
+    expect(h.app.imageCache.get(gifFileId)?.gif).toBeUndefined();
     expect(h.app.imageCache.get(gifFileId)?.gif).toBeUndefined();
     expect(h.elements[0]).toEqual(
       expect.objectContaining({
@@ -1297,19 +1315,16 @@ describe("image insertion", () => {
       ).toBeInTheDocument();
     });
 
-    expect(decodeAnimated).not.toHaveBeenCalled();
+    expect(h.app.imageCache.get(gifFileId)?.gif).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "Load Large GIF" }));
 
     await waitFor(() => {
       expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("success");
     });
-
-    expect(decodeAnimated).toHaveBeenCalledTimes(1);
   });
 
   it("MyOC regression: manually loads a deferred GIF", async () => {
     const gifFileId = "manual-large-gif-file-id" as FileId;
-    mockSuccessfulGifDecode();
 
     await setupImageTest(
       [DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS],
@@ -1322,7 +1337,7 @@ describe("image insertion", () => {
     await API.drop([
       {
         kind: "file",
-        file: new File(["large-gif"], "large.gif", {
+        file: new File([GIF_BYTES], "large.gif", {
           type: MIME_TYPES.gif,
         }),
       },
@@ -1340,13 +1355,65 @@ describe("image insertion", () => {
       expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe("success");
     });
 
-    expect(decodeAnimated).toHaveBeenCalledTimes(1);
     expect(h.app.imageCache.get(gifFileId)?.gif?.frames).toHaveLength(2);
   });
 
+  it.each([
+    ["decodes the bytes of the host", "success"],
+    ["keeps the still image when the bytes are gone", "deferred"],
+  ])(
+    "MyOC regression: a deferred GIF whose Blob cannot be read %s",
+    async (_, status) => {
+      const gifFileId = "moved-gif-file-id" as FileId;
+      const rereadFile = vi.fn(async () =>
+        status === "success"
+          ? new Blob([GIF_BYTES], { type: MIME_TYPES.gif })
+          : null,
+      );
+      await setupImageTest(
+        [DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS],
+        {
+          generateIdForFile: async () => gifFileId,
+          imageOptions: { gifAutoDecodeMaxFileSizeBytes: 1 },
+          rereadFile,
+        },
+      );
+      await API.drop([
+        {
+          kind: "file",
+          file: new File([GIF_BYTES], "a.gif", { type: MIME_TYPES.gif }),
+        },
+      ]);
+      await waitFor(() => {
+        expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe(
+          "deferred",
+        );
+      });
+      const { blob } = h.app.files[gifFileId];
+      for (const method of ["slice", "arrayBuffer"]) {
+        Object.defineProperty(blob, method, {
+          value: () => {
+            throw new Error("NotFoundError");
+          },
+        });
+      }
+
+      const stillImage = h.app.imageCache.get(gifFileId)?.image;
+
+      await act(async () => {
+        await h.app.loadDeferredGif(gifFileId);
+      });
+
+      expect(rereadFile).toHaveBeenCalledTimes(1);
+      expect(h.app.imageCache.get(gifFileId)?.gifDecodeStatus).toBe(status);
+      if (status === "deferred") {
+        expect(h.app.imageCache.get(gifFileId)?.image).toBe(stillImage);
+      }
+    },
+  );
+
   it("MyOC regression: GIF playback controls emit document changes without creating undo history entries", async () => {
     const gifFileId = "gif-history-file-id" as FileId;
-    mockSuccessfulGifDecode();
 
     await setupImageTest([DEER_IMAGE_DIMENSIONS, DEER_IMAGE_DIMENSIONS], {
       generateIdForFile: async () => gifFileId,
@@ -1355,7 +1422,7 @@ describe("image insertion", () => {
     await API.drop([
       {
         kind: "file",
-        file: new File(["animated-gif"], "animated.gif", {
+        file: new File([GIF_BYTES], "animated.gif", {
           type: MIME_TYPES.gif,
         }),
       },
@@ -1459,6 +1526,773 @@ describe("image insertion", () => {
       expect(h.state.errorMessage).toBe(
         "File is too big. Maximum allowed size is 1MB.",
       );
+    });
+  });
+
+  describe("MyOC regression: onBeforeInsertFiles", () => {
+    type InsertBy = (files: File[]) => Promise<void> | void;
+
+    const insertBy: Record<"drop" | "paste" | "imageTool" | "api", InsertBy> = {
+      drop: (files) => API.drop(files.map((file) => ({ kind: "file", file }))),
+      paste: (files) => {
+        document.dispatchEvent(createPasteEvent({ files }));
+      },
+      imageTool: (files) => {
+        vi.spyOn(filesystemModule, "fileOpen").mockImplementation(
+          async () => files as any,
+        );
+        UI.clickExtraTool("image");
+      },
+      api: async (files) => {
+        await act(async () => {
+          await h.app.api.addImageElementsToScene(
+            files.map((file) => ({ file, customData: {} })),
+            100,
+            100,
+          );
+        });
+      },
+    };
+
+    const setupHook = async (
+      onBeforeInsertFiles?: ExcalidrawProps["onBeforeInsertFiles"],
+    ) => {
+      const generateIdForFile = vi.fn(async (file: File) => `id-${file.name}`);
+      await setupImageTest([DEER_IMAGE_DIMENSIONS, SMILEY_IMAGE_DIMENSIONS], {
+        generateIdForFile,
+        onBeforeInsertFiles,
+      });
+      const files = await Promise.all([
+        API.loadFile("./fixtures/deer.png"),
+        API.loadFile("./fixtures/smiley.png"),
+      ]);
+      return { generateIdForFile, files };
+    };
+
+    const flush = () =>
+      act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+
+    it.each(Object.keys(insertBy) as (keyof typeof insertBy)[])(
+      "calls the hook from %s with the final file ids before it inserts",
+      async (source) => {
+        const onBeforeInsertFiles = vi.fn(async () => {
+          // nothing is placed before the host answers
+          expect(h.elements).toEqual([]);
+          return true;
+        });
+        const { generateIdForFile, files } = await setupHook(
+          onBeforeInsertFiles,
+        );
+
+        await insertBy[source](files);
+
+        await waitFor(() => {
+          expect(h.elements).toEqual([
+            expect.objectContaining({
+              ...INITIALIZED_IMAGE_PROPS,
+              fileId: "id-deer.png",
+            }),
+            expect.objectContaining({
+              ...INITIALIZED_IMAGE_PROPS,
+              fileId: "id-smiley.png",
+            }),
+          ]);
+        });
+        expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith({
+          fileIds: ["id-deer.png", "id-smiley.png"],
+          source,
+          sceneX: expect.any(Number),
+          sceneY: expect.any(Number),
+        });
+        // the ids are generated once, before the hook
+        expect(generateIdForFile).toHaveBeenCalledTimes(2);
+        expect(Object.keys(h.app.files).sort()).toEqual([
+          "id-deer.png",
+          "id-smiley.png",
+        ]);
+      },
+    );
+
+    it.each(Object.keys(insertBy) as (keyof typeof insertBy)[])(
+      "a cancel from %s leaves no element, no file and no undo entry",
+      async (source) => {
+        const onBeforeInsertFiles = vi.fn(async () => false);
+        const { files } = await setupHook(onBeforeInsertFiles);
+
+        await insertBy[source](files);
+
+        await waitFor(() => {
+          expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        });
+        await flush();
+
+        expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+        expect(h.app.files).toEqual({});
+        expect(API.getUndoStack()).toHaveLength(0);
+        if (source === "imageTool") {
+          // reset as a cancelled file picker does
+          expect(h.state.activeTool.type).toBe("selection");
+        }
+      },
+    );
+
+    it("a rejected hook cancels the insert", async () => {
+      const onBeforeInsertFiles = vi.fn(async () => {
+        throw new Error("host failed");
+      });
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      const { files } = await setupHook(onBeforeInsertFiles);
+
+      await insertBy.drop(files);
+
+      await waitFor(() => {
+        expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+      });
+      await flush();
+
+      expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+      expect(h.app.files).toEqual({});
+      expect(API.getUndoStack()).toHaveLength(0);
+      consoleError.mockRestore();
+    });
+
+    it("an async hook that answers later inserts at the original scene position", async () => {
+      let allow: (value: boolean) => void = () => {};
+      const onBeforeInsertFiles = vi.fn(
+        () =>
+          new Promise<boolean>((resolve) => {
+            allow = resolve;
+          }),
+      );
+      await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+        generateIdForFile: async (file: File) => `id-${file.name}`,
+        onBeforeInsertFiles,
+      });
+
+      await API.drop([
+        { kind: "file", file: await API.loadFile("./fixtures/deer.png") },
+      ]);
+      await waitFor(() => {
+        expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+      });
+      const [{ sceneX, sceneY }] = onBeforeInsertFiles.mock.calls[0] as any;
+      await flush();
+      expect(h.elements).toEqual([]);
+
+      // the user pans while the host decides
+      API.setAppState({ scrollX: h.state.scrollX + 500, scrollY: 300 });
+      await act(async () => {
+        allow(true);
+      });
+
+      await waitFor(() => {
+        expect(h.elements).toEqual([
+          expect.objectContaining({
+            ...INITIALIZED_IMAGE_PROPS,
+            ...DEER_IMAGE_DIMENSIONS,
+            fileId: "id-deer.png",
+          }),
+        ]);
+      });
+      const [image] = h.elements;
+      expect(image.x + image.width / 2).toBeCloseTo(sceneX);
+      expect(image.y + image.height / 2).toBeCloseTo(sceneY);
+      expect(API.getUndoStack()).toHaveLength(1);
+    });
+
+    describe("several images", () => {
+      const gif = new File([GIF_BYTES], "animated.gif", {
+        type: MIME_TYPES.gif,
+      });
+      const places = () =>
+        h.elements.map(({ x, y, width, height }) => [x, y, width, height]);
+      const thumbHashes = () =>
+        h.elements.map((el) => (el as ExcalidrawImageElement).thumbHash);
+      const areDeleted = () => h.elements.map(({ isDeleted }) => isDeleted);
+
+      /** Holds the step after the insert. */
+      const holdLoads = () => {
+        let release = () => {};
+        const held = new Promise<void>((resolve) => (release = resolve));
+        const app = h.app as any;
+        const start = app.startInsertedImages;
+        app.startInsertedImages = async (images: unknown) => {
+          await start(images);
+          await held;
+        };
+        return () => act(async () => release());
+      };
+
+      it("inserts them with their files in their final places, as one undo step, before they load", async () => {
+        const { files } = await setupHook();
+        const release = holdLoads();
+        await insertBy.drop([gif, ...files]);
+        await waitFor(() => expect(h.elements).toHaveLength(3));
+
+        expect(API.getUndoStack()).toHaveLength(1);
+        expect(Object.keys(h.app.api.getFiles())).toHaveLength(3);
+        expect(h.elements).toEqual(
+          ["animated.gif", "deer.png", "smiley.png"].map((fileName) =>
+            expect.objectContaining({
+              ...INITIALIZED_IMAGE_PROPS,
+              fileId: `id-${fileName}`,
+              fileName,
+              status: "saved",
+            }),
+          ),
+        );
+        const before = places();
+
+        await release();
+        await waitFor(() =>
+          expect(thumbHashes()).toEqual(Array(3).fill(expect.any(String))),
+        );
+        expect(places()).toEqual(before);
+        expect(API.getUndoStack()).toHaveLength(1);
+        // each file was loaded once, so no original is its own placeholder
+        for (const entry of h.app.imageCache.values()) {
+          expect(entry.placeholderImage).toBe(undefined);
+        }
+      });
+
+      it("an undo during the load takes back all of them, and a redo shows them", async () => {
+        const { files } = await setupHook();
+        const release = holdLoads();
+        await insertBy.drop([...files, gif]);
+        await waitFor(() => expect(h.elements).toHaveLength(3));
+        const before = places();
+
+        Keyboard.undo();
+        expect(areDeleted()).toEqual([true, true, true]);
+        await release();
+        await waitFor(() => expect(thumbHashes()).not.toContain(null));
+        expect(areDeleted()).toEqual([true, true, true]);
+
+        Keyboard.redo();
+        expect(areDeleted()).toEqual([false, false, false]);
+        expect(places()).toEqual(before);
+        expect(API.getUndoStack()).toHaveLength(1);
+      });
+
+      it.each(["drag", "arrow key"])(
+        "keeps a move with the %s during the load, and an undo step of it",
+        async (kind) => {
+          const { files } = await setupHook();
+          const release = holdLoads();
+          await insertBy.drop(files);
+          await waitFor(() => expect(h.elements).toHaveLength(2));
+          const [x, y, width, height] = places()[0];
+          const { x: clientX, y: clientY } = sceneCoordsToViewportCoords(
+            { sceneX: x + width / 2, sceneY: y + height / 2 },
+            h.state,
+          );
+          const mouse = new Pointer("mouse");
+          if (kind === "drag") {
+            // the load ends in the middle of the drag
+            mouse.downAt(clientX, clientY);
+            mouse.moveTo(clientX + 40, clientY + 30);
+          } else {
+            Keyboard.keyPress(KEYS.ARROW_RIGHT);
+          }
+          const [movedX, movedY] = places()[0];
+          expect(movedX).not.toBe(x);
+
+          await release();
+          await waitFor(() => expect(thumbHashes()).not.toContain(null));
+          expect(places()[0]).toEqual([movedX, movedY, width, height]);
+          if (kind === "drag") {
+            mouse.moveTo(clientX + 100, clientY + 50);
+            mouse.upAt(clientX + 100, clientY + 50);
+            expect(places()[0]).toEqual([x + 100, y + 50, width, height]);
+            Keyboard.undo();
+            expect(places()[0]).toEqual([x, y, width, height]);
+          } else {
+            // the snapshot does not have the move yet: the next undo step takes it
+            const inSnapshot = h.store.snapshot.elements.get(h.elements[0].id)!;
+            expect(inSnapshot.x).toBe(x);
+          }
+        },
+      );
+
+      it("removes images that do not load, reports them, and loads the file again for a new insert", async () => {
+        const { files } = await setupHook();
+        const release = holdLoads();
+        const brokenGif = new File(["malformed-gif"], "broken.gif", {
+          type: MIME_TYPES.gif,
+        });
+        await insertBy.drop([brokenGif, ...files]);
+        await waitFor(() => expect(h.elements).toHaveLength(3));
+        await release();
+
+        await waitFor(() => expect(areDeleted()).toEqual([true, false, false]));
+        expect(h.state.errorMessage).toBeTruthy();
+        expect(h.app.imageCache.has("id-broken.gif" as FileId)).toBe(false);
+        expect(thumbHashes().slice(1)).not.toContain(null);
+        Keyboard.undo();
+        expect(areDeleted()).toEqual([true, true, true]);
+      });
+
+      it("keeps an image whose thumbHash cannot be made", async () => {
+        const { files } = await setupHook();
+        const release = holdLoads();
+        await insertBy.drop(files);
+        await waitFor(() => expect(h.elements).toHaveLength(2));
+        const versions = h.elements.map(({ version }) => version);
+        vi.spyOn(
+          CanvasRenderingContext2D.prototype,
+          "getImageData",
+        ).mockImplementation(() => {
+          throw new Error("tainted");
+        });
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        await release();
+        await flush();
+        expect(areDeleted()).toEqual([false, false]);
+        expect(h.state.errorMessage).toBeFalsy();
+        expect(h.elements.map(({ version }) => version)).toEqual(versions);
+        vi.restoreAllMocks();
+      });
+
+      it("keeps a change of the host at the end of the load out of the undo steps", async () => {
+        const { files } = await setupHook();
+        await insertBy.drop(files);
+        await waitFor(() => expect(h.elements).toHaveLength(2));
+        await waitFor(() => expect(thumbHashes()).not.toContain(null));
+        const images = [...h.elements] as any[];
+        await act(async () => {
+          // the host moves an image, and React has not committed that yet
+          h.app.updateScene({
+            elements: h.elements.map((el, index) =>
+              index ? el : newElementWith(el, { x: el.x + 500 }),
+            ),
+            captureUpdate: CaptureUpdateAction.NEVER,
+          });
+          await (h.app as any).finishInsertedImages(images);
+        });
+        const [{ id, x, version, versionNonce }] = h.elements;
+        expect(h.store.snapshot.elements.get(id)).toEqual(
+          expect.objectContaining({ x, version, versionNonce }),
+        );
+      });
+
+      it("does not insert after the editor has closed", async () => {
+        const { files } = await setupHook();
+        let answer = (_: boolean) => {};
+        const { app } = h;
+        const confirm = vi
+          .spyOn(app as any, "confirmInsertFiles")
+          .mockImplementation(
+            () => new Promise<boolean>((resolve) => (answer = resolve)),
+          );
+        const inserted = app.insertImages(files, 0, 0);
+        await waitFor(() => expect(confirm).toHaveBeenCalled());
+        unmountComponent();
+        answer(true);
+        expect(await inserted).toBe(false);
+        expect(Object.keys(app.files)).toHaveLength(0);
+      });
+    });
+
+    it("with no hook, inserts as before with the generated ids", async () => {
+      const { generateIdForFile, files } = await setupHook();
+
+      await insertBy.drop(files);
+
+      await waitFor(() => {
+        expect(h.elements).toEqual([
+          expect.objectContaining({
+            ...INITIALIZED_IMAGE_PROPS,
+            fileId: "id-deer.png",
+          }),
+          expect.objectContaining({
+            ...INITIALIZED_IMAGE_PROPS,
+            fileId: "id-smiley.png",
+          }),
+        ]);
+      });
+      expect(generateIdForFile).toHaveBeenCalledTimes(2);
+    });
+
+    const imageElementWithFile = async (fileId: string) => {
+      const image = API.createElement({
+        type: "image",
+        fileId: fileId as FileId,
+        status: "saved",
+        width: DEER_IMAGE_DIMENSIONS.width,
+        height: DEER_IMAGE_DIMENSIONS.height,
+      });
+      const files: BinaryFiles = {
+        [fileId]: {
+          id: fileId as FileId,
+          mimeType: MIME_TYPES.png,
+          fileName: "deer.png",
+          dataURL: await blobModule.getDataURL(
+            await API.loadFile("./fixtures/deer.png"),
+          ),
+          created: Date.now(),
+        },
+      };
+      return { image, files };
+    };
+
+    const shiftDrop = (file: File, clientX = 200, clientY = 200) => {
+      const event = new h.app.ownerWindow.MouseEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        clientX,
+        clientY,
+        shiftKey: true,
+      });
+      Object.defineProperty(event, "dataTransfer", {
+        value: {
+          dropEffect: "none",
+          types: ["Files"],
+          files: [file],
+          items: [{ kind: "file", type: file.type, getAsFile: () => file }],
+        },
+      });
+      fireEvent(GlobalTestState.interactiveCanvas, event);
+    };
+
+    it.each([true, false])(
+      "asks before a library insert with images (answer %s)",
+      async (answer) => {
+        const onBeforeInsertFiles = vi.fn(async () => answer);
+        await setupImageTest([DEER_IMAGE_DIMENSIONS], { onBeforeInsertFiles });
+        const { image } = await imageElementWithFile("library-image");
+
+        act(() => {
+          h.app.onInsertElements([image]);
+        });
+
+        await waitFor(() => {
+          expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        });
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith({
+          fileIds: ["library-image"],
+          source: "library",
+          sceneX: expect.any(Number),
+          sceneY: expect.any(Number),
+        });
+        await flush();
+
+        if (answer) {
+          expect(h.elements).toEqual([
+            expect.objectContaining({ type: "image", fileId: "library-image" }),
+          ]);
+        } else {
+          expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+          expect(API.getUndoStack()).toHaveLength(0);
+        }
+      },
+    );
+
+    describe("in view mode", () => {
+      const insertInViewMode: Record<"drop" | "paste", InsertBy> = {
+        drop: insertBy.drop,
+        paste: insertBy.paste,
+      };
+
+      const viewModeCases: [keyof typeof insertInViewMode, boolean][] = [
+        ["drop", true],
+        ["drop", false],
+        ["paste", true],
+        ["paste", false],
+      ];
+
+      it.each(viewModeCases)(
+        "a %s in view mode leaves view mode only when the hook allows it (answer %s)",
+        async (source, answer) => {
+          const onBeforeInsertFiles = vi.fn(async () => {
+            // still in view mode while the host decides
+            expect(h.state.viewModeEnabled).toBe(true);
+            return answer;
+          });
+          const { files } = await setupHook(onBeforeInsertFiles);
+          API.setAppState({ viewModeEnabled: true });
+
+          await insertInViewMode[source]([files[0]]);
+
+          await waitFor(() => {
+            expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+          });
+          expect(onBeforeInsertFiles).toHaveBeenCalledWith(
+            expect.objectContaining({ fileIds: ["id-deer.png"], source }),
+          );
+
+          if (answer) {
+            await waitFor(() => {
+              expect(h.elements).toEqual([
+                expect.objectContaining({
+                  ...INITIALIZED_IMAGE_PROPS,
+                  fileId: "id-deer.png",
+                }),
+              ]);
+            });
+            expect(h.state.viewModeEnabled).toBe(false);
+          } else {
+            await flush();
+            expect(h.state.viewModeEnabled).toBe(true);
+            expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+            expect(h.app.files).toEqual({});
+          }
+        },
+      );
+    });
+
+    it("a spreadsheet paste in view mode leaves view mode and opens the charts dialog", async () => {
+      const onBeforeInsertFiles = vi.fn(async () => true);
+      const { files } = await setupHook(onBeforeInsertFiles);
+      API.setAppState({ viewModeEnabled: true });
+
+      // spreadsheet apps put an image of the cells next to the TSV
+      document.dispatchEvent(
+        createPasteEvent({
+          types: { "text/plain": "time\tvalue\n1\t10\n2\t20\n3\t30" },
+          files: [files[0]],
+        }),
+      );
+
+      await waitFor(() => {
+        expect(h.state.openDialog?.name).toBe("charts");
+      });
+      expect(h.state.viewModeEnabled).toBe(false);
+      expect(h.elements).toEqual([]);
+    });
+
+    it("asks before a paste of SVG code, with the id of the normalized SVG file", async () => {
+      // jsdom's Blob has no text(); the SVG normalization reads it
+      const blobText = Object.getOwnPropertyDescriptor(Blob.prototype, "text");
+      Object.defineProperty(Blob.prototype, "text", {
+        configurable: true,
+        value(this: Blob) {
+          return new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsText(this);
+          });
+        },
+      });
+
+      try {
+        const onBeforeInsertFiles = vi.fn(async () => true);
+        const generateIdForFile = vi.fn(async () => "svg-id");
+        await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+          generateIdForFile,
+          onBeforeInsertFiles,
+        });
+
+        document.dispatchEvent(
+          createPasteEvent({
+            types: {
+              "text/plain":
+                '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>',
+            },
+          }),
+        );
+
+        await waitFor(() => {
+          expect(h.elements).toEqual([
+            expect.objectContaining({ type: "image", fileId: "svg-id" }),
+          ]);
+        });
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith(
+          expect.objectContaining({ fileIds: ["svg-id"], source: "paste" }),
+        );
+        expect(generateIdForFile).toHaveBeenCalledTimes(1);
+        expect(generateIdForFile).toHaveBeenCalledWith(
+          expect.objectContaining({ type: MIME_TYPES.svg }),
+        );
+      } finally {
+        if (blobText) {
+          Object.defineProperty(Blob.prototype, "text", blobText);
+        } else {
+          Reflect.deleteProperty(Blob.prototype, "text");
+        }
+      }
+    });
+
+    it.each([true, false])(
+      "asks before a paste of image URLs in mixed content (answer %s)",
+      async (answer) => {
+        const deer = await API.loadFile("./fixtures/deer.png");
+        const fetchMock = vi.fn(async () => ({
+          ok: true,
+          blob: async () => deer,
+        }));
+        vi.stubGlobal("fetch", fetchMock);
+        const onBeforeInsertFiles = vi.fn(async () => answer);
+        await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+          generateIdForFile: async () => "url-image-id",
+          onBeforeInsertFiles,
+        });
+
+        document.dispatchEvent(
+          createPasteEvent({
+            types: {
+              "text/html": '<img src="https://example.com/deer.png" />',
+            },
+          }),
+        );
+
+        await waitFor(() => {
+          expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        });
+        expect(fetchMock).toHaveBeenCalledWith("https://example.com/deer.png");
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith(
+          expect.objectContaining({
+            fileIds: ["url-image-id"],
+            source: "paste",
+          }),
+        );
+
+        if (answer) {
+          await waitFor(() => {
+            expect(h.elements).toEqual([
+              expect.objectContaining({
+                ...INITIALIZED_IMAGE_PROPS,
+                fileId: "url-image-id",
+              }),
+            ]);
+          });
+        } else {
+          await flush();
+          expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+          expect(h.app.files).toEqual({});
+        }
+      },
+    );
+
+    it.each([true, false])(
+      "MyOC regression: a Shift-drop of a PNG with an embedded scene asks to insert the PNG, not the scene (answer %s)",
+      async (answer) => {
+        const onBeforeInsertFiles = vi.fn(async () => answer);
+        await setupImageTest([DEER_IMAGE_DIMENSIONS], { onBeforeInsertFiles });
+        const { image, files } = await imageElementWithFile("embedded-image");
+        const pngFile = new h.app.ownerWindow.File(
+          [
+            await encodePngMetadata({
+              blob: await API.loadFile("./fixtures/smiley.png"),
+              metadata: serializeAsJSON([image], h.state, files, "local"),
+            }),
+          ],
+          "scene.png",
+          { type: MIME_TYPES.png },
+        );
+
+        shiftDrop(pngFile);
+
+        await waitFor(() => {
+          expect(onBeforeInsertFiles).toHaveBeenCalledTimes(1);
+        });
+        expect(onBeforeInsertFiles).toHaveBeenCalledWith(
+          expect.objectContaining({ source: "drop" }),
+        );
+        expect(onBeforeInsertFiles).not.toHaveBeenCalledWith(
+          expect.objectContaining({ fileIds: ["embedded-image"] }),
+        );
+        await flush();
+
+        if (answer) {
+          await waitFor(() => {
+            expect(h.elements).toEqual([
+              expect.objectContaining({ type: "image" }),
+            ]);
+          });
+          expect(h.elements[0]).not.toEqual(
+            expect.objectContaining({ fileId: "embedded-image" }),
+          );
+        } else {
+          expect(h.app.scene.getElementsIncludingDeleted()).toEqual([]);
+          expect(h.app.files).toEqual({});
+          expect(API.getUndoStack()).toHaveLength(0);
+        }
+      },
+    );
+
+    it("without generateIdForFile, the hook gets the generateIdFromFile id of the compressed file", async () => {
+      // the real id function (the suite stubs it with random ids)
+      vi.mocked(blobModule.generateIdFromFile).mockImplementation(
+        realGenerateIdFromFile,
+      );
+      // jsdom's FileReader ArrayBuffers are not accepted by Node's
+      // SubtleCrypto; copy the bytes first
+      const digest = webcrypto.subtle.digest.bind(webcrypto.subtle);
+      const digestSpy = vi
+        .spyOn(window.crypto.subtle, "digest")
+        .mockImplementation((algorithm, data) =>
+          digest(
+            algorithm as string,
+            Uint8Array.from(new Uint8Array(data as ArrayBuffer)),
+          ),
+        );
+      const compressedFile = new File(["compressed"], "compressed.png", {
+        type: MIME_TYPES.png,
+      });
+      const onBeforeInsertFiles = vi.fn(async () => true);
+      await setupImageTest([DEER_IMAGE_DIMENSIONS], {
+        compressImageFile: async () => compressedFile,
+        onBeforeInsertFiles,
+      });
+      const expectedId = createHash("sha1").update("compressed").digest("hex");
+
+      await API.drop([
+        { kind: "file", file: await API.loadFile("./fixtures/deer.png") },
+      ]);
+
+      await waitFor(() => {
+        expect(h.elements).toEqual([
+          expect.objectContaining({ type: "image", fileId: expectedId }),
+        ]);
+      });
+      expect(onBeforeInsertFiles).toHaveBeenCalledWith(
+        expect.objectContaining({ fileIds: [expectedId], source: "drop" }),
+      );
+      digestSpy.mockRestore();
+    });
+
+    it("addImageElementsToScene resolves to the insert result", async () => {
+      const answers = [false, true];
+      const onBeforeInsertFiles = vi.fn(async () => answers.shift()!);
+      const { files } = await setupHook(onBeforeInsertFiles);
+
+      let results: boolean[] = [];
+      await act(async () => {
+        results = [
+          await h.app.api.addImageElementsToScene(
+            [{ file: files[0], customData: {} }],
+            100,
+            100,
+          ),
+          await h.app.api.addImageElementsToScene(
+            [{ file: files[0], customData: {} }],
+            100,
+            100,
+          ),
+        ];
+      });
+
+      expect(results).toEqual([false, true]);
+    });
+
+    it("inserts library elements without images at once, with no hook call", async () => {
+      const onBeforeInsertFiles = vi.fn(async () => false);
+      await setupImageTest([], { onBeforeInsertFiles });
+
+      act(() => {
+        h.app.onInsertElements([API.createElement({ type: "rectangle" })]);
+      });
+
+      expect(h.elements).toEqual([
+        expect.objectContaining({ type: "rectangle" }),
+      ]);
+      expect(onBeforeInsertFiles).not.toHaveBeenCalled();
     });
   });
 });

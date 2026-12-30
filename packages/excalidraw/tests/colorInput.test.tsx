@@ -2,7 +2,8 @@ import { normalizeInputColor } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 
-import { fireEvent, render, waitFor, toggleMenu } from "./test-utils";
+import { API } from "./helpers/api";
+import { fireEvent, render, waitFor } from "./test-utils";
 
 describe("normalizeInputColor", () => {
   describe("hex colors", () => {
@@ -118,11 +119,8 @@ describe("normalizeInputColor", () => {
 });
 
 describe("ColorInput error handling", () => {
-  const openCanvasBackgroundColorPicker = async () => {
+  const openStrokeColorPicker = async () => {
     const { container } = await render(<Excalidraw />);
-
-    // Open main menu to access canvas background color picker
-    toggleMenu(container);
 
     // Set up ResizeObserver for radix-ui components
     (global as any).ResizeObserver = class ResizeObserver {
@@ -136,12 +134,19 @@ describe("ColorInput error handling", () => {
       disconnect() {}
     };
 
-    // Open color picker for canvas background
-    const canvasBgButton = container.querySelector(
-      '[data-openpopup="canvasBackground"]',
-    ) as HTMLButtonElement;
-    expect(canvasBgButton).toBeTruthy();
-    fireEvent.click(canvasBgButton);
+    // a selected element shows its stroke color picker
+    const rectangle = API.createElement({ type: "rectangle" });
+    API.setElements([rectangle]);
+    API.setSelectedElements([rectangle]);
+
+    const strokeButton = await waitFor(() => {
+      const button = container.querySelector(
+        '[data-openpopup="elementStroke"]',
+      ) as HTMLButtonElement;
+      expect(button).toBeTruthy();
+      return button;
+    });
+    fireEvent.click(strokeButton);
 
     // Wait for color picker to open
     await waitFor(() => {
@@ -155,7 +160,7 @@ describe("ColorInput error handling", () => {
   };
 
   it("shows error for invalid hex length (too short)", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     // Enter invalid hex code with length 1
     fireEvent.change(colorInput, { target: { value: "1" } });
@@ -173,7 +178,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("shows error for invalid hex length (too long)", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     // Enter invalid hex code with length 9
     fireEvent.change(colorInput, { target: { value: "123456789" } });
@@ -191,7 +196,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("shows generic error for non-hex-shaped invalid input", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     // Enter invalid input that isn't hex-shaped
     fireEvent.change(colorInput, { target: { value: "zzzzzz" } });
@@ -207,7 +212,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("shows generic error for unrecognized color names", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     // Enter non-hex text (not a valid color name)
     fireEvent.change(colorInput, { target: { value: "notacolor" } });
@@ -223,7 +228,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("does not show an error for a complete named color", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     fireEvent.change(colorInput, { target: { value: "transparent" } });
 
@@ -236,7 +241,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("does not show an error for valid rgb() input", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     fireEvent.change(colorInput, { target: { value: "rgb(255, 0, 0)" } });
 
@@ -248,7 +253,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("does not show error for valid hex codes", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     // Enter valid hex code
     fireEvent.change(colorInput, { target: { value: "ff0000" } });
@@ -263,7 +268,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("clears error when input is cleared", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     // Enter invalid hex code to trigger error
     fireEvent.change(colorInput, { target: { value: "notacolor" } });
@@ -289,7 +294,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("clears error when blurring input", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     // Enter invalid hex code to trigger error
     fireEvent.change(colorInput, { target: { value: "notacolor" } });
@@ -315,7 +320,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("keeps the typed value when editing a valid color", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     fireEvent.change(colorInput, { target: { value: "ff0000" } });
     await waitFor(() => {
@@ -343,7 +348,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("can delete a valid color down to an empty input", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     fireEvent.change(colorInput, { target: { value: "1e9df0" } });
     await waitFor(() => {
@@ -361,7 +366,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("input has aria-invalid attribute when error is shown", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     // Enter invalid hex code to trigger error
     fireEvent.change(colorInput, { target: { value: "notacolor" } });
@@ -373,7 +378,7 @@ describe("ColorInput error handling", () => {
   });
 
   it("input has aria-invalid attribute set to false when no error", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
+    const colorInput = await openStrokeColorPicker();
 
     // Enter valid hex code
     fireEvent.change(colorInput, { target: { value: "ff0000" } });

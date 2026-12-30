@@ -2,6 +2,8 @@ import React from "react";
 
 import { sceneCoordsToViewportCoords } from "@excalidraw/common";
 
+import type { Radians } from "@excalidraw/math";
+
 import { Excalidraw } from "../index";
 import { matchesBinding } from "../keymap";
 import { API } from "../tests/helpers/api";
@@ -50,6 +52,36 @@ describe("MyOC regression: viewpoint flip actions", () => {
     });
     expect(h.elements[0]).toBe(beforeElement);
     expect(API.getUndoStack()).toHaveLength(undoStackSize);
+  });
+
+  it("mirrors the screen in a turned view, so the angle changes sign", () => {
+    const undoStackSize = API.getUndoStack().length;
+    API.setAppState({ viewpointRotation: (Math.PI / 6) as Radians });
+    const at = () =>
+      sceneCoordsToViewportCoords({ sceneX: 20, sceneY: 30 }, h.state);
+    const { width, height, offsetLeft, offsetTop } = h.state;
+
+    const before = at();
+    API.executeAction(actionFlipViewpointHorizontal);
+    expect(h.state.viewpointRotation).toBeCloseTo(-Math.PI / 6);
+    expect(at().x).toBeCloseTo(2 * offsetLeft + width - before.x);
+    expect(at().y).toBeCloseTo(before.y);
+
+    const flipped = at();
+    API.executeAction(actionFlipViewpointVertical);
+    expect(h.state.viewpointRotation).toBeCloseTo(Math.PI / 6);
+    expect(at().x).toBeCloseTo(flipped.x);
+    expect(at().y).toBeCloseTo(2 * offsetTop + height - flipped.y);
+
+    expect(API.getUndoStack()).toHaveLength(undoStackSize);
+  });
+
+  it("keeps the angle of an upright or upside down view", () => {
+    API.executeAction(actionFlipViewpointHorizontal);
+    expect(Object.is(h.state.viewpointRotation, 0)).toBe(true);
+    API.setAppState({ viewpointRotation: Math.PI as Radians });
+    API.executeAction(actionFlipViewpointVertical);
+    expect(h.state.viewpointRotation).toBe(Math.PI);
   });
 
   it("owns Shift+R and Alt+Shift+R without colliding with view mode", () => {

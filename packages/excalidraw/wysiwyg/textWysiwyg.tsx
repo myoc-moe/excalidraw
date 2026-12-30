@@ -11,7 +11,7 @@ import {
   MIME_TYPES,
   applyDarkModeFilter,
   isRTL,
-  getViewpointFlipSign,
+  getViewOrientationCSS,
   hasRTLChars,
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
@@ -23,6 +23,7 @@ import {
 } from "@excalidraw/math";
 
 import {
+  getPositionAfterHeightChange,
   getTextFromElements,
   originalContainerCache,
   updateBoundElements,
@@ -63,7 +64,8 @@ import type {
   ExcalidrawTextContainer,
 } from "@excalidraw/element/types";
 
-import { actionSaveFileToDisk, actionSaveToActiveFile } from "../actions";
+import type { ViewOrientation } from "@excalidraw/common";
+
 import { matchesBinding } from "../keymap";
 
 import {
@@ -86,7 +88,6 @@ import type { ParsedDataTranferList } from "../clipboard";
 import type { BindingId } from "../keymap";
 
 import type App from "../components/App";
-import type { AppState } from "../types";
 
 /**
  * How much further than the browser's caret reveal the canvas pans, in
@@ -124,7 +125,7 @@ const getEditorPlacement = ({
   textAlign,
   angle,
   zoom,
-  viewpointFlip,
+  view,
   getViewportCoords,
 }: {
   /** the text's (unrotated) top left, in scene coords */
@@ -139,7 +140,7 @@ const getEditorPlacement = ({
   textAlign: ExcalidrawTextElement["textAlign"];
   angle: number;
   zoom: number;
-  viewpointFlip: AppState["viewpointFlip"];
+  view: ViewOrientation;
   getViewportCoords: (x: number, y: number) => [number, number];
 }) => {
   const editorWidth = wraps ? boxWidth : Math.ceil(boxWidth);
@@ -153,16 +154,20 @@ const getEditorPlacement = ({
   );
   const [viewportX, viewportY] = getViewportCoords(anchorX, anchorY);
   const degree = (180 * angle) / Math.PI;
-  // MyOC: a flipped viewpoint mirrors the canvas after it rotates the text,
-  // so the editor mirrors about its anchor the same way
-  const flipX = getViewpointFlipSign(viewpointFlip.horizontal);
-  const flipY = getViewpointFlipSign(viewpointFlip.vertical);
-  const mirror = flipX === 1 && flipY === 1 ? "" : `scale(${flipX}, ${flipY}) `;
+  // MyOC: the view flips and turns the canvas after the canvas rotates the
+  // text, so the editor does the same about its anchor
+  const orientation = getViewOrientationCSS(view);
   return {
     editorWidth,
-    transform: `translate(${viewportX}px, ${viewportY}px) ${mirror}rotate(${degree}deg) scale(${zoom}) translate(${
-      -editorWidth * anchorRatio
-    }px, 0px)`,
+    transform: [
+      `translate(${viewportX}px, ${viewportY}px)`,
+      orientation,
+      `rotate(${degree}deg)`,
+      `scale(${zoom})`,
+      `translate(${-editorWidth * anchorRatio}px, 0px)`,
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 };
 
@@ -482,6 +487,10 @@ export const textWysiwyg = ({
 
             app.scene.mutateElement(container, {
               height: targetContainerHeight,
+              // MyOC: a level shape has an angle in a turned view. Its top
+              // edge stays in place. An upright view does as upstream does.
+              ...(app.state.viewpointRotation &&
+                getPositionAfterHeightChange(container, targetContainerHeight)),
             });
             updateBoundElements(container, app.scene, {
               renderEnvironment: app.renderEnvironment,
@@ -500,6 +509,10 @@ export const textWysiwyg = ({
             );
             app.scene.mutateElement(container, {
               height: targetContainerHeight,
+              // MyOC: a level shape has an angle in a turned view. Its top
+              // edge stays in place. An upright view does as upstream does.
+              ...(app.state.viewpointRotation &&
+                getPositionAfterHeightChange(container, targetContainerHeight)),
             });
             updateBoundElements(container, app.scene, {
               renderEnvironment: app.renderEnvironment,
@@ -540,7 +553,7 @@ export const textWysiwyg = ({
         textAlign,
         angle,
         zoom: appState.zoom.value,
-        viewpointFlip: appState.viewpointFlip,
+        view: appState,
         getViewportCoords: (x, y) => {
           const [viewportX, viewportY] = getViewportCoords(x, y);
           return [viewportX - editorBoxLeft, viewportY];
@@ -805,12 +818,12 @@ export const textWysiwyg = ({
   };
 
   /**
-   * A caret typed in under the stats or the styles panel (see
-   * AppText.getTextSidePanels) is out of sight, yet inside the editor's box, so
-   * the browser doesn't reveal it (unlike the sidebar, the panels don't span
-   * the box's height, see updateEditorBoxInsets). Pan the canvas to bring it
-   * out from under the panel, on the canvas' side, with some room to spare —
-   * only then: a text beside or below a panel stays where it is.
+   * A caret typed in under the styles panel (see AppText.getTextSidePanels)
+   * is out of sight, yet inside the editor's box, so the browser doesn't
+   * reveal it (unlike the sidebar, the panel doesn't span the box's height,
+   * see updateEditorBoxInsets). Pan the canvas to bring it out from under the
+   * panel, on the canvas' side, with some room to spare — only then: a text
+   * beside or below the panel stays where it is.
    */
   const followCaretFromUnderPanels = () => {
     const caret = !isDestroyed && getCaretViewportBounds();
@@ -830,9 +843,7 @@ export const textWysiwyg = ({
           panel.left + panel.right < app.state.width
             ? panel.right + CARET_FOLLOW_PADDING - caret.left
             : panel.left - CARET_FOLLOW_PADDING - caret.right;
-        app.viewport.translate((state) => ({
-          scrollX: state.scrollX + panX / state.zoom.value,
-        }));
+        app.viewport.panBy({ x: panX, y: 0 });
         return;
       }
     }
@@ -1027,14 +1038,6 @@ export const textWysiwyg = ({
       event.preventDefault();
       submittedViaKeyboard = true;
       handleSubmit();
-    } else if (actionSaveToActiveFile.keyTest(event)) {
-      event.preventDefault();
-      handleSubmit();
-      app.actionManager.executeAction(actionSaveToActiveFile, "keyboard");
-    } else if (matchesKeymap("action:saveFileToDisk")) {
-      event.preventDefault();
-      handleSubmit();
-      app.actionManager.executeAction(actionSaveFileToDisk, "keyboard");
     } else if (event.key === KEYS.ENTER && event[KEYS.CTRL_OR_CMD]) {
       event.preventDefault();
       if (event.isComposing || event.keyCode === 229) {
@@ -1281,7 +1284,6 @@ export const textWysiwyg = ({
     unbindUpdate();
     unsubOnChange();
     unbindOnScroll();
-    unbindViewpointFlip();
     editorBox?.removeEventListener("scroll", onEditorBoxScroll);
     editorBox?.style.removeProperty("left");
     editorBox?.style.removeProperty("right");
@@ -1492,13 +1494,11 @@ export const textWysiwyg = ({
     }
   });
 
+  // (fires for a flip and a rotation of the view, too)
   const unbindOnScroll = app.onScrollChangeEmitter.on(() => {
     updateWysiwygStyle();
   });
 
-  const unbindViewpointFlip = app.onStateChange("viewpointFlip", () => {
-    updateWysiwygStyle();
-  });
   // The browser reveals an out-of-view caret by scrolling the nearest scroll
   // container: the editor's box, which clips it to the canvas area (off a
   // sidebar too, see updateEditorBoxInsets). Scrolled, the editor
@@ -1523,10 +1523,7 @@ export const textWysiwyg = ({
     // the box only scrolls right and down (it can't go below 0)
     const panX = scrollLeft && scrollLeft + CARET_FOLLOW_PADDING;
     const panY = scrollTop && scrollTop + CARET_FOLLOW_PADDING;
-    app.viewport.translate((state) => ({
-      scrollX: state.scrollX - panX / state.zoom.value,
-      scrollY: state.scrollY - panY / state.zoom.value,
-    }));
+    app.viewport.panBy({ x: -panX, y: -panY });
   };
   editorBox?.addEventListener("scroll", onEditorBoxScroll);
 

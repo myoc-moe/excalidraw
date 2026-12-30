@@ -1,10 +1,10 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 
+import { getLevelAngle } from "@excalidraw/common";
 import { newTextElement } from "@excalidraw/element";
 
 import type { ChartType } from "@excalidraw/element/types";
 
-import { trackEvent } from "../analytics";
 import { isSpreadsheetValidForChartType, renderSpreadsheet } from "../charts";
 import { t } from "../i18n";
 import { exportScene } from "../scene/export";
@@ -193,7 +193,8 @@ export const PasteChartDialog = ({
   rawText: string;
   onClose: () => void;
 }) => {
-  const { onInsertElements, focusContainer, renderEnvironment } = useApp();
+  const app = useApp();
+  const { onInsertElements, focusContainer, renderEnvironment } = app;
   const [colorSeed, setColorSeed] = useState(Math.random());
 
   const handleReshuffleColors = React.useCallback(() => {
@@ -208,7 +209,6 @@ export const PasteChartDialog = ({
 
   const handleChartClick = (chartType: ChartType, elements: ChartElements) => {
     onInsertElements(elements);
-    trackEvent("paste", "chart", chartType);
     onClose();
     focusContainer();
   };
@@ -218,10 +218,10 @@ export const PasteChartDialog = ({
       text: rawText,
       x: 0,
       y: 0,
+      angle: getLevelAngle(app.state),
       renderEnvironment,
     });
     onInsertElements([textElement]);
-    trackEvent("paste", "chart", "plaintext");
     onClose();
     focusContainer();
   };

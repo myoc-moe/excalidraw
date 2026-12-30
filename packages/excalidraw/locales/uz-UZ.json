@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
     "upgrade": "",
     "paste": "",
     "pasteAsPlaintext": "",
@@ -15,9 +13,6 @@
     "moveCanvas": "",
     "cut": "",
     "copy": "",
-    "copyAsPng": "",
-    "copyAsSvg": "",
-    "copyText": "",
     "copySource": "",
     "convertToCode": "",
     "bringForward": "",
@@ -25,8 +20,6 @@
     "bringToFront": "",
     "sendBackward": "",
     "delete": "",
-    "copyStyles": "",
-    "pasteStyles": "",
     "stroke": "",
     "textColor": "",
     "changeStroke": "",
@@ -95,16 +88,13 @@
     "architect": "",
     "artist": "",
     "cartoonist": "",
-    "fileTitle": "",
     "colorPicker": "",
     "canvasColors": "",
-    "canvasBackground": "",
     "drawingCanvas": "",
     "clearCanvas": "",
     "layers": "",
     "actions": "",
     "language": "",
-    "liveCollaboration": "",
     "duplicateSelection": "",
     "untitled": "",
     "name": "",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "",
     "group": "",
     "ungroup": "",
-    "collaborators": "",
-    "you": "",
     "toggleGrid": "",
-    "minimap": "",
     "zoom": "",
     "loadingScene": "",
     "loadScene": "",
@@ -131,12 +118,9 @@
     "flipHorizontal": "",
     "flipVertical": "",
     "viewMode": "",
-    "share": "",
     "showStroke": "",
     "showBackground": "",
     "showFonts": "",
-    "toggleTheme": "",
-    "theme": "",
     "decreaseFontSize": "",
     "increaseFontSize": "",
     "unbindText": "",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "",
     "removeAllElementsFromFrame": "",
     "eyeDropper": "",
-    "followUs": "",
-    "discordChat": "",
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
     "installPWA": "",
     "autoResize": "",
     "toggleAutoResize": "",
-    "imageCropping": "",
-    "unCroppedDimension": "",
     "copyElementLink": "",
     "linkToElement": "",
     "wrapSelectionInFrame": "",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "",
     "exportJSON": "",
-    "exportImage": "",
-    "export": "",
     "copyToClipboard": "",
     "copyLink": "",
-    "save": "",
-    "saveAs": "",
-    "load": "",
     "getShareableLink": "",
     "close": "",
     "selectLanguage": "",
@@ -239,12 +214,8 @@
     "reset": "",
     "createNewRoom": "",
     "fullScreen": "",
-    "darkMode": "",
-    "lightMode": "",
-    "systemMode": "",
     "zenMode": "",
     "objectsSnapMode": "",
-    "exitZenMode": "",
     "cancel": "",
     "clear": "",
     "remove": "",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "",
-    "couldNotCreateShareableLink": "",
-    "couldNotCreateShareableLinkTooBig": "",
-    "couldNotLoadInvalidFile": "",
-    "importBackendFailed": "",
-    "cannotExportEmptyCanvas": "",
-    "couldNotCopyToClipboard": "",
-    "decryptFailed": "",
-    "uploadedSecurly": "",
     "loadSceneOverridePrompt": "",
-    "collabStopOverridePrompt": "",
     "imageDoesNotContainScene": "",
-    "cannotRestoreFromImage": "",
     "invalidSceneUrl": "",
-    "invalidEncryptionKey": "",
-    "collabOfflineWarning": "",
     "localStorageQuotaExceeded": ""
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "",
     "failedToFetchImage": "",
     "cannotResolveCollabServer": "",
-    "collabSaveFailed": "",
-    "collabSaveFailed_sizeExceeded": "",
     "imageToolNotSupported": "",
     "brave_measure_text_error": {
       "line1": "",
-      "line2": "",
-      "line3": "",
-      "line4": ""
+      "line2": ""
     },
     "asyncPasteFailedOnRead": "",
-    "asyncPasteFailedOnParse": "",
-    "copyToSystemClipboardFailed": ""
+    "asyncPasteFailedOnParse": ""
   },
   "toolBar": {
     "selection": "",
@@ -321,24 +275,7 @@
     "noRegion": "",
     "tooComplex": ""
   },
-  "element": {
-    "rectangle": "",
-    "diamond": "",
-    "ellipse": "",
-    "arrow": "",
-    "line": "",
-    "freedraw": "",
-    "text": "",
-    "image": "",
-    "group": "",
-    "frame": "",
-    "stickynote": "",
-    "embeddable": "",
-    "selection": "",
-    "iframe": ""
-  },
   "headings": {
-    "canvasActions": "",
     "selectedShapeActions": "",
     "shapes": ""
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "",
     "leaveCropEditor": ""
   },
-  "canvasError": {
-    "cannotShowPreview": "",
-    "canvasTooBig": "",
-    "canvasTooBigTip": ""
-  },
   "errorSplash": {
     "headingMain": "",
     "clearCanvasMessage": "",
     "clearCanvasCaveat": "",
-    "trackedToSentry": "",
-    "openIssueMessage": "",
     "sceneContent": ""
-  },
-  "shareDialog": {
-    "or": ""
-  },
-  "roomDialog": {
-    "desc_intro": "",
-    "desc_privacy": "",
-    "button_startSession": "",
-    "button_stopSession": "",
-    "desc_inProgressIntro": "",
-    "desc_shareLink": "",
-    "desc_exitSession": "",
-    "shareTitle": ""
   },
   "errorDialog": {
     "title": ""
   },
   "progressDialog": {
-    "title": "",
-    "defaultMessage": ""
-  },
-  "exportDialog": {
-    "disk_title": "",
-    "disk_details": "",
-    "disk_button": "",
-    "link_title": "",
-    "link_details": "",
-    "link_button": "",
-    "excalidrawplus_description": "",
-    "excalidrawplus_button": "",
-    "excalidrawplus_exportError": ""
+    "title": ""
   },
   "helpDialog": {
-    "blog": "",
     "click": "",
     "deepSelect": "",
     "deepBoxSelect": "",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "",
     "curvedArrow": "",
     "curvedLine": "",
-    "documentation": "",
     "doubleClick": "",
     "drag": "",
     "editor": "",
     "editLineArrowPoints": "",
     "editText": "",
-    "github": "",
     "howto": "",
     "or": "",
     "preventBinding": "",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": ""
   },
-  "imageExportDialog": {
-    "header": "",
-    "label": {
-      "withBackground": "",
-      "onlySelected": "",
-      "darkMode": "",
-      "embedScene": "",
-      "scale": "",
-      "padding": ""
-    },
-    "tooltip": {
-      "embedScene": ""
-    },
-    "title": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    },
-    "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
-    }
-  },
   "encrypted": {
     "tooltip": "",
     "link": ""
   },
-  "stats": {
-    "angle": "",
-    "shapes": "",
-    "height": "",
-    "scene": "",
-    "selected": "",
-    "storage": "",
-    "fullTitle": "",
-    "title": "",
-    "generalStats": "",
-    "elementProperties": "",
-    "total": "",
-    "version": "",
-    "versionCopy": "",
-    "versionNotAvailable": "",
-    "width": ""
-  },
   "toast": {
-    "copyStyles": "",
-    "copyToClipboard": "",
-    "copyToClipboardAsPng": "",
-    "copyToClipboardAsSvg": "",
-    "fileSaved": "",
-    "fileSavedToFilename": "",
-    "canvas": "",
-    "selection": "",
     "pasteAsSingleElement": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
@@ -538,7 +391,6 @@
       "center_heading": "",
       "center_heading_line2": "",
       "center_heading_line3": "",
-      "center_heading_plus": "",
       "menuHint": ""
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "",
     "resetTopPicks": ""
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "saveToDisk": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "excalidrawPlus": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "",
-        "button": "",
-        "description": ""
-      },
-      "shareableLink": {
-        "title": "",
-        "button": "",
-        "description": ""
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
-  },
   "quickSearch": {
     "placeholder": ""
   },
@@ -612,16 +424,6 @@
     "empty": "",
     "topPicksTip": "",
     "resetTopPicks": ""
-  },
-  "userList": {
-    "empty": "",
-    "hint": {
-      "text": "",
-      "followStatus": "",
-      "inCall": "",
-      "micMuted": "",
-      "isSpeaking": ""
-    }
   },
   "keys": {
     "ctrl": "",

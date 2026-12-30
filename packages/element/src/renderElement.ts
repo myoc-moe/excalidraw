@@ -29,10 +29,10 @@ import {
   STICKY_NOTE_EDGE_SHADOW_WIDTH,
   STICKY_NOTE_FOOTER,
   STICKY_NOTE_SHADOW_OPACITY,
-  DEFAULT_ZOOM,
+  sceneToViewDirection,
 } from "@excalidraw/common";
 
-import type { ViewpointFlip } from "@excalidraw/common";
+import type { ViewOrientation } from "@excalidraw/common";
 import type {
   AppState,
   StaticCanvasAppState,
@@ -46,6 +46,8 @@ import type {
   RenderableElementsMap,
   InteractiveCanvasRenderConfig,
 } from "@excalidraw/excalidraw/scene/types";
+
+import { getLoadedThumbnail } from "./image";
 
 import { getCreatePath, getRenderEnvironment } from "./renderEnvironment";
 
@@ -70,10 +72,10 @@ import {
   isInitializedImageElement,
   isArrowElement,
   hasBoundTextElement,
-  isMagicFrameElement,
   isFrameLikeElement,
   isImageElement,
 } from "./typeChecks";
+import { elementWithCanvasCache, freeCanvas } from "./elementCanvasCache";
 import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
 
@@ -113,6 +115,25 @@ const isPendingImageElement = (
 ) =>
   isInitializedImageElement(element) &&
   !renderConfig.imageCache.has(element.fileId);
+
+/** MyOC: whether the image shows the thumbnail of a file that is not loaded. It
+ * needs no bitmap: that has many more pixels, and it takes longer to make than
+ * the thumbnail to draw. */
+const isThumbnail = (
+  element: ExcalidrawElement,
+  renderConfig: StaticCanvasRenderConfig,
+  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+) => {
+  if (
+    !isInitializedImageElement(element) ||
+    // it needs the bitmap
+    element.id === appState.croppingElementId ||
+    isImageSpoilerHidden(element, renderConfig.spoiler)
+  ) {
+    return false;
+  }
+  return !!getLoadedThumbnail(renderConfig.imageCache.get(element.fileId));
+};
 
 const getCanvasPadding = (element: ExcalidrawElement) => {
   switch (element.type) {
@@ -238,7 +259,7 @@ type SpoilerOverlay = {
   label: string;
   hovered: boolean;
   flipped: boolean;
-  viewpointFlip: ViewpointFlip;
+  view: Required<ViewOrientation>;
 };
 
 /** MyOC: the "Show spoiler" overlay of `element`, or null when the element
@@ -264,15 +285,15 @@ const getSpoilerOverlay = (
     // the element canvas of a pending image is drawn with no flip (see
     // `drawElementFromCanvas`)
     flipped: !isPendingImageElement(element, renderConfig),
-    viewpointFlip: overlay.viewpointFlip,
+    view: overlay,
   };
 };
 
-/** MyOC: the hover, label, angle, flip and viewport flip state of the
+/** MyOC: the hover, label, angle, flip and view orientation state of the
  * spoiler overlay, or null when the element draws no overlay. Part of the
  * element canvas cache key, so a hover change regenerates only that element.
- * The overlay cancels the blit rotation and flip and the viewport flip, so
- * the key has the angle, the applied flip and the viewport flip: a rotation
+ * The overlay cancels the blit rotation and flip and the view orientation, so
+ * the key has the angle, the applied flip and the view orientation: a rotation
  * or a flip mutates the element in place and keeps the cache entry. */
 const getSpoilerOverlayKey = (overlay: SpoilerOverlay | null): string | null =>
   overlay
@@ -280,8 +301,12 @@ const getSpoilerOverlayKey = (overlay: SpoilerOverlay | null): string | null =>
         overlay.hovered ? 1 : 0,
         overlay.flipped ? overlay.element.scale.join(",") : 0,
         overlay.element.angle,
-        `${overlay.viewpointFlip.horizontal ? 1 : 0},${
-          overlay.viewpointFlip.vertical ? 1 : 0
+        `${overlay.view.viewpointFlip.horizontal ? 1 : 0},${
+          overlay.view.viewpointFlip.vertical ? 1 : 0
+        }${
+          overlay.view.viewpointRotation
+            ? `,${overlay.view.viewpointRotation}`
+            : ""
         }`,
         overlay.label,
       ].join("|")
@@ -304,7 +329,9 @@ const cappedElementCanvasSize = (
   // on zoom.
   //
   // ~ safari mobile canvas area limit
-  const AREA_LIMIT = 16777216;
+  const AREA_LIMIT =
+    (isImageElement(element) && elementWithCanvasCache.getMaxImagePixels()) ||
+    16777216;
   // ~ safari width/height limit based on developer.mozilla.org.
   const WIDTH_HEIGHT_LIMIT = 32767;
 
@@ -393,7 +420,13 @@ const generateElementCanvas = (
 
   const rc = rough.canvas(canvas);
 
-  drawElementOnCanvas(element, rc, context, renderConfig);
+  drawElementOnCanvas(
+    element,
+    rc,
+    context,
+    renderConfig,
+    renderConfig.zoomRedraw?.getReducedImage(element, renderConfig, zoom.value),
+  );
 
   // MyOC: the icon and the button of a hidden image, in the element canvas so
   // that they move with the element
@@ -403,7 +436,7 @@ const generateElementCanvas = (
       label: spoilerOverlay.label,
       hovered: spoilerOverlay.hovered,
       flipped: spoilerOverlay.flipped,
-      viewpointFlip: spoilerOverlay.viewpointFlip,
+      view: spoilerOverlay.view,
     });
   }
 
@@ -438,13 +471,15 @@ const IMAGE_ERROR_PLACEHOLDER_SRC = `data:${
   `<svg viewBox="0 0 668 668" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2"><path d="M464 448H48c-26.51 0-48-21.49-48-48V112c0-26.51 21.49-48 48-48h416c26.51 0 48 21.49 48 48v288c0 26.51-21.49 48-48 48ZM112 120c-30.928 0-56 25.072-56 56s25.072 56 56 56 56-25.072 56-56-25.072-56-56-56ZM64 384h384V272l-87.515-87.515c-4.686-4.686-12.284-4.686-16.971 0L208 320l-55.515-55.515c-4.686-4.686-12.284-4.686-16.971 0L64 336v48Z" style="fill:#888;fill-rule:nonzero" transform="matrix(.81709 0 0 .81709 124.825 145.825)"/><path d="M256 8C119.034 8 8 119.033 8 256c0 136.967 111.034 248 248 248s248-111.034 248-248S392.967 8 256 8Zm130.108 117.892c65.448 65.448 70 165.481 20.677 235.637L150.47 105.216c70.204-49.356 170.226-44.735 235.638 20.676ZM125.892 386.108c-65.448-65.448-70-165.481-20.677-235.637L361.53 406.784c-70.203 49.356-170.226 44.736-235.638-20.676Z" style="fill:#888;fill-rule:nonzero" transform="matrix(.30366 0 0 .30366 506.822 60.065)"/></svg>`,
 )}`;
 
-const getImageSourceSize = (image: HTMLImageElement | HTMLCanvasElement) =>
-  image instanceof HTMLCanvasElement
-    ? { width: image.width, height: image.height }
-    : {
+const getImageSourceSize = (
+  image: HTMLImageElement | HTMLCanvasElement | ImageBitmap,
+) =>
+  "naturalWidth" in image
+    ? {
         width: image.naturalWidth || image.width,
         height: image.naturalHeight || image.height,
-      };
+      }
+    : { width: image.width, height: image.height };
 
 /** draws `image` into the element box, with the element crop scaled to the
  * pixel size of `image` */
@@ -549,6 +584,42 @@ const drawImagePlaceholder = (
   );
 };
 
+/** MyOC: the placeholder of an image whose bitmap is not made yet, drawn on the
+ * scene itself */
+const drawWithheldImage = (
+  element: ExcalidrawImageElement,
+  context: CanvasRenderingContext2D,
+  renderConfig: StaticCanvasRenderConfig,
+  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+  offset: RenderPositionOffset,
+) => {
+  const { x, y, width, height, scale } = element;
+  withSavedContext(context, () => {
+    context.translate(
+      x + width / 2 + offset.x + appState.scrollX,
+      y + height / 2 + offset.y + appState.scrollY,
+    );
+    context.rotate(element.angle);
+    context.scale(scale[0], scale[1]);
+    context.translate(-width / 2, -height / 2);
+    clipImageToRoundness(element, context);
+    const thumbnail =
+      element.fileId && !isImageSpoilerHidden(element, renderConfig.spoiler)
+        ? renderConfig.imageCache.get(element.fileId)?.placeholderImage
+        : undefined;
+    if (thumbnail) {
+      drawCroppedImage(element, context, thumbnail);
+    } else {
+      drawImagePlaceholder(
+        element,
+        context,
+        renderConfig.theme,
+        getRenderEnvironment(renderConfig.renderEnvironment),
+      );
+    }
+  });
+};
+
 const clipImageToRoundness = (
   element: ExcalidrawImageElement,
   context: CanvasRenderingContext2D,
@@ -632,6 +703,9 @@ const drawElementOnCanvas = (
   rc: RoughCanvas,
   context: CanvasRenderingContext2D,
   renderConfig: StaticCanvasRenderConfig,
+  /** MyOC: a smaller copy of the image, with enough pixels for the element
+   * canvas. An export passes none, so it always draws the original. */
+  reducedImage?: ImageBitmap | HTMLCanvasElement,
 ) => {
   switch (element.type) {
     case "stickynote": {
@@ -751,7 +825,11 @@ const drawElementOnCanvas = (
             !renderConfig.isExporting &&
             cacheEntry?.transitionStart !== undefined
           ) {
-            if (transitionDuration > 0) {
+            if (reducedImage) {
+              // No cross-fade: the copy can be gone in its next frame. Another
+              // element with this file can still need the thumbnail.
+              delete cacheEntry.transitionStart;
+            } else if (transitionDuration > 0) {
               const transitionProgress = Math.min(
                 1,
                 (performance.now() - cacheEntry.transitionStart) /
@@ -784,10 +862,10 @@ const drawElementOnCanvas = (
             cacheEntry,
             renderConfig.getGifFrameIndex?.(element),
           );
-          const imageForRender = gifFrame ?? img;
+          const imageForRender = gifFrame ?? reducedImage ?? img;
 
-          // MyOC: imageForRender can be the progressive-load thumbnail, so
-          // scale the crop to its pixel size
+          // MyOC: imageForRender can be the progressive-load thumbnail or a
+          // reduced copy, so scale the crop to its pixel size
           const imageSize = getImageSourceSize(imageForRender);
           const { x, y, width, height } = getImageCropSourceRect(
             element.crop,
@@ -806,47 +884,51 @@ const drawElementOnCanvas = (
             tempCanvas.height = element.height * devicePixelRatio;
             const tempContext = tempCanvas.getContext("2d");
 
-            if (tempContext) {
-              tempContext.scale(devicePixelRatio, devicePixelRatio);
-              tempContext.drawImage(
-                imageForRender,
-                x,
-                y,
-                width,
-                height,
-                0,
-                0,
-                element.width,
-                element.height,
-              );
+            try {
+              if (tempContext) {
+                tempContext.scale(devicePixelRatio, devicePixelRatio);
+                tempContext.drawImage(
+                  imageForRender,
+                  x,
+                  y,
+                  width,
+                  height,
+                  0,
+                  0,
+                  element.width,
+                  element.height,
+                );
 
-              const imageData = tempContext.getImageData(
-                0,
-                0,
-                tempCanvas.width,
-                tempCanvas.height,
-              );
+                const imageData = tempContext.getImageData(
+                  0,
+                  0,
+                  tempCanvas.width,
+                  tempCanvas.height,
+                );
 
-              const data = imageData.data;
+                const data = imageData.data;
 
-              for (let i = 0; i < data.length; i += 4) {
-                data[i] = 255 - data[i];
-                data[i + 1] = 255 - data[i + 1];
-                data[i + 2] = 255 - data[i + 2];
+                for (let i = 0; i < data.length; i += 4) {
+                  data[i] = 255 - data[i];
+                  data[i + 1] = 255 - data[i + 1];
+                  data[i + 2] = 255 - data[i + 2];
+                }
+
+                tempContext.putImageData(imageData, 0, 0);
+                context.drawImage(
+                  tempCanvas,
+                  0,
+                  0,
+                  tempCanvas.width,
+                  tempCanvas.height,
+                  0,
+                  0,
+                  element.width,
+                  element.height,
+                );
               }
-
-              tempContext.putImageData(imageData, 0, 0);
-              context.drawImage(
-                tempCanvas,
-                0,
-                0,
-                tempCanvas.width,
-                tempCanvas.height,
-                0,
-                0,
-                element.width,
-                element.height,
-              );
+            } finally {
+              freeCanvas(tempCanvas);
             }
           } else {
             if (shouldInvertImage) {
@@ -936,26 +1018,19 @@ const drawElementOnCanvas = (
   }
 };
 
-export const elementWithCanvasCache = new WeakMap<
-  ExcalidrawElement,
-  ExcalidrawElementWithCanvas
->();
-
-const generateElementWithCanvas = (
+/**
+ * MyOC: whether the cached bitmap of an element can be drawn as it is.
+ * "oldZoom": the zoom level is the only thing that changed, so the bitmap is
+ * still right when it is stretched.
+ */
+export const getElementCanvasStatus = (
   element: NonDeletedExcalidrawElement,
   elementsMap: NonDeletedSceneElementsMap,
   renderConfig: StaticCanvasRenderConfig,
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
-) => {
-  const zoom: Zoom = renderConfig ? appState.zoom : DEFAULT_ZOOM;
-  const renderEnvironment = getRenderEnvironment(
-    renderConfig.renderEnvironment,
-  );
-  const prevElementWithCanvas = elementWithCanvasCache.get(element);
-  const shouldRegenerateBecauseZoom =
-    prevElementWithCanvas &&
-    prevElementWithCanvas.zoomValue !== zoom.value &&
-    !appState?.shouldCacheIgnoreZoom;
+  spoilerOverlay = getSpoilerOverlay(element, renderConfig),
+): "fresh" | "oldZoom" | "outdated" => {
+  const cached = elementWithCanvasCache.get(element);
   const imageCrop = isImageElement(element) ? element.crop : null;
   // MyOC: a hidden file draws no cross-fade, so it needs no new canvas
   const hasActiveImageTransition =
@@ -964,51 +1039,83 @@ const generateElementWithCanvas = (
       undefined &&
     !isImageSpoilerHidden(element, renderConfig.spoiler);
 
-  const containingFrameOpacity =
-    getContainingFrame(element, elementsMap)?.opacity || 100;
+  if (
+    !cached ||
+    cached.theme !== appState.theme ||
+    cached.deviceScale !== renderConfig.scale ||
+    cached.environment !==
+      getRenderEnvironment(renderConfig.renderEnvironment) ||
+    cached.imageCrop !== imageCrop ||
+    hasActiveImageTransition ||
+    cached.containingFrameOpacity !==
+      (getContainingFrame(element, elementsMap)?.opacity || 100) ||
+    cached.spoilerOverlayKey !== getSpoilerOverlayKey(spoilerOverlay)
+  ) {
+    return "outdated";
+  }
+  return cached.zoomValue === appState.zoom.value ? "fresh" : "oldZoom";
+};
+
+/** MyOC: whether to make no bitmap now for an element that has none. */
+const isBitmapWithheld = (
+  element: ExcalidrawElement,
+  { getMissingBitmapMode, zoomRedraw }: StaticCanvasRenderConfig,
+) => !!getMissingBitmapMode || !!zoomRedraw?.isPending(element);
+
+export const generateElementWithCanvas = (
+  element: NonDeletedExcalidrawElement,
+  elementsMap: NonDeletedSceneElementsMap,
+  renderConfig: StaticCanvasRenderConfig,
+  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+) => {
+  const prevElementWithCanvas = elementWithCanvasCache.get(element);
   const spoilerOverlay = getSpoilerOverlay(element, renderConfig);
+  const status = getElementCanvasStatus(
+    element,
+    elementsMap,
+    renderConfig,
+    appState,
+    spoilerOverlay,
+  );
 
   if (
-    !prevElementWithCanvas ||
-    shouldRegenerateBecauseZoom ||
-    prevElementWithCanvas.theme !== appState.theme ||
-    prevElementWithCanvas.deviceScale !== renderConfig.scale ||
-    prevElementWithCanvas.environment !== renderEnvironment ||
-    prevElementWithCanvas.imageCrop !== imageCrop ||
-    hasActiveImageTransition ||
-    prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
-    prevElementWithCanvas.spoilerOverlayKey !==
-      getSpoilerOverlayKey(spoilerOverlay)
+    prevElementWithCanvas &&
+    (status === "fresh" ||
+      (status === "oldZoom" &&
+        (appState.shouldCacheIgnoreZoom ||
+          renderConfig.zoomRedraw?.isPending(element))))
   ) {
-    const elementWithCanvas = generateElementCanvas(
-      element,
-      elementsMap,
-      zoom,
-      renderConfig,
-      appState,
-      spoilerOverlay,
-    );
-
-    if (!elementWithCanvas) {
-      return null;
-    }
-
-    elementWithCanvasCache.set(element, elementWithCanvas);
-
-    return elementWithCanvas;
+    return prevElementWithCanvas;
   }
-  return prevElementWithCanvas;
+  if (isBitmapWithheld(element, renderConfig)) {
+    return null;
+  }
+
+  const elementWithCanvas = generateElementCanvas(
+    element,
+    elementsMap,
+    appState.zoom,
+    renderConfig,
+    appState,
+    spoilerOverlay,
+  );
+
+  if (elementWithCanvas) {
+    elementWithCanvasCache.set(element, elementWithCanvas);
+  }
+  return elementWithCanvas;
 };
 
 /**
  * Whether an element's cached bitmap may be laid on the device-pixel grid:
- * unrotated or at a right angle, and not during a zoom gesture. The cached
+ * at a right angle on screen (the view can be turned, too), and not during a
+ * zoom gesture. The cached
  * path disables smoothing for exactly these — a nearest-neighbor 1:1 blit is
  * a pixel-exact copy, and rounding its origin keeps it off the half-pixel
  * boundary where it tears — and every eligible blit is snapped. It is
  * eligibility, not a guarantee of a 1:1 copy: freedraw is blitted with
- * smoothing on, and a size-capped cache is rescaled; snapping is harmless
- * for both.
+ * smoothing on, and a size-capped cache (of a shape or a text) is rescaled;
+ * snapping is harmless for both.
  *
  * Not during a zoom gesture: the bitmaps stay at the old scale and are
  * resampled, and blurry shapes look better on low resolution (while still
@@ -1016,13 +1123,31 @@ const generateElementWithCanvas = (
  * Right angles qualify because smoothing can be off there without aliasing
  * (for other angles it is terrible on Chromium); the right-angle test
  * tolerates float arithmetic.
+ *
+ * MyOC: for the same reason, not while the bitmap is still from another zoom
+ * level after the gesture (see `ZoomRedraw`), and not for an image whose bitmap
+ * is size-capped, which would look blocky.
  */
 const canSnapElement = (
-  element: ExcalidrawElement,
+  { element, zoomValue, scale }: ExcalidrawElementWithCanvas,
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
-) =>
-  !appState?.shouldCacheIgnoreZoom &&
-  (!element.angle || isRightAngleRads(element.angle));
+) => {
+  if (
+    appState.shouldCacheIgnoreZoom ||
+    zoomValue !== appState.zoom.value ||
+    (isImageElement(element) && scale !== zoomValue)
+  ) {
+    return false;
+  }
+  if (!appState.viewpointRotation) {
+    return !element.angle || isRightAngleRads(element.angle);
+  }
+  const { x, y } = sceneToViewDirection(
+    { x: Math.cos(element.angle), y: Math.sin(element.angle) },
+    appState,
+  );
+  return isRightAngleRads(Math.atan2(y, x) as Radians);
+};
 
 /**
  * Breaks a `Math.round` tie at exactly half a device pixel the same way
@@ -1122,7 +1247,7 @@ const drawElementFromCanvas = (
     let drawY =
       (y1 + positionOffset.y + appState.scrollY) * devicePixelRatio - padding;
 
-    const transform = canSnapElement(element, appState)
+    const transform = canSnapElement(elementWithCanvas, appState)
       ? context.getTransform()
       : null;
 
@@ -1226,13 +1351,20 @@ export const renderSelectionElement = (
   context: CanvasRenderingContext2D,
   appState: InteractiveCanvasAppState,
   selectionColor: InteractiveCanvasRenderConfig["selectionColor"],
+  /** MyOC: drawn as given, with no dark mode filter. Not set: the old blue. */
+  fillColor?: string,
 ) => {
   context.save();
   context.translate(element.x + appState.scrollX, element.y + appState.scrollY);
-  context.fillStyle = applyDarkModeFilter(
-    "rgba(0, 0, 200, 0.04)",
-    appState.theme === THEME.DARK,
-  );
+  if (element.angle) {
+    // MyOC: level on screen in a turned view
+    context.translate(element.width / 2, element.height / 2);
+    context.rotate(element.angle);
+    context.translate(-element.width / 2, -element.height / 2);
+  }
+  context.fillStyle =
+    fillColor ??
+    applyDarkModeFilter("rgba(0, 0, 200, 0.04)", appState.theme === THEME.DARK);
 
   // render from 0.5px offset  to get 1px wide line
   // https://stackoverflow.com/questions/7530593/html5-canvas-and-line-width/7531540#7531540
@@ -1268,6 +1400,20 @@ export const renderElement = (
     !appState.selectedElementIds[element.id] &&
     !appState.hoveredElementIds[element.id];
 
+  const isDrawnDirectly =
+    renderConfig.isExporting ||
+    (!renderConfig.getMissingBitmapMode
+      ? isThumbnail(element, renderConfig, appState)
+      : !isFrameLikeElement(element) &&
+        (isThumbnail(element, renderConfig, appState) ||
+          getElementCanvasStatus(
+            element,
+            allElementsMap,
+            renderConfig,
+            appState,
+          ) === "outdated") &&
+        renderConfig.getMissingBitmapMode(element) === "direct");
+
   context.save();
   context.globalAlpha =
     renderState.opacity *
@@ -1275,7 +1421,7 @@ export const renderElement = (
   // Cached bitmaps apply the offset before pixel snapping. Moving it into
   // the canvas transform first loses precision at half-device-pixel ties.
   if (
-    (renderConfig.isExporting || isFrameLikeElement(element)) &&
+    (isDrawnDirectly || isFrameLikeElement(element)) &&
     (renderState.offset.x || renderState.offset.y)
   ) {
     context.translate(renderState.offset.x, renderState.offset.y);
@@ -1290,6 +1436,7 @@ export const renderElement = (
       renderConfig,
       appState,
       renderState,
+      isDrawnDirectly,
     );
   } finally {
     context.restore();
@@ -1305,9 +1452,10 @@ const drawElement = (
   renderConfig: StaticCanvasRenderConfig,
   appState: StaticCanvasAppState | InteractiveCanvasAppState,
   renderState: ElementRenderState,
+  /** without a bitmap, as for an export */
+  isDrawnDirectly: boolean,
 ) => {
   switch (element.type) {
-    case "magicframe":
     case "frame": {
       if (appState.frameRendering.enabled && appState.frameRendering.outline) {
         withSavedContext(context, () => {
@@ -1322,14 +1470,6 @@ const drawElement = (
             FRAME_STYLE.strokeColor,
             appState.theme === THEME.DARK,
           );
-
-          // TODO change later to only affect AI frames
-          if (isMagicFrameElement(element)) {
-            context.strokeStyle =
-              appState.theme === THEME.LIGHT
-                ? "#7affd7"
-                : applyDarkModeFilter("#1d8264");
-          }
 
           if (FRAME_STYLE.radius && context.roundRect) {
             context.beginPath();
@@ -1350,7 +1490,7 @@ const drawElement = (
       break;
     }
     case "freedraw": {
-      if (renderConfig.isExporting) {
+      if (isDrawnDirectly) {
         const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
         const cx = (x1 + x2) / 2 + appState.scrollX;
         const cy = (y1 + y2) / 2 + appState.scrollY;
@@ -1395,7 +1535,7 @@ const drawElement = (
     case "text":
     case "iframe":
     case "embeddable": {
-      if (renderConfig.isExporting) {
+      if (isDrawnDirectly) {
         const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
         const centerX = (x1 + x2) / 2;
         const centerY = (y1 + y2) / 2;
@@ -1490,6 +1630,18 @@ const drawElement = (
         );
 
         if (!elementWithCanvas) {
+          if (
+            isImageElement(element) &&
+            isBitmapWithheld(element, renderConfig)
+          ) {
+            drawWithheldImage(
+              element,
+              context,
+              renderConfig,
+              appState,
+              renderState.offset,
+            );
+          }
           return;
         }
 
@@ -1497,7 +1649,7 @@ const drawElement = (
 
         // see `canSnapElement` for why not during zoom gestures or at
         // other angles
-        if (canSnapElement(element, appState)) {
+        if (canSnapElement(elementWithCanvas, appState)) {
           // Disabling smoothing makes output much sharper, especially for
           // text. Unless for non-right angles, where the aliasing is really
           // terrible on Chromium.
@@ -1525,48 +1677,52 @@ const drawElement = (
             : null;
 
         if (uncroppedElementCanvas) {
-          // the crop editor shows the uncropped image, faded outside the
-          // crop: one bitmap, so cropping moves only the crop's edges over it
-          // (the cropped image's own bitmap snaps to whole pixels by its own
-          // corner, shifting the image by a pixel as that corner moves)
-          withSavedContext(context, () => {
-            context.globalAlpha = 0.1;
-            drawElementFromCanvas(
-              uncroppedElementCanvas,
-              context,
-              renderConfig,
-              appState,
-              allElementsMap,
-              // The crop editor's uncropped preview stays at document coordinates.
-              ZERO_RENDER_OFFSET,
-            );
-          });
+          try {
+            // the crop editor shows the uncropped image, faded outside the
+            // crop: one bitmap, so cropping moves only the crop's edges over it
+            // (the cropped image's own bitmap snaps to whole pixels by its own
+            // corner, shifting the image by a pixel as that corner moves)
+            withSavedContext(context, () => {
+              context.globalAlpha = 0.1;
+              drawElementFromCanvas(
+                uncroppedElementCanvas,
+                context,
+                renderConfig,
+                appState,
+                allElementsMap,
+                // The crop editor's uncropped preview stays at document coordinates.
+                ZERO_RENDER_OFFSET,
+              );
+            });
 
-          const [x1, y1, x2, y2] = getElementAbsoluteCoords(
-            elementWithCanvas.element,
-            allElementsMap,
-          );
-          withSavedContext(context, () => {
-            // (built in the element's rotated box: save/restore leaves the path)
-            context.save();
-            context.translate(
-              (x1 + x2) / 2 + renderState.offset.x + appState.scrollX,
-              (y1 + y2) / 2 + renderState.offset.y + appState.scrollY,
-            );
-            context.rotate(elementWithCanvas.element.angle);
-            context.beginPath();
-            context.rect((x1 - x2) / 2, (y1 - y2) / 2, x2 - x1, y2 - y1);
-            context.restore();
-            context.clip();
-            drawElementFromCanvas(
-              uncroppedElementCanvas,
-              context,
-              renderConfig,
-              appState,
+            const [x1, y1, x2, y2] = getElementAbsoluteCoords(
+              elementWithCanvas.element,
               allElementsMap,
-              renderState.offset,
             );
-          });
+            withSavedContext(context, () => {
+              // (built in the element's rotated box: save/restore leaves the path)
+              context.save();
+              context.translate(
+                (x1 + x2) / 2 + renderState.offset.x + appState.scrollX,
+                (y1 + y2) / 2 + renderState.offset.y + appState.scrollY,
+              );
+              context.rotate(elementWithCanvas.element.angle);
+              context.beginPath();
+              context.rect((x1 - x2) / 2, (y1 - y2) / 2, x2 - x1, y2 - y1);
+              context.restore();
+              context.clip();
+              drawElementFromCanvas(
+                uncroppedElementCanvas,
+                context,
+                renderConfig,
+                appState,
+                allElementsMap,
+                renderState.offset,
+              );
+            });
+          } finally {
+            freeCanvas(uncroppedElementCanvas.canvas);
+          }
         } else {
           drawElementFromCanvas(
             elementWithCanvas,

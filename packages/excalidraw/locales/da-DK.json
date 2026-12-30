@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "Tilmeld dig",
-    "signIn": "Log ind",
     "upgrade": "Opgrader",
     "paste": "Indsæt",
     "pasteAsPlaintext": "Indsæt som ren tekst",
@@ -15,9 +13,6 @@
     "moveCanvas": "Flyt lærred",
     "cut": "Klip",
     "copy": "Kopiér",
-    "copyAsPng": "Kopiér til udklipsholder som PNG",
-    "copyAsSvg": "Kopiér til udklipsholder som SVG",
-    "copyText": "Kopiér til udklipsholder som tekst",
     "copySource": "Kopiér kilde til udklipsholder",
     "convertToCode": "Konvertér til kode",
     "bringForward": "Flyt fremad",
@@ -25,8 +20,6 @@
     "bringToFront": "Placer forrest",
     "sendBackward": "Flyt bagud",
     "delete": "Slet",
-    "copyStyles": "Kopiér stil",
-    "pasteStyles": "Indsæt stil",
     "stroke": "Streg",
     "textColor": "Tekstfarve",
     "changeStroke": "Ændr stregfarve",
@@ -95,16 +88,13 @@
     "architect": "Arkitekt",
     "artist": "Kunstner",
     "cartoonist": "Tegneserietegner",
-    "fileTitle": "Filnavn",
     "colorPicker": "Farvevælger",
     "canvasColors": "Brugt på lærredet",
-    "canvasBackground": "Lærredsbaggrund",
     "drawingCanvas": "Tegnelærred",
     "clearCanvas": "Ryd lærred",
     "layers": "Lag",
     "actions": "Handlinger",
     "language": "Sprog",
-    "liveCollaboration": "Livesamarbejde...",
     "duplicateSelection": "Duplikér",
     "untitled": "Unavngivet",
     "name": "Navn",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Lavet med Excalidraw",
     "group": "Gruppér markering",
     "ungroup": "Ophæv gruppering",
-    "collaborators": "Samarbejdspartnere",
-    "you": "Dig",
     "toggleGrid": "Slå gitter til/fra",
-    "minimap": "Minikort",
     "zoom": "Zoom",
     "loadingScene": "Indlæser scene…",
     "loadScene": "Indlæs scene fra fil",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Vend vandret",
     "flipVertical": "Vend lodret",
     "viewMode": "Visningstilstand",
-    "share": "Del",
     "showStroke": "Vis farvevælger til streg",
     "showBackground": "Vis farvevælger til baggrund",
     "showFonts": "Vis skrifttypevælger",
-    "toggleTheme": "Slå lys/mørkt tema til/fra",
-    "theme": "Tema",
     "decreaseFontSize": "Formindsk skriftstørrelse",
     "increaseFontSize": "Forøg skriftstørrelse",
     "unbindText": "Frigør tekst",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "Markér alle elementer i rammen",
     "removeAllElementsFromFrame": "Fjern alle elementer fra rammen",
     "eyeDropper": "Vælg farve fra lærredet",
-    "followUs": "Følg os",
-    "discordChat": "Discord-chat",
     "zoomToFitViewport": "Zoom, så det passer til visningen",
     "zoomToFitSelection": "Zoom, så markeringen kan ses",
     "zoomToFit": "Zoom, så alle elementer kan ses",
     "installPWA": "Installer Excalidraw lokalt (PWA)",
     "autoResize": "Slå automatisk tilpasning af tekststørrelse til",
     "toggleAutoResize": "Slå automatisk tilpasning af tekststørrelse til/fra",
-    "imageCropping": "Beskæring af billede",
-    "unCroppedDimension": "Ubeskåret størrelse",
     "copyElementLink": "Kopiér link til objektet",
     "linkToElement": "Link til objektet",
     "wrapSelectionInFrame": "Placer markeringen i en ramme",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Nulstil lærredet",
     "exportJSON": "Eksportér til fil",
-    "exportImage": "Eksportér billede...",
-    "export": "Gem i...",
     "copyToClipboard": "Kopiér til udklipsholder",
     "copyLink": "Kopiér link",
-    "save": "Gem i den aktuelle fil",
-    "saveAs": "Gem som",
-    "load": "Åbn",
     "getShareableLink": "Få et link til deling",
     "close": "Luk",
     "selectLanguage": "Vælg sprog",
@@ -239,12 +214,8 @@
     "reset": "Nulstil",
     "createNewRoom": "Opret nyt rum",
     "fullScreen": "Fuld skærm",
-    "darkMode": "Mørk tilstand",
-    "lightMode": "Lys tilstand",
-    "systemMode": "Følg systemet",
     "zenMode": "Zentilstand",
     "objectsSnapMode": "Fastgør til objekter",
-    "exitZenMode": "Afslut zentilstand",
     "cancel": "Annuller",
     "clear": "Ryd",
     "remove": "Fjern",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "Dette vil rydde hele lærredet. Er du sikker?",
-    "couldNotCreateShareableLink": "Kunne ikke oprette delbart link.",
-    "couldNotCreateShareableLinkTooBig": "Kunne ikke oprette delbart link: scenen er for stor",
-    "couldNotLoadInvalidFile": "Kunne ikke indlæse ugyldig fil",
-    "importBackendFailed": "Import fra backend mislykkedes.",
-    "cannotExportEmptyCanvas": "Et tomt lærred kan ikke eksporteres.",
-    "couldNotCopyToClipboard": "Der kunne ikke kopieres til udklipsholderen.",
-    "decryptFailed": "Dataene kunne ikke dekrypteres.",
-    "uploadedSecurly": "Overførslen er sikret med end-to-end-kryptering, så hverken Excalidraws server eller tredjeparter kan læse indholdet.",
     "loadSceneOverridePrompt": "Hvis du indlæser en ekstern tegning, erstattes dit nuværende indhold. Vil du fortsætte?",
-    "collabStopOverridePrompt": "Hvis du stopper sessionen, overskrives din tidligere, lokalt gemte tegning. Er du sikker?\n\n(Hvis du vil beholde din lokale tegning, så luk bare browserfanen i stedet.)",
     "imageDoesNotContainScene": "Billedet ser ikke ud til at indeholde scenedata. Slog du indlejring af scenen til under eksporten?",
-    "cannotRestoreFromImage": "Scenen kunne ikke gendannes fra denne billedfil",
     "invalidSceneUrl": "Scenen kunne ikke importeres fra den angivne URL. Enten er den forkert udformet, eller den indeholder ikke gyldige Excalidraw JSON-data.",
-    "invalidEncryptionKey": "Krypteringsnøglen skal være på 22 tegn. Livesamarbejde er slået fra.",
-    "collabOfflineWarning": "Der er ingen internetforbindelse.\nDine ændringer bliver ikke gemt!",
     "localStorageQuotaExceeded": "Browserens lagerkvote er opbrugt. Ændringer bliver ikke gemt."
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "SVG-billedet kunne ikke indsættes. SVG-koden ser ugyldig ud.",
     "failedToFetchImage": "Billedet kunne ikke hentes.",
     "cannotResolveCollabServer": "Der kunne ikke oprettes forbindelse til samarbejdsserveren. Genindlæs siden, og prøv igen.",
-    "collabSaveFailed": "Der kunne ikke gemmes i backend-databasen. Hvis problemet fortsætter, bør du gemme filen lokalt, så du ikke mister dit arbejde.",
-    "collabSaveFailed_sizeExceeded": "Der kunne ikke gemmes i backend-databasen, fordi lærredet ser ud til at være for stort. Gem filen lokalt, så du ikke mister dit arbejde.",
     "imageToolNotSupported": "Billeder er slået fra.",
     "brave_measure_text_error": {
       "line1": "Det ser ud til, at du bruger Brave-browseren med indstillingen <bold>Aggressively Block Fingerprinting</bold> slået til.",
-      "line2": "Det kan ødelægge <bold>tekstelementerne</bold> i dine tegninger.",
-      "line3": "Vi anbefaler kraftigt, at du slår indstillingen fra. Du kan følge <link>disse trin</link> for at gøre det.",
-      "line4": "Hvis det ikke løser visningen af tekstelementer at slå indstillingen fra, så opret et <issueLink>issue</issueLink> på vores GitHub, eller skriv til os på <discordLink>Discord</discordLink>"
+      "line2": "Det kan ødelægge <bold>tekstelementerne</bold> i dine tegninger."
     },
     "asyncPasteFailedOnRead": "Der kunne ikke indsættes (systemets udklipsholder kunne ikke læses).",
-    "asyncPasteFailedOnParse": "Der kunne ikke indsættes.",
-    "copyToSystemClipboardFailed": "Der kunne ikke kopieres til udklipsholderen."
+    "asyncPasteFailedOnParse": "Der kunne ikke indsættes."
   },
   "toolBar": {
     "selection": "Markering",
@@ -321,24 +275,7 @@
     "noRegion": "Der blev ikke fundet et lukket område at fylde her.",
     "tooComplex": "Området er for komplekst til at blive fyldt."
   },
-  "element": {
-    "rectangle": "Rektangel",
-    "diamond": "Rombe",
-    "ellipse": "Ellipse",
-    "arrow": "Pil",
-    "line": "Linje",
-    "freedraw": "Frihånd",
-    "text": "Tekst",
-    "image": "Billede",
-    "group": "Gruppe",
-    "frame": "Ramme",
-    "stickynote": "Notesseddel",
-    "embeddable": "Indlejring fra nettet",
-    "selection": "Markering",
-    "iframe": "IFrame"
-  },
   "headings": {
-    "canvasActions": "Handlinger for lærredet",
     "selectedShapeActions": "Handlinger for den valgte figur",
     "shapes": "Figurer"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "Dobbeltklik på billedet, eller tryk på {{shortcut}} for at beskære det",
     "leaveCropEditor": "Klik uden for billedet, eller tryk på {{shortcut_1}} eller {{shortcut_2}} for at afslutte beskæringen"
   },
-  "canvasError": {
-    "cannotShowPreview": "Forhåndsvisningen kan ikke vises",
-    "canvasTooBig": "Lærredet er måske for stort.",
-    "canvasTooBigTip": "Tip: Prøv at flytte de elementer, der ligger længst fra hinanden, lidt tættere sammen."
-  },
   "errorSplash": {
     "headingMain": "Der opstod en fejl. Prøv at <button>genindlæse siden</button>.",
     "clearCanvasMessage": "Hvis det ikke hjælper at genindlæse, så prøv at <button>rydde lærredet</button>.",
     "clearCanvasCaveat": " Det betyder, at du mister dit arbejde ",
-    "trackedToSentry": "Fejlen med id {{eventId}} er registreret i vores system.",
-    "openIssueMessage": "Vi har sørget for ikke at tage oplysninger om din scene med i fejlrapporten. Hvis din scene ikke er privat, kan du overveje at følge op i vores <button>fejlsporing</button>. Kopiér oplysningerne nedenfor, og indsæt dem i GitHub-issuet.",
     "sceneContent": "Scenens indhold:"
-  },
-  "shareDialog": {
-    "or": "Eller"
-  },
-  "roomDialog": {
-    "desc_intro": "Invitér andre til at samarbejde om din tegning.",
-    "desc_privacy": "Bare rolig – sessionen er end-to-end-krypteret og helt privat. Ikke engang vores server kan se, hvad du tegner.",
-    "button_startSession": "Start session",
-    "button_stopSession": "Stop session",
-    "desc_inProgressIntro": "Der er nu en session med livesamarbejde i gang.",
-    "desc_shareLink": "Del dette link med dem, du vil samarbejde med:",
-    "desc_exitSession": "Hvis du stopper sessionen, afbrydes din forbindelse til rummet, men du kan fortsætte med at arbejde lokalt på scenen. Det påvirker ikke andre, og de kan stadig samarbejde om deres udgave.",
-    "shareTitle": "Deltag i en session med livesamarbejde i Excalidraw"
   },
   "errorDialog": {
     "title": "Fejl"
   },
   "progressDialog": {
-    "title": "Gemmer",
-    "defaultMessage": "Forbereder at gemme ..."
-  },
-  "exportDialog": {
-    "disk_title": "Gem til disk",
-    "disk_details": "Eksportér scenedata til en fil, som du senere kan importere fra.",
-    "disk_button": "Gem i fil",
-    "link_title": "Link til deling",
-    "link_details": "Eksportér som et skrivebeskyttet link.",
-    "link_button": "Eksportér til link",
-    "excalidrawplus_description": "Gem scenen i dit Excalidraw+-arbejdsområde.",
-    "excalidrawplus_button": "Eksportér",
-    "excalidrawplus_exportError": "Der kunne ikke eksporteres til Excalidraw+ lige nu..."
+    "title": "Gemmer"
   },
   "helpDialog": {
-    "blog": "Læs vores blog",
     "click": "klik",
     "deepSelect": "Dybdemarkering",
     "deepBoxSelect": "Dybdemarkering i området, og undgå at trække",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "Navigér i et rutediagram",
     "curvedArrow": "Buet pil",
     "curvedLine": "Buet linje",
-    "documentation": "Dokumentation",
     "doubleClick": "dobbeltklik",
     "drag": "træk",
     "editor": "Editor",
     "editLineArrowPoints": "Redigér punkter på linje/pil",
     "editText": "Redigér tekst / tilføj etiket",
-    "github": "Har du fundet en fejl? Indsend",
     "howto": "Følg vores vejledninger",
     "or": "eller",
     "preventBinding": "Undgå binding af pile",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Ryd lærred"
   },
-  "imageExportDialog": {
-    "header": "Eksportér billede",
-    "label": {
-      "withBackground": "Baggrund",
-      "onlySelected": "Kun det valgte",
-      "darkMode": "Mørk tilstand",
-      "embedScene": "Indlejr scene",
-      "scale": "Skalering",
-      "padding": "Margen"
-    },
-    "tooltip": {
-      "embedScene": "Scenedata gemmes i den eksporterede PNG/SVG-fil, så scenen kan gendannes fra den.\nDet gør den eksporterede fil større."
-    },
-    "title": {
-      "exportToPng": "Eksportér til PNG",
-      "exportToSvg": "Eksportér til SVG",
-      "copyPngToClipboard": "Kopiér PNG til udklipsholderen"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopiér til udklipsholder"
-    }
-  },
   "encrypted": {
     "tooltip": "Dine tegninger er end-to-end-krypteret, så Excalidraws servere aldrig ser dem.",
     "link": "Blogindlæg om end-to-end-kryptering i Excalidraw"
   },
-  "stats": {
-    "angle": "Vinkel",
-    "shapes": "Figurer",
-    "height": "Højde",
-    "scene": "Scene",
-    "selected": "Valgt",
-    "storage": "Lagerplads",
-    "fullTitle": "Egenskaber for lærred og figur",
-    "title": "Egenskaber",
-    "generalStats": "Generelt",
-    "elementProperties": "Figurens egenskaber",
-    "total": "I alt",
-    "version": "Version",
-    "versionCopy": "Klik for at kopiere",
-    "versionNotAvailable": "Versionen er ikke tilgængelig",
-    "width": "Bredde"
-  },
   "toast": {
-    "copyStyles": "Stil kopieret.",
-    "copyToClipboard": "Kopieret til udklipsholderen.",
-    "copyToClipboardAsPng": "{{exportSelection}} er kopieret til udklipsholderen som PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} er kopieret til udklipsholderen som SVG\n({{exportColorScheme}})",
-    "fileSaved": "Fil gemt.",
-    "fileSavedToFilename": "Gemt i {filename}",
-    "canvas": "lærred",
-    "selection": "markering",
     "pasteAsSingleElement": "Brug {{shortcut}} for at indsætte som ét element,\neller indsæt i en eksisterende teksteditor",
     "unableToEmbed": "Det er i øjeblikket ikke tilladt at indlejre denne URL. Opret et issue på GitHub for at få URL'en sat på tilladelseslisten",
     "unrecognizedLinkFormat": "Det link, du har indlejret, har ikke det forventede format. Prøv at indsætte den »embed«-streng, som kildewebstedet stiller til rådighed",
@@ -538,7 +391,6 @@
       "center_heading": "Dine tegninger gemmes i browserens lager.",
       "center_heading_line2": "Browserens lager kan blive ryddet uventet.",
       "center_heading_line3": "Gem dit arbejde i en fil med jævne mellemrum, så du ikke mister det.",
-      "center_heading_plus": "Ville du hellere gå til Excalidraw+?",
       "menuHint": "Eksport, indstillinger, sprog ..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "Tip: Træk en farve over på dine favoritter for at fastgøre den",
     "resetTopPicks": "Nulstil til standardfavoritter"
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Eksportér som billede",
-        "button": "Eksportér som billede",
-        "description": "Eksportér scenedata som et billede, som du senere kan importere fra."
-      },
-      "saveToDisk": {
-        "title": "Gem på disk",
-        "button": "Gem på disk",
-        "description": "Eksportér scenedata til en fil, som du senere kan importere fra."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Eksportér til Excalidraw+",
-        "description": "Gem scenen i dit Excalidraw+-arbejdsområde."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Indlæs fra fil",
-        "button": "Indlæs fra fil",
-        "description": "Hvis du indlæser fra en fil, <bold>erstattes dit nuværende indhold</bold>.<br></br>Du kan først tage en sikkerhedskopi af din tegning med en af mulighederne nedenfor."
-      },
-      "shareableLink": {
-        "title": "Indlæs fra link",
-        "button": "Erstat mit indhold",
-        "description": "Hvis du indlæser en ekstern tegning, <bold>erstattes dit nuværende indhold</bold>.<br></br>Du kan først tage en sikkerhedskopi af din tegning med en af mulighederne nedenfor."
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "Slip for at erstatte indholdet",
-    "add": "Slip for at føje til lærredet",
-    "importLibrary": "Slip for at importere bibliotek",
-    "replaceHint": "Hold <shift>Skift</shift> nede for at beholde det eksisterende indhold",
-    "keepHint": "Dit eksisterende indhold bevares",
-    "libraryHint": "Biblioteksfiler bliver tilføjet",
-    "replacedToast": "Indholdet er erstattet. {{shortcut}} for at fortryde"
-  },
   "quickSearch": {
     "placeholder": "Hurtig søgning"
   },
@@ -612,16 +424,6 @@
     "empty": "Der blev ikke fundet nogen skrifttyper",
     "topPicksTip": "Tip: Træk en skrifttype over på dine favoritter for at fastgøre den",
     "resetTopPicks": "Nulstil til standardfavoritter"
-  },
-  "userList": {
-    "empty": "Der blev ikke fundet nogen brugere",
-    "hint": {
-      "text": "Klik på en bruger for at følge vedkommende",
-      "followStatus": "Du følger denne bruger",
-      "inCall": "Brugeren er i et taleopkald",
-      "micMuted": "Brugerens mikrofon er slået fra",
-      "isSpeaking": "Brugeren taler"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

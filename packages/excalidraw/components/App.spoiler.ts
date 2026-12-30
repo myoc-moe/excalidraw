@@ -14,6 +14,7 @@ import {
 import { pointDistance, pointFrom } from "@excalidraw/math";
 
 import type { ViewpointFlip } from "@excalidraw/common";
+import type { Radians } from "@excalidraw/math";
 import type {
   ExcalidrawElement,
   FileId,
@@ -71,6 +72,7 @@ export class AppSpoilers {
     label: string;
     interactive: boolean;
     viewpointFlip: ViewpointFlip;
+    viewpointRotation: Radians;
     config: StaticCanvasSpoilerConfig;
   } | null = null;
   /** the hidden files with a centre status, as last drawn */
@@ -137,22 +139,24 @@ export class AppSpoilers {
     !this.hasCenterStatus(element.fileId);
 
   /** The spoiler input of the static render config. The same object while
-      the label, the interaction state and the viewport flip values do not
+      the label, the interaction state and the view orientation do not
       change, so the static canvas does not render again on each App render.
       With no input, no button. */
   getRenderConfig = (label: string): StaticCanvasSpoilerConfig => {
     const interactive = this.app.isInteractionEnabled();
-    const { viewpointFlip } = this.app.state;
+    const { viewpointFlip, viewpointRotation } = this.app.state;
     if (
       this.renderConfig?.label !== label ||
       this.renderConfig.interactive !== interactive ||
       this.renderConfig.viewpointFlip.horizontal !== viewpointFlip.horizontal ||
-      this.renderConfig.viewpointFlip.vertical !== viewpointFlip.vertical
+      this.renderConfig.viewpointFlip.vertical !== viewpointFlip.vertical ||
+      this.renderConfig.viewpointRotation !== viewpointRotation
     ) {
       this.renderConfig = {
         label,
         interactive,
         viewpointFlip,
+        viewpointRotation,
         config: {
           isFileHidden: this.isFileHidden,
           overlay: interactive
@@ -161,6 +165,7 @@ export class AppSpoilers {
                 getHoveredElementId: this.getHoveredElementId,
                 hasCenterStatus: this.hasCenterStatus,
                 viewpointFlip,
+                viewpointRotation,
               }
             : null,
         },
@@ -321,23 +326,15 @@ export class AppSpoilers {
       return null;
     }
     const label = t("labels.showSpoiler");
-    const {
-      zoom: { value: zoom },
-      viewpointFlip,
-    } = this.app.state;
+    const view = this.app.state;
+    const zoom = view.zoom.value;
 
     // cheap check first: the pointer is on a drawn button
     if (
       !this.app.visibleElements.some(
         (element) =>
           this.hasButton(element) &&
-          isPointInSpoilerButton(
-            element,
-            scenePointer,
-            zoom,
-            label,
-            viewpointFlip,
-          ),
+          isPointInSpoilerButton(element, scenePointer, zoom, label, view),
       )
     ) {
       return null;
@@ -349,13 +346,7 @@ export class AppSpoilers {
       { includeBoundTextElement: true, includeLockedElements: true },
     );
     return this.hasButton(topElement) &&
-      isPointInSpoilerButton(
-        topElement,
-        scenePointer,
-        zoom,
-        label,
-        viewpointFlip,
-      )
+      isPointInSpoilerButton(topElement, scenePointer, zoom, label, view)
       ? topElement
       : null;
   };
@@ -449,9 +440,10 @@ export class AppSpoilers {
   isButtonPressed = () => this.buttonPointerDown !== null;
 
   /** Shows the file when the click starts and ends on the same button, with
-      no drag (pan, box selection). Returns true when it handled the click. */
+      no drag (pan, box selection). Returns true when it handled the click.
+      The caller stops the event, if it has to. */
   handleClick = (
-    event: ClientPoint & { preventDefault(): void; stopPropagation(): void },
+    event: ClientPoint,
     scenePointer: { x: number; y: number },
   ) => {
     const pointerDown = this.buttonPointerDown;
@@ -467,8 +459,6 @@ export class AppSpoilers {
     ) {
       return false;
     }
-    event.preventDefault();
-    event.stopPropagation();
     this.lastReveal = { elementId: image.id, time: performance.now() };
     this.setFileVisibility(image.fileId, "shown");
     this.setHoveredElementId(null, true);

@@ -22,6 +22,7 @@ import {
   TEXT_VIEWPORT_PADDING,
   TEXT_MAX_WRAP_WIDTH,
   TEXT_MAX_WRAP_WIDTH_ZOOMED_OUT,
+  sceneCoordsToViewportCoords,
 } from "@excalidraw/common";
 
 import type { GlobalPoint, Radians } from "@excalidraw/math";
@@ -49,7 +50,6 @@ import {
   mockBoundingClientRect,
   restoreOriginalGetBoundingClientRect,
 } from "../tests/test-utils";
-import * as dataModule from "../data";
 import { actionBindText } from "../actions";
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { getTextAutoResizeHandle } from "../textAutoResizeHandle";
@@ -1016,39 +1016,14 @@ describe("textWysiwyg", () => {
       expect(textElement.fontSize).toBe(origFontSize);
     });
 
-    it("MyOC regression: Cmd/Ctrl+S saves nothing (save to the active file has no key)", () => {
-      const saveSpy = vi
-        .spyOn(dataModule, "saveAsJSON")
-        .mockImplementation((async () => ({
-          fileHandle: null,
-        })) as unknown as typeof dataModule.saveAsJSON);
-      try {
-        fireEvent.keyDown(textarea, { key: KEYS.S, ctrlKey: true });
-        expect(saveSpy).not.toHaveBeenCalled();
-      } finally {
-        saveSpy.mockRestore();
-      }
-    });
-
-    it.each([{ label: "Cmd/Ctrl+Shift+S", shiftKey: true }])(
-      "should commit text before saving via $label",
+    it.each([
+      { label: "Cmd/Ctrl+S", shiftKey: false },
+      { label: "Cmd/Ctrl+Shift+S", shiftKey: true },
+    ])(
+      "MyOC regression: $label saves nothing and keeps editing",
       ({ shiftKey }) => {
-        let editingWhenSaved: unknown = "not saved";
-        const saveSpy = vi
-          .spyOn(dataModule, "saveAsJSON")
-          .mockImplementation((async () => {
-            editingWhenSaved = h.state.editingTextElement;
-            return { fileHandle: null };
-          }) as unknown as typeof dataModule.saveAsJSON);
-
-        try {
-          fireEvent.keyDown(textarea, { key: KEYS.S, ctrlKey: true, shiftKey });
-
-          expect(saveSpy).toHaveBeenCalledTimes(1);
-          expect(editingWhenSaved).toBe(null);
-        } finally {
-          saveSpy.mockRestore();
-        }
+        fireEvent.keyDown(textarea, { key: KEYS.S, ctrlKey: true, shiftKey });
+        expect(h.state.editingTextElement).not.toBe(null);
       },
     );
 
@@ -1228,7 +1203,6 @@ describe("textWysiwyg", () => {
             UIOptions={{ getFormFactor: () => "desktop" }}
           />,
         );
-        API.setAppState({ stats: { ...h.state.stats, open: true } });
       });
 
       const long =
@@ -1236,29 +1210,20 @@ describe("textWysiwyg", () => {
 
       /**
        * Types `text` as a new text started at (x, y), with the styles panel
-       * at the view's left, up to 216px, and the stats panel from 500px,
-       * over the view's top `statsHeight`.
+       * at `stylesPanel` (by default the view's left, up to 216px).
        */
       const typeAt = async (
         x: number,
         y: number,
         text: string,
-        statsHeight = 400,
+        stylesPanel = domRect(16, 200),
       ) => {
         UI.clickTool("text");
         mouse.clickAt(x, y);
         textarea = await getTextEditor();
-        const panel = (name: string) =>
-          document.querySelector<HTMLElement>(
-            `[data-viewport-ui="side"][data-viewport-ui-name="${name}"]`,
-          )!;
-        panel("stylesPanel").getBoundingClientRect = domRect(16, 200);
-        panel("stats").getBoundingClientRect = () =>
-          ({
-            ...domRect(500, 204)(),
-            height: statsHeight,
-            bottom: statsHeight,
-          } as DOMRect);
+        document.querySelector<HTMLElement>(
+          `[data-viewport-ui="side"][data-viewport-ui-name="stylesPanel"]`,
+        )!.getBoundingClientRect = stylesPanel;
         updateTextEditor(textarea, text);
         // the canvas follows the caret once the update's in the app's state
         await act(() => new Promise((resolve) => setTimeout(resolve)));
@@ -1267,42 +1232,31 @@ describe("textWysiwyg", () => {
         ) as ExcalidrawTextElement;
       };
 
-      it("should keep a text being edited clear of the full styles panel and the stats panel", async () => {
+      it("should keep a text being edited clear of the full styles panel", async () => {
         // starts under the styles panel's right edge
         const text = await typeAt(100, 300, long);
         expect(text.autoResize).toBe(false);
-        // it wraps at the canvas between the panels, less the room, and is
-        // brought in between them
-        expect(text.width).toBe(500 - 216 - 2 * TEXT_VIEWPORT_PADDING);
+        // it wraps at the canvas beside the panel, less the room, and is
+        // brought in beside it
+        expect(text.width).toBe(800 - 216 - 2 * TEXT_VIEWPORT_PADDING);
         expect(text.x + h.state.scrollX).toBeCloseTo(
           216 + TEXT_VIEWPORT_PADDING,
         );
       });
 
-      it("should keep a text being edited clear of the stats panel only beside it", async () => {
-        // below it, the text runs on past it
-        let text = await typeAt(236, 300, long, 200);
-        expect(text.width).toBe(800 - 216 - 2 * TEXT_VIEWPORT_PADDING);
-        Keyboard.exitTextEditor(textarea);
-
-        text = await typeAt(236, 100, long, 200);
-        expect(text.width).toBe(500 - 216 - 2 * TEXT_VIEWPORT_PADDING);
-      });
-
-      it("should pan the canvas while typing only once the caret is under the stats panel", async () => {
-        // below it, the caret is in sight
-        let text = await typeAt(400, 300, "Excalidraw is", 200);
-        expect(text.x + text.width).toBeGreaterThan(500);
-        expect(h.state.scrollX).toBe(0);
-        Keyboard.exitTextEditor(textarea);
-
-        // under it, it's brought out, with some room to spare
-        text = await typeAt(400, 100, "Excalidraw is", 200);
-        expect(h.state.scrollX).toBeLessThan(0);
-        expect(
-          (text.x + text.width + h.state.scrollX) * h.state.zoom.value,
-        ).toBeCloseTo(500 - CARET_FOLLOW_PADDING);
-      });
+      it.each([false, true])(
+        "MyOC regression: should bring the caret out from under the styles panel (flipped: %s)",
+        async (horizontal) => {
+          API.setAppState({ viewpointFlip: { horizontal, vertical: false } });
+          const text = await typeAt(120, 300, "hello");
+          // the caret is at the end of the text
+          const caret = sceneCoordsToViewportCoords(
+            { sceneX: text.x + text.width, sceneY: text.y },
+            h.state,
+          );
+          expect(caret.x).toBeCloseTo(216 + CARET_FOLLOW_PADDING);
+        },
+      );
 
       it("should find the caret in a bidirectional line where the browser lays it out", async () => {
         // "א abcdef", a paragraph of its own, goes right to left, as
@@ -1317,8 +1271,14 @@ describe("textWysiwyg", () => {
           return { left: this.collapsed && isRTL ? 60 : 0 } as DOMRect;
         };
         try {
-          // from 450px, 80px long: its caret's under the stats panel
-          const text = await typeAt(450, 100, "hello\nא abcdef", 200);
+          // from 450px, 80px long: its caret's under a styles panel docked
+          // to the right, from 500px
+          const text = await typeAt(
+            450,
+            100,
+            "hello\nא abcdef",
+            domRect(500, 204),
+          );
           expect(
             (text.x + 60 + h.state.scrollX) * h.state.zoom.value,
           ).toBeCloseTo(500 - CARET_FOLLOW_PADDING);
@@ -1447,6 +1407,24 @@ describe("textWysiwyg", () => {
       expect(editorBox.scrollTop).toBe(50);
       expect(h.state.scrollY).toBe(lastScrollY);
       editorBox.scrollTop = 0;
+    });
+
+    it("MyOC regression: should pan a flipped canvas the way the editor scrolls", () => {
+      API.setAppState({
+        zoom: { value: 2 as typeof h.state.zoom.value },
+        viewpointFlip: { horizontal: true, vertical: true },
+      });
+      const editorBox = textarea.parentElement!;
+      const { left, top } = getEditorOffset(textarea);
+
+      editorBox.scrollTop = 120;
+      editorBox.scrollLeft = 40;
+      fireEvent.scroll(editorBox);
+
+      expect(getEditorOffset(textarea)).toEqual({
+        left: left - (40 + CARET_FOLLOW_PADDING),
+        top: top - (120 + CARET_FOLLOW_PADDING),
+      });
     });
 
     it("should pan the canvas by a wheel-button drag on the editor and keep editing", async () => {

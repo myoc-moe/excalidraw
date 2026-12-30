@@ -93,7 +93,6 @@ const SmartZoomButton = ({ data, updateData }: PanelComponentProps) => {
 export const actionSmartZoom = register<SmartZoomTarget | null>({
   name: "smartZoom",
   label: "toolBar.smartZoom",
-  trackEvent: { category: "toolbar" },
   icon: arrowsToEyeIcon,
   viewMode: true,
   perform: (elements, appState, targetElements, app) => {

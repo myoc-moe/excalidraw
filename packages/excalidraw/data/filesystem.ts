@@ -1,8 +1,4 @@
-import {
-  fileOpen as _fileOpen,
-  fileSave as _fileSave,
-  supported as nativeFileSystemSupported,
-} from "browser-fs-access";
+import { fileOpen as _fileOpen } from "browser-fs-access";
 
 import { MIME_TYPES } from "@excalidraw/common";
 
@@ -45,31 +41,3 @@ export const fileOpen = async <M extends boolean | undefined = false>(opts: {
   }
   return (await normalizeFile(files)) as RetType;
 };
-
-export const fileSave = (
-  blob: Blob | Promise<Blob>,
-  opts: {
-    /** supply without the extension */
-    name: string;
-    /** file extension */
-    extension: FILE_EXTENSION;
-    mimeTypes?: string[];
-    description: string;
-    /** existing FileSystemFileHandle */
-    fileHandle?: FileSystemFileHandle | null;
-  },
-) => {
-  return _fileSave(
-    blob,
-    {
-      fileName: `${opts.name}.${opts.extension}`,
-      description: opts.description,
-      extensions: [`.${opts.extension}`],
-      mimeTypes: opts.mimeTypes,
-    },
-    opts.fileHandle,
-    false,
-  );
-};
-
-export { nativeFileSystemSupported };

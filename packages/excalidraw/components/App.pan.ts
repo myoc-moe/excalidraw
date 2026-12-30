@@ -1,9 +1,4 @@
-import {
-  CURSOR_TYPE,
-  EVENT,
-  getViewpointFlipSign,
-  POINTER_BUTTON,
-} from "@excalidraw/common";
+import { CURSOR_TYPE, EVENT, POINTER_BUTTON } from "@excalidraw/common";
 
 import { isHandToolActive } from "../appState";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
@@ -64,14 +59,17 @@ export class AppPan {
 
   /**
    * Whether the pointer is navigating the viewport rather than acting on the
-   * scene — space held to pan, a pan in progress, a scrollbar drag, or the
-   * hand tool. Hover and cursor then belong to the navigation.
+   * scene — space held to pan, a pan in progress, a scrollbar drag, the hand
+   * tool, or a rotation of the view. Hover and cursor then belong to the
+   * navigation.
    */
   isNavigating = () =>
     this.spaceHeld ||
     this.active ||
     this.dependencies.isDraggingScrollBar() ||
-    isHandToolActive(this.app.state);
+    isHandToolActive(this.app.state) ||
+    this.app.rotate.isActive() ||
+    this.app.rotate.isReady();
 
   /** applies the pointer move still waiting for its frame, if any */
   flushMove = () => {
@@ -215,20 +213,10 @@ export class AppPan {
         app.ownerWindow.addEventListener(EVENT.POINTER_UP, enableNextPaste);
       }
 
-      // an updater, not a snapshot of `app.state`: a wheel zoom queued in
-      // the same React flush would otherwise be overwritten by a pan
-      // computed from the pre-zoom state
-      app.viewport.translate((state) => ({
-        // MyOC: a flipped viewpoint moves the scene the other way
-        scrollX:
-          state.scrollX -
-          (deltaX * getViewpointFlipSign(state.viewpointFlip.horizontal)) /
-            state.zoom.value,
-        scrollY:
-          state.scrollY -
-          (deltaY * getViewpointFlipSign(state.viewpointFlip.vertical)) /
-            state.zoom.value,
-      }));
+      // `panBy` reads the state in an updater, not a snapshot of `app.state`:
+      // a wheel zoom queued in the same React flush would otherwise be
+      // overwritten by a pan computed from the pre-zoom state
+      app.viewport.panBy({ x: -deltaX, y: -deltaY }, { isPanStep: true });
     }, app.ownerWindow);
     this.pendingMoveFlush = onPointerMove.flush;
     const teardown = withBatchedUpdates(
@@ -242,9 +230,8 @@ export class AppPan {
           // a drag: the platform's `contextmenu` still to come is no click
           this.suppressNextContextMenu = true;
         }
-        if (!this.spaceHeld) {
-          app.cursor.reset();
-        }
+        // (the cursor of the space key while it is held)
+        app.cursor.reset();
         app.setState(
           {
             cursorButton: "up",

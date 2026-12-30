@@ -1,55 +1,13 @@
 # UIOptions
 
-This prop can be used to customise UI of Excalidraw. Currently we support customising [`canvasActions`](#canvasactions), [`dockedSidebarBreakpoint`](#dockedsidebarbreakpoint) [`welcomeScreen`](#welcmescreen) and [`tools`](#tools).
+This prop can be used to customise UI of Excalidraw. Currently we support customising [`dockedSidebarBreakpoint`](#dockedsidebarbreakpoint), [`tools`](#tools) and [`getFormFactor`](#getformfactor).
 
 <pre>
   &#123;
-  <br /> canvasActions?: <a href="https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/types.ts#L372">
-    CanvasActions
-  </a>, <br /> dockedSidebarBreakpoint?: number, <br /> welcomeScreen?: boolean <br />
+  <br /> dockedSidebarBreakpoint?: number, <br /> tools?: &#123; image: boolean &#125;, <br /> getFormFactor?: (editorWidth: number, editorHeight: number) =&gt; "desktop" &#124; "tablet" &#124; "phone" <br />
 
   }
 </pre>
-
-## canvasActions
-
-This `prop` controls the visibility of the canvas actions inside the `menu`.
-
-| Prop | Type | Default | Description |
-| --- | --- | --- | --- |
-| `changeViewBackgroundColor` | `boolean` | `true` | Indicates whether to show `Background color picker`. |
-| `export` | `false` &#124; [`exportOpts`](#exportopts) | `object` | This prop allows to customize the UI inside the export dialog. By default it shows the `save file to disk`. For more details visit [`exportOpts`](#exportopts). |
-| `loadScene` | `boolean` | `true` | Indicates whether to show `Load` button. |
-| `saveToActiveFile` | `boolean` | `true` | Indicates whether to show `Save` button to save to current file. |
-| `toggleTheme` | `boolean` &#124; `null` | `null` | Indicates whether to show `Theme toggle`. When defined as `boolean`, takes precedence over [`props.theme`](/docs/@excalidraw/excalidraw/api/props#theme) to show `Theme toggle`. |
-| `saveAsImage` | `boolean` | `true` | Indicates whether to show `Save as image` button. |
-
-```tsx live
-function App() {
-  const UIOptions = {
-    canvasActions: {
-      changeViewBackgroundColor: false,
-      loadScene: false,
-    },
-  };
-  return (
-    <div style={{ height: "500px" }}>
-      <Excalidraw UIOptions={UIOptions} />
-    </div>
-  );
-}
-```
-
-### exportOpts
-
-The below attributes can be set in `UIOptions.canvasActions.export` to customize the export dialog.  
-If `UIOptions.canvasActions.export` is `false` the export button will not be rendered.
-
-| Prop | Type | Default | Description |
-| --- | --- | --- | --- |
-| `saveFileToDisk` | `boolean` | `true` | Indicates whether `save file to disk` button should be shown |
-| `onExportToBackend` | `object` | \_ | This callback is triggered when the shareable-link button is clicked in the export dialog. The link button will only be shown if this callback is passed. |
-| `renderCustomUI` | `object` | \_ | This callback should be supplied if you want to render custom UI in the export dialog. |
 
 ## dockedSidebarBreakpoint
 
@@ -77,3 +35,7 @@ Currently you can control the visibility of `image` tool via this prop.
 | Prop  | Type    | Default | Description                                     |
 | --- | --- | --- | --- |
 | image | boolean | true | Decides whether `image` tool should be visible.
+
+## getFormFactor
+
+Optionally decides the editor form factor (`"desktop"`, `"tablet"` or `"phone"`) from the editor size. If not passed, the editor decides it.

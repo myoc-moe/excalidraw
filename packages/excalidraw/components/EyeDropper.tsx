@@ -102,8 +102,6 @@ export const EyeDropper: React.FC<{
 
     let isHoldingPointerDown = false;
 
-    const ctx = app.canvas.getContext("2d")!;
-
     const getCurrentColor = ({
       clientX,
       clientY,
@@ -111,12 +109,10 @@ export const EyeDropper: React.FC<{
       clientX: number;
       clientY: number;
     }) => {
-      const pixel = ctx.getImageData(
-        (clientX - appState.offsetLeft) * ownerWindow.devicePixelRatio,
-        (clientY - appState.offsetTop) * ownerWindow.devicePixelRatio,
-        1,
-        1,
-      ).data;
+      const pixel = app.canvasLayers.getColorAt(
+        clientX - appState.offsetLeft,
+        clientY - appState.offsetTop,
+      );
 
       return rgbToHex(pixel[0], pixel[1], pixel[2]);
     };
@@ -244,6 +240,7 @@ export const EyeDropper: React.FC<{
   }, [
     stableProps,
     app.canvas,
+    app.canvasLayers,
     eyeDropperContainer,
     colorPickerType,
     excalidrawContainer,

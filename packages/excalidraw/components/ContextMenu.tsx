@@ -19,7 +19,7 @@ import type { TranslationKeys } from "../i18n";
 export type ContextMenuCustomItem = {
   key: string;
   label: string;
-  onSelect: () => void;
+  onSelect: (event: React.MouseEvent) => void;
 };
 
 export type ContextMenuItem =
@@ -110,9 +110,9 @@ export const ContextMenu = React.memo(
                 <li
                   key={item.key}
                   data-testid={item.key}
-                  onClick={() => {
+                  onClick={(event) => {
                     onClose(() => {
-                      item.onSelect();
+                      item.onSelect(event);
                     });
                   }}
                 >

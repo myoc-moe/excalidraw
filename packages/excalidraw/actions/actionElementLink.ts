@@ -46,5 +46,4 @@ export const actionLinkToElement = register({
       canCreateLinkFromElements(selectedElements)
     );
   },
-  trackEvent: false,
 });

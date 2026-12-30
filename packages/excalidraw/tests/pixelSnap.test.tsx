@@ -1,5 +1,7 @@
 import React from "react";
 
+import type { Radians } from "@excalidraw/math";
+
 import { Excalidraw } from "../index";
 import { snapScrollToDevicePixels } from "../renderer/helpers";
 
@@ -255,6 +257,38 @@ describe("element pixel snap", () => {
     },
   );
 
+  it("snaps in a turned view only what is at a right angle on screen", async () => {
+    const isSnapped = async (viewDegrees: number, elementDegrees: number) => {
+      API.setAppState({
+        viewpointRotation: ((viewDegrees * Math.PI) / 180) as Radians,
+      });
+      API.setElements([
+        API.createElement({
+          type: "rectangle",
+          x: 100.3,
+          y: 200.6,
+          width: 200,
+          height: 100,
+          angle: (((elementDegrees + 360) % 360) * Math.PI) / 180,
+        }),
+      ]);
+      const [blit] = await renderAt(1.5, 3.3, -7.77);
+      return distanceToWholePixel(blit) < 1e-6;
+    };
+
+    expect(await isSnapped(30, 0)).toBe(false);
+    expect(await isSnapped(30, 90)).toBe(false);
+    expect(await isSnapped(30, -30)).toBe(true);
+    expect(await isSnapped(90, 0)).toBe(true);
+    expect(await isSnapped(90, 30)).toBe(false);
+    expect(await isSnapped(180, 0)).toBe(true);
+
+    // a flip turns the element the other way on screen
+    API.setAppState({ viewpointFlip: { horizontal: true, vertical: false } });
+    expect(await isSnapped(30, 30)).toBe(true);
+    expect(await isSnapped(30, -30)).toBe(false);
+  });
+
   it("keeps bound-label snapping stable through inherited fractional offsets", async () => {
     const box = API.createElement({
       type: "rectangle",
@@ -309,6 +343,20 @@ describe("scroll pixel snap", () => {
 
     const whole = { scrollX: 4, scrollY: -6, zoom };
     expect(snapScrollToDevicePixels(whole, 2)).toBe(whole);
+
+    const turned = {
+      scrollX: 3.3,
+      scrollY: -7.77,
+      zoom,
+      viewpointRotation: (Math.PI / 6) as Radians,
+    };
+    expect(snapScrollToDevicePixels(turned, 2)).toBe(turned);
+    expect(
+      snapScrollToDevicePixels(
+        { ...turned, viewpointRotation: (Math.PI / 2) as Radians },
+        2,
+      ).scrollX * 3,
+    ).toBeCloseTo(10, 9);
   });
 
   it("blits a shape at integer coordinates on whole device pixels at any fractional scroll", async () => {
@@ -336,10 +384,16 @@ describe("scroll pixel snap", () => {
 });
 
 describe("grid pixel snap", () => {
-  /** the static canvas's path starts, in device pixels */
+  /** the grid is on its own canvas, below the scene */
+  const getGridContext = () =>
+    (
+      GlobalTestState.canvas.parentElement!.querySelector(
+        ".excalidraw__ground canvas",
+      ) as HTMLCanvasElement
+    ).getContext("2d") as any;
+  /** the path starts of the grid canvas, in device pixels */
   const getPathStarts = () => {
-    const context = GlobalTestState.canvas.getContext("2d") as any;
-    return (context.__getEvents() as CanvasEvent[])
+    return (getGridContext().__getEvents() as CanvasEvent[])
       .filter((event) => event.type === "moveTo")
       .map(({ transform: [a, , , d, e, f], props }) => ({
         scale: a,
@@ -355,7 +409,7 @@ describe("grid pixel snap", () => {
     // zooms at which a grid line is at least a device pixel wide — 1.9
     // included, where `(1 / zoom) × zoom` evaluates just under 1
     for (const zoom of [1, 1.5, 1.9, 2.2]) {
-      (GlobalTestState.canvas.getContext("2d") as any).__clearEvents();
+      getGridContext().__clearEvents();
       API.setAppState({
         zoom: { value: zoom as NormalizedZoomValue },
         scrollX: 3.3,
@@ -376,5 +430,20 @@ describe("grid pixel snap", () => {
         expect(onHalfPixel).toBe(true);
       }
     }
+  });
+
+  it("moves the grid with the rounded scroll of the scene", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 800, height: 600, gridModeEnabled: true });
+    getGridContext().__clearEvents();
+    // -13.4 rounds to -13, and without it the lines would be at 6.5
+    API.setAppState({ scrollX: 7.3, scrollY: -13.4 });
+    await waitFor(() => expect(getPathStarts().length).toBeGreaterThan(0));
+    const rows = getPathStarts()
+      .map(({ y }) => y)
+      .filter((y) => y > 0 && y < 600);
+    const offsets = new Set(rows.map((y) => ((y % 20) + 20) % 20));
+    expect(offsets).toContain(7.5);
+    expect(offsets).not.toContain(6.5);
   });
 });

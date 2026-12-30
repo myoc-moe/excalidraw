@@ -12,6 +12,7 @@ import {
   getCommonBounds,
   getDraggedElementsBounds,
   getElementAbsoluteCoords,
+  TURN_NOISE,
 } from "@excalidraw/element";
 import { isBoundToContainer } from "@excalidraw/element";
 
@@ -1287,8 +1288,9 @@ export const snapNewElement = (
     y: nearestSnapsY[0]?.offset ?? 0,
   };
 
-  minOffset.x = 0;
-  minOffset.y = 0;
+  // MyOC: the corners of an element with an angle have float noise
+  minOffset.x = newElement.angle ? TURN_NOISE : 0;
+  minOffset.y = newElement.angle ? TURN_NOISE : 0;
   nearestSnapsX.length = 0;
   nearestSnapsY.length = 0;
 
@@ -1407,7 +1409,6 @@ export const isActiveToolNonLinearSnappable = (
     activeToolType === TOOL_TYPE.ellipse ||
     activeToolType === TOOL_TYPE.diamond ||
     activeToolType === TOOL_TYPE.frame ||
-    activeToolType === TOOL_TYPE.magicframe ||
     activeToolType === TOOL_TYPE.image ||
     activeToolType === TOOL_TYPE.text
   );

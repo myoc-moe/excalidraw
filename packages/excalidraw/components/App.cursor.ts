@@ -1,31 +1,47 @@
-import { CURSOR_TYPE, KEYS, MIME_TYPES, THEME } from "@excalidraw/common";
+import {
+  CURSOR_TYPE,
+  KEYS,
+  MIME_TYPES,
+  sceneToViewDirection,
+  THEME,
+} from "@excalidraw/common";
 
-import { isHandToolActive, isEraserActive } from "../appState";
+import type { ViewOrientation } from "@excalidraw/common";
 
-import { bucketFillIconSvgPaths } from "./icons";
+import {
+  isHandToolActive,
+  isEraserActive,
+  isRotateViewToolActive,
+} from "../appState";
+
+import { bucketFillIconSvgPaths, rotateViewIconPaths } from "./icons";
 
 import type { AppState, DataURL } from "../types";
 import type App from "./App";
 
+/** from the vertical one, each turned by 45 degrees clockwise */
+const RESIZE_CURSORS = ["ns-resize", "nesw-resize", "ew-resize", "nwse-resize"];
+
 /**
- * MyOC: a resize cursor on a viewpoint flipped on one axis. Mirroring the
- * canvas turns a diagonal resize the other way; flipping both axes (a
- * rotation by 180°) keeps it.
+ * MyOC: a resize cursor in a view that is flipped or turned: turned with the
+ * view, in 45 degree steps. Other cursors stay as they are.
  */
 export const getViewpointAwareResizeCursor = (
   cursor: string,
-  viewpointFlip: AppState["viewpointFlip"],
+  view: ViewOrientation,
 ) => {
-  if (viewpointFlip.horizontal === viewpointFlip.vertical) {
+  const index = RESIZE_CURSORS.indexOf(cursor);
+  if (index === -1) {
     return cursor;
   }
-  if (cursor === "nwse-resize") {
-    return "nesw-resize";
-  }
-  if (cursor === "nesw-resize") {
-    return "nwse-resize";
-  }
-  return cursor;
+  const angle = (index * Math.PI) / 4;
+  const { x, y } = sceneToViewDirection(
+    { x: -Math.sin(angle), y: Math.cos(angle) },
+    view,
+  );
+  // both ends of the cursor are the same, so only half a turn counts
+  const steps = Math.round(Math.atan2(-x, y) / (Math.PI / 4));
+  return RESIZE_CURSORS[(steps + 4) % 4];
 };
 
 const laserPointerCursorSVG_tag = `<svg viewBox="0 0 24 24" stroke-width="1" width="28" height="28" xmlns="http://www.w3.org/2000/svg">`;
@@ -55,6 +71,18 @@ const createBucketFillCursorDataURL = (color: string) => {
     `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round" stroke-linejoin="round"><g stroke="#fff" fill="#fff" stroke-width="5">${paths}</g><g stroke="#1b1b1f" stroke-width="1.25">${paths}</g></svg>`,
   )}`;
 };
+
+/** MyOC: the icon of the rotate view tool, white or, during a drag, yellow */
+const createRotateViewCursor = (color: string) => {
+  const paths = rotateViewIconPaths.map((d) => `<path d="${d}"/>`).join("");
+  const url = `data:${MIME_TYPES.svg},${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#1c1e20" stroke-width="5">${paths}</g><g stroke="${color}" stroke-width="2.2">${paths}</g></svg>`,
+  )}`;
+  return `url(${url}) 16 16, grab`;
+};
+
+export const ROTATE_VIEW_CURSOR = createRotateViewCursor("#fff");
+export const ROTATE_VIEW_DRAG_CURSOR = createRotateViewCursor("#ffbc00");
 
 /**
  * Captures all cursor management for the interactive canvas.
@@ -98,7 +126,11 @@ export class AppCursor {
    * drag-to-pan applies, the active tool's cursor otherwise.
    */
   reset = () => {
-    if (
+    if (this.app.rotate.isReady()) {
+      this.set(ROTATE_VIEW_CURSOR);
+    } else if (this.app.pan.isSpaceHeld()) {
+      this.set(CURSOR_TYPE.GRAB);
+    } else if (
       this.app.state.viewModeEnabled &&
       !this.app.isActiveToolPointerCapturing()
     ) {
@@ -149,6 +181,8 @@ export class AppCursor {
       this.clear();
     } else if (isHandToolActive({ activeTool })) {
       this.set(CURSOR_TYPE.GRAB);
+    } else if (isRotateViewToolActive({ activeTool })) {
+      this.set(ROTATE_VIEW_CURSOR);
     } else if (isEraserActive({ activeTool })) {
       this.applyEraser();
     } else if (activeTool.type === "autoshape") {

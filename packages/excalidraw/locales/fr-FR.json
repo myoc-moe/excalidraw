@@ -1,7 +1,5 @@
 {
   "labels": {
-    "signUp": "S'inscrire",
-    "signIn": "Se connecter",
     "upgrade": "Mettre à niveau",
     "paste": "Coller",
     "pasteAsPlaintext": "Coller comme texte brut",
@@ -15,9 +13,6 @@
     "moveCanvas": "Déplacer le canevas",
     "cut": "Couper",
     "copy": "Copier",
-    "copyAsPng": "Copier dans le presse-papier en PNG",
-    "copyAsSvg": "Copier dans le presse-papier en SVG",
-    "copyText": "Copier dans le presse-papier en tant que texte",
     "copySource": "Copier la source dans le presse-papiers",
     "convertToCode": "Convertir en code",
     "bringForward": "Envoyer vers l'avant",
@@ -25,8 +20,6 @@
     "bringToFront": "Mettre au premier plan",
     "sendBackward": "Reculer d'un plan",
     "delete": "Supprimer",
-    "copyStyles": "Copier les styles",
-    "pasteStyles": "Coller les styles",
     "stroke": "Trait",
     "textColor": "Couleur du texte",
     "changeStroke": "Changer la couleur du trait",
@@ -95,16 +88,13 @@
     "architect": "Architecte",
     "artist": "Artiste",
     "cartoonist": "Caricaturiste",
-    "fileTitle": "Nom du fichier",
     "colorPicker": "Sélecteur de couleur",
     "canvasColors": "Utilisé sur la zone de dessin",
-    "canvasBackground": "Arrière-plan du canevas",
     "drawingCanvas": "Zone de dessin",
     "clearCanvas": "Effacer la zone de dessin",
     "layers": "Disposition",
     "actions": "Actions",
     "language": "Langue",
-    "liveCollaboration": "Collaboration en direct...",
     "duplicateSelection": "Dupliquer",
     "untitled": "Sans-titre",
     "name": "Nom",
@@ -112,10 +102,7 @@
     "madeWithExcalidraw": "Fait avec Excalidraw",
     "group": "Grouper la sélection",
     "ungroup": "Dégrouper la sélection",
-    "collaborators": "Collaborateurs",
-    "you": "Vous",
     "toggleGrid": "Afficher/Cacher la grille",
-    "minimap": "Mini-carte",
     "zoom": "Zoom",
     "loadingScene": "Chargement de la scène…",
     "loadScene": "Charger une scène depuis un fichier",
@@ -131,12 +118,9 @@
     "flipHorizontal": "Retourner horizontalement",
     "flipVertical": "Retourner verticalement",
     "viewMode": "Mode présentation",
-    "share": "Partager",
     "showStroke": "Afficher le sélecteur de couleur de trait",
     "showBackground": "Afficher le sélecteur de couleur de fond",
     "showFonts": "Afficher le sélecteur de polices",
-    "toggleTheme": "Basculer mode clair/sombre",
-    "theme": "Thème",
     "decreaseFontSize": "Diminuer la taille de police",
     "increaseFontSize": "Augmenter la taille de la police",
     "unbindText": "Dissocier le texte",
@@ -170,16 +154,12 @@
     "selectAllElementsInFrame": "Sélectionner tous les éléments du cadre",
     "removeAllElementsFromFrame": "Supprimer tous les éléments du cadre",
     "eyeDropper": "Choisir la couleur depuis le canevas",
-    "followUs": "Suivez-nous",
-    "discordChat": "Salon Discord",
     "zoomToFitViewport": "Zoomer pour tenir dans la fenêtre d'affichage",
     "zoomToFitSelection": "Zoomer pour s'adapter à la sélection",
     "zoomToFit": "Zoomer pour voir tous les éléments",
     "installPWA": "Installer Excalidraw localement (PWA)",
     "autoResize": "Activer le redimensionnement automatique du texte",
     "toggleAutoResize": "Activer/désactiver le redimensionnement automatique du texte",
-    "imageCropping": "Recadrage de l'image",
-    "unCroppedDimension": "Dimension non recadrée",
     "copyElementLink": "Copier le lien vers un objet",
     "linkToElement": "Lien vers un objet",
     "wrapSelectionInFrame": "Mettre la sélection dans un cadre",
@@ -216,13 +196,8 @@
   "buttons": {
     "clearReset": "Réinitialiser le canevas",
     "exportJSON": "Exporter comme fichier",
-    "exportImage": "Exporter l'image...",
-    "export": "Enregistrer sous...",
     "copyToClipboard": "Copier dans le presse-papier",
     "copyLink": "Copier le lien",
-    "save": "Enregistrer dans le fichier actuel",
-    "saveAs": "Enregistrer sous",
-    "load": "Ouvrir",
     "getShareableLink": "Obtenir un lien de partage",
     "close": "Fermer",
     "selectLanguage": "Choisir une langue",
@@ -239,12 +214,8 @@
     "reset": "Réinitialiser",
     "createNewRoom": "Créer une nouvelle salle",
     "fullScreen": "Plein écran",
-    "darkMode": "Mode sombre",
-    "lightMode": "Mode clair",
-    "systemMode": "Mode système",
     "zenMode": "Mode zen",
     "objectsSnapMode": "Aimanter aux objets",
-    "exitZenMode": "Quitter le mode zen",
     "cancel": "Annuler",
     "clear": "Effacer",
     "remove": "Supprimer",
@@ -255,21 +226,9 @@
   },
   "alerts": {
     "clearReset": "L'intégralité du canevas va être effacée. Êtes-vous sûr ?",
-    "couldNotCreateShareableLink": "Impossible de créer un lien de partage.",
-    "couldNotCreateShareableLinkTooBig": "Impossible de créer un lien de partage : la scène est trop volumineuse",
-    "couldNotLoadInvalidFile": "Impossible de charger un fichier invalide",
-    "importBackendFailed": "L'importation depuis le serveur a échoué.",
-    "cannotExportEmptyCanvas": "Impossible d'exporter un canevas vide.",
-    "couldNotCopyToClipboard": "Impossible de copier dans le presse-papiers.",
-    "decryptFailed": "Les données n'ont pas pu être déchiffrées.",
-    "uploadedSecurly": "Le téléchargement a été sécurisé avec un chiffrement de bout en bout, ce qui signifie que ni Excalidraw ni personne d'autre ne peut en lire le contenu.",
     "loadSceneOverridePrompt": "Le chargement d'un dessin externe remplacera votre contenu actuel. Souhaitez-vous continuer ?",
-    "collabStopOverridePrompt": "Arrêter la session écrasera votre précédent dessin stocké localement. Êtes-vous sûr·e ?\n\n(Si vous voulez garder votre dessin local, fermez simplement l'onglet du navigateur à la place.)",
     "imageDoesNotContainScene": "Cette image ne semble pas contenir de données de scène. Avez-vous activé l'intégration de scène lors de l'exportation ?",
-    "cannotRestoreFromImage": "Impossible de restaurer la scène depuis ce fichier image",
     "invalidSceneUrl": "Impossible d'importer la scène depuis l'URL fournie. Elle est soit incorrecte, soit ne contient pas de données JSON Excalidraw valides.",
-    "invalidEncryptionKey": "La clé de chiffrement doit comporter 22 caractères. La collaboration en direct est désactivée.",
-    "collabOfflineWarning": "Aucune connexion internet disponible.\nVos modifications ne seront pas enregistrées !",
     "localStorageQuotaExceeded": "Quota de stockage du navigateur dépassé. Les modifications ne seront pas enregistrées."
   },
   "errors": {
@@ -279,18 +238,13 @@
     "svgImageInsertError": "Impossible d'insérer l'image SVG. Le balisage SVG semble invalide.",
     "failedToFetchImage": "Échec de récupération de l'image.",
     "cannotResolveCollabServer": "Impossible de se connecter au serveur collaboratif. Veuillez recharger la page et réessayer.",
-    "collabSaveFailed": "Impossible d'enregistrer dans la base de données en arrière-plan. Si des problèmes persistent, vous devriez enregistrer votre fichier localement pour vous assurer de ne pas perdre votre travail.",
-    "collabSaveFailed_sizeExceeded": "Impossible d'enregistrer dans la base de données en arrière-plan, le tableau semble trop grand. Vous devriez enregistrer le fichier localement pour vous assurer de ne pas perdre votre travail.",
     "imageToolNotSupported": "Les images sont désactivées.",
     "brave_measure_text_error": {
       "line1": "On dirait que vous utilisez le navigateur Brave avec l'option <bold>Bloquer agressivement le fichage</bold> activée.",
-      "line2": "Cela pourrait entraîner des problèmes avec les <bold>Éléments Textuels</bold> dans vos dessins.",
-      "line3": "Nous recommandons fortement de désactiver cette option. Vous pouvez suivre <link>ces instructions</link> pour savoir comment faire.",
-      "line4": "Si désactiver cette option de résout pas le problème d'affichage des éléments textuels, veuillez ouvrir un <issueLink>ticket</issueLink> sur notre GitHub, ou écrivez-nous sur notre <discordLink>Discord</discordLink>"
+      "line2": "Cela pourrait entraîner des problèmes avec les <bold>Éléments Textuels</bold> dans vos dessins."
     },
     "asyncPasteFailedOnRead": "Impossible de coller (impossible de lire le presse-papiers système).",
-    "asyncPasteFailedOnParse": "Impossible de coller.",
-    "copyToSystemClipboardFailed": "Échec de la copie dans le presse-papiers."
+    "asyncPasteFailedOnParse": "Impossible de coller."
   },
   "toolBar": {
     "selection": "Sélection",
@@ -321,24 +275,7 @@
     "noRegion": "Impossible de trouver une région à remplir ici.",
     "tooComplex": "Cette région est trop complexe à remplir."
   },
-  "element": {
-    "rectangle": "Rectangle",
-    "diamond": "Losange",
-    "ellipse": "Ellipse",
-    "arrow": "Flèche",
-    "line": "Ligne",
-    "freedraw": "Dessin libre",
-    "text": "Texte",
-    "image": "Image",
-    "group": "Groupe",
-    "frame": "Cadre",
-    "stickynote": "Note adhésive",
-    "embeddable": "Intégration Web",
-    "selection": "Sélection",
-    "iframe": "IFrame"
-  },
   "headings": {
-    "canvasActions": "Actions du canevas",
     "selectedShapeActions": "Actions pour la forme sélectionnée",
     "shapes": "Formes"
   },
@@ -377,52 +314,19 @@
     "enterCropEditor": "Double-cliquez sur l'image ou appuyez sur {{shortcut}} pour recadrer l'image",
     "leaveCropEditor": "Cliquez à l'extérieur de l'image ou appuyez sur {{shortcut_1}} ou {{shortcut_2}} pour terminer le recadrage"
   },
-  "canvasError": {
-    "cannotShowPreview": "Impossible d’afficher l’aperçu",
-    "canvasTooBig": "Le canevas est peut-être trop grand.",
-    "canvasTooBigTip": "Astuce : essayez de rapprocher un peu les éléments les plus éloignés."
-  },
   "errorSplash": {
     "headingMain": "Une erreur est survenue. Essayez <button>de recharger la page.</button>",
     "clearCanvasMessage": "Si le rechargement ne résout pas l'erreur, essayez <button>effacement du canevas.</button>",
     "clearCanvasCaveat": " Cela entraînera une perte du travail ",
-    "trackedToSentry": "L'erreur avec l'identifiant {{eventId}} a été enregistrée dans notre système.",
-    "openIssueMessage": "Nous avons fait très attention à ne pas inclure les informations de votre scène dans l'erreur. Si votre scène n'est pas privée, veuillez envisager de poursuivre sur notre <button>outil de suivi des bugs.</button> Veuillez inclure les informations ci-dessous en les copiant-collant dans le ticket GitHub.",
     "sceneContent": "Contenu de la scène :"
-  },
-  "shareDialog": {
-    "or": "Ou"
-  },
-  "roomDialog": {
-    "desc_intro": "Invitez des personnes à collaborer sur votre dessin.",
-    "desc_privacy": "Ne vous inquiétez pas, la session est chiffrée de bout en bout et entièrement privée. Même notre serveur ne peut pas voir ce que vous dessinez.",
-    "button_startSession": "Démarrer la session",
-    "button_stopSession": "Arrêter la session",
-    "desc_inProgressIntro": "La session de collaboration en direct est maintenant en cours.",
-    "desc_shareLink": "Partagez ce lien avec les personnes avec lesquelles vous souhaitez collaborer :",
-    "desc_exitSession": "Arrêter la session vous déconnectera de la salle, mais vous pourrez continuer à travailler avec la scène, localement. Notez que cela n'affectera pas les autres personnes, et ils pourront toujours collaborer sur leur version.",
-    "shareTitle": "Rejoindre une session de collaboration en direct sur Excalidraw"
   },
   "errorDialog": {
     "title": "Erreur"
   },
   "progressDialog": {
-    "title": "Enregistrement",
-    "defaultMessage": "Préparation de l'enregistrement..."
-  },
-  "exportDialog": {
-    "disk_title": "Enregistrer sur le disque",
-    "disk_details": "Exporter les données de la scène comme un fichier que vous pourrez importer ultérieurement.",
-    "disk_button": "Enregistrer comme fichier",
-    "link_title": "Lien partageable",
-    "link_details": "Exporter comme un lien en lecture seule.",
-    "link_button": "Exporter comme lien",
-    "excalidrawplus_description": "Enregistrer la scène dans votre espace de travail Excalidraw+.",
-    "excalidrawplus_button": "Exporter",
-    "excalidrawplus_exportError": "Impossible d'exporter vers Excalidraw+ pour le moment..."
+    "title": "Enregistrement"
   },
   "helpDialog": {
-    "blog": "Lire notre blog",
     "click": "clic",
     "deepSelect": "Sélection dans les groupes",
     "deepBoxSelect": "Sélectionner dans les groupes, et empêcher le déplacement",
@@ -430,13 +334,11 @@
     "navigateFlowchart": "Naviguer dans un diagramme",
     "curvedArrow": "Flèche courbée",
     "curvedLine": "Ligne courbée",
-    "documentation": "Documentation",
     "doubleClick": "double-clic",
     "drag": "glisser",
     "editor": "Éditeur",
     "editLineArrowPoints": "Modifier les points de ligne/flèche",
     "editText": "Modifier le texte / ajouter un libellé",
-    "github": "Problème trouvé ? Soumettre",
     "howto": "Suivez nos guides",
     "or": "ou",
     "preventBinding": "Empêcher la liaison de flèche",
@@ -457,60 +359,11 @@
   "clearCanvasDialog": {
     "title": "Effacer la zone de dessin"
   },
-  "imageExportDialog": {
-    "header": "Exporter l'image",
-    "label": {
-      "withBackground": "Fond",
-      "onlySelected": "Uniquement la sélection",
-      "darkMode": "Mode sombre",
-      "embedScene": "Intégrer la scène",
-      "scale": "Échelle",
-      "padding": "Marge interne"
-    },
-    "tooltip": {
-      "embedScene": "Les données de la scène seront sauvegardées dans le fichier PNG/SVG exporté afin que la scène puisse être restaurée depuis celui-ci.\nCela augmentera la taille du fichier exporté."
-    },
-    "title": {
-      "exportToPng": "Exporter en PNG",
-      "exportToSvg": "Exporter en SVG",
-      "copyPngToClipboard": "Copier le PNG dans le presse-papier"
-    },
-    "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copier dans le presse-papier"
-    }
-  },
   "encrypted": {
     "tooltip": "Vos dessins sont chiffrés de bout en bout, les serveurs d'Excalidraw ne les verront jamais.",
     "link": "Article de blog sur le chiffrement de bout en bout dans Excalidraw"
   },
-  "stats": {
-    "angle": "Angle",
-    "shapes": "Formes",
-    "height": "Hauteur",
-    "scene": "Scène",
-    "selected": "Sélection",
-    "storage": "Stockage",
-    "fullTitle": "Propriétés du canevas et des formes",
-    "title": "Propriétés",
-    "generalStats": "Général",
-    "elementProperties": "Propriétés de la forme",
-    "total": "Total",
-    "version": "Version",
-    "versionCopy": "Cliquer pour copier",
-    "versionNotAvailable": "Version non disponible",
-    "width": "Largeur"
-  },
   "toast": {
-    "copyStyles": "Styles copiés.",
-    "copyToClipboard": "Copié dans le presse-papier.",
-    "copyToClipboardAsPng": "{{exportSelection}} copié dans le presse-papier en PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "{{exportSelection}} copié dans le presse-papier en SVG\n({{exportColorScheme}})",
-    "fileSaved": "Fichier enregistré.",
-    "fileSavedToFilename": "Enregistré sous {filename}",
-    "canvas": "canevas",
-    "selection": "sélection",
     "pasteAsSingleElement": "Utiliser {{shortcut}} pour coller comme un seul élément,\nou coller dans un éditeur de texte existant",
     "unableToEmbed": "Intégrer cet URL n'est actuellement pas autorisé. Ouvrez un ticket sur GitHub pour demander son ajout à la liste blanche",
     "unrecognizedLinkFormat": "Le lien que vous avez intégré ne correspond pas au format attendu. Veuillez essayer de coller la chaîne d'intégration fournie par le site source",
@@ -538,7 +391,6 @@
       "center_heading": "Vos dessins sont enregistrés dans le stockage de votre navigateur.",
       "center_heading_line2": "Le stockage du navigateur peut être effacé de manière inattendue.",
       "center_heading_line3": "Enregistrez régulièrement votre travail dans un fichier pour éviter de le perdre.",
-      "center_heading_plus": "Vouliez-vous plutôt aller à Excalidraw+ à la place ?",
       "menuHint": "Exportation, préférences, langues, ..."
     },
     "defaults": {
@@ -560,46 +412,6 @@
     "topPicksTip": "Astuce : faites glisser une couleur sur vos couleurs favorites pour l'épingler",
     "resetTopPicks": "Rétablir les couleurs favorites par défaut"
   },
-  "overwriteConfirm": {
-    "action": {
-      "exportToImage": {
-        "title": "Exporter en image",
-        "button": "Exporter en image",
-        "description": "Exporter les données de la scène comme une image que vous pourrez importer ultérieurement."
-      },
-      "saveToDisk": {
-        "title": "Sauvegarder sur le disque",
-        "button": "Sauvegarder sur le disque",
-        "description": "Exporter les données de la scène comme un fichier que vous pourrez importer ultérieurement."
-      },
-      "excalidrawPlus": {
-        "title": "Excalidraw+",
-        "button": "Exporter vers Excalidraw+",
-        "description": "Enregistrer la scène dans votre espace de travail Excalidraw+."
-      }
-    },
-    "modal": {
-      "loadFromFile": {
-        "title": "Charger depuis un fichier",
-        "button": "Charger depuis un fichier",
-        "description": "Charger depuis un fichier va <bold>remplacer votre contenu existant</bold>.<br></br>Vous pouvez d'abord sauvegarder votre dessin en utilisant l'une des options ci-dessous."
-      },
-      "shareableLink": {
-        "title": "Charger depuis un lien",
-        "button": "Remplacer mon contenu",
-        "description": "Charger un dessin externe va <bold>remplacer votre contenu existant</bold>.<br></br>Vous pouvez d'abord sauvegarder votre dessin en utilisant l'une des options ci-dessous."
-      }
-    }
-  },
-  "fileDrop": {
-    "replace": "Déposez pour remplacer le contenu",
-    "add": "Déposez pour ajouter au canevas",
-    "importLibrary": "Déposez pour importer la bibliothèque",
-    "replaceHint": "Maintenez <shift>Maj</shift> pour conserver le contenu existant",
-    "keepHint": "Votre contenu existant sera conservé",
-    "libraryHint": "Les fichiers de bibliothèque seront ajoutés à votre bibliothèque",
-    "replacedToast": "Contenu remplacé. {{shortcut}} pour annuler"
-  },
   "quickSearch": {
     "placeholder": "Recherche rapide"
   },
@@ -612,16 +424,6 @@
     "empty": "Aucune police trouvée",
     "topPicksTip": "Astuce : faites glisser une police sur vos polices favorites pour l'épingler",
     "resetTopPicks": "Rétablir les polices favorites par défaut"
-  },
-  "userList": {
-    "empty": "Aucun utilisateurs trouvé",
-    "hint": {
-      "text": "Cliquez sur l'utilisateur pour le suivre",
-      "followStatus": "Vous suivez actuellement cet utilisateur",
-      "inCall": "L'utilisateur est dans un appel vocal",
-      "micMuted": "Le micro de l'utilisateur est muet",
-      "isSpeaking": "L'utilisateur parle"
-    }
   },
   "keys": {
     "ctrl": "Ctrl",

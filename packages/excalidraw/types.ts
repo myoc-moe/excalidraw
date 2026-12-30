@@ -32,7 +32,6 @@ import type {
   Theme,
   StrokeRoundness,
   ExcalidrawEmbeddableElement,
-  ExcalidrawMagicFrameElement,
   ExcalidrawFrameLikeElement,
   ExcalidrawElementType,
   ExcalidrawIframeLikeElement,
@@ -59,7 +58,7 @@ import type {
   RenderEnvironment,
   OnDuplicateData,
 } from "@excalidraw/element";
-import type { GlobalPoint } from "@excalidraw/math";
+import type { GlobalPoint, Radians } from "@excalidraw/math";
 
 import type { Action } from "./actions/types";
 import type { Spreadsheet } from "./charts";
@@ -72,6 +71,7 @@ import type {
 import type { Keymap } from "./keymap";
 import type { SnapLine } from "./snapping";
 import type { ImportedDataState } from "./data/types";
+import type { ViewRotationOptions } from "./components/App.rotate";
 import type { SetViewportOptions } from "./viewport";
 
 import type { Language } from "./i18n";
@@ -96,7 +96,7 @@ export type Collaborator = Readonly<{
   };
   // Solid color of the collaborator's cursor and name label. The host app sets
   // it so it can show the same color elsewhere. Without it the cursor has a
-  // generated fill and an outline in the host's `--mui-palette-divider`, then
+  // generated fill and an outline in the host's `--app-rule`, then
   // white.
   borderColor?: string;
   // How a collaborator with a `borderColor` is drawn: "filled" (default) is a
@@ -107,7 +107,7 @@ export type Collaborator = Readonly<{
   cursorThickness?: number;
   // The other color of the cursor: the name text when filled, the fill when
   // outlined. A color, or `var(--name)` to read a CSS variable of the host.
-  // Defaults to the host's `--mui-palette-background-paper`, then white.
+  // Defaults to the host's `--app-paper`, then white.
   cursorSecondaryColor?: string;
   // Opacity of the cursor and the name label, 0 to 1 (default 1).
   cursorOpacity?: number;
@@ -144,14 +144,13 @@ export type CollaboratorPointer = {
 
 export type DataURL = string & { _brand: "DataURL" };
 
-export type BinaryFileData = {
+export type BinaryFileMetadata = {
   mimeType:
     | ValueOf<typeof IMAGE_MIME_TYPES>
     // future user or unknown file type
     | typeof MIME_TYPES.binary;
   id: FileId;
   fileName: string;
-  dataURL: DataURL;
   /** compact image placeholder, also stored on the corresponding image element */
   thumbHash?: string;
   /**
@@ -167,13 +166,44 @@ export type BinaryFileData = {
    */
   lastRetrieved?: number;
   /**
-   * indicates the version of the file. This can be used to determine whether
-   * the file dataURL has changed e.g. as part of restore due to schema update.
+   * indicates the version of the file. A host can use it to determine whether
+   * the file has changed. The editor does not change it.
    */
   version?: number;
 };
 
-export type BinaryFileMetadata = Omit<BinaryFileData, "dataURL">;
+/**
+ * MyOC: the bytes of a file are in `blob` or in `dataURL`. The editor takes
+ * both and keeps `blob`, so `getFiles()` and `onChange` give Blobs. JSON (the
+ * clipboard, a scene file) holds `dataURL`: write it with
+ * `toSerializableFile`. Only a file that came in with a `dataURL` that is
+ * not valid stays as it is.
+ *
+ * The editor reads the Blob again later (copy, GIF playback). A host that gives
+ * Blobs of stored files, which can be deleted or replaced, sets `rereadFile`.
+ */
+export type BinaryFileData = BlobFileData | SerializedFileData;
+
+/** a file as the editor keeps it */
+export type BlobFileData = BinaryFileMetadata & {
+  blob: Blob;
+  dataURL?: undefined;
+};
+
+/** a file as JSON holds it */
+export type SerializedFileData = BinaryFileMetadata & {
+  dataURL: DataURL;
+  blob?: undefined;
+};
+
+/**
+ * MyOC: gets the bytes of a file again, when its Blob cannot be read any more.
+ * `null` when the bytes are gone: the image is then left out. A paste after a
+ * copy waits for it, so it must settle. The next copy asks again. The
+ * editor keeps the Blob only for an image that it loaded from it, as long as
+ * that image is cached.
+ */
+export type RereadFile = (file: BinaryFileData) => Promise<Blob | null>;
 
 export type BinaryFiles = Record<ExcalidrawElement["id"], BinaryFileData>;
 
@@ -235,8 +265,8 @@ export type ToolType =
   | "image"
   | "eraser"
   | "hand"
+  | "rotateView"
   | "frame"
-  | "magicframe"
   | "stickynote"
   | "embeddable"
   | "laser"
@@ -270,6 +300,7 @@ type _CommonCanvasAppState = {
   width: AppState["width"];
   height: AppState["height"];
   viewpointFlip: AppState["viewpointFlip"];
+  viewpointRotation: AppState["viewpointRotation"];
   viewModeEnabled: AppState["viewModeEnabled"];
   openDialog: AppState["openDialog"];
   editingGroupId: AppState["editingGroupId"]; // TODO: move to interactive canvas if possible
@@ -319,7 +350,6 @@ export type InteractiveCanvasAppState = Readonly<
     collaborators: AppState["collaborators"];
     // SnapLines
     snapLines: AppState["snapLines"];
-    zenModeEnabled: AppState["zenModeEnabled"];
     editingTextElement: AppState["editingTextElement"];
     // Cropping
     isCropping: AppState["isCropping"];
@@ -371,6 +401,11 @@ export type SmartZoomPreferences = {
 export type ArrangePreferences = {
   algorithm?: ArrangeAlgorithms;
   gap?: number;
+  /**
+   * width / height that the result should lean to, or null for no bias.
+   * "bin-packing", "bin-packing-center" and "bin-packing-binary-tree" ignore it.
+   */
+  aspectRatio?: number | null;
 };
 
 export type AlignPreferences = {
@@ -441,11 +476,12 @@ export interface AppState {
   } | null;
   showWelcomeScreen: boolean;
   isLoading: boolean;
-  myocSimplifiedMode: boolean;
   dontResizeLimitMBs: number;
   hideMainMenus: boolean;
   wheelZoomsOnDefault?: boolean;
   viewpointFlip: ViewpointFlip;
+  /** clockwise, in radians, in the range (-pi, pi]. Applies after the flip. */
+  viewpointRotation: Radians;
   alignConfiguration: {
     stacking: boolean;
   };
@@ -560,7 +596,8 @@ export interface AppState {
   activeTool: {
     /**
      * indicates a previous tool we should revert back to if we deselect the
-     * currently active tool. At the moment applies to `eraser` and `hand` tool.
+     * currently active tool. At the moment applies to the `eraser`, `hand` and
+     * `rotateView` tools.
      */
     lastActiveTool: ActiveTool | null;
     locked: boolean;
@@ -610,7 +647,6 @@ export interface AppState {
   zoom: Zoom;
   openMenu: "canvas" | null;
   openPopup:
-    | "canvasBackground"
     | "elementBackground"
     | "elementStroke"
     | "fontFamily"
@@ -624,7 +660,7 @@ export interface AppState {
   openSidebar: { name: SidebarName; tab?: SidebarTabName } | null;
   openDialog:
     | null
-    | { name: "imageExport" | "help" | "jsonExport" }
+    | { name: "help" }
     | { name: "settings" }
     | { name: "elementLinkSelector"; sourceElementId: ExcalidrawElement["id"] }
     | { name: "charts"; data: Spreadsheet; rawText: string };
@@ -651,7 +687,6 @@ export interface AppState {
     action?: { label: string; onClick: () => void };
   } | null;
   zenModeEnabled: boolean;
-  minimapEnabled: boolean;
   theme: Theme;
   /** grid cell px size */
   gridSize: number;
@@ -670,13 +705,7 @@ export interface AppState {
   offsetTop: number;
   offsetLeft: number;
 
-  fileHandle: FileSystemFileHandle | null;
   collaborators: Map<SocketId, Collaborator>;
-  stats: {
-    open: boolean;
-    /** bitmap. Use `STATS_PANELS` bit values */
-    panels: number;
-  };
   showHyperlinkPopup: false | "info" | "editor";
   selectedLinearElement: LinearElementEditor | null;
   snapLines: readonly SnapLine[];
@@ -810,13 +839,6 @@ export type ViewportStatusFrame = {
   border: false | string;
 };
 
-export type OnExportProgress = {
-  type: "progress";
-  message?: React.ReactNode;
-  /** 0-1 range */
-  progress?: number;
-};
-
 export type CompressImageFileOpts = {
   /** undefined indicates auto */
   outputType?: typeof MIME_TYPES["jpg"];
@@ -827,6 +849,91 @@ export type CompressImageFile = (
   file: File,
   opts: CompressImageFileOpts,
 ) => Promise<File>;
+
+/**
+ * MyOC: the editor path that wants to insert image files
+ * (`onBeforeInsertFiles`).
+ *
+ * - `drop`: an OS file drop.
+ * - `paste`: a paste of image files, image data, SVG code or image URLs.
+ * - `imageTool`: the image tool (file picker).
+ * - `pasteElements`: a paste of copied elements that holds images.
+ * - `library`: elements inserted through `onInsertElements` (a library
+ *   insert).
+ * - `api`: `ExcalidrawImperativeAPI.addImageElementsToScene`.
+ */
+/**
+ * MyOC: the stable code of an error the editor reports to the user. With
+ * `ExcalidrawProps.onError`, the host gets these instead of the editor's own
+ * error dialog or error toast.
+ *
+ * - `copyFailed`: copy to the system clipboard failed.
+ * - `pasteReadFailed`: the paste action could not read the system clipboard.
+ * - `pasteParseFailed`: the paste action could not paste what it read.
+ * - `pasteFailed`: the pasted clipboard data had an error.
+ * - `imageToolDisabled`: images were pasted, but the image tool is disabled.
+ * - `imageFetchFailed`: a pasted image URL could not be fetched.
+ * - `unsupportedFileType`: a pasted, dropped or inserted file is not a
+ *   supported image (a dropped non-image file, a scene file included).
+ * - `fileTooBig`: an image is over `imageOptions.maxFileSizeBytes`.
+ * - `svgInsertFailed`: the SVG markup of an image is not valid.
+ * - `imageInsertFailed`: any other failure to insert an image.
+ * - `initialDataFailed`: `initialData` threw or rejected.
+ * - `braveMeasureText`: Brave blocks text measuring (fingerprinting setting).
+ * - `bucketFillTooComplex`, `bucketFillNoRegion`: bucket fill found no
+ *   region it could fill.
+ * - `unrecognizedLinkFormat`: an embed link has a format the editor does not
+ *   know.
+ * - `unableToEmbed`: an embed link is not allowed (`validateEmbeddable`).
+ * - `elementLinkNotFound`: the element of an element link is not in the
+ *   scene.
+ */
+export type ExcalidrawErrorCode =
+  | "copyFailed"
+  | "pasteReadFailed"
+  | "pasteParseFailed"
+  | "pasteFailed"
+  | "imageToolDisabled"
+  | "imageFetchFailed"
+  | "unsupportedFileType"
+  | "fileTooBig"
+  | "svgInsertFailed"
+  | "imageInsertFailed"
+  | "initialDataFailed"
+  | "braveMeasureText"
+  | "bucketFillTooComplex"
+  | "bucketFillNoRegion"
+  | "unrecognizedLinkFormat"
+  | "unableToEmbed"
+  | "elementLinkNotFound";
+
+export type ExcalidrawErrorEvent = {
+  code: ExcalidrawErrorCode;
+  /** the translated text that the editor shows without `onError` */
+  message: string;
+  /** the error that caused it, when there is one */
+  error?: unknown;
+};
+
+export type BeforeInsertFilesSource =
+  | "drop"
+  | "paste"
+  | "imageTool"
+  | "pasteElements"
+  | "library"
+  | "api";
+
+export type BeforeInsertFilesRequest = {
+  /**
+   * The final ids of the files to insert (after compression or SVG
+   * normalization and `generateIdForFile`), without duplicates.
+   */
+  fileIds: FileId[];
+  source: BeforeInsertFilesSource;
+  /** Scene position of the insert, read before the hook runs. */
+  sceneX: number;
+  sceneY: number;
+};
 
 export type InteractionConfig = {
   /**
@@ -914,52 +1021,29 @@ export type InteractionConfig = {
   };
 };
 
-export type UIConfig =
-  | {
-      /**
-       * Default UI controls that stay enabled while the rest of Excalidraw's
-       * default UI is hidden. Opt-in: anything omitted or `false` is
-       * disabled.
-       */
-      enabled: {
-        /**
-         * The zoom controls (zoom out, the zoom level resetting it, zoom in).
-         *
-         * @default false
-         */
-        zoom?: boolean;
-        /**
-         * The button shown when the viewport is scrolled away from all
-         * content.
-         *
-         * @default false
-         */
-        scrollBackToContent?: boolean;
-      };
-    }
-  | {
-      /**
-       * Default UI controls that are removed while the rest of Excalidraw's
-       * default UI is rendered. Opt-out: anything omitted or `false` stays.
-       */
-      disabled: {
-        /**
-         * The minimap, and every way to toggle it (its footer button, the
-         * Preferences menu item, and the command palette and context menu
-         * entries). Without the minimap toggle next to them, the zoom
-         * controls are the zoom out / zoom level / zoom in buttons instead of
-         * the zoom menu.
-         *
-         * @default false
-         */
-        minimap?: boolean;
-      };
-    };
+export type UIConfig = {
+  /**
+   * Default UI controls that stay enabled while the rest of Excalidraw's
+   * default UI is hidden. Opt-in: anything omitted or `false` is disabled.
+   */
+  enabled: {
+    /**
+     * The zoom controls (zoom out, the zoom level resetting it, zoom in).
+     *
+     * @default false
+     */
+    zoom?: boolean;
+    /**
+     * The button shown when the viewport is scrolled away from all content.
+     *
+     * @default false
+     */
+    scrollBackToContent?: boolean;
+  };
+};
 
-/** A default UI control that `UIConfig` can keep or remove. */
-export type UIControl =
-  | keyof Extract<UIConfig, { enabled: unknown }>["enabled"]
-  | keyof Extract<UIConfig, { disabled: unknown }>["disabled"];
+/** A default UI control that `UIConfig` can keep. */
+export type UIControl = keyof UIConfig["enabled"];
 
 /** Supported visual changes. Geometry, content, bindings and styles are not overridable. */
 export type ElementRenderOverride = Readonly<{
@@ -1001,8 +1085,6 @@ export type ExcalidrawUIItem =
   | "hostTopRightUI"
   | "toolbar"
   | "stylesPanel"
-  | "collaborators"
-  | "stats"
   | "undo"
   | "redo"
   | "smartZoom"
@@ -1043,6 +1125,27 @@ export type ExcalidrawUILayout = {
   tablet?: ExcalidrawUIFormFactorLayout;
   mobile?: ExcalidrawUIFormFactorLayout;
 };
+
+/** MyOC: the values of the canvas dot grid */
+export type DotGridStyle = {
+  /** scene units between dots. @default 20 */
+  spacing: number;
+  /** a bold dot every n-th step, 0 for none. @default 5 */
+  boldEvery: number;
+  /** dot radius in screen px. @default 1.2 */
+  radius: number;
+  /** bold dot radius in screen px. @default 1.5 */
+  boldRadius: number;
+  /** CSS color with alpha. @default var(--color-dot-grid) */
+  color: string;
+  /** CSS color with alpha. @default var(--color-dot-grid-bold) */
+  boldColor: string;
+};
+
+/** MyOC: `DotGridStyle` values, or a function of the theme that returns them */
+export type DotGridStyleInput =
+  | Partial<DotGridStyle>
+  | ((theme: Theme) => Partial<DotGridStyle>);
 
 export interface ExcalidrawProps {
   /**
@@ -1090,7 +1193,6 @@ export interface ExcalidrawProps {
     appState: AppState,
     files: BinaryFiles,
   ) => void;
-  onThemeChange?: (theme: Theme | "system") => void;
   /**
    * note: only subscribes if the props.onIncrement is defined on initial render
    */
@@ -1144,6 +1246,41 @@ export interface ExcalidrawProps {
     data?: ClipboardData;
     event: ClipboardEvent | React.DragEvent<HTMLDivElement> | null;
   }) => void;
+  /**
+   * MyOC: called before image files go into the scene, once per gesture,
+   * with the final file ids. The insert waits for the returned promise.
+   * Return `false` (or reject) to cancel the whole insert: no element, no
+   * file and no undo entry is created. Not called when a scene is loaded
+   * (it replaces the canvas), or when pasted, merged or library elements
+   * hold no image.
+   */
+  onBeforeInsertFiles?: (
+    request: BeforeInsertFilesRequest,
+  ) => boolean | Promise<boolean>;
+  /** MyOC: see {@link RereadFile}. A copy and a GIF that is decoded later use it. */
+  rereadFile?: RereadFile;
+  /**
+   * MyOC: called when the browser has emptied pictures of the canvas and the
+   * editor draws them again, so that the host can count it. Only on iPad and
+   * iPhone.
+   */
+  onPicturesLost?: (lost: {
+    /** images on screen, or those that were empty and came back when not all
+     * pictures were lost */
+    images: number;
+    /** Whether the browser emptied all pictures. Several of these losses that
+     * follow each other count as one. */
+    isAll: boolean;
+    /** Whether it showed when the page came back from the background. The
+     * browser can do it then without a lack of memory. */
+    isReturn: boolean;
+  }) => void;
+  /**
+   * MyOC: called for each error the editor would show to the user (error
+   * dialog or error toast), with a stable code. When it is set, the editor
+   * shows no error UI of its own for these errors: the host shows them.
+   */
+  onError?: (event: ExcalidrawErrorEvent) => void;
   /**
    * Called when element(s) are duplicated so you can listen or modify as
    * needed.
@@ -1214,12 +1351,10 @@ export interface ExcalidrawProps {
    * `false`.
    *
    * Pass a config object to keep specific default controls rendered while the
-   * rest of the default UI is hidden, or to remove specific controls from the
-   * otherwise full default UI (see `UIConfig`):
+   * rest of the default UI is hidden (see `UIConfig`):
    *
    * ```tsx
    * <Excalidraw ui={{ enabled: { zoom: true } }} />
-   * <Excalidraw ui={{ disabled: { minimap: true } }} />
    * ```
    *
    * NOTE: this is WIP and what default UI is/is not rendered when ui=false
@@ -1250,15 +1385,29 @@ export interface ExcalidrawProps {
     | { type: Exclude<ToolType, "image"> }
     | { type: "custom"; customType: string };
   gridModeEnabled?: boolean;
+  /**
+   * MyOC: dots on the canvas, hidden while the line grid shows and never in
+   * exports. Dots are on by default, with the floref lander's values.
+   * @default { enabled: true, strength: 1 }
+   */
+  dotGrid?: {
+    /** @default true */
+    enabled?: boolean;
+    /** multiplies the alpha of the dot colors, clamped to 0-1. @default 1 */
+    strength?: number;
+    /**
+     * the dot values, or a function of the theme that returns them. Unset
+     * fields use the lander's values (`DEFAULT_DOT_GRID_STYLE`, and the CSS
+     * vars `--color-dot-grid` / `--color-dot-grid-bold` for the colors). Keep
+     * a function stable (not inline) so the canvas does not render again.
+     */
+    style?: DotGridStyleInput;
+  };
   objectsSnapModeEnabled?: boolean;
   theme?: Theme;
   renderCustomizations?: RenderCustomizations;
   // @TODO come with better API before v0.18.0
   name?: string;
-  renderCustomStats?: (
-    elements: readonly NonDeletedExcalidrawElement[],
-    appState: UIAppState,
-  ) => JSX.Element;
   editorPreferences?: EditorPreferences;
   onEditorPreferencesChange?: (next: EditorPreferences) => void;
   /**
@@ -1334,52 +1483,28 @@ export interface ExcalidrawProps {
   googleFonts?: GoogleFontsConfig;
   showDeprecatedFonts?: boolean;
   wheelZoomsOnDefault?: boolean;
+  /**
+   * MyOC: whether the user can turn the view. Default true. When false, the
+   * view is always upright, whatever sets its rotation, and the rotate view
+   * tool, its commands and its keys are gone. The flip of the view stays.
+   */
+  viewRotationEnabled?: boolean;
+  /**
+   * MyOC: how the view turns: speed, snaps, twist threshold and the arrow. A
+   * missing or not valid value gives its default
+   * (`DEFAULT_VIEW_ROTATION_OPTIONS`). A change applies without a remount.
+   */
+  viewRotationOptions?: Partial<ViewRotationOptions>;
   strokeColorTopPicks?: ColorTuple;
   backgroundColorTopPicks?: ColorTuple;
   renderScrollbars?: boolean;
   viewportStatusFrame?: ViewportStatusFrame | null;
   /**
-   * Rendered inside the UserList "who's here" dropdown (desktop) and inline
-   * in the mobile menu's collaborators section, below a divider. Accepts a
-   * render function — called with `isMobile` so hosts can render different
-   * UI for each surface — in addition to a plain node.
-   */
-  currentUserControls?:
-    | React.ReactNode
-    | ((isMobile: boolean) => React.ReactNode);
-  /**
    * The user being followed on the canvas, if any. Controlled by the host —
    * the editor never sets it; it emits follow/unfollow intents via
-   * `onUserFollow` (prop or imperative API) and renders the followed
-   * user's avatar highlight from this value.
+   * `onUserFollow` (prop or imperative API).
    */
   userToFollow?: UserToFollow | null;
-  /**
-   * Called before exporting to a file.
-   *
-   * Allows the host app to intercept and delay saving until async operations
-   * (e.g., images are loaded) complete.
-   *
-   * If Promise/AsyncGenerator is returned, a progress toast will be shown
-   * until the operation completes. Generator can yield progress updates.
-   */
-  onExport?: (
-    /** type of export. Currently we only call for JSON exports or
-     * JSON-embedded PNG (which is also identified as `json` type here)*/
-    type: "json",
-    data: {
-      elements: readonly ExcalidrawElement[];
-      appState: AppState;
-      files: BinaryFiles;
-    },
-    options: {
-      /** signal that gets aborted if user cancels the export (e.g. closes
-       * the native file picker dialog). In that case, you can either
-       * return immediately, or throw AbortError.
-       */
-      signal: AbortSignal;
-    },
-  ) => MaybePromise<void> | AsyncGenerator<OnExportProgress, void>;
 }
 
 export interface GoogleFontsConfig {
@@ -1412,7 +1537,9 @@ export interface GoogleFontsConfig {
    * CSS2 base URLs (without query) to load a family's `@font-face` rules from,
    * tried in order; a failing source is skipped for the rest of the session.
    * The fork sets the `family` (`<Family>:wght@<weight>`) and `display`
-   * params. Defaults to `https://fonts.googleapis.com/css2`.
+   * params. Defaults to `https://fonts.googleapis.com/css2`, also for an empty
+   * list. All editors on the page share their font loads: of the mounted
+   * editors with this function, the one that got it last is used.
    */
   fontCssUrls?: (family: string) => readonly string[];
 }
@@ -1425,51 +1552,23 @@ export type SceneData = {
   captureUpdate?: CaptureUpdateActionType;
 };
 
-export type ExportOpts = {
-  saveFileToDisk?: boolean;
-  onExportToBackend?: (
-    exportedElements: readonly NonDeletedExcalidrawElement[],
-    appState: UIAppState,
-    files: BinaryFiles,
-  ) => void;
-  renderCustomUI?: (
-    exportedElements: readonly NonDeletedExcalidrawElement[],
-    appState: UIAppState,
-    files: BinaryFiles,
-    canvas: HTMLCanvasElement,
-  ) => JSX.Element;
-};
-
 export type ImageOptions = Partial<{
   maxWidthOrHeight: number;
   maxFileSizeBytes: number;
   /** GIF files larger than this are inserted as static images until manually loaded */
   gifAutoDecodeMaxFileSizeBytes: number;
-  /** duration of the placeholder-to-full-image crossfade in milliseconds */
+  /** duration of the placeholder-to-full-image crossfade in milliseconds. A
+   * large image that a worker decodes has none. */
   placeholderTransitionDuration: number;
-}>;
-
-// NOTE at the moment, if action name corresponds to canvasAction prop, its
-// truthiness value will determine whether the action is rendered or not
-// (see manager renderAction). We also override canvasAction values in
-// Excalidraw package index.tsx.
-export type CanvasActions = Partial<{
-  changeViewBackgroundColor: boolean;
-  export: false | ExportOpts;
-  loadScene: boolean;
-  saveToActiveFile: boolean;
   /**
-   * defaults to true if `props.theme` is omitted or `props.onThemeChange`
-   * is supplied (at which point the theme is considered as host-app controlled),
-   * else default to false
-   * */
-  toggleTheme: boolean | null;
-  saveAsImage: boolean;
+   * MyOC: decode one large image at a time. Default false: then the editor finds
+   * the number that keeps a zoom smooth. For a user who still sees freezes.
+   */
+  decodeOneByOne: boolean;
 }>;
 
 export type UIOptions = Partial<{
   dockedSidebarBreakpoint: number;
-  canvasActions: CanvasActions;
   tools: {
     image: boolean;
   };
@@ -1488,18 +1587,14 @@ export type UIOptions = Partial<{
 export type AppProps = Merge<
   ExcalidrawProps,
   {
-    UIOptions: Merge<
-      UIOptions,
-      {
-        canvasActions: Required<CanvasActions> & { export: ExportOpts };
-      }
-    >;
+    UIOptions: UIOptions;
     imageOptions: Required<ImageOptions>;
     detectScroll: boolean;
     handleKeyboardGlobally: boolean;
     isCollaborating: boolean;
     children?: React.ReactNode;
     wheelZoomsOnDefault?: boolean;
+    viewRotationEnabled: boolean;
   }
 >;
 
@@ -1512,7 +1607,6 @@ export type AppClassProperties = {
   readonly ownerWindow: Window & typeof globalThis;
   renderEnvironment: RenderEnvironment;
   api: App["api"];
-  sessionExportThemeOverride: App["sessionExportThemeOverride"];
   interactiveCanvas: HTMLCanvasElement | null;
   /** static canvas */
   canvas: HTMLCanvasElement;
@@ -1521,6 +1615,9 @@ export type AppClassProperties = {
     FileId,
     {
       image: HTMLImageElement | Promise<HTMLImageElement>;
+      /** MyOC: the file that `image` was loaded from. The URL of `image` is
+       * revoked after the load, so a worker can only decode this. */
+      blob?: Blob;
       mimeType: ValueOf<typeof IMAGE_MIME_TYPES>;
       isPlaceholder?: boolean;
       placeholderImage?: HTMLImageElement;
@@ -1534,17 +1631,20 @@ export type AppClassProperties = {
   imageStatus: App["imageStatus"];
   imageStatusEmitter: App["imageStatusEmitter"];
   imagePlaceholderUpdateEmitter: App["imagePlaceholderUpdateEmitter"];
+  canvasLayers: App["canvasLayers"];
   spoilers: App["spoilers"];
   files: BinaryFiles;
   editorInterface: App["editorInterface"];
   scene: App["scene"];
   syncActionResult: App["syncActionResult"];
+  reportError: App["reportError"];
+  reportErrorToast: App["reportErrorToast"];
   fonts: App["fonts"];
   clipboard: App["clipboard"];
   id: App["id"];
   onInsertElements: App["onInsertElements"];
-  onExportImage: App["onExportImage"];
   viewport: App["viewport"];
+  rotate: App["rotate"];
   lastViewportPosition: App["lastViewportPosition"];
   scrollToViewport: App["scrollToViewport"];
   scrollToContent: App["scrollToContent"];
@@ -1573,7 +1673,6 @@ export type AppClassProperties = {
   cursor: App["cursor"];
   bucketFill: App["bucketFill"];
   duplicate: App["duplicate"];
-  toolDrag: App["toolDrag"];
   activeResizeHandle: App["activeResizeHandle"];
   selectionTool: App["selectionTool"];
   wrap: App["wrap"];
@@ -1816,11 +1915,15 @@ export interface ExcalidrawImperativeAPI {
     progress: number | "pending" | "error" | null,
     status?: Omit<ImageUploadProgressStatus, "progress"> | null,
   ) => void;
+  /**
+   * Resolves to `false` when no image was inserted, e.g. when
+   * `onBeforeInsertFiles` cancelled the insert.
+   */
   addImageElementsToScene: (
     imageFiles: { file: File; customData: Record<string, any> }[],
     sceneX: number,
     sceneY: number,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   id: string;
   setActiveTool: InstanceType<typeof App>["setActiveTool"];
   setCursor: InstanceType<typeof App>["cursor"]["set"];
@@ -1876,14 +1979,13 @@ export type FrameNameBounds = {
 };
 
 export type FrameNameBoundsCache = {
-  get: (
-    frameElement: ExcalidrawFrameLikeElement | ExcalidrawMagicFrameElement,
-  ) => FrameNameBounds | null;
+  get: (frameElement: ExcalidrawFrameLikeElement) => FrameNameBounds | null;
   _cache: Map<
     string,
     FrameNameBounds & {
       zoom: AppState["zoom"]["value"];
       viewpointFlip: AppState["viewpointFlip"];
+      viewpointRotation: AppState["viewpointRotation"];
       versionNonce: ExcalidrawFrameLikeElement["versionNonce"];
     }
   >;
@@ -2030,4 +2132,4 @@ export type ViewportOffsets = Offsets & {
  * remembered; reserving uses that remembered footprint, or an approximate
  * default if the surface hasn't been rendered yet.
  */
-export type ViewportUIName = "sidebar" | "stylesPanel" | "stats";
+export type ViewportUIName = "sidebar" | "stylesPanel";

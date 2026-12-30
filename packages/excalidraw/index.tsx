@@ -9,18 +9,17 @@ import React, {
 import {
   applyDarkModeFilter,
   DEFAULT_IMAGE_OPTIONS,
-  DEFAULT_UI_OPTIONS,
   getStrokeWidthByKey,
   isShallowEqual,
 } from "@excalidraw/common";
 
+import { resolveViewRotationOptions } from "./components/App.rotate";
 import App, {
   ExcalidrawAPIContext,
   ExcalidrawAPISetContext,
 } from "./components/App";
 import { InitializeApp } from "./components/InitializeApp";
 import Footer from "./components/footer/FooterCenter";
-import LiveCollaborationTrigger from "./components/live-collaboration/LiveCollaborationTrigger";
 import MainMenu from "./components/main-menu/MainMenu";
 import WelcomeScreen from "./components/welcome-screen/WelcomeScreen";
 import { defaultLang } from "./i18n";
@@ -41,6 +40,7 @@ import type {
   ExcalidrawImperativeAPI,
   ExcalidrawProps,
   UIConfig,
+  UIOptions,
 } from "./types";
 
 polyfill();
@@ -67,12 +67,10 @@ export const ExcalidrawAPIProvider = ({
 
 const ExcalidrawBase = (props: ExcalidrawProps) => {
   const {
-    onExport,
     className,
     ownerDocument = document,
     renderEnvironment,
     onChange,
-    onThemeChange,
     onIncrement,
     initialData,
     initialState,
@@ -91,10 +89,10 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     ui,
     activeTool,
     gridModeEnabled,
+    dotGrid,
     theme,
     renderCustomizations,
     name,
-    renderCustomStats,
     editorPreferences,
     onEditorPreferencesChange,
     keymap,
@@ -102,6 +100,10 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     onPaste,
     viewModeImageInsertBehavior,
     onViewModeImageInsertRejected,
+    onBeforeInsertFiles,
+    rereadFile,
+    onPicturesLost,
+    onError,
     detectScroll = true,
     handleKeyboardGlobally = false,
     autoFocus = false,
@@ -123,43 +125,25 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     googleFonts,
     showDeprecatedFonts,
     wheelZoomsOnDefault,
+    viewRotationEnabled = true,
+    viewRotationOptions,
     strokeColorTopPicks,
     backgroundColorTopPicks,
     renderScrollbars,
     viewportStatusFrame,
-    currentUserControls,
     imageOptions,
     showDropEventDebugAlert,
     uiLayout,
   } = props;
 
-  const canvasActions = props.UIOptions?.canvasActions;
-
   // FIXME normalize/set defaults in parent component so that the memo resolver
   // compares the same values
   const UIOptions: AppProps["UIOptions"] = {
     ...props.UIOptions,
-    canvasActions: {
-      ...DEFAULT_UI_OPTIONS.canvasActions,
-      ...canvasActions,
-    },
     tools: {
       image: props.UIOptions?.tools?.image ?? true,
     },
   };
-
-  if (canvasActions?.export) {
-    UIOptions.canvasActions.export.saveFileToDisk =
-      canvasActions.export?.saveFileToDisk ??
-      DEFAULT_UI_OPTIONS.canvasActions.export.saveFileToDisk;
-  }
-
-  if (
-    UIOptions.canvasActions.toggleTheme === null &&
-    (theme == null || onThemeChange)
-  ) {
-    UIOptions.canvasActions.toggleTheme = true;
-  }
 
   const normalizedImageOptions: AppProps["imageOptions"] = {
     maxFileSizeBytes:
@@ -172,6 +156,8 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     placeholderTransitionDuration:
       imageOptions?.placeholderTransitionDuration ??
       DEFAULT_IMAGE_OPTIONS.placeholderTransitionDuration,
+    decodeOneByOne:
+      imageOptions?.decodeOneByOne ?? DEFAULT_IMAGE_OPTIONS.decodeOneByOne,
   };
 
   const setExcalidrawAPI = useContext(ExcalidrawAPISetContext);
@@ -229,12 +215,10 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     <EditorJotaiProvider store={editorJotaiStore}>
       <InitializeApp langCode={langCode} theme={theme}>
         <App
-          onExport={onExport}
           className={className}
           ownerDocument={ownerDocument}
           renderEnvironment={renderEnvironment}
           onChange={onChange}
-          onThemeChange={onThemeChange}
           onIncrement={onIncrement}
           initialData={initialData}
           initialState={initialState}
@@ -253,10 +237,10 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           ui={ui}
           activeTool={activeTool}
           gridModeEnabled={gridModeEnabled}
+          dotGrid={dotGrid}
           theme={theme}
           renderCustomizations={renderCustomizations}
           name={name}
-          renderCustomStats={renderCustomStats}
           editorPreferences={editorPreferences}
           onEditorPreferencesChange={onEditorPreferencesChange}
           keymap={keymap}
@@ -265,6 +249,10 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           onPaste={onPaste}
           viewModeImageInsertBehavior={viewModeImageInsertBehavior}
           onViewModeImageInsertRejected={onViewModeImageInsertRejected}
+          onBeforeInsertFiles={onBeforeInsertFiles}
+          rereadFile={rereadFile}
+          onPicturesLost={onPicturesLost}
+          onError={onError}
           detectScroll={detectScroll}
           handleKeyboardGlobally={handleKeyboardGlobally}
           autoFocus={autoFocus}
@@ -285,11 +273,12 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           googleFonts={googleFonts}
           showDeprecatedFonts={showDeprecatedFonts}
           wheelZoomsOnDefault={wheelZoomsOnDefault}
+          viewRotationEnabled={viewRotationEnabled}
+          viewRotationOptions={viewRotationOptions}
           strokeColorTopPicks={strokeColorTopPicks}
           backgroundColorTopPicks={backgroundColorTopPicks}
           renderScrollbars={renderScrollbars}
           viewportStatusFrame={viewportStatusFrame}
-          currentUserControls={currentUserControls}
           imageOptions={normalizedImageOptions}
           showDropEventDebugAlert={showDropEventDebugAlert}
           uiLayout={uiLayout}
@@ -301,17 +290,10 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
   );
 };
 
-/** Same form (`enabled` or `disabled`), with the same controls in it. */
+/** The same controls enabled. */
 const isUIConfigSame = (prev: UIConfig, next: UIConfig) => {
-  const getControls = (config: UIConfig) =>
-    ("enabled" in config ? config.enabled : config.disabled) as
-      | Record<string, boolean | undefined>
-      | undefined;
-  if ("enabled" in prev !== "enabled" in next) {
-    return false;
-  }
-  const prevControls = getControls(prev) ?? {};
-  const nextControls = getControls(next) ?? {};
+  const prevControls: Record<string, boolean | undefined> = prev.enabled;
+  const nextControls: Record<string, boolean | undefined> = next.enabled;
   return [
     ...new Set([...Object.keys(prevControls), ...Object.keys(nextControls)]),
   ].every((control) => !!prevControls[control] === !!nextControls[control]);
@@ -330,6 +312,8 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
     interaction: prevInteraction,
     ui: prevUI,
     activeTool: prevActiveTool,
+    dotGrid: prevDotGrid,
+    viewRotationOptions: prevViewRotationOptions,
     ...prev
   } = prevProps;
   const {
@@ -339,6 +323,8 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
     interaction: nextInteraction,
     ui: nextUI,
     activeTool: nextActiveTool,
+    dotGrid: nextDotGrid,
+    viewRotationOptions: nextViewRotationOptions,
     ...next
   } = nextProps;
 
@@ -351,6 +337,34 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
         (nextActiveTool?.type === "custom" ? nextActiveTool.customType : null));
 
   if (!isActiveToolSame) {
+    return false;
+  }
+
+  // compare `dotGrid` by value so that hosts inlining the object
+  // (`dotGrid={{ strength: 0.5 }}`) don't bust the memo every render. A
+  // `style` function is compared by reference.
+  const prevDotGridStyle = prevDotGrid?.style;
+  const nextDotGridStyle = nextDotGrid?.style;
+  const isDotGridSame =
+    prevDotGrid === nextDotGrid ||
+    ((prevDotGrid?.enabled ?? true) === (nextDotGrid?.enabled ?? true) &&
+      prevDotGrid?.strength === nextDotGrid?.strength &&
+      (prevDotGridStyle === nextDotGridStyle ||
+        (typeof prevDotGridStyle === "object" &&
+          typeof nextDotGridStyle === "object" &&
+          isShallowEqual(prevDotGridStyle, nextDotGridStyle))));
+
+  if (!isDotGridSame) {
+    return false;
+  }
+
+  // by value too, for hosts that inline it
+  if (
+    !isShallowEqual(
+      resolveViewRotationOptions(prevViewRotationOptions),
+      resolveViewRotationOptions(nextViewRotationOptions),
+    )
+  ) {
     return false;
   }
 
@@ -395,12 +409,8 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
   }
 
   // comparing UIOptions
-  const prevUIOptionsKeys = Object.keys(prevUIOptions) as (keyof Partial<
-    typeof DEFAULT_UI_OPTIONS
-  >)[];
-  const nextUIOptionsKeys = Object.keys(nextUIOptions) as (keyof Partial<
-    typeof DEFAULT_UI_OPTIONS
-  >)[];
+  const prevUIOptionsKeys = Object.keys(prevUIOptions) as (keyof UIOptions)[];
+  const nextUIOptionsKeys = Object.keys(nextUIOptions) as (keyof UIOptions)[];
 
   if (prevUIOptionsKeys.length !== nextUIOptionsKeys.length) {
     return false;
@@ -409,27 +419,6 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
   const isUIOptionsSame = prevUIOptionsKeys.every((key) => {
     if (key === "getFormFactor") {
       return true;
-    }
-    if (key === "canvasActions") {
-      const canvasOptionKeys = Object.keys(
-        prevUIOptions.canvasActions!,
-      ) as (keyof Partial<typeof DEFAULT_UI_OPTIONS.canvasActions>)[];
-      return canvasOptionKeys.every((key) => {
-        if (
-          key === "export" &&
-          prevUIOptions?.canvasActions?.export &&
-          nextUIOptions?.canvasActions?.export
-        ) {
-          return (
-            prevUIOptions.canvasActions.export.saveFileToDisk ===
-            nextUIOptions.canvasActions.export.saveFileToDisk
-          );
-        }
-        return (
-          prevUIOptions?.canvasActions?.[key] ===
-          nextUIOptions?.canvasActions?.[key]
-        );
-      });
     }
     return prevUIOptions[key] === nextUIOptions[key];
   });
@@ -450,7 +439,11 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
     (prevImageOptions?.placeholderTransitionDuration ??
       DEFAULT_IMAGE_OPTIONS.placeholderTransitionDuration) ===
       (nextImageOptions?.placeholderTransitionDuration ??
-        DEFAULT_IMAGE_OPTIONS.placeholderTransitionDuration);
+        DEFAULT_IMAGE_OPTIONS.placeholderTransitionDuration) &&
+    (prevImageOptions?.decodeOneByOne ??
+      DEFAULT_IMAGE_OPTIONS.decodeOneByOne) ===
+      (nextImageOptions?.decodeOneByOne ??
+        DEFAULT_IMAGE_OPTIONS.decodeOneByOne);
 
   return isUIOptionsSame && isImageOptionsSame && isShallowEqual(prev, next);
 };
@@ -481,6 +474,14 @@ export {
 } from "./data/restore";
 
 export { reconcileElements } from "./data/reconcile";
+
+export { DEFAULT_VIEW_ROTATION_OPTIONS } from "./components/App.rotate";
+export type { ViewRotationOptions } from "./components/App.rotate";
+
+export {
+  DEFAULT_DOT_GRID_STYLE,
+  DEFAULT_DOT_GRID_COLORS,
+} from "./renderer/dotGrid";
 
 export { exportScene, exportToClipboard } from "./scene/export";
 // MyOC: the object-style export functions, over `exportScene` (deprecated)
@@ -547,10 +548,6 @@ export {
 } from "./components/App";
 
 export { WelcomeScreen };
-export { LiveCollaborationTrigger };
-export { Stats } from "./components/Stats";
-
-export { DefaultSidebar } from "./components/DefaultSidebar";
 
 export type {
   ViewportStatusFrame,
@@ -569,6 +566,7 @@ export {
 export { elementsOverlappingBBox } from "@excalidraw/element";
 
 export { getDataURL } from "./data/blob";
+export { getReadableFiles, toSerializableFile } from "@excalidraw/element";
 export { isElementLink } from "@excalidraw/element";
 
 export { Fonts } from "./fonts/Fonts";
@@ -589,9 +587,13 @@ export type { BindingId, Keymap, KeymapEntry, KeymapGroup } from "./keymap";
 export type {
   AlignPreferences,
   ArrangePreferences,
+  BeforeInsertFilesRequest,
+  BeforeInsertFilesSource,
   CompressImageFile,
   CompressImageFileOpts,
   ExcalidrawCommandCatalogEntry,
+  ExcalidrawErrorCode,
+  ExcalidrawErrorEvent,
   GoogleFontsConfig,
   EditorPreferences,
   ImageContextMenuItem,

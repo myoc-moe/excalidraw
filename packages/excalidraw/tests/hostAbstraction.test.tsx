@@ -148,6 +148,8 @@ describe("multi-window editors", () => {
     // per spec a canvas accepts image sources from any realm, so make it
     // permissive enough for cross-document canvases to be drawn
     const mainGetContext = window.HTMLCanvasElement.prototype.getContext;
+    // made once here: the realm's editor creates no main-realm canvases
+    const patternStandIn = window.document.createElement("canvas");
     Object.defineProperty(
       ownerWindow.HTMLCanvasElement.prototype,
       "getContext",
@@ -156,6 +158,20 @@ describe("multi-window editors", () => {
           const context = mainGetContext.call(this, contextType);
           if (context) {
             (context as CanvasRenderingContext2D).drawImage = () => undefined;
+            // the same for the canvas dot grid's pattern tiles (MyOC)
+            const createPattern = (
+              context as CanvasRenderingContext2D
+            ).createPattern.bind(context);
+            (context as CanvasRenderingContext2D).createPattern = (
+              image,
+              repetition,
+            ) =>
+              createPattern(
+                image instanceof ownerWindow.HTMLCanvasElement
+                  ? patternStandIn
+                  : image,
+                repetition,
+              );
           }
           return context;
         },
@@ -226,7 +242,7 @@ describe("multi-window editors", () => {
       for (const realm of [realmA, realmB]) {
         await waitFor(() =>
           expect(
-            srcsOf(realm.images).some((src) => src.includes(";base64")),
+            srcsOf(realm.images).some((src) => src.startsWith("blob:")),
           ).toBe(true),
         );
         await waitFor(() =>

@@ -1,6 +1,7 @@
 name: Auto release excalidraw next (GitHub release)
 on:
-  # feng publishes by pushing master to release; nothing else triggers it
+  # feng, or an agent that needs the next version, pushes to release (see
+  # CLAUDE.md); nothing else triggers it
   push:
     branches:
       - release

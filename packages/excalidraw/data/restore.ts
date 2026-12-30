@@ -43,7 +43,7 @@ import {
   isValidPolygon,
   projectFixedPointOntoDiagonal,
 } from "@excalidraw/element";
-import { normalizeFixedPoint } from "@excalidraw/element";
+import { migrateMagicFrame, normalizeFixedPoint } from "@excalidraw/element";
 import {
   updateElbowArrowPoints,
   validateElbowPoints,
@@ -237,8 +237,8 @@ export const AllowedExcalidrawActiveTools: Record<
   frame: true,
   embeddable: true,
   hand: true,
+  rotateView: true,
   laser: false,
-  magicframe: false,
   autoshape: false,
   bucketfill: false,
 };
@@ -544,7 +544,7 @@ export const restoreElement = (
     deleteInvisibleElements?: boolean;
   },
 ): typeof element | null => {
-  element = { ...element };
+  element = { ...migrateMagicFrame(element) };
 
   switch (element.type) {
     case "text":
@@ -751,7 +751,6 @@ export const restoreElement = (
             element.height,
         }),
       );
-    case "magicframe":
     case "frame":
       return restoreElementWithProperties(element, {
         name: element.name ?? null,

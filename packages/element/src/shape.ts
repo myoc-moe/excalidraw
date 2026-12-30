@@ -45,7 +45,7 @@ import type {
   SVGPathString,
 } from "@excalidraw/excalidraw/scene/types";
 
-import { elementWithCanvasCache } from "./renderElement";
+import { elementWithCanvasCache } from "./elementCanvasCache";
 
 import {
   canBecomePolygon,
@@ -110,7 +110,7 @@ export class ShapeCache {
 
   public static delete = (element: ExcalidrawElement) => {
     ShapeCache.cache.delete(element);
-    elementWithCanvasCache.delete(element);
+    elementWithCanvasCache.invalidate(element);
   };
 
   public static destroy = () => {
@@ -143,7 +143,7 @@ export class ShapeCache {
       return cachedShape;
     }
 
-    elementWithCanvasCache.delete(element);
+    elementWithCanvasCache.invalidate(element);
 
     const shape = _generateElementShape(
       element,
@@ -1056,7 +1056,6 @@ const _generateElementShape = (
     // `getStickyNoteRenderPoints`, never through roughjs
     case "stickynote":
     case "frame":
-    case "magicframe":
     case "text":
     case "image": {
       const shape: ElementShapes[typeof element.type] = null;
@@ -1172,7 +1171,6 @@ export const getElementShape = <Point extends GlobalPoint | LocalPoint>(
     case "stickynote":
     case "diamond":
     case "frame":
-    case "magicframe":
     case "embeddable":
     case "image":
     case "iframe":

@@ -58,7 +58,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import type { RenderableElementsMap, SVGRenderConfig } from "../scene/types";
-import type { AppState, BinaryFiles } from "../types";
+import type { AppState, SerializedFileData } from "../types";
 import type { Drawable } from "roughjs/bin/core";
 import type { RoughSVG } from "roughjs/bin/svg";
 
@@ -123,7 +123,7 @@ const renderElementToSvg = (
   elementsMap: RenderableElementsMap,
   rsvg: RoughSVG,
   svgRoot: SVGElement,
-  files: BinaryFiles,
+  files: Record<string, SerializedFileData>,
   offsetX: number,
   offsetY: number,
   renderConfig: SVGRenderConfig,
@@ -778,8 +778,7 @@ const renderElementToSvg = (
       break;
     }
     // frames are not rendered and only acts as a container
-    case "frame":
-    case "magicframe": {
+    case "frame": {
       if (
         renderConfig.frameRendering.enabled &&
         renderConfig.frameRendering.outline
@@ -893,7 +892,7 @@ export const renderSceneToSvg = (
   elementsMap: RenderableElementsMap,
   rsvg: RoughSVG,
   svgRoot: SVGElement,
-  files: BinaryFiles,
+  files: Record<string, SerializedFileData>,
   renderConfig: SVGRenderConfig,
 ) => {
   if (!svgRoot) {
