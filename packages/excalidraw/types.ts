@@ -206,6 +206,29 @@ export type SerializedFileData = BinaryFileMetadata & {
 export type RereadFile = (file: BinaryFileData) => Promise<Blob | null>;
 
 /**
+ * MyOC: for a host that stores the images. A copy of several elements has the
+ * bytes of all its images, so that it can go anywhere. Many images make that
+ * slow to paste. With this, the clipboard also has a small label with a key of
+ * the host, and a paste into the same host reads only the label. The host then
+ * adds the files, as for a scene that it loads.
+ */
+export type KnownImageCopies = {
+  /** At a copy of images. `null` puts no label on the clipboard. */
+  createKey: () => string | null;
+  /**
+   * At a paste of a label, before the paste event ends. `false` when the copy is
+   * not from here: the paste takes the bytes. Else it tells if the host still
+   * has all the images.
+   */
+  hasImages: (
+    key: string,
+    fileIds: readonly FileId[],
+  ) => false | Promise<boolean>;
+  /** After the paste: the elements in the scene have no files yet. */
+  onPasted: (fileIds: readonly FileId[]) => void;
+};
+
+/**
  * MyOC: medium copies of large images, which the host keeps. A copy shows the whole
  * image with the same proportions, and keeps its transparency.
  */
@@ -1281,6 +1304,8 @@ export interface ExcalidrawProps {
   ) => boolean | Promise<boolean>;
   /** MyOC: see {@link RereadFile}. A copy and a GIF that is decoded later use it. */
   rereadFile?: RereadFile;
+  /** MyOC: see {@link KnownImageCopies}. */
+  knownImageCopies?: KnownImageCopies;
   /** MyOC: see {@link MediumImages}. Give the same object on each render. */
   mediumImages?: MediumImages;
   /**

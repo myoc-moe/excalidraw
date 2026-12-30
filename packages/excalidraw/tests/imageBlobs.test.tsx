@@ -15,6 +15,7 @@ import {
   createPasteEvent,
   getPendingCopy,
 } from "../clipboard";
+import { actionPaste } from "../actions/actionClipboard";
 import * as imageData from "../data/image";
 import { serializeAsJSON } from "../data/json";
 import { Excalidraw } from "../index";
@@ -419,6 +420,118 @@ describe("MyOC regression: image files are kept as Blobs", () => {
       release();
       await copy;
       expect(getPendingCopy()).toBeNull();
+    });
+
+    describe("the host knows the images of a copy", () => {
+      const KEY = "key of the host";
+      const known = (isComplete: boolean | null = true) => ({
+        createKey: vi.fn(() => KEY),
+        hasImages: vi.fn((key: string) =>
+          key === KEY && isComplete !== null
+            ? Promise.resolve(isComplete)
+            : (false as const),
+        ),
+        onPasted: vi.fn(),
+      });
+      /** the text and the HTML that a copy puts on the clipboard */
+      const copyWithLabel = async (elements = [image(A), image(B, 200)]) => {
+        const types: Record<string, string> = {};
+        write.mockImplementationOnce(async ([{ data }]) => {
+          for (const type of Object.keys(data)) {
+            types[type] = await (await data[type]).text();
+          }
+        });
+        await copyToClipboard(elements, files(), null, undefined, () => KEY);
+        return types;
+      };
+      const renderWith = async (host: ReturnType<typeof known>) => {
+        unmountComponent();
+        await render(
+          <Excalidraw
+            autoFocus
+            handleKeyboardGlobally
+            knownImageCopies={host}
+          />,
+        );
+      };
+
+      it("labels a copy of several elements with images only", async () => {
+        const types = await copyWithLabel();
+        expect(JSON.parse(types[MIME_TYPES.text]).files[A].dataURL).toBe(
+          `data:image/png;base64,${BASE64}`,
+        );
+        expect(types[MIME_TYPES.html]).toContain(KEY);
+        expect(types[MIME_TYPES.html]).not.toContain(BASE64.slice(0, 20));
+        expect(
+          await copyWithLabel([
+            API.createElement({ type: "rectangle" }) as any,
+            API.createElement({ type: "ellipse" }) as any,
+          ]),
+        ).not.toHaveProperty([MIME_TYPES.html]);
+      });
+
+      it("pastes from the label, and never reads the text", async () => {
+        const types = await copyWithLabel();
+        const host = known();
+        await renderWith(host);
+        const event = createPasteEvent({ types });
+        const getData = vi.spyOn(event.clipboardData!, "getData");
+        document.dispatchEvent(event);
+        await waitFor(() => expect(host.onPasted).toHaveBeenCalled());
+        expect(host.onPasted).toHaveBeenCalledWith([A, B]);
+        expect(getData.mock.calls.flat()).toEqual([MIME_TYPES.html]);
+        expect(h.elements.map((element) => (element as any).fileId)).toEqual([
+          A,
+          B,
+        ]);
+        expect(h.app.files).toEqual({});
+      });
+
+      it("takes the bytes of a copy from another host", async () => {
+        const types = await copyWithLabel();
+        const host = known(null);
+        await renderWith(host);
+        document.dispatchEvent(createPasteEvent({ types }));
+        await waitFor(() => expect(h.elements).toHaveLength(2));
+        expect(Object.keys(h.app.files)).toEqual([A, B]);
+        expect(host.onPasted).not.toHaveBeenCalled();
+      });
+
+      it("takes the bytes when the host has lost an image", async () => {
+        const types = await copyWithLabel();
+        const host = known(false);
+        await renderWith(host);
+        Object.assign(navigator.clipboard, {
+          read: async () => [
+            {
+              types: [MIME_TYPES.text, MIME_TYPES.html],
+              getType: async (type: string) => new Blob([types[type]]),
+            },
+          ],
+        });
+        document.dispatchEvent(createPasteEvent({ types }));
+        await waitFor(() => expect(h.elements).toHaveLength(2));
+        expect(Object.keys(h.app.files)).toEqual([A, B]);
+        expect(host.onPasted).not.toHaveBeenCalled();
+      });
+
+      it("reads only the label for a paste from the menu", async () => {
+        const types = await copyWithLabel();
+        const host = known();
+        await renderWith(host);
+        const getType = vi.fn(async (type: string) => new Blob([types[type]]));
+        Object.assign(navigator.clipboard, {
+          read: async () => [
+            { types: [MIME_TYPES.text, MIME_TYPES.html], getType },
+          ],
+        });
+        await act(async () => {
+          h.app.actionManager.executeAction(actionPaste);
+        });
+        await waitFor(() => expect(host.onPasted).toHaveBeenCalled());
+        expect(getType.mock.calls).toEqual([[MIME_TYPES.html]]);
+        expect(h.elements).toHaveLength(2);
+      });
     });
 
     // a Blob whose stored file was deleted, moved or replaced

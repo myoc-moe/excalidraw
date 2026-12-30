@@ -102,6 +102,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     onViewModeImageInsertRejected,
     onBeforeInsertFiles,
     rereadFile,
+    knownImageCopies,
     mediumImages,
     onPicturesLost,
     renderer,
@@ -254,6 +255,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           onViewModeImageInsertRejected={onViewModeImageInsertRejected}
           onBeforeInsertFiles={onBeforeInsertFiles}
           rereadFile={rereadFile}
+          knownImageCopies={knownImageCopies}
           mediumImages={mediumImages}
           onPicturesLost={onPicturesLost}
           renderer={renderer}

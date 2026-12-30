@@ -48,6 +48,7 @@ import {
   supersedePendingCopy,
   parseClipboard,
   parseDataTransferEvent,
+  readCopyLabel,
   readSystemClipboard,
 } from "../clipboard";
 import {
@@ -356,6 +357,32 @@ export class AppClipboard {
     return trimmedText.startsWith("<svg") && trimmedText.endsWith("</svg>");
   }
 
+  /**
+   * The copy of a label (see `KnownImageCopies`) when the host knows its images.
+   * `isComplete`: it still has all of them.
+   */
+  public readKnownCopy = (html: string) => {
+    const { knownImageCopies } = this.app.props;
+    const label = knownImageCopies && readCopyLabel(html);
+    const isComplete =
+      label && knownImageCopies.hasImages(label.key, label.fileIds);
+    return isComplete ? { ...label, isComplete } : null;
+  };
+
+  /** Reads the label only, or all the bytes when an image is gone meanwhile. */
+  private readKnownCopyData = async ({
+    json,
+    isComplete,
+  }: NonNullable<ReturnType<AppClipboard["readKnownCopy"]>>) => {
+    const types = (await isComplete.catch(() => false))
+      ? { [MIME_TYPES.excalidrawClipboard]: json }
+      : await readSystemClipboard().catch(() => ({
+          // no access: the elements are better than nothing
+          [MIME_TYPES.excalidrawClipboard]: json,
+        }));
+    return parseDataTransferEvent(createPasteEvent({ types }));
+  };
+
   public pasteFromClipboard = withBatchedUpdates(
     async (event: ClipboardEvent) => {
       if (!this.app.isInteractionEnabled()) {
@@ -390,7 +417,15 @@ export class AppClipboard {
       // must be called in the same frame (thus before any awaits) as the paste
       // event else some browsers (FF...) will clear the clipboardData
       // (something something security)
-      const eventData = parseDataTransferEvent(event);
+      const knownCopy =
+        !isPlainPaste &&
+        !getPendingCopy() &&
+        this.readKnownCopy(
+          event?.clipboardData?.getData(MIME_TYPES.html) ?? "",
+        );
+      const eventData = knownCopy
+        ? this.readKnownCopyData(knownCopy)
+        : parseDataTransferEvent(event);
       const pendingJSON = await getPendingCopy()?.catch(() => null);
       let dataTransferList = pendingJSON
         ? await parseDataTransferEvent(
@@ -477,6 +512,9 @@ export class AppClipboard {
         isPlainPaste,
         exitViewMode,
       );
+      if (knownCopy && data.elements && !Object.keys(data.files ?? {}).length) {
+        this.app.props.knownImageCopies?.onPasted(knownCopy.fileIds);
+      }
 
       this.app.setActiveTool(
         { type: this.app.state.preferredSelectionTool.type },

@@ -17,6 +17,8 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
+- MyOC: add the `knownImageCopies` prop: `{ createKey, hasImages, onPasted }`, for a host that stores the images. A copy of several elements with images also puts a small label on the clipboard (`text/html`), with a key of the host and the elements without bytes. A paste into the same host reads only the label, and the host adds the files. All the bytes are still on the clipboard for a paste anywhere else. A copy from the keyboard or the menu no longer builds one string with the bytes of all its images.
+
 - MyOC: add the `mediumImages` prop: `{ maxSide, read }`. When a photo needs more pixels than its thumbnail, but not more than `maxSide` on its longest side, the editor asks `read` for a medium copy and draws that instead of the original. Without a copy it loads the original, as before. The crop editor, exports and copies always use the original.
 
 - MyOC: add the experimental `renderer` prop. `renderer="webgl"` draws the scene with WebGL2 in place of Canvas 2D (`"canvas"`, the default). It can change while the editor is open. The editor goes back to Canvas 2D when WebGL2, workers or `OffscreenCanvas` do not work, and calls `onRendererFallback`. A host with a Content-Security-Policy must allow `blob:` in `worker-src`. Exports always use Canvas 2D. On phones and iPads, it takes less memory after the browser has taken the WebGL context away, and goes back to Canvas 2D when that happens twice within 2 minutes.
