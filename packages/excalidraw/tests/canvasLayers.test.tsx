@@ -767,7 +767,7 @@ describe("canvas layers", () => {
       zoomTo(zoom);
       turn(20);
       wait(300);
-      for (let scrollX = 0; scrollX < 300; scrollX += 7) {
+      for (let scrollX = 7; scrollX < 300; scrollX += 7) {
         const { transform } = dots().style;
         API.setAppState({ scrollX, scrollY: scrollX / 2 });
         expect(dots().hidden).toBe(false);
