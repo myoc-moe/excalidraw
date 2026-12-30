@@ -33,6 +33,8 @@ export class Ground {
   private grid: HTMLCanvasElement | null = null;
   /** what the dots look like now, also while they are away */
   private lastDots: DotGridCSS | null = null;
+  /** the zoom, the rotation and the size of the view of `lastDots` */
+  private dotsView = "";
   /** set while the dots are away */
   private dotsTimer: { id: number; window: Window } | null = null;
 
@@ -62,7 +64,7 @@ export class Ground {
             this.document.defaultView ?? window,
           )
         : null;
-    this.updateDots(dots);
+    this.updateDots(dots, appState);
 
     if (!renderConfig.renderGrid) {
       this.removeGrid();
@@ -97,14 +99,16 @@ export class Ground {
    * iPads and phones the dots are away until the size stays the same, as it does
    * in a pan.
    */
-  private updateDots(dots: DotGridCSS | null) {
-    const isNewSize =
-      (isIOS || isAndroid) &&
-      !!dots?.willChange &&
-      (dots.width !== this.lastDots?.width ||
-        dots.height !== this.lastDots.height);
+  private updateDots(
+    dots: DotGridCSS | null,
+    { zoom, viewpointRotation, width, height }: GroundConfig["appState"],
+  ) {
+    // all that the size depends on
+    const view = [zoom.value, viewpointRotation, width, height].join();
+    const isNewSize = view !== this.dotsView;
+    this.dotsView = view;
     this.lastDots = dots;
-    if (isNewSize) {
+    if (isNewSize && dots?.willChange && (isIOS || isAndroid)) {
       this.clearDotsTimer();
       this.dots.hidden = true;
       const ownerWindow = this.document.defaultView ?? window;
@@ -137,6 +141,7 @@ export class Ground {
   reset() {
     this.clearDotsTimer();
     this.lastDots = null;
+    this.dotsView = "";
     this.removeGrid();
   }
 
