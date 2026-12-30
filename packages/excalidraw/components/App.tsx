@@ -9122,8 +9122,9 @@ class App extends React.Component<AppProps, AppState> {
       gesture.initialDistance
     ) {
       const center = getCenter(gesture.pointers);
-      const deltaX = center.x - gesture.lastCenter.x;
-      const deltaY = center.y - gesture.lastCenter.y;
+      const { lastCenter } = gesture;
+      const deltaX = center.x - lastCenter.x;
+      const deltaY = center.y - lastCenter.y;
       gesture.lastCenter = center;
 
       const distance = getDistance(Array.from(gesture.pointers.values()));
@@ -9145,28 +9146,29 @@ class App extends React.Component<AppProps, AppState> {
           );
 
       updatePromptly(() =>
-        this.setState((state) => {
-          // Preserve any existing screen-space overscroll through the zoom,
-          // then apply this frame's pan delta on top. `viewport.translate`
-          // rubberband-clamps the combined result against the scroll lock.
-          const zoomedViewport = getViewportForZoomWithScrollConstraints(
-            {
-              viewportX: center.x,
-              viewportY: center.y,
-              nextZoom,
-            },
-            state,
-          );
-          // 2x multiplier is just a magic number that makes this work correctly
-          // on touchscreen devices (note: if we get report that panning is slower/faster
-          // than actual movement, consider swapping with devicePixelRatio)
-          const pan = viewportVectorToSceneVector(
-            { x: 2 * deltaX, y: 2 * deltaY },
-            { ...state, zoom: zoomedViewport.zoom },
-          );
+        this.viewport.translate(
+          // MyOC: from the state before it, so that no step gets lost. Each
+          // finger sends its own event, and two of them come before a render.
+          (state) => {
+            // Preserve any existing screen-space overscroll through the zoom,
+            // then apply this step's pan delta on top. `viewport.translate`
+            // rubberband-clamps the combined result against the scroll lock.
+            const zoomedViewport = getViewportForZoomWithScrollConstraints(
+              {
+                // where the fingers were: the pan brings that point to where
+                // they are now
+                viewportX: lastCenter.x,
+                viewportY: lastCenter.y,
+                nextZoom,
+              },
+              state,
+            );
+            const pan = viewportVectorToSceneVector(
+              { x: deltaX, y: deltaY },
+              { ...state, zoom: zoomedViewport.zoom },
+            );
 
-          this.viewport.translate(
-            {
+            return {
               zoom: zoomedViewport.zoom,
               viewpointRotation: state.viewpointRotation,
               scrollX: zoomedViewport.scrollX + pan.x,
@@ -9181,12 +9183,10 @@ class App extends React.Component<AppProps, AppState> {
                 }),
               }),
               shouldCacheIgnoreZoom: true,
-            },
-            { zoomPreConstrained: true },
-          );
-
-          return null;
-        }),
+            };
+          },
+          { zoomPreConstrained: true },
+        ),
       );
       if (!this.viewport.isLockedTransitionPending) {
         this.resetShouldCacheIgnoreZoomDebounced(center);
