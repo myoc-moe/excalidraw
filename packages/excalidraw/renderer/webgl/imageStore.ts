@@ -25,7 +25,7 @@ const MIN_UPLOAD = 0.25;
 const MAX_SIZE = 4096;
 /** the size of the texture of an image that was out of view for long. It shows
  * until a better one is there, so that no place is empty. */
-const SMALL_SIZE = 64;
+const SMALL_SIZE = 48;
 /** What a still view keeps besides its own images: this many times their size, so
  * that a short way back needs no decode. */
 const KEEP = 1;
@@ -405,7 +405,10 @@ export class ImageStore {
 
     // a thumbnail is there at once, so no place is empty for long
     for (const record of this.wanted) {
-      if (record.current || record.hasFailed) {
+      if (
+        record.hasFailed ||
+        (record.current && !this.isThumbnailBetter(record))
+      ) {
         continue;
       }
       if (
@@ -519,7 +522,8 @@ export class ImageStore {
           ? this.isPerfect(record)
           : this.isSharp(record)) ||
         file.mimeType === MIME_TYPES.gif ||
-        (!record.current && this.getThumbnailSize(record) >= record.need) ||
+        ((!record.current || this.isThumbnailBetter(record)) &&
+          this.getThumbnailSize(record) >= record.need) ||
         !record.hasRoom
       ) {
         continue;
@@ -674,6 +678,17 @@ export class ImageStore {
   private getThumbnailSize(record: ImageRecord) {
     const image = this.getThumbnail(record);
     return image ? Math.max(image.naturalWidth, image.naturalHeight) : 0;
+  }
+
+  /** Its texture was made smaller to save memory, and the thumbnail has more px.
+   * That takes a moment, and to decode the file again takes a long one. */
+  private isThumbnailBetter(record: ImageRecord) {
+    return (
+      !!record.current &&
+      !record.previous &&
+      !this.isSharp(record) &&
+      this.getThumbnailSize(record) > record.current.size * 1.25
+    );
   }
 
   private uploadThumbnail(record: ImageRecord, time: number) {
@@ -847,6 +862,14 @@ export class ImageStore {
     this.stats.textureMs += performance.now() - start;
   }
 
+  /** whether the smallest picture of every image fits into a part of the limit */
+  private canKeepSmall() {
+    return (
+      this.records.size * getBytes(SMALL_SIZE * 1.4, SMALL_SIZE * 1.4) <
+      IMAGE_TEXTURES_MAX_BYTES * 0.35
+    );
+  }
+
   /** Gives memory back until at most that many bytes are left. */
   private trim(limit: number, except?: ImageRecord) {
     const records = Array.from(this.records.values()).filter(
@@ -867,6 +890,11 @@ export class ImageStore {
       [
         unused,
         (record) => {
+          // The smallest one stays. It takes 22 KB, and without it a zoom out
+          // waits for a new picture of every image.
+          if (record.current!.size < SMALL_SIZE * 2 && this.canKeepSmall()) {
+            return;
+          }
           this.free(record.current!);
           record.current = null;
           this.stats.dropped++;
@@ -902,7 +930,8 @@ export class ImageStore {
         // a small picture of each image, so that a pan has no empty places
         if (
           !record.hasFailed &&
-          this.bytes < IMAGE_TEXTURES_MAX_BYTES * 0.4 &&
+          this.bytes <
+            IMAGE_TEXTURES_MAX_BYTES * (this.canKeepSmall() ? 0.85 : 0.4) &&
           this.uploadThumbnail(record, time)
         ) {
           budget.use(record.current!.bytes / 1e6);
