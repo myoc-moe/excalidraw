@@ -17,6 +17,10 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
+- MyOC: add the `mediumImages` prop: `{ maxSide, read }`. When a photo needs more pixels than its thumbnail, but not more than `maxSide` on its longest side, the editor asks `read` for a medium copy and draws that instead of the original. Without a copy it loads the original, as before. The crop editor, exports and copies always use the original.
+
+- MyOC: add the experimental `renderer` prop. `renderer="webgl"` draws the scene with WebGL2 in place of Canvas 2D (`"canvas"`, the default). It can change while the editor is open. The editor goes back to Canvas 2D when WebGL2, workers or `OffscreenCanvas` do not work, and calls `onRendererFallback`. A host with a Content-Security-Policy must allow `blob:` in `worker-src`. Exports always use Canvas 2D.
+
 - MyOC: an insert of several images puts all of them in the scene at once, in their final places, with their files, as one undo step. Each one shows as soon as it is decoded. `onChange` now gets the elements with their `fileId`, `fileName` and status `saved` before the images show; their `thumbHash` follows later. An image of a file that cannot be loaded is removed again.
 
 - MyOC: add the `onBeforeInsertFiles` prop. The editor calls it before image files go into the scene (drop, paste, image tool, pasted image elements, Shift-drop scene merge, library insert, `addImageElementsToScene`) with the final file ids, the source and the scene position, and waits for it. `false` cancels the insert with no element, no file and no undo entry, and keeps view mode for a paste or drop in view mode. `addImageElementsToScene` now resolves to `false` when no image was inserted. The editor now compresses and hashes image files before it creates their placeholders. An image paste or drop in view mode now keeps view mode when the host `onPaste` vetoes it or when no file can be prepared.
@@ -40,6 +44,8 @@ Please add the latest change on the top under the correct section.
 ### Fixes
 
 - MyOC: an editor that opens or closes no longer removes the `googleFonts.fontCssUrls` of another editor on the page. Before, the other editor loaded its next fonts directly from Google. When several editors on a page have addresses, those that were added last are used.
+
+- MyOC: on iPads and iPhones, the dots of a turned view go away while the view zooms or turns, and come back when it stops. Each step made a new picture of the dots of up to 34 MB, and Safari then emptied all pictures of the page. A move with one finger keeps the dots. Two fingers nearly always zoom a little too.
 
 - MyOC: a pinch, or a pan with two fingers, ends when a finger lifts or the fingers rest for about 0.7 s, not after 80 ms without a step. On a board with hundreds of images, a step can take longer than that, and all images were then drawn again in the middle of the pinch. A wheel zoom still ends after 80 ms.
 

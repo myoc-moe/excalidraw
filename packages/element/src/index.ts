@@ -102,6 +102,7 @@ export * from "./shape";
 export * from "./shapes";
 export * from "./showSelectedShapeActions";
 export {
+  drawSpoilerOverlay,
   getImageCover,
   isImageSpoilerHidden,
   isPointInSpoilerButton,

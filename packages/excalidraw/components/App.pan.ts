@@ -148,76 +148,83 @@ export class AppPan {
     }
     const { clientX: startX, clientY: startY } = event;
     let { clientX: lastX, clientY: lastY } = event;
-    const onPointerMove = withBatchedUpdatesThrottled((event: PointerEvent) => {
-      if (this.secondary && !this.secondary.engaged) {
-        // a right-click until the pointer travels far enough for a drag
-        if (
-          Math.hypot(event.clientX - startX, event.clientY - startY) <=
-          SECONDARY_BUTTON_PAN_THRESHOLD
-        ) {
+    const onPointerMove = withBatchedUpdatesThrottled(
+      (event: PointerEvent) => {
+        if (this.secondary && !this.secondary.engaged) {
+          // a right-click until the pointer travels far enough for a drag
+          if (
+            Math.hypot(event.clientX - startX, event.clientY - startY) <=
+            SECONDARY_BUTTON_PAN_THRESHOLD
+          ) {
+            return;
+          }
+          this.secondary.engaged = true;
+          app.cursor.set(CURSOR_TYPE.GRABBING);
+          // pans from here on; the threshold distance is not caught up
+          lastX = event.clientX;
+          lastY = event.clientY;
           return;
         }
-        this.secondary.engaged = true;
-        app.cursor.set(CURSOR_TYPE.GRABBING);
-        // pans from here on; the threshold distance is not caught up
+
+        const deltaX = lastX - event.clientX;
+        const deltaY = lastY - event.clientY;
         lastX = event.clientX;
         lastY = event.clientY;
-        return;
-      }
-
-      const deltaX = lastX - event.clientX;
-      const deltaY = lastY - event.clientY;
-      lastX = event.clientX;
-      lastY = event.clientY;
-
-      /*
-       * Prevent paste event if we move while middle clicking on Linux.
-       * See issue #1383.
-       */
-      if (
-        isLinux &&
-        !nextPastePrevented &&
-        (Math.abs(deltaX) > 1 || Math.abs(deltaY) > 1)
-      ) {
-        nextPastePrevented = true;
-
-        /* Prevent the next paste event */
-        const preventNextPaste = (event: ClipboardEvent) => {
-          app.ownerDocument.body.removeEventListener(
-            EVENT.PASTE,
-            preventNextPaste,
-          );
-          event.stopPropagation();
-        };
 
         /*
-         * Reenable next paste in case of disabled middle click paste for
-         * any reason:
-         * - right click paste
-         * - empty clipboard
+         * Prevent paste event if we move while middle clicking on Linux.
+         * See issue #1383.
          */
-        const enableNextPaste = () => {
-          app.ownerWindow.setTimeout(() => {
+        if (
+          isLinux &&
+          !nextPastePrevented &&
+          (Math.abs(deltaX) > 1 || Math.abs(deltaY) > 1)
+        ) {
+          nextPastePrevented = true;
+
+          /* Prevent the next paste event */
+          const preventNextPaste = (event: ClipboardEvent) => {
             app.ownerDocument.body.removeEventListener(
               EVENT.PASTE,
               preventNextPaste,
             );
-            app.ownerWindow.removeEventListener(
-              EVENT.POINTER_UP,
-              enableNextPaste,
-            );
-          }, 100);
-        };
+            event.stopPropagation();
+          };
 
-        app.ownerDocument.body.addEventListener(EVENT.PASTE, preventNextPaste);
-        app.ownerWindow.addEventListener(EVENT.POINTER_UP, enableNextPaste);
-      }
+          /*
+           * Reenable next paste in case of disabled middle click paste for
+           * any reason:
+           * - right click paste
+           * - empty clipboard
+           */
+          const enableNextPaste = () => {
+            app.ownerWindow.setTimeout(() => {
+              app.ownerDocument.body.removeEventListener(
+                EVENT.PASTE,
+                preventNextPaste,
+              );
+              app.ownerWindow.removeEventListener(
+                EVENT.POINTER_UP,
+                enableNextPaste,
+              );
+            }, 100);
+          };
 
-      // `panBy` reads the state in an updater, not a snapshot of `app.state`:
-      // a wheel zoom queued in the same React flush would otherwise be
-      // overwritten by a pan computed from the pre-zoom state
-      app.viewport.panBy({ x: -deltaX, y: -deltaY }, { isPanStep: true });
-    }, app.ownerWindow);
+          app.ownerDocument.body.addEventListener(
+            EVENT.PASTE,
+            preventNextPaste,
+          );
+          app.ownerWindow.addEventListener(EVENT.POINTER_UP, enableNextPaste);
+        }
+
+        // `panBy` reads the state in an updater, not a snapshot of `app.state`:
+        // a wheel zoom queued in the same React flush would otherwise be
+        // overwritten by a pan computed from the pre-zoom state
+        app.viewport.panBy({ x: -deltaX, y: -deltaY }, { isPanStep: true });
+      },
+      app.ownerWindow,
+      app,
+    );
     this.pendingMoveFlush = onPointerMove.flush;
     const teardown = withBatchedUpdates(
       (upEvent?: PointerEvent | FocusEvent) => {

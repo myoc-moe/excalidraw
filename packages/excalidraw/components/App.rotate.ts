@@ -22,7 +22,7 @@ import { ROTATE_VIEW_DRAG_CURSOR } from "./App.cursor";
 
 import type React from "react";
 
-import type { PointerCoords } from "../types";
+import type { AppState, PointerCoords } from "../types";
 import type { ViewPivot } from "../viewport";
 import type App from "./App";
 
@@ -317,12 +317,21 @@ export class AppRotate {
    * The rotation of the view for a move of the fingers, and the scene point
    * that stays between them. `null` until they twisted far enough, so that a
    * pan or a pinch does not turn the view.
+   *
+   * `getPivot` takes the state from which the twist starts, and where the centre
+   * was in it.
    */
   moveTwist = (
     fingers: readonly PointerCoords[],
     centre: { clientX: number; clientY: number },
     isCtrlOrCmd: boolean,
-  ): { viewpointRotation: Radians; pivot: ViewPivot } | null => {
+  ): {
+    viewpointRotation: Radians;
+    getPivot: (
+      state: Readonly<AppState>,
+      from: { clientX: number; clientY: number },
+    ) => ViewPivot;
+  } | null => {
     const { twist } = this;
     if (!twist) {
       return null;
@@ -357,13 +366,13 @@ export class AppRotate {
     if (!this.turn) {
       return null;
     }
-    twist.pivot = {
-      ...(twist.pivot ?? getPivotAt(centre, this.app.state)),
-      ...centre,
-    };
     return {
       viewpointRotation: this.getRotation(this.turn, isCtrlOrCmd),
-      pivot: twist.pivot,
+      getPivot: (state, from) =>
+        (twist.pivot = {
+          ...(twist.pivot ?? getPivotAt(from, state)),
+          ...centre,
+        }),
     };
   };
 
@@ -422,19 +431,23 @@ export class AppRotate {
     let { clientX: lastX, clientY: lastY } = event;
     let isCtrlOrCmd = event[KEYS.CTRL_OR_CMD];
 
-    const onPointerMove = withBatchedUpdatesThrottled((event: PointerEvent) => {
-      const degrees = getDragDegrees(
-        event.clientX - lastX,
-        event.clientY - lastY,
-        this.options.dragSpeed,
-      );
-      lastX = event.clientX;
-      lastY = event.clientY;
-      isCtrlOrCmd = event[KEYS.CTRL_OR_CMD];
-      this.hasDragMoved ||=
-        Math.hypot(lastX - startX, lastY - startY) > DRAGGING_THRESHOLD;
-      this.applyTurn(degrees, isCtrlOrCmd);
-    }, app.ownerWindow);
+    const onPointerMove = withBatchedUpdatesThrottled(
+      (event: PointerEvent) => {
+        const degrees = getDragDegrees(
+          event.clientX - lastX,
+          event.clientY - lastY,
+          this.options.dragSpeed,
+        );
+        lastX = event.clientX;
+        lastY = event.clientY;
+        isCtrlOrCmd = event[KEYS.CTRL_OR_CMD];
+        this.hasDragMoved ||=
+          Math.hypot(lastX - startX, lastY - startY) > DRAGGING_THRESHOLD;
+        this.applyTurn(degrees, isCtrlOrCmd);
+      },
+      app.ownerWindow,
+      app,
+    );
     // the lock follows Ctrl/Cmd also while the pointer rests
     const onKeyChange = withBatchedUpdates((event: KeyboardEvent) => {
       if (event[KEYS.CTRL_OR_CMD] !== isCtrlOrCmd) {

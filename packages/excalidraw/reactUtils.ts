@@ -3,9 +3,40 @@
  */
 
 import { version as ReactVersion } from "react";
-import { unstable_batchedUpdates } from "react-dom";
+import { flushSync, unstable_batchedUpdates } from "react-dom";
 
 import { throttleRAF } from "@excalidraw/common";
+
+/**
+ * MyOC: React puts off the update of a gesture until after the frame that the
+ * browser is about to show, so each pan, zoom and drag is one frame late. While
+ * an editor is in this set, the update of a gesture is in that frame. Only for a
+ * renderer whose draw is cheap.
+ */
+export const promptEditors = new Set<object>();
+
+/** frame of the last prompt update: a second one in it would be for nothing */
+let promptFrame: unknown = null;
+
+/** Runs the update of a gesture. For an editor in `promptEditors`, the next frame
+ * on screen has it. */
+export const updatePromptly = (
+  editor: object | undefined,
+  update: () => void,
+) => {
+  if (!editor || !promptEditors.has(editor)) {
+    unstable_batchedUpdates(update);
+    return;
+  }
+  const frame =
+    typeof document === "undefined" ? null : document.timeline?.currentTime;
+  if (!frame || frame !== promptFrame) {
+    promptFrame = frame;
+    flushSync(update);
+  } else {
+    unstable_batchedUpdates(update);
+  }
+};
 
 export const withBatchedUpdates = <
   TFunction extends ((event: any) => void) | (() => void),
@@ -25,11 +56,14 @@ export const withBatchedUpdatesThrottled = <
 >(
   func: Parameters<TFunction>["length"] extends 0 | 1 ? TFunction : never,
   ownerWindow: Window = window,
+  /** see `updatePromptly` */
+  editor?: object,
 ) => {
   return throttleRAF<Parameters<TFunction>>(
     // @ts-ignore
     ((event) => {
-      unstable_batchedUpdates(func, event);
+      // @ts-ignore
+      updatePromptly(editor, () => func(event));
     }) as TFunction,
     ownerWindow,
   );
