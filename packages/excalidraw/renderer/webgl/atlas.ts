@@ -1,7 +1,8 @@
 import { isAndroid, isIOS } from "@excalidraw/common";
 
 const PAGE_SIZE = 2048;
-export const ATLAS_MAX_PAGES = isIOS || isAndroid ? 3 : 5;
+/** On an iPad, each counts: 16 MB. */
+export const ATLAS_MAX_PAGES = isIOS ? 2 : isAndroid ? 3 : 5;
 const PAGE_BYTES = PAGE_SIZE * PAGE_SIZE * 4;
 
 export type Cell = {
@@ -33,7 +34,10 @@ type Page = {
 export class Atlas {
   private pages: Page[] = [];
 
-  constructor(private readonly gl: WebGL2RenderingContext) {}
+  constructor(
+    private readonly gl: WebGL2RenderingContext,
+    private readonly maxPages = ATLAS_MAX_PAGES,
+  ) {}
 
   getBytes() {
     return this.pages.length * PAGE_BYTES;
@@ -105,7 +109,7 @@ export class Atlas {
         return cell;
       }
     }
-    if (this.pages.length < ATLAS_MAX_PAGES) {
+    if (this.pages.length < this.maxPages) {
       this.pages.push(this.createPage());
     } else {
       const oldest = this.pages.reduce((a, b) =>

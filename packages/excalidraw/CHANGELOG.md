@@ -19,7 +19,7 @@ Please add the latest change on the top under the correct section.
 
 - MyOC: add the `mediumImages` prop: `{ maxSide, read }`. When a photo needs more pixels than its thumbnail, but not more than `maxSide` on its longest side, the editor asks `read` for a medium copy and draws that instead of the original. Without a copy it loads the original, as before. The crop editor, exports and copies always use the original.
 
-- MyOC: add the experimental `renderer` prop. `renderer="webgl"` draws the scene with WebGL2 in place of Canvas 2D (`"canvas"`, the default). It can change while the editor is open. The editor goes back to Canvas 2D when WebGL2, workers or `OffscreenCanvas` do not work, and calls `onRendererFallback`. A host with a Content-Security-Policy must allow `blob:` in `worker-src`. Exports always use Canvas 2D.
+- MyOC: add the experimental `renderer` prop. `renderer="webgl"` draws the scene with WebGL2 in place of Canvas 2D (`"canvas"`, the default). It can change while the editor is open. The editor goes back to Canvas 2D when WebGL2, workers or `OffscreenCanvas` do not work, and calls `onRendererFallback`. A host with a Content-Security-Policy must allow `blob:` in `worker-src`. Exports always use Canvas 2D. On phones and iPads, it takes less memory after the browser has taken the WebGL context away, and goes back to Canvas 2D when that happens twice within 2 minutes.
 
 - MyOC: an insert of several images puts all of them in the scene at once, in their final places, with their files, as one undo step. Each one shows as soon as it is decoded. `onChange` now gets the elements with their `fileId`, `fileName` and status `saved` before the images show; their `thumbHash` follows later. An image of a file that cannot be loaded is removed again.
 

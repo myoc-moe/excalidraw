@@ -11,6 +11,7 @@ import { Excalidraw } from "../index";
 import { promptEditors } from "../reactUtils";
 import { FrameBudget } from "../renderer/webgl/frameBudget";
 import { HashTextures } from "../renderer/webgl/hashTextures";
+import { LossGuard } from "../renderer/webgl/lossGuard";
 import { FLOATS_PER_QUAD, QUAD } from "../renderer/webgl/program";
 import { ViewMotion } from "../renderer/webgl/viewMotion";
 
@@ -776,6 +777,62 @@ describe("MyOC: the experimental WebGL renderer", () => {
     });
   });
 
+  describe("GIFs", () => {
+    const addGif = (id: string, x = 0, size = 400) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 800;
+      h.app.imageCache.set(
+        id as FileId,
+        {
+          image: new Image(),
+          mimeType: MIME_TYPES.gif,
+          gifDecodeStatus: "success",
+          gif: { frames: [canvas], delays: [100], width: 800, height: 800 },
+        } as any,
+      );
+      API.setElements([
+        ...h.elements,
+        API.createElement({
+          type: "image",
+          id,
+          fileId: id as FileId,
+          status: "saved",
+          x,
+          width: size,
+          height: size,
+        }),
+      ]);
+    };
+    const getGif = (id: string) => (getBackend() as any).gifs.get(id);
+
+    it("have no more px than the screen shows, and only in the view", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addGif("large", 0, 800);
+      await waitFor(() => expect(getGif("large")?.width).toBe(800));
+      addGif("small", 100, 200);
+      await waitFor(() => expect(getGif("small")?.width).toBe(200));
+      // just outside of the view
+      addGif("near", 1050, 100);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(getGif("near")).toBe(undefined);
+
+      API.setAppState({ zoom: { value: 0.5 as any } });
+      await waitFor(() => expect(getGif("large").width).toBe(400));
+      await waitFor(() => expect(getGif("near")).toBeTruthy());
+    });
+
+    it("share their limit", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      for (let i = 0; i < 60; i++) {
+        addGif(`gif${i}`, i * 3, 790);
+      }
+      await waitFor(() => expect(getGif("gif59")?.width).toBe(400));
+      expect((getBackend() as any).getGifBytes()).toBeLessThanOrEqual(
+        128 * 1024 * 1024,
+      );
+    });
+  });
+
   describe("ThumbHash", () => {
     const thumbHash = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
     const backend = () => getBackend() as any;
@@ -1230,6 +1287,38 @@ describe("MyOC: the experimental WebGL renderer", () => {
 });
 
 describe("MyOC: parts of the WebGL renderer", () => {
+  it("takes less after a loss of the context, and gives up at the second", () => {
+    const guard = new LossGuard(true);
+    expect(guard.onLost(10_000, false)).toBe(false);
+    expect(guard.share).toBe(0.5);
+    guard.onRestored(10_100);
+    expect(guard.getCalm(10_100)).toBeGreaterThan(1000);
+    expect(guard.getCalm(20_000)).toBe(0);
+    // as in the record of an iPad
+    expect(guard.onLost(37_000, false)).toBe(true);
+    // turned on again: one more try, with less
+    expect(guard.share).toBe(0.25);
+    expect(guard.onLost(60_000, false)).toBe(false);
+    expect(guard.share).toBe(0.25);
+    // long after it
+    expect(guard.onLost(600_000, false)).toBe(false);
+  });
+
+  it("does not count a loss in the background, or on a computer", () => {
+    const guard = new LossGuard(true);
+    expect(guard.onLost(10_000, true)).toBe(false);
+    guard.onShown(11_000);
+    expect(guard.onLost(11_500, false)).toBe(false);
+    guard.onRestored(11_600);
+    expect(guard.share).toBe(1);
+    expect(guard.getCalm(11_600)).toBe(0);
+
+    const computer = new LossGuard(false);
+    expect(computer.onLost(10_000, false)).toBe(false);
+    expect(computer.onLost(11_000, false)).toBe(false);
+    expect(computer.share).toBe(1);
+  });
+
   it("lets no frame upload more than its share", () => {
     const budget = new FrameBudget();
     budget.begin(1000, 2);

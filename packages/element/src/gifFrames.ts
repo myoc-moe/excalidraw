@@ -699,6 +699,17 @@ class GifFrames {
     }
   }
 
+  /** For a renderer that needs memory besides the frames. Without `maxBytes`, the
+   * usual limit counts again. */
+  limitTo(maxBytes = GIF_FRAMES_MAX_BYTES) {
+    const limit = Math.min(maxBytes, GIF_FRAMES_MAX_BYTES);
+    if (limit !== this.limit) {
+      this.limit = limit;
+      this.plan();
+      this.pump();
+    }
+  }
+
   /** Frees GIFs that are out of view, the one that was there longest ago first,
    * until this many more bytes fit. */
   private makeRoom(needed: number, forRecord: GifRecord) {

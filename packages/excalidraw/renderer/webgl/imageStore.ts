@@ -3,6 +3,7 @@ import { getBinaryFileBlob } from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
 
+import { lossGuard } from "./lossGuard";
 import { DecodeWorkers, MIDDLE_SIZE, PHOTO_PIXELS } from "./decodeWorker";
 
 import type { AppClassProperties, BinaryFileData } from "../../types";
@@ -14,7 +15,7 @@ const MB = 1024 * 1024;
 
 /** The hard limit for the textures of all images. */
 export const IMAGE_TEXTURES_MAX_BYTES =
-  (isIOS ? 80 : isAndroid ? 112 : 256) * MB;
+  (isIOS ? 64 : isAndroid ? 112 : 256) * MB;
 /** decoded pictures that wait for their upload */
 const MAX_WAITING_BYTES = (isIOS ? 8 : isAndroid ? 24 : 64) * MB;
 /** ms between two photos. Safari ends a page that takes too much memory, and gives
@@ -182,6 +183,8 @@ export class ImageStore {
   /** false during a zoom, when the size on screen changes with each step */
   private isExact = true;
   private photoTimer: number | null = null;
+  /** see `LossGuard` */
+  private calmTimer: number | null = null;
   /** tries dead files again */
   private fileTimer: { at: number; id: number } | null = null;
   private rereads: { record: ImageRecord; file: BinaryFileData }[] = [];
@@ -531,9 +534,8 @@ export class ImageStore {
 
   /** Call it before a list is made. */
   startList(now: number, gifBytes: number) {
-    this.maxBytes =
-      IMAGE_TEXTURES_MAX_BYTES -
-      Math.min(gifBytes, IMAGE_TEXTURES_MAX_BYTES / 2);
+    const limit = IMAGE_TEXTURES_MAX_BYTES * lossGuard.share;
+    this.maxBytes = limit - Math.min(gifBytes, limit / 2);
     this.now = now;
     this.wanted = [];
   }
@@ -976,6 +978,16 @@ export class ImageStore {
   }
 
   private startDecodes(time: number, isMoving: boolean) {
+    const calm = lossGuard.getCalm(performance.now());
+    if (calm) {
+      // blurs and thumbnails show meanwhile
+      this.hasSkipped = true;
+      this.calmTimer ??= this.app.ownerWindow.setTimeout(() => {
+        this.calmTimer = null;
+        this.options.onWork();
+      }, calm);
+      return;
+    }
     for (const record of this.wanted) {
       if (
         !this.workers.hasFreeWorker(isMoving) ||
@@ -1591,6 +1603,7 @@ export class ImageStore {
     const { ownerWindow } = this.app;
     ownerWindow.clearTimeout(this.fileTimer?.id);
     ownerWindow.clearTimeout(this.photoTimer ?? undefined);
+    ownerWindow.clearTimeout(this.calmTimer ?? undefined);
     this.rereads = [];
     for (const record of this.records.values()) {
       for (const texture of [record.current, record.previous]) {
