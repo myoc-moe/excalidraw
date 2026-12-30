@@ -241,9 +241,9 @@ describe("redraw after a zoom", () => {
     fireEvent.pointerDown(canvas, finger(2, 700));
     fireEvent.pointerMove(canvas, finger(2, 690));
     expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+    fireEvent.pointerUp(canvas, finger(1, 600));
     act(() => h.app.resetShouldCacheIgnoreZoomDebounced.flush());
     expect(getJobNames()[0]).toBe("d");
-    fireEvent.pointerUp(canvas, finger(1, 600));
     fireEvent.pointerUp(canvas, finger(2, 690));
   });
 
@@ -285,13 +285,13 @@ describe("redraw after a zoom", () => {
     expect(smoothing).not.toContain(false);
   });
 
-  it("gives the workers the files that the editor loaded", async () => {
+  /** jsdom loads no images */
+  const mockImageLoads = () =>
     vi.stubGlobal(
       "Image",
       class extends Image {
         constructor() {
           super();
-          // jsdom loads no images
           Object.defineProperties(this, {
             naturalWidth: { value: 4000 },
             naturalHeight: { value: 3000 },
@@ -302,6 +302,34 @@ describe("redraw after a zoom", () => {
         }
       },
     );
+
+  it("decodes an image in a worker also when its placeholder was drawn first", async () => {
+    mockImageLoads();
+    await setup();
+    API.setElements([createImageElement("late", 0)]);
+    // the placeholder has a bitmap
+    expect(zoomOf("late")).toBe(1);
+    act(() =>
+      h.app.api.addFiles([
+        {
+          id: "late" as FileId,
+          mimeType: MIME_TYPES.jpg,
+          fileName: "late",
+          created: 1,
+          blob: new File(["late"], "late", { type: MIME_TYPES.jpg }),
+        },
+      ]),
+    );
+    await waitFor(() => expect(getJobNames()).toEqual(["late"]));
+    expect(zoomOf("late")).toBe(undefined);
+
+    const copy = FakeImageWorker.busy[0].finish();
+    await waitFor(() => expect(zoomOf("late")).toBe(1));
+    expect(drawnFrom("late")).toEqual([copy]);
+  });
+
+  it("gives the workers the files that the editor loaded", async () => {
+    mockImageLoads();
     await setup();
     const metadata = { mimeType: MIME_TYPES.jpg, fileName: "", created: 1 };
     API.setElements([
@@ -836,6 +864,78 @@ describe("redraw after a zoom", () => {
       vi.useRealTimers();
     }
   });
+
+  it("ends a pinch when a finger lifts or the fingers rest, not after a slow step", async () => {
+    await setup();
+    const canvas = GlobalTestState.interactiveCanvas;
+    const finger = (pointerId: number, clientX: number) => ({
+      pointerType: "touch",
+      pointerId,
+      clientX,
+      clientY: 10,
+    });
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(canvas, finger(1, 600));
+      fireEvent.pointerDown(canvas, finger(2, 700));
+      for (const x of [710, 720, 730]) {
+        fireEvent.pointerMove(canvas, finger(2, x));
+        act(() => vi.advanceTimersByTime(300));
+        expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+      }
+      act(() => vi.advanceTimersByTime(380));
+      expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+
+      fireEvent.pointerMove(canvas, finger(2, 740));
+      expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+      fireEvent.pointerUp(canvas, finger(1, 600));
+      act(() => vi.advanceTimersByTime(79));
+      expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+      act(() => vi.advanceTimersByTime(1));
+      expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+      fireEvent.pointerUp(canvas, finger(2, 740));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["cancel", "third finger", "blur"])(
+    "ends a pinch also after this: %s",
+    async (end) => {
+      await setup();
+      const canvas = GlobalTestState.interactiveCanvas;
+      const finger = (pointerId: number, clientX: number) => ({
+        pointerType: "touch",
+        pointerId,
+        clientX,
+        clientY: 10,
+      });
+      vi.useFakeTimers();
+      try {
+        fireEvent.pointerDown(canvas, finger(1, 600));
+        fireEvent.pointerDown(canvas, finger(2, 700));
+        fireEvent.pointerMove(canvas, finger(2, 710));
+        expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+        if (end === "cancel") {
+          fireEvent.pointerCancel(canvas, finger(1, 600));
+          act(() => vi.advanceTimersByTime(80));
+        } else {
+          if (end === "blur") {
+            fireEvent.blur(window);
+          } else {
+            fireEvent.pointerDown(canvas, finger(3, 650));
+          }
+          act(() => vi.advanceTimersByTime(680));
+        }
+        expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+        for (const pointerId of [1, 2, 3]) {
+          fireEvent.pointerUp(canvas, finger(pointerId, 600));
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("is on in other browsers, and checks the rotation of photos only once", async () => {
     browser.isChrome = false;

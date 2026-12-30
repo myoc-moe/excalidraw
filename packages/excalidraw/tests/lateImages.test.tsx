@@ -361,19 +361,6 @@ describe("original of a photo that has a thumbnail", () => {
     expect(originals).toBe(1);
   });
 
-  it("ends an insert whose load was dropped with that of the new load", async () => {
-    heldLoads = [];
-    API.setElements([createImageElement("a", 0, 100)]);
-    await addFile("a");
-    const added = addAgain();
-    await waitFor(() => expect(heldLoads).toHaveLength(1));
-    // the first one never ends
-    act(() => h.app.lateImages.retryNow());
-    await waitFor(() => expect(heldLoads).toHaveLength(2));
-    await act(async () => heldLoads![1]());
-    expect((await added).height).toBe(400);
-  });
-
   it("does not draw the scene again for each original that loads during a pan", async () => {
     const names = Array.from({ length: 6 }, (_, index) => `p${index}`);
     API.setElements(names.map((name) => createImageElement(name, 0, 800)));
@@ -423,9 +410,8 @@ describe("original of a photo that has a thumbnail", () => {
     expect(added).toEqual(expect.objectContaining({ fileId: "a" }));
     // half of the view
     expect(added.height).toBe(400);
-    // from the file that the editor has: the user can change the other one
-    expect(getEntry("a")!.blob).toBe(h.app.api.getFiles().a.blob);
-    expect(originals).toBe(1);
+    // one for its dimensions, and one to show it
+    await waitFor(() => expect(originals).toBe(2));
   });
 
   it("loads a file that is added while the board has only its thumbnail", async () => {

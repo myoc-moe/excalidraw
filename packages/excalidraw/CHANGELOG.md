@@ -17,6 +17,8 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
+- MyOC: an insert of several images puts all of them in the scene at once, in their final places, with their files, as one undo step. Each one shows as soon as it is decoded. `onChange` now gets the elements with their `fileId`, `fileName` and status `saved` before the images show; their `thumbHash` follows later. An image of a file that cannot be loaded is removed again.
+
 - MyOC: add the `onBeforeInsertFiles` prop. The editor calls it before image files go into the scene (drop, paste, image tool, pasted image elements, Shift-drop scene merge, library insert, `addImageElementsToScene`) with the final file ids, the source and the scene position, and waits for it. `false` cancels the insert with no element, no file and no undo entry, and keeps view mode for a paste or drop in view mode. `addImageElementsToScene` now resolves to `false` when no image was inserted. The editor now compresses and hashes image files before it creates their placeholders. An image paste or drop in view mode now keeps view mode when the host `onPaste` vetoes it or when no file can be prepared.
 
 - Add the spoiler API for images: `markFileSpoilered`, `setSpoileredFileVisibility`, `setAllSpoileredFilesVisibility` and `getSpoileredFiles` on the imperative API, the `onSpoileredFilesChange` prop, a "Show spoiler" button on hidden images, "Show spoiler" and "Hide spoiler" context menu items, and the `spoileredFileIds` option of `exportToCanvas`, `exportToBlob` and `exportToSvg` [#14](https://github.com/myoc-moe/excalidraw/pull/14)
@@ -36,6 +38,8 @@ Please add the latest change on the top under the correct section.
 - Add top picks to appProps for both stoke color and background color
 
 ### Fixes
+
+- MyOC: a pinch, or a pan with two fingers, ends when a finger lifts or the fingers rest for about 0.7 s, not after 80 ms without a step. On a board with hundreds of images, a step can take longer than that, and all images were then drawn again in the middle of the pinch. A wheel zoom still ends after 80 ms.
 
 - MyOC: a photo that has a thumbnail (`addImagePlaceholder`) loads its original only when it is on or near the screen and larger than the thumbnail. When the loaded originals take more than 150 MB on iPhones and iPads or 300 MB elsewhere, those that were near the screen the longest ago go back to their thumbnail. An original that does not load is tried again later. A file that can be transparent waits only when its thumbnail is not a JPEG. GIF and SVG files load at once as before. `getFiles`, exports and copies always have the original files.
 

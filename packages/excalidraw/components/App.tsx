@@ -129,6 +129,9 @@ import {
   isImageElement,
   isEmbeddableElement,
   isInitializedImageElement,
+  createGifPlaybackMetadata,
+  StoreChange,
+  StoreSnapshot,
   isLinearElement,
   isLinearElementType,
   isUsingAdaptiveRadius,
@@ -146,6 +149,9 @@ import {
   isElementInViewport,
   isInvisiblySmallElement,
   generateThumbHash,
+  elementWithCanvasCache,
+  readImageDimensions,
+  type ImageDimensions,
   createImageSource,
   getBinaryFileBlob,
   readFileOrReread,
@@ -3282,6 +3288,7 @@ class App extends React.Component<AppProps, AppState> {
     gesture.initialDistance = null;
     gesture.initialScale = null;
     this.rotate.endTwist();
+    this.endPinchDebounced.flush();
 
     clearTimeout(tappedTwiceTimer);
     tappedTwiceTimer = 0;
@@ -3867,6 +3874,8 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   public componentWillUnmount() {
+    this.endPinchDebounced.cancel();
+    this.resetShouldCacheIgnoreZoomDebounced.cancel();
     setGoogleFontCssSources(undefined);
     this.gifPlayback.stop();
     this.unsubscribeSpoilerImageStatus?.();
@@ -4921,6 +4930,7 @@ class App extends React.Component<AppProps, AppState> {
     }
     if (gesture.pointers.size < 2) {
       this.rotate.endTwist();
+      this.endPinchDebounced.flush();
     }
   };
 
@@ -9179,7 +9189,8 @@ class App extends React.Component<AppProps, AppState> {
         return null;
       });
       if (!this.viewport.isLockedTransitionPending) {
-        this.resetShouldCacheIgnoreZoomDebounced(center);
+        this.resetShouldCacheIgnoreZoomDebounced.cancel();
+        this.endPinchDebounced(center);
       }
     } else {
       gesture.lastCenter =
@@ -11463,12 +11474,13 @@ class App extends React.Component<AppProps, AppState> {
 
   /**
    * MyOC: prepares an image file before it is inserted: SVG normalization or
-   * compression, the final file id (`generateIdForFile`) and the size check.
-   * It runs before `onBeforeInsertFiles`, so the host gets the final ids.
+   * compression, the final file id (`generateIdForFile`), the size check and
+   * the dimensions. It runs before `onBeforeInsertFiles`, so the host gets the
+   * final ids.
    */
   private prepareImageFile = async (
     imageFile: File,
-  ): Promise<{ file: File; fileId: FileId }> => {
+  ): Promise<{ file: BinaryFileData; dimensions: ImageDimensions }> => {
     imageFile = await normalizeFile(imageFile);
 
     if (!isSupportedImageFile(imageFile)) {
@@ -11529,157 +11541,146 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    return { file: imageFile, fileId };
-  };
-
-  private initializeImage = async (
-    placeholderImageElement: ExcalidrawImageElement,
-    { file: imageFile, fileId }: { file: File; fileId: FileId },
-  ) => {
-    this.cursor.set("wait");
-
-    const placeholderGifFileId = this.gifPlayback.createPlaceholderDecodeState(
-      placeholderImageElement,
-      imageFile,
-    );
-
-    const mimeType = imageFile.type as BinaryFileData["mimeType"];
-    const isGif = mimeType === MIME_TYPES.gif;
-
-    // a copy in memory: the user can delete or change the file on the disk
-    const blob =
-      this.files[fileId]?.blob ??
-      new Blob([await imageFile.arrayBuffer()], { type: mimeType });
-
-    return new Promise<NonDeleted<InitializedExcalidrawImageElement>>(
-      async (resolve, reject) => {
-        try {
-          let initializedImageElement = this.getLatestInitializedImageElement(
-            placeholderImageElement,
-            fileId,
-          );
-
-          this.addMissingFiles([
-            {
-              mimeType,
-              id: fileId,
-              blob,
-              fileName: imageFile.name,
-              created: Date.now(),
-              lastRetrieved: Date.now(),
-            },
-          ]);
-
-          if (isGif) {
-            initializedImageElement =
-              this.gifPlayback.ensureElementPlaybackMetadata(
-                initializedImageElement,
-              );
-            this.scene.replaceAllElements(
-              this.scene
-                .getElementsIncludingDeleted()
-                .map((element) =>
-                  element.id === initializedImageElement.id
-                    ? initializedImageElement
-                    : element,
-                ),
-            );
-            this.imagePlaceholderUpdateEmitter.trigger();
-          }
-
-          // MyOC: the size of the element comes from the original
-          const lateImage = await this.lateImages.loadNow(fileId);
-          const cacheEntry = this.imageCache.get(fileId);
-
-          if (!lateImage && (!cacheEntry || cacheEntry.isPlaceholder)) {
-            if (!isGif) {
-              this.addNewImagesToImageCache();
-            }
-
-            const { erroredFiles } = await this.updateImageCache([
-              initializedImageElement,
-            ]);
-
-            if (erroredFiles.size) {
-              throw new Error("Image cache update resulted with an error.");
-            }
-          }
-
-          const imageHTML =
-            lateImage ?? (await this.imageCache.get(fileId)?.image);
-          const thumbHash = imageHTML ? generateThumbHash(imageHTML) : null;
-
-          if (
-            imageHTML &&
-            this.state.newElement?.id !== initializedImageElement.id
-          ) {
-            initializedImageElement = this.getLatestInitializedImageElement(
-              placeholderImageElement,
-              fileId,
-            );
-
-            const naturalDimensions = this.getImageNaturalDimensions(
-              initializedImageElement,
-              imageHTML,
-            );
-
-            // no need to create a new instance anymore, just assign the natural dimensions
-            Object.assign(initializedImageElement, naturalDimensions);
-          }
-
-          initializedImageElement = newElementWith(initializedImageElement, {
-            fileName: imageFile.name,
-            thumbHash,
-            gifPlayback: isGif
-              ? this.gifPlayback.ensureElementPlaybackMetadata(
-                  initializedImageElement,
-                  { playing: true },
-                ).gifPlayback
-              : null,
-            status: "saved",
-          });
-
-          this.files = {
-            ...this.files,
-            [fileId]: {
-              ...this.files[fileId],
-              fileName: imageFile.name,
-              thumbHash: thumbHash ?? undefined,
-            },
-          };
-
-          if (placeholderGifFileId && placeholderGifFileId !== fileId) {
-            this.gifPlayback.removePlaceholderDecodeState(placeholderGifFileId);
-          }
-
-          resolve(initializedImageElement);
-        } catch (error: any) {
-          this.gifPlayback.removePlaceholderDecodeState(placeholderGifFileId);
-          console.error(error);
-          reject(new Error(t("errors.imageInsertError")));
-        }
+    return {
+      file: {
+        // a copy in memory: the user can delete or change the file on the disk
+        blob:
+          existingFileData?.blob ??
+          new Blob([await imageFile.arrayBuffer()], { type: imageFile.type }),
+        mimeType: imageFile.type as BinaryFileData["mimeType"],
+        id: fileId,
+        fileName: imageFile.name,
+        created: Date.now(),
+        lastRetrieved: Date.now(),
       },
-    );
+      dimensions: await readImageDimensions(imageFile, () =>
+        this.renderEnvironment.createImage(),
+      ),
+    };
   };
 
   /**
-   * use during async image initialization,
-   * when the placeholder image could have been modified in the meantime,
-   * and when you don't want to loose those modifications
+   * MyOC: starts to load inserted images. Call it before they are in the scene: a
+   * draw loads what is missing, and each file must load once. A worker decodes them
+   * for the screen, and each one shows as soon as it is ready.
    */
-  private getLatestInitializedImageElement = (
-    imagePlaceholder: ExcalidrawImageElement,
-    fileId: FileId,
-  ) => {
-    const latestImageElement =
-      this.scene.getElement(imagePlaceholder.id) ?? imagePlaceholder;
-
-    return newElementWith(
-      latestImageElement as NonDeleted<InitializedExcalidrawImageElement>,
-      {
-        fileId,
-      },
+  private startInsertedImages = (
+    images: readonly NonDeleted<InitializedExcalidrawImageElement>[],
+  ) =>
+    this.updateImageCache(
+      images.filter(({ fileId }) => {
+        const entry = this.imageCache.get(fileId);
+        return (
+          !entry ||
+          (entry.isPlaceholder && !this.lateImages.canWait(this.files[fileId]))
+        );
+      }),
     );
+
+  /**
+   * MyOC: gives inserted images that are loaded their `thumbHash`, one after the
+   * other, because that decodes them on the main thread. An image that does not load
+   * is removed again.
+   */
+  private finishInsertedImages = async (
+    images: readonly NonDeleted<InitializedExcalidrawImageElement>[],
+  ) => {
+    const updates = new Map<
+      ExcalidrawElement["id"],
+      { thumbHash: string | null } | { isDeleted: true }
+    >();
+    const failedFiles = new Set<FileId>();
+    for (const { id, fileId } of images) {
+      try {
+        const image = await this.imageCache.get(fileId)?.image;
+        if (this.unmounted) {
+          return;
+        }
+        if (
+          !image ||
+          this.imageCache.get(fileId)?.gifDecodeStatus === "error"
+        ) {
+          throw new Error("The image could not be loaded.");
+        }
+        let thumbHash: string | null = null;
+        try {
+          thumbHash = generateThumbHash(image);
+        } catch (error: any) {
+          // the image itself is fine
+          console.error(error);
+        }
+        updates.set(id, { thumbHash });
+        this.files = {
+          ...this.files,
+          [fileId]: {
+            ...this.files[fileId],
+            thumbHash: thumbHash ?? undefined,
+          },
+        };
+      } catch (error: any) {
+        if (this.unmounted) {
+          return;
+        }
+        console.error(error);
+        this.reportImageInsertError(new Error(t("errors.imageInsertError")));
+        updates.set(id, { isDeleted: true });
+        failedFiles.add(fileId);
+      }
+      // lets the page draw, and answer to the user
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    if (this.unmounted) {
+      return;
+    }
+
+    // Not undoable, and only this goes into the store snapshot. The elements can have
+    // other changes that no undo step has yet, e.g. in the middle of a drag.
+    // Changes that wait for a commit, e.g. of the host, must be in the snapshot first.
+    flushSync(() => this.setState({}));
+    const { snapshot } = this.store;
+    const snapshotElements = new Map(snapshot.elements) as SceneElementsMap;
+    for (const element of this.scene.getElementsIncludingDeleted()) {
+      const update = updates.get(element.id);
+      if (!update) {
+        continue;
+      }
+      // the same object, so that it keeps its bitmap
+      this.scene.mutateElement(element as ExcalidrawImageElement, update, {
+        informMutation: false,
+        isDragging: false,
+      });
+      const inSnapshot = snapshotElements.get(element.id);
+      if (inSnapshot) {
+        const { version, versionNonce } = element;
+        snapshotElements.set(
+          element.id,
+          newElementWith(inSnapshot as Ordered<ExcalidrawImageElement>, {
+            ...update,
+            // the same change, unless the element has others that wait
+            ...(inSnapshot.version + 1 === version && {
+              version,
+              versionNonce,
+            }),
+          }),
+        );
+      }
+    }
+    this.store.scheduleMicroAction({
+      action: CaptureUpdateAction.NEVER,
+      change: StoreChange.create(
+        snapshot,
+        StoreSnapshot.create(snapshotElements, snapshot.appState),
+      ),
+    });
+    this.scene.replaceAllElements(this.scene.getElementsIncludingDeleted());
+
+    // so that a new insert of the file loads it again
+    for (const element of this.scene.getNonDeletedElements()) {
+      if (isInitializedImageElement(element)) {
+        failedFiles.delete(element.fileId);
+      }
+    }
+    failedFiles.forEach((fileId) => this.imageCache.delete(fileId));
   };
 
   private onImageToolbarButtonClick = async () => {
@@ -11734,7 +11735,7 @@ class App extends React.Component<AppProps, AppState> {
 
   private getImageNaturalDimensions = (
     imageElement: ExcalidrawImageElement,
-    imageHTML: HTMLImageElement,
+    { naturalWidth, naturalHeight }: ImageDimensions,
   ) => {
     const minHeight = Math.max(this.state.height - 120, 160);
     // max 65% of canvas height, clamped to <300px, vh - 120px>
@@ -11743,8 +11744,8 @@ class App extends React.Component<AppProps, AppState> {
       Math.floor(this.state.height * 0.5) / this.state.zoom.value,
     );
 
-    const height = Math.min(imageHTML.naturalHeight, maxHeight);
-    const width = height * (imageHTML.naturalWidth / imageHTML.naturalHeight);
+    const height = Math.min(naturalHeight, maxHeight);
+    const width = height * (naturalWidth / naturalHeight);
 
     // add current imageElement width/height to account for previous centering
     // of the placeholder image
@@ -11818,7 +11819,21 @@ class App extends React.Component<AppProps, AppState> {
       imageCache: this.imageCache,
       fileIds: elements.map((element) => element.fileId),
       files,
-      onImageCacheUpdate: (fileId) => this.handleImageCacheUpdate(fileId),
+      onImageCacheUpdate: (fileId) => {
+        if (!placeholderImages.has(fileId)) {
+          // MyOC: the bitmap of a placeholder. With it, the image would not count
+          // as new, and the main thread would decode it instead of a worker.
+          for (const element of this.scene.getNonDeletedElements()) {
+            if (
+              isInitializedImageElement(element) &&
+              element.fileId === fileId
+            ) {
+              elementWithCanvasCache.remove(element);
+            }
+          }
+        }
+        this.handleImageCacheUpdate(fileId);
+      },
       gifAutoDecodeMaxFileSizeBytes:
         this.props.imageOptions.gifAutoDecodeMaxFileSizeBytes,
       createImage: () => this.renderEnvironment.createImage(),
@@ -11845,28 +11860,27 @@ class App extends React.Component<AppProps, AppState> {
       });
     }
 
-    if (erroredFiles.size || updatedFiles.size) {
+    const elementsBefore = this.scene.getElementsIncludingDeleted();
+    const nextElements = elementsBefore.map((element) => {
+      if (isInitializedImageElement(element)) {
+        if (erroredFiles.has(element.fileId)) {
+          return newElementWith(element, {
+            status: "error",
+          });
+        }
+        if (updatedFiles.has(element.fileId) && element.status === "error") {
+          return newElementWith(element, {
+            status: "saved",
+          });
+        }
+      }
+      return element;
+    });
+    // MyOC: only when a status changes. It takes the whole scene into the store
+    // snapshot, also an unfinished drag, which an undo would then not take back.
+    if (nextElements.some((element, i) => element !== elementsBefore[i])) {
       this.store.scheduleAction(CaptureUpdateAction.NEVER);
-      this.scene.replaceAllElements(
-        this.scene.getElementsIncludingDeleted().map((element) => {
-          if (isInitializedImageElement(element)) {
-            if (erroredFiles.has(element.fileId)) {
-              return newElementWith(element, {
-                status: "error",
-              });
-            }
-            if (
-              updatedFiles.has(element.fileId) &&
-              element.status === "error"
-            ) {
-              return newElementWith(element, {
-                status: "saved",
-              });
-            }
-          }
-          return element;
-        }),
-      );
+      this.scene.replaceAllElements(nextElements);
     }
 
     return { updatedFiles, erroredFiles };
@@ -12009,8 +12023,9 @@ class App extends React.Component<AppProps, AppState> {
 
   /**
    * MyOC: prepares the files (final ids), asks the host
-   * (`onBeforeInsertFiles`), then creates the placeholders and initializes
-   * the images. One call is all or nothing for the host's answer.
+   * (`onBeforeInsertFiles`), then inserts all images at once, in their final
+   * places, as one undo step. Each one is a placeholder until it is decoded. One
+   * call is all or nothing for the host's answer.
    *
    * `exitViewMode` leaves view mode once the host allows the insert (image
    * paste or drop in view mode).
@@ -12030,101 +12045,81 @@ class App extends React.Component<AppProps, AppState> {
   ): Promise<boolean> => {
     this.cursor.set("wait");
 
-    const prepared = (
-      await Promise.all(
-        imageFiles.map(async (imageFile, index) => {
-          try {
-            return {
-              ...(await this.prepareImageFile(imageFile)),
-              customData: imageMetadata?.[index],
-            };
-          } catch (error: any) {
-            this.reportImageInsertError(error);
-            return null;
-          }
-        }),
-      )
-    ).filter((preparedFile) => preparedFile !== null);
-
-    if (!prepared.length) {
-      this.cursor.reset();
-      return false;
+    const prepared: (Awaited<ReturnType<typeof this.prepareImageFile>> & {
+      customData: DragImageMetadata | undefined;
+    })[] = [];
+    for (const [index, imageFile] of imageFiles.entries()) {
+      if (this.unmounted) {
+        return false;
+      }
+      try {
+        prepared.push({
+          ...(await this.prepareImageFile(imageFile)),
+          customData: imageMetadata?.[index],
+        });
+      } catch (error: any) {
+        this.reportImageInsertError(error);
+      }
     }
 
     // no busy cursor over the host's dialog
     this.cursor.reset();
     if (
+      !prepared.length ||
       !(await this.confirmInsertFiles({
-        fileIds: Array.from(new Set(prepared.map(({ fileId }) => fileId))),
+        fileIds: Array.from(new Set(prepared.map(({ file }) => file.id))),
         source,
         sceneX,
         sceneY,
-      }))
+      })) ||
+      this.unmounted
     ) {
       this.cursor.reset();
       return false;
     }
-    this.cursor.set("wait");
     this.leaveViewModeForInsert(exitViewMode);
 
-    const gridPadding = 50 / this.state.zoom.value;
-    // Create, position, and insert placeholders
-    const placeholders = positionElementsOnGrid(
-      prepared.map(({ customData }) =>
-        this.newImagePlaceholder({
+    const images = positionElementsOnGrid(
+      prepared.map(({ file, dimensions, customData }) => {
+        const placeholder = this.newImagePlaceholder({
           sceneX,
           sceneY,
           customData,
-        }),
-      ),
-      sceneX,
-      sceneY,
-      gridPadding,
-    );
-    this.insertNewElements(placeholders);
-
-    // Create, position, insert and select initialized (replacing placeholders)
-    const initialized = await Promise.all(
-      placeholders.map(async (placeholder, i) => {
-        try {
-          return await this.initializeImage(placeholder, prepared[i]);
-        } catch (error: any) {
-          this.reportImageInsertError(error);
-          return newElementWith(placeholder as ExcalidrawImageElement, {
-            isDeleted: true,
-          });
-        }
+        });
+        return newElementWith(placeholder, {
+          ...this.getImageNaturalDimensions(placeholder, dimensions),
+          fileId: file.id,
+          fileName: file.fileName,
+          status: "saved",
+          gifPlayback:
+            file.mimeType === MIME_TYPES.gif
+              ? createGifPlaybackMetadata({ playing: true })
+              : null,
+        });
       }),
-    );
-    const initializedMap = arrayToMap(initialized);
-
-    const positioned = positionElementsOnGrid(
-      initialized.filter((el) => !el.isDeleted),
       sceneX,
       sceneY,
-      gridPadding,
-    );
-    const positionedMap = arrayToMap(positioned);
-
-    const nextElements = this.scene
-      .getElementsIncludingDeleted()
-      .map((el) => positionedMap.get(el.id) ?? initializedMap.get(el.id) ?? el);
-
-    this.updateScene({
-      appState: {
+      50 / this.state.zoom.value,
+    ) as NonDeleted<InitializedExcalidrawImageElement>[];
+    this.addMissingFiles(prepared.map(({ file }) => file));
+    const loading = this.startInsertedImages(images);
+    this.store.scheduleCapture();
+    this.insertNewElements(images);
+    // one undo step, complete before anything else changes the images
+    flushSync(() => {
+      this.setState({
         selectedElementIds: makeNextSelectedElementIds(
-          Object.fromEntries(positioned.map((el) => [el.id, true])),
+          Object.fromEntries(images.map((el) => [el.id, true])),
           this.state,
         ),
-      },
-      elements: nextElements,
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
     });
-
-    this.setState({}, () => {
-      // actionFinalize after all state values have been updated
+    flushSync(() => {
       this.actionManager.executeAction(actionFinalize);
     });
+
+    await loading;
+    await this.finishInsertedImages(images);
     return true;
   };
 
@@ -12697,7 +12692,7 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   /** Call it on each step of a zoom gesture, with the viewport position that
-   * the gesture zooms around. */
+   * the gesture zooms around. A pinch calls `endPinchDebounced`. */
   public resetShouldCacheIgnoreZoomDebounced = debounce(
     (zoomCenter: { x: number; y: number }) => {
       if (!this.unmounted) {
@@ -12708,6 +12703,18 @@ class App extends React.Component<AppProps, AppState> {
     // MyOC: a redraw over several frames can start sooner, because the next
     // zoom step stops it after a frame
     80,
+  );
+
+  /** MyOC: Call it on each step of a gesture with two fingers, and flush it when
+   * one lifts. That shows the end of the gesture, so a pause does not. On a large
+   * board, a step can take longer than the 80 ms above. All elements would then
+   * get new bitmaps in the middle of a pinch, for a zoom level that is gone a
+   * moment later. Fingers that stay still get a sharp canvas after this time and
+   * the 80 ms. */
+  private endPinchDebounced = debounce(
+    (center: { x: number; y: number }) =>
+      this.resetShouldCacheIgnoreZoomDebounced(center),
+    600,
   );
 
   private updateDOMRect = (cb?: () => void) => {
