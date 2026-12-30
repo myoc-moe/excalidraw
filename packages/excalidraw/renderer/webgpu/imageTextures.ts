@@ -48,12 +48,15 @@ const UPLOAD_LIMITS = {
 };
 /** ms for a view that rests and has images with no picture yet */
 const FIRST_PICTURES_TIME = 30;
+/** Each upload is a step of its own for the graphics chip, also a small one. */
+const MAX_UPLOADS_MOVING = 8;
 const STRIP_BYTES = 2 * 1024 * 1024;
 /** While the zoom changes, an image is sharp enough with this part of the px that
  * it needs. */
 const ZOOM_TOLERANCE = 0.6;
-/** The same for a pan: the rest comes when the view rests. */
-const PAN_TOLERANCE = 0.72;
+/** The same for a pan: the rest comes when the view rests. An image is stretched
+ * by `MAX_STRETCH` besides. */
+export const PAN_TOLERANCE = 0.83;
 /** Below it, the better picture fades in: a jump would be seen. */
 const FADE_BELOW = 0.7;
 export const FADE_TIME = 140;
@@ -173,6 +176,9 @@ export class ImageTextures {
     private readonly partWorker: PartWorker,
     private readonly maxBytes: number,
     private readonly onReady: () => void,
+    /** On a computer, the workers are fast enough to load the right size also
+     * during a pan. */
+    private readonly panTolerance = 1,
   ) {}
 
   get(key: string, blob: Blob | null, thumbnail: Blob | null): GpuImage {
@@ -479,7 +485,7 @@ export class ImageTextures {
   private getLoadLevel(image: GpuImage, size: number): Level {
     const level = this.getLevel(image, size);
     return this.isMoving && !image.levels.has(level)
-      ? this.getLevel(image, size * PAN_TOLERANCE)
+      ? this.getLevel(image, size * this.panTolerance)
       : level;
   }
 
@@ -877,8 +883,10 @@ export class ImageTextures {
     const start = performance.now();
     let bytes = 0;
     let isDone = false;
+    let count = 0;
     while (
       this.uploads.length &&
+      (!isMoving || count++ < MAX_UPLOADS_MOVING * slowness) &&
       (bytes === 0 ||
         (bytes + Math.min(this.uploads[0].bytes, STRIP_BYTES) <= limit.bytes &&
           performance.now() - start < limit.time))

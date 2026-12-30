@@ -17,7 +17,7 @@ import { getViewBounds, getViewMatrix } from "../viewMatrix";
 import { DecodeWorkers, PartWorker } from "./decodeWorkers";
 import { getDots } from "./dots";
 import { GpuCore } from "./gpuCore";
-import { FADE_TIME, ImageTextures } from "./imageTextures";
+import { FADE_TIME, ImageTextures, PAN_TOLERANCE } from "./imageTextures";
 import { createQuads } from "./quads";
 import { getZoomScale, RasterTextures } from "./rasterTextures";
 import { QUAD_FLOATS, QuadKind } from "./shaders";
@@ -64,6 +64,9 @@ const LEAST_SHARE = 0.1;
 /** The frames that tell how fast the screen is. The fast ones count: a slow one
  * must not let the next one do more. */
 const FRAME_SAMPLES = 24;
+/** With this many frames that the graphics chip has not finished, a gesture gives
+ * it nothing new: it would fall behind, and the screen with it. */
+const MAX_FRAMES_IN_WORK = 3;
 /** ms between two looks for textures during a gesture. A frame in between only
  * moves the quads. */
 const CHOICE_INTERVAL = 30;
@@ -288,6 +291,7 @@ export class WebGPUScene implements SceneBackend {
           partWorker,
           IMAGE_BYTES,
           this.schedule,
+          IS_MOBILE ? PAN_TOLERANCE : 1,
         ),
         rasters: new RasterTextures(core, ownerWindow.document, RASTER_BYTES),
         gifs: new Map(),
@@ -414,6 +418,9 @@ export class WebGPUScene implements SceneBackend {
           this.drawTime / Math.max(1, this.draws)
         ).toFixed(2)} ms`,
         "devices lost": this.restarts,
+        "longest frames of moves": this.longFrames
+          .map(({ time, text }) => `${time.toFixed(0)} ms (${text})`)
+          .join("; "),
         "slowest draws": this.slowest
           .map(({ time, text }) => `${time.toFixed(1)} ms (${text})`)
           .join("; "),
@@ -484,6 +491,41 @@ export class WebGPUScene implements SceneBackend {
       slowest.length = Math.min(5, slowest.length);
     }
   }
+
+  /** The longest frames while the view moved, with what the graphics chip got in
+   * the frame before each: the time there shows up nowhere else. */
+  private longFrames: { time: number; text: string }[] = [];
+
+  private addLongFrame(
+    time: number,
+    sent: GpuCore["sent"],
+    px: number,
+    scale: number,
+  ) {
+    const { longFrames } = this;
+    const { core } = this.parts!;
+    if (
+      longFrames.length >= 6 &&
+      time <= longFrames[longFrames.length - 1].time
+    ) {
+      return;
+    }
+    longFrames.push({
+      time,
+      text: `${sent.uploads} uploads ${sent.uploadMB.toFixed(1)} MB, ${
+        sent.textures
+      } new textures ${sent.textureMB.toFixed(1)} MB, ${
+        sent.mipmaps
+      } with mipmaps, draw ${this.lastDrawTime.toFixed(1)} ms, ${
+        core.framesInWork
+      } frames in work, zoom ${((px / scale) * 100).toFixed(0)}%`,
+    });
+    longFrames.sort((a, b) => b.time - a.time);
+    longFrames.length = Math.min(6, longFrames.length);
+  }
+
+  private lastDrawTime = 0;
+  private wasMoving = false;
 
   /** Work that is left, with a draw only when the view shows it. */
   private continue() {
@@ -557,14 +599,21 @@ export class WebGPUScene implements SceneBackend {
     if (now - this.lastUpload < 4) {
       return false;
     }
-    this.lastUpload = now;
     const isMoving = this.isMoving(scene);
+    if (isMoving && this.isChipBusy()) {
+      return false;
+    }
+    this.lastUpload = now;
     return this.parts!.images.uploadSome(
       isMoving,
       this.getSlowness(),
       // the rest is for texts and shapes
       isMoving ? this.getTimeLeft() / 2 : Infinity,
     );
+  }
+
+  private isChipBusy() {
+    return this.parts!.core.framesInWork >= MAX_FRAMES_IN_WORK;
   }
 
   private scheduleIfNeeded(scene: LayeredSceneRenderConfig) {
@@ -601,6 +650,13 @@ export class WebGPUScene implements SceneBackend {
         this.frameTimes.shift();
       }
     }
+    const sent = core.takeSent();
+    const isMoving = this.isMoving(scene);
+    // the time to the first draw of a move was a rest
+    if (isMoving && this.wasMoving) {
+      this.addLongFrame(sinceLast, sent, px, scale);
+    }
+    this.wasMoving = isMoving;
     this.motion.update(viewBounds, px, start);
     this.noteView(viewBounds, px, start);
 
@@ -662,6 +718,7 @@ export class WebGPUScene implements SceneBackend {
     this.drawnFontVersion = this.fontVersion;
     const end = performance.now();
     this.drawTime += end - start;
+    this.lastDrawTime = end - start;
     this.addSlowest(end - start, () =>
       Object.entries({
         "find changes": built - start,
@@ -1070,6 +1127,10 @@ export class WebGPUScene implements SceneBackend {
             : RASTER_TIME.moving),
       );
       const isAhead = rank === 3;
+      if (isAhead && isMoving && this.isChipBusy()) {
+        this.hasMoreNear = true;
+        continue;
+      }
       const cost =
         this.getRasterPixels(job) * (this.rasterCost + this.copyCost);
       if (
