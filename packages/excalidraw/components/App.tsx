@@ -3288,6 +3288,7 @@ class App extends React.Component<AppProps, AppState> {
     gesture.initialDistance = null;
     gesture.initialScale = null;
     this.rotate.endTwist();
+    this.endPinchDebounced.flush();
 
     clearTimeout(tappedTwiceTimer);
     tappedTwiceTimer = 0;
@@ -3873,6 +3874,8 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   public componentWillUnmount() {
+    this.endPinchDebounced.cancel();
+    this.resetShouldCacheIgnoreZoomDebounced.cancel();
     setGoogleFontCssSources(undefined);
     this.gifPlayback.stop();
     this.unsubscribeSpoilerImageStatus?.();
@@ -4927,6 +4930,7 @@ class App extends React.Component<AppProps, AppState> {
     }
     if (gesture.pointers.size < 2) {
       this.rotate.endTwist();
+      this.endPinchDebounced.flush();
     }
   };
 
@@ -9185,7 +9189,8 @@ class App extends React.Component<AppProps, AppState> {
         return null;
       });
       if (!this.viewport.isLockedTransitionPending) {
-        this.resetShouldCacheIgnoreZoomDebounced(center);
+        this.resetShouldCacheIgnoreZoomDebounced.cancel();
+        this.endPinchDebounced(center);
       }
     } else {
       gesture.lastCenter =
@@ -12687,7 +12692,7 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   /** Call it on each step of a zoom gesture, with the viewport position that
-   * the gesture zooms around. */
+   * the gesture zooms around. A pinch calls `endPinchDebounced`. */
   public resetShouldCacheIgnoreZoomDebounced = debounce(
     (zoomCenter: { x: number; y: number }) => {
       if (!this.unmounted) {
@@ -12698,6 +12703,18 @@ class App extends React.Component<AppProps, AppState> {
     // MyOC: a redraw over several frames can start sooner, because the next
     // zoom step stops it after a frame
     80,
+  );
+
+  /** MyOC: Call it on each step of a gesture with two fingers, and flush it when
+   * one lifts. That shows the end of the gesture, so a pause does not. On a large
+   * board, a step can take longer than the 80 ms above. All elements would then
+   * get new bitmaps in the middle of a pinch, for a zoom level that is gone a
+   * moment later. Fingers that stay still get a sharp canvas after this time and
+   * the 80 ms. */
+  private endPinchDebounced = debounce(
+    (center: { x: number; y: number }) =>
+      this.resetShouldCacheIgnoreZoomDebounced(center),
+    600,
   );
 
   private updateDOMRect = (cb?: () => void) => {
