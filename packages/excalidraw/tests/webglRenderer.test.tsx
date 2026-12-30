@@ -11,255 +11,32 @@ import { Excalidraw } from "../index";
 import { promptEditors } from "../reactUtils";
 import { FrameBudget } from "../renderer/webgl/frameBudget";
 import { HashTextures } from "../renderer/webgl/hashTextures";
-import { FLOATS_PER_QUAD, QUAD } from "../renderer/webgl/program";
+import { LossGuard, lossGuard } from "../renderer/webgl/lossGuard";
+import { QUAD } from "../renderer/webgl/program";
 import { ViewMotion } from "../renderer/webgl/viewMotion";
 
 import { API } from "./helpers/api";
 import {
-  GlobalTestState,
-  mockBoundingClientRect,
-  render,
-  restoreOriginalGetBoundingClientRect,
-  unmountComponent,
-} from "./test-utils";
-
-import type { WebGLBackend } from "../renderer/webgl/webglBackend";
+  addPhoto,
+  createGL,
+  FakeWorker,
+  getBackend,
+  getQuads,
+  getTextures,
+  settle,
+  useFakeWebGL,
+} from "./helpers/webgl";
+import { GlobalTestState, render, unmountComponent } from "./test-utils";
 
 const { h } = window;
 
-const SIGNALED = 0x9119;
-
-/** Takes every call, and says that all went well. */
-const createGL = (canvas: HTMLCanvasElement) => {
-  const calls: string[] = [];
-  /** what may never happen, see `afterEach` */
-  const faults: string[] = [];
-  const deleted = new Set<unknown>();
-  const bound = new Map<number, unknown>();
-  let unit = "TEXTURE0".length;
-  const watch = (name: string, args: unknown[]) => {
-    if (name === "deleteTexture") {
-      deleted.add(args[0]);
-    } else if (name === "activeTexture") {
-      unit = args[0] as number;
-    } else if (name === "bindTexture") {
-      if (deleted.has(args[1])) {
-        faults.push("a deleted texture is used");
-      }
-      bound.set(unit, args[1]);
-    } else if (
-      name === "clear" &&
-      [...bound.values()].some((texture) => texture)
-    ) {
-      faults.push("a draw starts with the texture of an upload");
-    }
-  };
-  const target: Record<string, unknown> = {
-    canvas,
-    SIGNALED,
-    getSyncParameter: () => SIGNALED,
-    getExtension: () => null,
-    getProgramInfoLog: () => "",
-    getShaderInfoLog: () => "",
-  };
-  const gl = new Proxy(target, {
-    get(_, name: string) {
-      if (name in target) {
-        return target[name];
-      }
-      if (/^[A-Z0-9_]+$/.test(name)) {
-        // a constant
-        return name.length;
-      }
-      return (...args: unknown[]) => {
-        calls.push(name);
-        watch(name, args);
-        return /^(create|fence)/.test(name) ? { name, args } : true;
-      };
-    },
-  });
-  return { gl, calls, faults };
-};
-
-type Job = { type: string; [key: string]: any };
-
-/** Answers each job as the worker does, with empty pictures. */
-class FakeWorker {
-  static jobs: Job[] = [];
-  static isBroken = false;
-  /** files that cannot be read */
-  static gone = new Set<Blob>();
-  /** files that a worker never ends with */
-  static stuck = new Set<Blob>();
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  private isEnded = false;
-
-  constructor() {
-    if (FakeWorker.isBroken) {
-      setTimeout(() => this.onerror?.());
-    }
-  }
-
-  postMessage(job: Job) {
-    FakeWorker.jobs.push(job);
-    if (FakeWorker.stuck.has(job.blob)) {
-      return;
-    }
-    const picture = (id: string, size: number, natural: number) => ({
-      id,
-      natural: { width: natural, height: natural },
-      width: size,
-      height: size,
-      pixels: new ArrayBuffer(size * size * 4),
-    });
-    const answer = FakeWorker.gone.has(job.blob)
-      ? { type: "failed", id: job.id }
-      : job.type === "probe"
-      ? {
-          type: "probed",
-          infos: job.files.map(({ id }: { id: string }) => [
-            id,
-            { type: MIME_TYPES.jpg, width: 4000, height: 4000 },
-          ]),
-        }
-      : job.type === "thumbnails"
-      ? {
-          type: "thumbnails",
-          images: job.files.map(({ id, size }: { id: string; size: number }) =>
-            picture(id, Math.min(250, Math.ceil(size)), 250),
-          ),
-        }
-      : job.type === "prepare"
-      ? { type: "prepared", id: job.id, blob: null }
-      : { type: "decoded", ...picture(job.id, Math.ceil(job.size), 4000) };
-    setTimeout(() => {
-      if (!this.isEnded) {
-        this.onmessage?.({ data: answer });
-      }
-    });
-  }
-
-  terminate() {
-    this.isEnded = true;
-  }
-}
-
-const getBackend = () => h.app.canvasLayers.backend as WebGLBackend | null;
-
-/** what the last list draws */
-const getQuads = () => {
-  const { quads, list } = getBackend() as any;
-  const count = (list?.batches ?? []).reduce(
-    (sum: number, batch: { count: number }) => sum + batch.count,
-    0,
-  );
-  return Array.from({ length: count }, (_, index) => {
-    const at = (offset: number) => quads[index * FLOATS_PER_QUAD + offset];
-    return {
-      width: at(2) * 2,
-      height: at(3) * 2,
-      angle: Math.atan2(at(5), at(4)),
-      kind: at(17),
-    };
-  });
-};
-const getTextures = () =>
-  (getBackend() as any).list.batches.flatMap(
-    ({ textures }: { textures: unknown[] }) => textures,
-  );
-
-const settle = () =>
-  waitFor(() => {
-    const stats = getBackend()!.getStats();
-    expect(stats.pending).toBe(0);
-    expect(stats.missing).toBe(0);
-  });
-
-const addPhoto = (
-  id: string,
-  x = 0,
-  blob = new Blob([id], { type: MIME_TYPES.jpg }),
-) => {
-  API.setElements([
-    ...h.elements,
-    API.createElement({
-      type: "image",
-      id,
-      fileId: id as FileId,
-      status: "saved",
-      x,
-      y: 0,
-      width: 400,
-      height: 400,
-    }),
-  ]);
-  act(() =>
-    h.app.addFiles([
-      {
-        id: id as FileId,
-        fileName: `${id}.jpg`,
-        mimeType: MIME_TYPES.jpg,
-        blob,
-        created: 1,
-      },
-    ]),
-  );
-};
-
 describe("MyOC: the experimental WebGL renderer", () => {
-  let contexts: ReturnType<typeof createGL>[] = [];
-  let hasWebGL2 = true;
-  const { prototype } = HTMLCanvasElement;
-  const { getContext } = prototype;
-
-  beforeEach(() => {
-    contexts = [];
-    hasWebGL2 = true;
-    FakeWorker.jobs = [];
-    FakeWorker.isBroken = false;
-    FakeWorker.gone.clear();
-    FakeWorker.stuck.clear();
-    mockBoundingClientRect({ width: 1000, height: 800 });
-    Object.assign(document.fonts, {
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    });
-    vi.stubGlobal("Worker", FakeWorker);
-    vi.stubGlobal("OffscreenCanvas", class {});
-    URL.createObjectURL ??= () => "blob:test";
-    URL.revokeObjectURL ??= () => {};
-    // not a spy: the canvas mock is one, and the two would call each other
-    prototype.getContext = function (
-      this: HTMLCanvasElement,
-      type: string,
-      ...rest: any[]
-    ) {
-      if (type !== "webgl2") {
-        return (getContext as Function).call(this, type, ...rest);
-      }
-      if (!hasWebGL2) {
-        return null;
-      }
-      const context = createGL(this);
-      contexts.push(context);
-      return context.gl;
-    } as any;
-  });
-
-  afterEach(() => {
-    unmountComponent();
-    expect(contexts.flatMap(({ faults }) => faults)).toEqual([]);
-    prototype.getContext = getContext;
-    restoreOriginalGetBoundingClientRect();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
+  const fake = useFakeWebGL();
 
   it("is off when the host does not ask for it", async () => {
     await render(<Excalidraw />);
     expect(getBackend()).toBe(null);
-    expect(contexts).toHaveLength(0);
+    expect(fake.contexts).toHaveLength(0);
     expect(FakeWorker.jobs).toHaveLength(0);
     expect(promptEditors.size).toBe(0);
     // and keeps nothing for it
@@ -274,7 +51,7 @@ describe("MyOC: the experimental WebGL renderer", () => {
     expect(
       h.app.imageCache.get("thumbnail" as FileId)!.thumbnailBlob,
     ).toBeUndefined();
-    expect(contexts).toHaveLength(0);
+    expect(fake.contexts).toHaveLength(0);
     expect(FakeWorker.jobs).toHaveLength(0);
   });
 
@@ -288,7 +65,7 @@ describe("MyOC: the experimental WebGL renderer", () => {
 
     API.setElements([API.createElement({ type: "rectangle", width: 100 })]);
     await settle();
-    expect(contexts[0].calls).toContain("drawArraysInstanced");
+    expect(fake.contexts[0].calls).toContain("drawArraysInstanced");
   });
 
   it("draws nothing while nothing changes", async () => {
@@ -329,7 +106,7 @@ describe("MyOC: the experimental WebGL renderer", () => {
 
   it("goes back to Canvas 2D without WebGL2", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    hasWebGL2 = false;
+    fake.hasWebGL2 = false;
     const onRendererFallback = vi.fn();
     await render(
       <Excalidraw renderer="webgl" onRendererFallback={onRendererFallback} />,
@@ -351,10 +128,10 @@ describe("MyOC: the experimental WebGL renderer", () => {
     expect(onRendererFallback).toHaveBeenCalledTimes(1);
     expect(promptEditors.size).toBe(0);
     // and does not try again with each render
-    const count = contexts.length;
+    const count = fake.contexts.length;
     API.setElements([API.createElement({ type: "rectangle" })]);
     expect(getBackend()).toBe(null);
-    expect(contexts).toHaveLength(count);
+    expect(fake.contexts).toHaveLength(count);
   });
 
   it("goes back to Canvas 2D where a worker has no canvas", async () => {
@@ -773,6 +550,120 @@ describe("MyOC: the experimental WebGL renderer", () => {
         renderConfig.spoiler = { ...renderConfig.spoiler, overlay: null };
       });
       expect(getQuads()).toHaveLength(1);
+    });
+  });
+
+  it("does not decode a photo again and again that finds no room", async () => {
+    lossGuard.share = 0.01;
+    try {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      API.setAppState({ zoom: { value: 12 as any } });
+      await waitFor(() => expect(getRecord("photo")?.current).toBeTruthy());
+      await settle();
+      const { images } = getBackend() as any;
+      const { current } = getRecord("photo");
+      expect(current.bytes).toBeLessThan(images.maxBytes / 2);
+      expect(countDecodes()).toBeLessThan(6);
+
+      // also when the room is taken by something else
+      images.allocate = vi.fn();
+      images.create = () => null;
+      images.bytes = images.maxBytes;
+      getRecord("photo").current.size = 10;
+      (getBackend() as any).isListOld = true;
+      (getBackend() as any).schedule();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const count = countDecodes();
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      expect(countDecodes()).toBe(count);
+      expect(getRecord("photo").refusals).toBe(3);
+    } finally {
+      lossGuard.share = 1;
+    }
+  });
+
+  it("keeps shapes sharp in a long pan with a small atlas", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    API.setElements(
+      Array.from({ length: 120 }, (_, index) =>
+        API.createElement({
+          type: "rectangle",
+          id: `${index}`,
+          x: index * 210,
+          y: 0,
+          // one tile: the empty canvas of the tests gives larger ones back
+          width: 200,
+          height: 450,
+          backgroundColor: `#ff0${100 + index}`,
+        }),
+      ),
+    );
+    const backend = getBackend() as any;
+    backend.atlas.maxPages = 1;
+    const reserve = vi.spyOn(backend.atlas, "reserve");
+    for (let x = 0; x <= 20_000; x += 200) {
+      API.setAppState({ scrollX: -x });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    await settle();
+    expect(reserve).toHaveReturnedWith(null);
+    expect(backend.coarse).toBe(0);
+  });
+
+  describe("GIFs", () => {
+    const addGif = (id: string, x = 0, size = 400) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 800;
+      h.app.imageCache.set(
+        id as FileId,
+        {
+          image: new Image(),
+          mimeType: MIME_TYPES.gif,
+          gifDecodeStatus: "success",
+          gif: { frames: [canvas], delays: [100], width: 800, height: 800 },
+        } as any,
+      );
+      API.setElements([
+        ...h.elements,
+        API.createElement({
+          type: "image",
+          id,
+          fileId: id as FileId,
+          status: "saved",
+          x,
+          width: size,
+          height: size,
+        }),
+      ]);
+    };
+    const getGif = (id: string) => (getBackend() as any).gifs.get(id);
+
+    it("have no more px than the screen shows, and only in the view", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addGif("large", 0, 800);
+      await waitFor(() => expect(getGif("large")?.width).toBe(800));
+      addGif("small", 100, 200);
+      await waitFor(() => expect(getGif("small")?.width).toBe(200));
+      // just outside of the view
+      addGif("near", 1050, 100);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(getGif("near")).toBe(undefined);
+
+      API.setAppState({ zoom: { value: 0.5 as any } });
+      await waitFor(() => expect(getGif("large").width).toBe(400));
+      await waitFor(() => expect(getGif("near")).toBeTruthy());
+    });
+
+    it("share their limit", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      for (let i = 0; i < 60; i++) {
+        addGif(`gif${i}`, i * 3, 790);
+      }
+      await waitFor(() => expect(getGif("gif59")?.width).toBe(400));
+      expect((getBackend() as any).getGifBytes()).toBeLessThanOrEqual(
+        128 * 1024 * 1024,
+      );
     });
   });
 
@@ -1230,6 +1121,49 @@ describe("MyOC: the experimental WebGL renderer", () => {
 });
 
 describe("MyOC: parts of the WebGL renderer", () => {
+  it("takes less after a loss of the context, and gives up at the second", () => {
+    const guard = new LossGuard(true);
+    expect(guard.onLost(10_000, false)).toBe(false);
+    expect(guard.share).toBe(0.5);
+    guard.onRestored(10_100);
+    expect(guard.getCalm(10_100)).toBeGreaterThan(1000);
+    expect(guard.getCalm(20_000)).toBe(0);
+    // as in the record of an iPad
+    expect(guard.onLost(37_000, false)).toBe(true);
+    // turned on again: one more try, with less
+    expect(guard.share).toBe(0.25);
+    expect(guard.onLost(60_000, false)).toBe(false);
+    expect(guard.share).toBe(0.25);
+    // long after it
+    expect(guard.onLost(600_000, false)).toBe(false);
+  });
+
+  it("counts the losses of several editors as one", () => {
+    const guard = new LossGuard(true);
+    expect(guard.onLost(10_000, false)).toBe(false);
+    expect(guard.onLost(10_010, false)).toBe(false);
+    expect(guard.share).toBe(0.5);
+    expect(guard.onLost(30_000, false)).toBe(true);
+    expect(guard.onLost(30_010, false)).toBe(true);
+    expect(guard.share).toBe(0.25);
+  });
+
+  it("does not count a loss in the background, or on a computer", () => {
+    const guard = new LossGuard(true);
+    expect(guard.onLost(10_000, true)).toBe(false);
+    guard.onShown(11_000);
+    expect(guard.onLost(11_500, false)).toBe(false);
+    guard.onRestored(11_600);
+    expect(guard.share).toBe(1);
+    // but nothing comes back all at once
+    expect(guard.getCalm(11_600)).toBeGreaterThan(1000);
+
+    const computer = new LossGuard(false);
+    expect(computer.onLost(10_000, false)).toBe(false);
+    expect(computer.onLost(11_000, false)).toBe(false);
+    expect(computer.share).toBe(1);
+  });
+
   it("lets no frame upload more than its share", () => {
     const budget = new FrameBudget();
     budget.begin(1000, 2);
