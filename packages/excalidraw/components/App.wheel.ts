@@ -136,7 +136,14 @@ export class AppWheel {
   };
 
   /** MyOC: the zoom that a glide goes to */
-  private glide: { target: number; time: number; frame: number } | null = null;
+  private glide: {
+    target: number;
+    time: number;
+    frame: number;
+    /** The zoom before the last step, and after it: React can still have the
+     * first one. Any other comes from something else, which ends the glide. */
+    zooms: number[];
+  } | null = null;
 
   /** MyOC: with a `SceneBackend`, a notch of a mouse wheel glides to the next
    * zoom and does not jump: each step on the way costs almost nothing there. The
@@ -145,11 +152,15 @@ export class AppWheel {
     const { app } = this;
     const { state, ownerWindow } = app;
     const sign = Math.sign(deltaY);
+    if (this.glide && !this.glide.zooms.includes(state.zoom.value)) {
+      this.stopGlide();
+    }
     const from = this.glide?.target ?? state.zoom.value;
+    const minZoom = state.scrollConstraints?.lockZoom
+      ? state.scrollConstraints.zoom
+      : MIN_ZOOM;
     const target = Math.max(
-      state.scrollConstraints?.lockZoom
-        ? state.scrollConstraints.zoom
-        : MIN_ZOOM,
+      minZoom,
       getNormalizedZoom(
         from - sign * (ZOOM_STEP + Math.log10(Math.max(1, from))),
       ),
@@ -158,18 +169,27 @@ export class AppWheel {
       this.glide.target = target;
       return;
     }
-    const glide = { target, time: performance.now() - 16, frame: 0 };
+    const glide = {
+      target,
+      time: performance.now() - 16,
+      frame: 0,
+      zooms: [state.zoom.value],
+    };
     this.glide = glide;
     const step = () => {
       const now = performance.now();
       const zoom = app.state.zoom.value;
+      if (!glide.zooms.includes(zoom)) {
+        this.glide = null;
+        return;
+      }
       const share = 1 - Math.exp(-(now - glide.time) / GLIDE_TIME);
       glide.time = now;
       const rest = glide.target / zoom;
       const isEnd = Math.abs(Math.log(rest)) < 0.004;
-      const didMove = this.zoomTo(() =>
-        isEnd ? glide.target : zoom * rest ** share,
-      );
+      const next = isEnd ? glide.target : zoom * rest ** share;
+      glide.zooms = [zoom, getNormalizedZoom(Math.max(next, minZoom))];
+      const didMove = this.zoomTo(() => next);
       if (isEnd || !didMove || app.unmounted) {
         this.glide = null;
       } else {

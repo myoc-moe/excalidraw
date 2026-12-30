@@ -230,6 +230,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
         isCanvas2DForced.current = !backend;
         if (backend) {
           promptEditors.add(app);
+          app.lateImages.release();
         } else {
           promptEditors.delete(app);
           if (last) {

@@ -3926,6 +3926,7 @@ class App extends React.Component<AppProps, AppState> {
     this.files = {};
     this.imageCache.clear();
     this.lateImages.stop();
+    this.wheel.stopGlide();
     this.zoomRedraw.destroy();
     this.canvasLayers.reset();
     this.canvasLayers.backend?.destroy();

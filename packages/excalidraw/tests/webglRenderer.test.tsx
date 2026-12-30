@@ -61,6 +61,8 @@ type Job = { type: string; [key: string]: any };
 class FakeWorker {
   static jobs: Job[] = [];
   static isBroken = false;
+  /** files that cannot be read */
+  static gone = new Set<Blob>();
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror: (() => void) | null = null;
   private isEnded = false;
@@ -80,26 +82,26 @@ class FakeWorker {
       height: size,
       pixels: new ArrayBuffer(size * size * 4),
     });
-    const answer =
-      job.type === "probe"
-        ? {
-            type: "probed",
-            infos: job.files.map(({ id }: { id: string }) => [
-              id,
-              { type: MIME_TYPES.jpg, width: 4000, height: 4000 },
-            ]),
-          }
-        : job.type === "thumbnails"
-        ? {
-            type: "thumbnails",
-            images: job.files.map(
-              ({ id, size }: { id: string; size: number }) =>
-                picture(id, Math.min(250, Math.ceil(size)), 250),
-            ),
-          }
-        : job.type === "prepare"
-        ? { type: "prepared", id: job.id, blob: null }
-        : { type: "decoded", ...picture(job.id, Math.ceil(job.size), 4000) };
+    const answer = FakeWorker.gone.has(job.blob)
+      ? { type: "failed", id: job.id }
+      : job.type === "probe"
+      ? {
+          type: "probed",
+          infos: job.files.map(({ id }: { id: string }) => [
+            id,
+            { type: MIME_TYPES.jpg, width: 4000, height: 4000 },
+          ]),
+        }
+      : job.type === "thumbnails"
+      ? {
+          type: "thumbnails",
+          images: job.files.map(({ id, size }: { id: string; size: number }) =>
+            picture(id, Math.min(250, Math.ceil(size)), 250),
+          ),
+        }
+      : job.type === "prepare"
+      ? { type: "prepared", id: job.id, blob: null }
+      : { type: "decoded", ...picture(job.id, Math.ceil(job.size), 4000) };
     setTimeout(() => {
       if (!this.isEnded) {
         this.onmessage?.({ data: answer });
@@ -159,6 +161,7 @@ describe("MyOC: the experimental WebGL renderer", () => {
     hasWebGL2 = true;
     FakeWorker.jobs = [];
     FakeWorker.isBroken = false;
+    FakeWorker.gone.clear();
     mockBoundingClientRect({ width: 1000, height: 800 });
     Object.assign(document.fonts, {
       addEventListener: () => {},
@@ -320,8 +323,11 @@ describe("MyOC: the experimental WebGL renderer", () => {
     };
     vi.useFakeTimers();
     try {
+      (getBackend() as any).placeholderIcon = { isAlive: true };
       canvas.dispatchEvent(new Event("webglcontextlost"));
       vi.advanceTimersByTime(60_000);
+      // its texture is gone too
+      expect((getBackend() as any).placeholderIcon).toBe(null);
       expect(onRendererFallback).not.toHaveBeenCalled();
 
       // it comes back a moment after the page shows
@@ -374,6 +380,123 @@ describe("MyOC: the experimental WebGL renderer", () => {
     API.setAppState({ zoom: { value: 2 as any } });
     await waitFor(() => expect(getLargest()).toBeGreaterThanOrEqual(800));
     await settle();
+  });
+
+  const getRecord = (id: string) =>
+    (getBackend() as any).images.get(id as FileId);
+
+  it("asks the host for a file that cannot be read", async () => {
+    const again = new Blob(["again"], { type: MIME_TYPES.jpg });
+    const rereadFile = vi.fn(async () => again);
+    await render(<Excalidraw renderer="webgl" rereadFile={rereadFile} />);
+    addPhoto("photo");
+    await settle();
+
+    FakeWorker.gone.add(h.app.files.photo.blob!);
+    API.setAppState({ zoom: { value: 2 as any } });
+    await waitFor(() =>
+      expect(FakeWorker.jobs.some(({ blob }) => blob === again)).toBe(true),
+    );
+    await settle();
+    expect(rereadFile).toHaveBeenCalledTimes(1);
+    expect(getRecord("photo").current.size).toBeGreaterThanOrEqual(800);
+  });
+
+  it("keeps the picture of an image whose file is gone", async () => {
+    const rereadFile = vi.fn(async () => null);
+    await render(<Excalidraw renderer="webgl" rereadFile={rereadFile} />);
+    addPhoto("photo");
+    await settle();
+    const { size } = getRecord("photo").current;
+
+    FakeWorker.gone.add(h.app.files.photo.blob!);
+    API.setAppState({ zoom: { value: 2 as any } });
+    await waitFor(() => expect(rereadFile).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(getRecord("photo").hasFailed).toBe(false);
+    expect(getRecord("photo").current.size).toBe(size);
+    // and does not ask for it again and again
+    const { length } = FakeWorker.jobs;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(FakeWorker.jobs).toHaveLength(length);
+  });
+
+  it("forgets the images that are gone from the board", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("a");
+    addPhoto("b", 500);
+    await settle();
+    const { images } = getBackend() as any;
+    const bytes = images.getBytes();
+    API.setElements(h.elements.filter(({ id }) => id !== "a"));
+    await waitFor(() => expect(getRecord("a")).toBe(undefined));
+    expect(images.getBytes()).toBeLessThan(bytes);
+    API.setElements([]);
+    await waitFor(() => expect(images.getBytes()).toBe(0));
+  });
+
+  it("shows the still image of a large GIF that does not play", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    const image = new Image();
+    Object.defineProperties(image, {
+      naturalWidth: { value: 800 },
+      naturalHeight: { value: 600 },
+    });
+    addPhoto("gif");
+    await settle();
+    act(() => {
+      h.app.files = {
+        gif: {
+          ...h.app.files.gif,
+          mimeType: MIME_TYPES.gif,
+          blob: new Blob(["gif"], { type: MIME_TYPES.gif }),
+        },
+      } as any;
+      h.app.imageCache.set("gif" as FileId, {
+        image,
+        mimeType: MIME_TYPES.gif,
+        gifDecodeStatus: "deferred",
+      });
+    });
+    API.setElements([]);
+    await waitFor(() => expect(getRecord("gif")).toBe(undefined));
+    API.setElements([
+      API.createElement({
+        type: "image",
+        id: "gif",
+        fileId: "gif" as FileId,
+        status: "saved",
+        width: 800,
+        height: 600,
+      }),
+    ]);
+    await waitFor(() => expect(getRecord("gif").current?.size).toBe(800));
+  });
+
+  it("ends the glide of the wheel when something else zooms", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    act(() => h.app.wheel.zoomBy(-100));
+    expect(h.state.zoom.value).toBeGreaterThan(1);
+    API.setAppState({ zoom: { value: 0.5 as any } });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(h.state.zoom.value).toBe(0.5);
+
+    // and else it gets to its end
+    act(() => h.app.wheel.zoomBy(-100));
+    await waitFor(() => expect(h.state.zoom.value).toBeCloseTo(0.6));
+  });
+
+  it("leaves nothing of the other renderer behind", async () => {
+    await render(<Excalidraw />);
+    API.setElements([API.createElement({ type: "rectangle", width: 100 })]);
+    const layers = h.app.canvasLayers as any;
+    await waitFor(() => expect(layers.drawn).not.toBe(null));
+    const release = vi.spyOn(h.app.lateImages, "release");
+    GlobalTestState.renderResult.rerender(<Excalidraw renderer="webgl" />);
+    await waitFor(() => expect(getBackend()).not.toBe(null));
+    expect(layers.drawn).toBe(null);
+    expect(release).toHaveBeenCalledTimes(1);
   });
 
   it("loads no original in an `<img>`", async () => {

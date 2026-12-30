@@ -5,7 +5,7 @@ import type { FileId } from "@excalidraw/element/types";
 
 import { DecodeWorkers, MIDDLE_SIZE, PHOTO_PIXELS } from "./decodeWorker";
 
-import type { AppClassProperties } from "../../types";
+import type { AppClassProperties, BinaryFileData } from "../../types";
 import type { DecodedImage, DecodedThumbnail, ImageInfo } from "./decodeWorker";
 import type { FrameBudget } from "./frameBudget";
 
@@ -84,6 +84,13 @@ export type ImageRecord = {
   /** longest side of the thumbnail in px. 0: not known yet, -1: not readable */
   thumbnail: number;
   hasFailed: boolean;
+  /** the bytes that the host gave again, when the file could not be read */
+  reread: Blob | null;
+  /** The host was asked for them. It is asked once. */
+  wasReread: boolean;
+  isRereading: boolean;
+  /** the last decode was that of the middle copy */
+  isFromMiddle: boolean;
   decodes: number;
   current: ImageTexture | null;
   /** shows below the current one until the fade ends */
@@ -220,7 +227,7 @@ export class ImageStore {
         failed: (id) => {
           const record = this.records.get(id as FileId);
           if (record) {
-            record.hasFailed = true;
+            this.onFailed(record);
           }
           options.onWork();
         },
@@ -269,9 +276,9 @@ export class ImageStore {
 
   /** Call it for all images of the board, when the board changed. Returns whether
    * the list has to be made again, because it could not ask for an image yet. */
-  sync(fileIds: Iterable<FileId>) {
+  sync(fileIds: ReadonlySet<FileId>) {
     const { files, imageCache } = this.app;
-    let isListOld = false;
+    let isListOld = this.removeOthers(fileIds);
     const unknown: { id: string; blob: Blob }[] = [];
     for (const fileId of fileIds) {
       const file = files[fileId];
@@ -294,6 +301,10 @@ export class ImageStore {
           isPrepared: false,
           thumbnail: 0,
           hasFailed: false,
+          reread: null,
+          wasReread: false,
+          isRereading: false,
+          isFromMiddle: false,
           decodes: 0,
           current: null,
           previous: null,
@@ -313,6 +324,8 @@ export class ImageStore {
       record.source = source;
       record.thumbnail = 0;
       record.hasFailed = false;
+      record.reread = null;
+      record.wasReread = false;
       if (
         file &&
         file.mimeType !== MIME_TYPES.svg &&
@@ -325,6 +338,93 @@ export class ImageStore {
       this.workers.readInfos(unknown);
     }
     return isListOld;
+  }
+
+  /** Forgets the images that are not on the board any more, with all their
+   * memory. Returns whether there was one: the last list can have its texture. */
+  private removeOthers(fileIds: ReadonlySet<FileId>) {
+    let hasRemoved = false;
+    for (const [fileId, record] of this.records) {
+      if (fileIds.has(fileId)) {
+        continue;
+      }
+      for (const upload of this.uploads.filter(
+        (upload) => upload.record === record,
+      )) {
+        this.dropUpload(upload);
+      }
+      for (const texture of [record.current, record.previous]) {
+        if (texture) {
+          this.free(texture);
+        }
+      }
+      this.middleBytes -= record.middle?.size ?? 0;
+      this.records.delete(fileId);
+      hasRemoved = true;
+    }
+    if (hasRemoved) {
+      this.wanted = this.wanted.filter(({ fileId }) => fileIds.has(fileId));
+    }
+    return hasRemoved;
+  }
+
+  /** A file, or its middle copy, could not be decoded. */
+  private onFailed(record: ImageRecord) {
+    if (record.isFromMiddle && record.middle) {
+      // the file can still be fine
+      this.middleBytes -= record.middle.size;
+      record.middle = null;
+      return;
+    }
+    const file = this.app.files[record.fileId];
+    if (file && !record.wasReread && this.app.props.rereadFile) {
+      this.reread(record, file);
+      return;
+    }
+    // no more px than what is there, so that nothing asks for the file again
+    record.isPrepared = true;
+    const size = Math.max(
+      record.current?.size ?? 0,
+      record.thumbnail,
+      this.getThumbnailSize(record),
+      record.middle ? MIDDLE_SIZE : 0,
+    );
+    if (size > 0) {
+      record.natural = size;
+    } else {
+      record.hasFailed = true;
+    }
+  }
+
+  /** see `RereadFile` */
+  private async reread(record: ImageRecord, file: BinaryFileData) {
+    const { source } = record;
+    record.wasReread = true;
+    record.isRereading = true;
+    let blob: Blob | null = null;
+    try {
+      blob = (await this.app.props.rereadFile?.(file)) ?? null;
+    } catch (error) {
+      console.error(error);
+    }
+    record.isRereading = false;
+    if (
+      this.records.get(record.fileId) !== record ||
+      record.source !== source
+    ) {
+      return;
+    }
+    if (blob) {
+      record.reread = getBinaryFileBlob({ ...file, blob, dataURL: undefined });
+      record.isPrepared = false;
+    } else {
+      this.onFailed(record);
+    }
+    this.options.onWork();
+  }
+
+  private getFileBlob({ fileId, reread }: ImageRecord) {
+    return reread ?? getBinaryFileBlob(this.app.files[fileId]);
   }
 
   get(fileId: FileId) {
@@ -751,6 +851,7 @@ export class ImageStore {
       const file = this.app.files[record.fileId];
       if (
         !file ||
+        record.isRereading ||
         record.isUploading ||
         record.retryAt > time ||
         this.hasGivenUp(record) ||
@@ -758,7 +859,8 @@ export class ImageStore {
         this.isThumbnailEnough(record) ||
         // its place in the queue is worth more to those that stay
         (record.isLeaving && !!record.current) ||
-        file.mimeType === MIME_TYPES.gif ||
+        // its frames have textures of their own
+        !!this.app.imageCache.get(record.fileId)?.gif ||
         (!record.current && this.getThumbnailSize(record) >= record.need) ||
         !record.hasRoom
       ) {
@@ -769,8 +871,11 @@ export class ImageStore {
         continue;
       }
       let size = this.getTarget(record);
-      if (file.mimeType === MIME_TYPES.svg) {
-        this.uploadSVG(record, size, time);
+      if (
+        file.mimeType === MIME_TYPES.svg ||
+        file.mimeType === MIME_TYPES.gif
+      ) {
+        this.uploadImage(record, size, time);
         continue;
       }
       if (
@@ -813,11 +918,12 @@ export class ImageStore {
         this.startPrepare(record);
         continue;
       }
+      record.isFromMiddle = isFromMiddle;
       this.stats.fromMiddle += isFromMiddle ? 1 : 0;
       this.workers.start(
         {
           id: record.fileId,
-          blob: isFromMiddle ? record.middle! : getBinaryFileBlob(file),
+          blob: isFromMiddle ? record.middle! : this.getFileBlob(record),
           info: isFromMiddle ? null : record.info,
           size,
           isStepwise: !isChrome,
@@ -865,12 +971,14 @@ export class ImageStore {
     }
     const find = (records: Iterable<ImageRecord>) => {
       for (const record of records) {
-        const { info, middle, isPrepared, hasFailed, fileId } = record;
+        const { info, middle, isPrepared, hasFailed, isRereading, fileId } =
+          record;
         if (
           info &&
           !middle &&
           !isPrepared &&
           !hasFailed &&
+          !isRereading &&
           Math.max(info.width, info.height) > MIN_FOR_MIDDLE &&
           this.app.files[fileId]
         ) {
@@ -894,7 +1002,7 @@ export class ImageStore {
     record.isPrepared = true;
     this.workers.prepare({
       id: record.fileId,
-      blob: getBinaryFileBlob(this.app.files[record.fileId]),
+      blob: this.getFileBlob(record),
       info: record.info,
       isStepwise: !isChrome,
     });
@@ -993,13 +1101,28 @@ export class ImageStore {
     return true;
   }
 
-  private uploadSVG(record: ImageRecord, size: number, time: number) {
-    const image = this.app.imageCache.get(record.fileId)?.image;
+  /** An SVG, or the still image of a GIF that does not play: both from the
+   * `<img>` of the editor. */
+  private uploadImage(record: ImageRecord, size: number, time: number) {
+    const entry = this.app.imageCache.get(record.fileId);
+    const image = entry?.image;
     if (!image || image instanceof Promise) {
       return;
     }
     const natural = Math.max(image.naturalWidth, image.naturalHeight) || 1;
-    const scale = Math.min(size, 2048) / natural;
+    const isSVG = entry.mimeType === MIME_TYPES.svg;
+    if (!isSVG) {
+      // it has no more px, and a thumbnail comes in another way
+      if (entry.mimeType !== MIME_TYPES.gif || !image.naturalWidth) {
+        return;
+      }
+      record.natural = natural;
+    }
+    const largest = Math.min(size, 2048, isSVG ? Infinity : natural);
+    if (record.current && record.current.size >= largest) {
+      return;
+    }
+    const scale = largest / natural;
     const { scratch } = this;
     scratch.width = Math.max(1, Math.round(image.naturalWidth * scale));
     scratch.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -1010,7 +1133,7 @@ export class ImageStore {
         .drawImage(image, 0, 0, scratch.width, scratch.height);
       this.upload(target.texture, scratch);
       if (size > 2048) {
-        record.natural = 2048;
+        record.natural = Math.min(record.natural, 2048);
       }
       this.show(record, target, time);
       this.options.onWork();

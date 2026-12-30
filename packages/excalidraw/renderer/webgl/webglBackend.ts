@@ -328,6 +328,7 @@ export class WebGLBackend implements SceneBackend {
     this.cells.destroy();
     this.gifs.clear();
     this.icons.clear();
+    this.placeholderIcon = null;
     this.waitForContext();
   };
 

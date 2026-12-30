@@ -247,6 +247,13 @@ export class AppLateImages {
     this.retryNow();
   };
 
+  /** For a `SceneBackend`, which loads the files itself: no original stays, and
+   * none that loads comes. */
+  release = () => {
+    this.leaveWindow();
+    this.trim(new Set(), 0);
+  };
+
   private leaveWindow() {
     for (const timer of [this.timer, this.retryTimer]) {
       if (timer !== null) {

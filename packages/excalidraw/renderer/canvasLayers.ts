@@ -146,6 +146,8 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
 
   /** MyOC: call it after `mount`. */
   setBackend(backend: SceneBackend | null) {
+    // what the other renderer drew is gone
+    this.reset();
     this.backend?.canvas.remove();
     this.backend = backend;
     if (backend && this.mounted) {
