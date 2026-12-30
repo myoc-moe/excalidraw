@@ -34,12 +34,17 @@ import type { AppState, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
+const browser = vi.hoisted(() => ({ isIOS: false }));
+
 vi.mock("@excalidraw/common", async (importOriginal) => {
   const module = await importOriginal<typeof import("@excalidraw/common")>();
   const { mockThrottleRAF } = await import("./helpers/mocks");
   return {
     ...module,
     throttleRAF: mockThrottleRAF,
+    get isIOS() {
+      return browser.isIOS;
+    },
   };
 });
 
@@ -720,6 +725,106 @@ describe("canvas layers", () => {
     const { backgroundSize } = dots().style;
     expect(countDraws(() => zoomTo(1.1))).toBe(0);
     expect(dots().style.backgroundSize).not.toBe(backgroundSize);
+  });
+
+  describe("dots in a turned view, on an iPad", () => {
+    const turn = (degrees: number) =>
+      API.setAppState({
+        viewpointRotation: ((degrees * Math.PI) / 180) as Radians,
+      });
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+    beforeEach(async () => {
+      browser.isIOS = true;
+      await setup();
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      browser.isIOS = false;
+    });
+
+    it("are away during a zoom, also when the fingers rest, and come back at its end", () => {
+      turn(20);
+      wait(300);
+      expect(dots().hidden).toBe(false);
+      const { backgroundSize } = dots().style;
+      for (const zoom of [1.1, 1.2, 1.3]) {
+        zoomTo(zoom);
+        expect(dots().hidden).toBe(true);
+        wait(500);
+        expect(dots().hidden).toBe(true);
+      }
+      // no step gave them a picture
+      expect(dots().style.backgroundSize).toBe(backgroundSize);
+      API.setAppState({ shouldCacheIgnoreZoom: false });
+      expect(dots().hidden).toBe(false);
+      expect(dots().style.backgroundSize).not.toBe(backgroundSize);
+    });
+
+    it("are away while the view turns, or gets another size", () => {
+      for (const degrees of [20, 25, 30]) {
+        turn(degrees);
+        wait(299);
+        expect(dots().hidden).toBe(true);
+      }
+      wait(1);
+      expect(dots().hidden).toBe(false);
+      API.setAppState({ height: 500 });
+      expect(dots().hidden).toBe(true);
+      wait(300);
+      expect(dots().hidden).toBe(false);
+    });
+
+    it("show again after a loss of pictures while they were away", () => {
+      turn(20);
+      h.app.canvasLayers.reset();
+      wait(300);
+      expect(dots().hidden).toBe(true);
+      API.setAppState({ scrollX: 5 });
+      expect(dots().hidden).toBe(false);
+    });
+
+    // at 300%, each dot is an image of its own
+    it.each([1, 3])("stay during a pan, at zoom %s", (zoom) => {
+      zoomTo(zoom);
+      API.setAppState({ shouldCacheIgnoreZoom: false });
+      turn(20);
+      wait(300);
+      for (let scrollX = 7; scrollX < 300; scrollX += 7) {
+        const { transform } = dots().style;
+        API.setAppState({ scrollX, scrollY: scrollX / 2 });
+        expect(dots().hidden).toBe(false);
+        expect(dots().style.transform).not.toBe(transform);
+      }
+    });
+
+    it("come back at once at a right angle, and go with the setting", () => {
+      turn(20);
+      turn(90);
+      expect(dots().hidden).toBe(false);
+      turn(100);
+      API.setAppState({ gridModeEnabled: true });
+      wait(300);
+      expect(dots().hidden).toBe(true);
+    });
+
+    it("stay on a computer, and in an upright view", () => {
+      zoomTo(1.1);
+      expect(dots().hidden).toBe(false);
+      browser.isIOS = false;
+      turn(20);
+      expect(dots().hidden).toBe(false);
+    });
+
+    it("start no timer after the editor has closed", () => {
+      turn(20);
+      const element = dots();
+      unmountComponent();
+      wait(300);
+      expect(element.hidden).toBe(true);
+    });
   });
 
   it("draws the line grid at a lower resolution during a zoom", async () => {

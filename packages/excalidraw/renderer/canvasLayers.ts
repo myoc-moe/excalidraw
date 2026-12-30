@@ -221,7 +221,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     if (this.mounted) {
       this.moveScene(null);
       this.mounted.overview.clear();
-      this.mounted.ground.removeGrid();
+      this.mounted.ground.reset();
     }
   }
 
@@ -403,6 +403,8 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
         flippedY: appState.viewpointFlip.vertical,
         gridSize: appState.gridSize,
         gridStep: appState.gridStep,
+        // the dots of a turned view show again when it ends
+        isZooming: appState.shouldCacheIgnoreZoom,
       }),
       ...Object.fromEntries(
         GROUND_CONFIG_KEYS.map((key) => [key, renderConfig[key]]),
