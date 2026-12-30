@@ -187,6 +187,42 @@ describe("MyOC: the WebGL renderer on an iPad", () => {
     });
   });
 
+  it("asks once for a copy around the view, also over the limit", async () => {
+    const read = vi.fn(async () => {
+      const copy = new Blob(["copy"], { type: MIME_TYPES.jpg });
+      Object.defineProperty(copy, "size", { value: MB });
+      return copy;
+    });
+    const mediumImages = { maxSide: 1600, read };
+    await render(<Excalidraw renderer="webgl" mediumImages={mediumImages} />);
+    const { images } = getBackend() as any;
+    images.middleBytes = 64 * MB;
+    // just out of the view, which is 1000 px wide
+    addPhoto("photo", 1100);
+    const getRecord = () => images.get("photo");
+    await waitFor(() => expect(getRecord()?.current).toBeTruthy());
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(getRecord().isInView).toBe(false);
+    expect(getRecord().middle).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("knows that a copy is one px smaller than asked for", async () => {
+    const copy = new Blob(["copy"], { type: MIME_TYPES.jpg });
+    const mediumImages = { maxSide: 1600, read: async () => copy };
+    await render(<Excalidraw renderer="webgl" mediumImages={mediumImages} />);
+    addPhoto("photo");
+    const { images } = getBackend() as any;
+    await waitFor(() => expect(images.get("photo")?.current).toBeTruthy());
+    const record = images.get("photo");
+    Object.assign(record, { isFromMiddle: true, askedSize: 1600 });
+    const pixels = new ArrayBuffer(1599 * 8 * 4);
+    const image = { id: "photo", natural: null, width: 1599, height: 8 };
+    images.onDecoded({ ...image, pixels });
+    expect(record.middleSize).toBe(1599);
+  });
+
   it("keeps waiting for a copy when the file gets a new object", async () => {
     let answer: (copy: Blob) => void = () => {};
     const copy = new Blob(["copy"], { type: MIME_TYPES.jpg });

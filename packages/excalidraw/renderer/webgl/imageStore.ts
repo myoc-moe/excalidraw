@@ -390,6 +390,7 @@ export class ImageStore {
       record.isPrepared = false;
       this.dropMiddle(record);
       record.hostCopy = "unknown";
+      record.askAgainAt = 0;
       if (
         file &&
         file.mimeType !== MIME_TYPES.svg &&
@@ -1174,8 +1175,8 @@ export class ImageStore {
       // the file is as small
       return false;
     }
-    const isAgain = record.hostCopy === "none";
-    if (isAgain && performance.now() < record.askAgainAt) {
+    const isAgain = record.askAgainAt > 0;
+    if (record.hostCopy === "none" && performance.now() < record.askAgainAt) {
       return false;
     }
     if (record.hostCopy === "asked" || this.askedCopies >= MAX_REREADS) {
@@ -1230,15 +1231,16 @@ export class ImageStore {
   }
 
   /** The host can give a new Blob in memory for each. It has them still, so those
-   * out of the view go first, and are asked for again. */
+   * far from the view go, and are asked for again. The few in and around the view
+   * can pass the limit: they would be asked for again at once, without an end. */
   private freeHostCopies() {
     if (this.middleBytes <= MAX_MIDDLE_BYTES) {
       return;
     }
     const unused = [...this.records.values()]
       .filter(
-        ({ hostCopy, middle, lastUse, isInView }) =>
-          middle && hostCopy === "used" && (lastUse !== this.now || !isInView),
+        ({ hostCopy, middle, lastUse }) =>
+          middle && hostCopy === "used" && lastUse !== this.now,
       )
       .sort((a, b) => a.lastUse - b.lastUse);
     for (const record of unused) {
@@ -1247,6 +1249,7 @@ export class ImageStore {
       }
       this.dropMiddle(record);
       record.hostCopy = "unknown";
+      record.askAgainAt = 0;
     }
   }
 
@@ -1373,7 +1376,8 @@ export class ImageStore {
       }
     }
     const size = Math.max(image.width, image.height);
-    if (size < record.askedSize - 2) {
+    // the worker gives at least the whole px of what is asked for
+    if (size < Math.floor(record.askedSize)) {
       // it has no more: else it would be asked for them again and again
       if (record.isFromMiddle) {
         record.middleSize = size;
