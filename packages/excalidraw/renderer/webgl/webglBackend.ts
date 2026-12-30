@@ -10,6 +10,7 @@ import {
   THEME,
 } from "@excalidraw/common";
 import {
+  drawSpoilerOverlay,
   getBoundTextElement,
   getSelectorAlpha,
   getCornerRadius,
@@ -19,6 +20,8 @@ import {
   getImageCropSourceRect,
   getPlaceholderImg,
   getRenderEnvironment,
+  getSpoilerOverlay,
+  getSpoilerOverlayLayout,
   getUncroppedImageElement,
   IMAGE_PLACEHOLDER_SRC,
   isElementLink,
@@ -33,6 +36,7 @@ import { isRightAngleRads } from "@excalidraw/math";
 
 import type { Bounds } from "@excalidraw/common";
 import type { ElementRenderState } from "@excalidraw/element";
+import type { Radians } from "@excalidraw/math";
 import type {
   ExcalidrawElement,
   ExcalidrawImageElement,
@@ -61,6 +65,7 @@ import { Atlas } from "./atlas";
 import { getDots } from "./dots";
 import { ElementCells, GUTTER } from "./elementCells";
 import { FrameBudget } from "./frameBudget";
+import { HashTextures } from "./hashTextures";
 import { FADE, ImageStore } from "./imageStore";
 import { FLOATS_PER_QUAD, QUAD, QuadProgram, TEXTURE_SLOTS } from "./program";
 
@@ -138,15 +143,14 @@ type Node = {
   /** a spoiler: only its cover may show */
   isHidden: boolean;
   isSelected: boolean;
-  kind: "image" | "cells" | "frame";
+  /** `cover`: a hidden image */
+  kind: "image" | "cover" | "cells" | "frame";
   /** in the scene, with its offset */
   bounds: Bounds;
   state: ElementRenderState;
   clip: Bounds | null;
   /** of `cells` */
   entry: Entry | null;
-  /** of `cells`: the button of a hidden image has the same size at each zoom */
-  zoom: number | null;
   /** of an image: longest side of all of it in the scene, also what is cropped */
   span: number;
   uv: [number, number, number, number];
@@ -172,7 +176,21 @@ type List = {
   unready: { bounds: Bounds; isMissing: boolean }[];
   /** the elements of GIFs in it */
   gifs: InitializedImage[];
+  /** The rotation and the flip of the view, when hidden images are in it: their
+   * buttons stay level. */
+  orientation: string | null;
 };
+
+/** CSS px of the icon on a hidden image, and around it for its shadow */
+const SPOILER_ICON_SIZE = 36;
+const SPOILER_MARGIN = 3;
+
+const getOrientation = ({ appState }: LayeredSceneRenderConfig) =>
+  [
+    appState.viewpointRotation,
+    appState.viewpointFlip.horizontal,
+    appState.viewpointFlip.vertical,
+  ].join();
 
 /** px of the icon in the atlas */
 const PLACEHOLDER_ICON_SIZE = 200;
@@ -202,6 +220,7 @@ export class WebGLBackend implements SceneBackend {
   private program!: QuadProgram;
   private atlas!: Atlas;
   private cells!: ElementCells;
+  private hashes!: HashTextures;
   private readonly images: ImageStore;
   private readonly budget = new FrameBudget();
   private gifs = new Map<ExcalidrawElement["id"], GifTexture>();
@@ -218,8 +237,9 @@ export class WebGLBackend implements SceneBackend {
   private epoch = 0;
   private epochInputs: unknown[] = [];
   private mustSync = true;
-  /** those of the last sync */
   private spoiler: StaticCanvasRenderConfig["spoiler"];
+  /** some image is hidden */
+  private hasCovers = false;
   private background: string | null = null;
   /** what the dots depend on, besides the view */
   private ground: unknown[] = [];
@@ -329,6 +349,7 @@ export class WebGLBackend implements SceneBackend {
     this.program = new QuadProgram(this.gl);
     this.atlas = new Atlas(this.gl);
     this.cells = new ElementCells(this.atlas, this.app.ownerDocument);
+    this.hashes = new HashTextures(this.gl);
     this.list = null;
     this.isListOld = true;
     this.mustSync = true;
@@ -425,9 +446,12 @@ export class WebGLBackend implements SceneBackend {
       this.ground = ground;
       this.needsDraw = true;
     }
-    if (!this.isMoving() && this.isSpoilerOld()) {
-      this.mustSync = true;
-      this.needsDraw = true;
+    const { spoiler } = scene.renderConfig;
+    if (spoiler !== this.spoiler) {
+      // the language, or whether a button takes a click
+      this.spoiler = spoiler;
+      this.isListOld ||= this.hasCovers;
+      this.needsDraw ||= this.hasCovers;
     }
     // the first call of a frame draws at once, so that the scene moves in the
     // same frame as the interactive canvas
@@ -441,16 +465,6 @@ export class WebGLBackend implements SceneBackend {
     } else {
       this.schedule();
     }
-  }
-
-  /** The buttons of hidden images are level again, in another language, or gone.
-   * While the view turns, they turn with it: a new picture for each step would
-   * cost too much. */
-  private isSpoilerOld() {
-    return (
-      this.scene!.renderConfig.spoiler !== this.spoiler &&
-      this.nodes.some(({ isHidden }) => isHidden)
-    );
   }
 
   private moveView(
@@ -501,7 +515,6 @@ export class WebGLBackend implements SceneBackend {
       this.motion.stop();
       this.velocity = { x: 0, y: 0, zoom: 0 };
       this.isListOld = true;
-      this.mustSync ||= this.isSpoilerOld();
       this.schedule();
     }, STILL_DELAY);
   }
@@ -726,7 +739,6 @@ export class WebGLBackend implements SceneBackend {
       this.epoch++;
     }
 
-    this.spoiler = renderConfig.spoiler;
     if (this.background !== appState.viewBackgroundColor) {
       // the link icons are filled with it
       this.background = appState.viewBackgroundColor;
@@ -760,8 +772,6 @@ export class WebGLBackend implements SceneBackend {
       let node = known;
       if (
         !known ||
-        // its button can be under the pointer now
-        known.zoom !== null ||
         known.element !== element ||
         known.version !== element.version ||
         known.epoch !== this.epoch ||
@@ -810,8 +820,11 @@ export class WebGLBackend implements SceneBackend {
       hasChanged = true;
     });
     nodes.push(...onTop);
+    this.hasCovers = nodes.some(({ isHidden }) => isHidden);
     if (
       hasChanged ||
+      // the pointer can be on another button now
+      this.hasCovers ||
       nodes.length !== this.nodes.length ||
       nodes.some((node, index) => node !== this.nodes[index])
     ) {
@@ -852,8 +865,7 @@ export class WebGLBackend implements SceneBackend {
     const isHidden = isImageSpoilerHidden(element, renderConfig.spoiler);
     const isImage =
       isInitializedImageElement(element) &&
-      element.status !== "error" &&
-      !isHidden;
+      (isHidden || element.status !== "error");
     // a shape gets it in its picture
     const state =
       isFrame || isImage
@@ -876,7 +888,13 @@ export class WebGLBackend implements SceneBackend {
       isErased: renderConfig.elementsPendingErasure.has(element.id),
       isHidden,
       isSelected: !!appState.selectedElementIds[element.id],
-      kind: isFrame ? "frame" : isImage ? "image" : "cells",
+      kind: isFrame
+        ? "frame"
+        : isHidden
+        ? "cover"
+        : isImage
+        ? "image"
+        : "cells",
       bounds: [x1 + x, y1 + y, x2 + x, y2 + y],
       state,
       clip: frame && [
@@ -886,7 +904,6 @@ export class WebGLBackend implements SceneBackend {
         frame.y + frame.height,
       ],
       entry: null,
-      zoom: null,
       span: 0,
       uv: [0, 0, 1, 1],
       radius: 0,
@@ -932,9 +949,6 @@ export class WebGLBackend implements SceneBackend {
 
   private prepareCells(node: Node, scene: LayeredSceneRenderConfig) {
     node.entry = this.cells.prepare(node.element, scene, node.state);
-    node.zoom = isInitializedImageElement(node.element)
-      ? scene.appState.zoom.value
-      : null;
     const { x, y } = node.state.offset;
     const [x1, y1, x2, y2] = node.entry.bounds;
     node.bounds = [x1 + x, y1 + y, x2 + x, y2 + y];
@@ -953,6 +967,8 @@ export class WebGLBackend implements SceneBackend {
       list &&
       !this.isListOld &&
       zoom === list.zoom &&
+      (list.orientation === null ||
+        list.orientation === getOrientation(scene)) &&
       Math.abs(bounds[0] - list.view[0]) < stepX &&
       Math.abs(bounds[1] - list.view[1]) < stepY &&
       Math.abs(bounds[2] - list.view[2]) < stepX &&
@@ -985,6 +1001,7 @@ export class WebGLBackend implements SceneBackend {
       this.compaction = "done";
     }
     const cellScale = scale / 2 ** this.coarse;
+    this.hashes.startList(now);
     this.cells.refused = 0;
     this.cells.isFull = false;
     const rastersBefore = this.cells.rasters;
@@ -1092,6 +1109,7 @@ export class WebGLBackend implements SceneBackend {
 
     let hasMore = false;
     let missing = 0;
+    let hasCover = false;
     const unready: List["unready"] = [];
     const gifs: InitializedImage[] = [];
     /** those in the view come first: the next list makes the others */
@@ -1223,12 +1241,17 @@ export class WebGLBackend implements SceneBackend {
         continue;
       }
       if (
-        node.kind === "image" &&
-        !record?.hasFailed &&
-        !this.isLostImage(element as InitializedImage, record)
+        node.kind === "cover" ||
+        (node.kind === "image" &&
+          (this.hasHash(element as InitializedImage) ||
+            !this.isGone(element as InitializedImage, record)))
       ) {
         const image = element as InitializedImage;
-        const entry = renderConfig.imageCache.get(image.fileId);
+        const isCover = node.kind === "cover";
+        // of a hidden image, nothing but its blur may get here
+        const entry = isCover
+          ? undefined
+          : renderConfig.imageCache.get(image.fileId);
         const gif = entry?.gif ? this.getGif(image, entry, scene) : null;
         if (entry?.gif) {
           gifs.push(image);
@@ -1238,9 +1261,17 @@ export class WebGLBackend implements SceneBackend {
         }
         const texture = gif?.texture ?? record?.current?.texture ?? null;
         const isGif = entry?.mimeType === MIME_TYPES.gif;
+        const isFadingIn =
+          !!texture && !gif && !!record?.fadeStart && !record.previous;
+        const hash =
+          (!texture || isFadingIn) && this.hasHash(image)
+            ? this.hashes.get(image.thumbHash!)
+            : null;
         if (
-          !texture ||
-          (!gif && !isGif && record && !this.images.isSharp(record))
+          !isCover &&
+          (!texture ||
+            (!gif && !isGif && record && !this.images.isSharp(record))) &&
+          !this.isGone(image, record)
         ) {
           unready.push({ bounds, isMissing: !texture });
           missing += texture || !isInView ? 0 : 1;
@@ -1262,9 +1293,7 @@ export class WebGLBackend implements SceneBackend {
             x2 = Math.max(x1 + 1 / scale, Math.round(x2 * scale) / scale);
             y2 = Math.max(y1 + 1 / scale, Math.round(y2 * scale) / scale);
           }
-          push(
-            texture ? QUAD.image : QUAD.solid,
-            texture,
+          const box = [
             (x1 + x2) / 2,
             (y1 + y2) / 2,
             (x2 - x1) / 2,
@@ -1272,15 +1301,44 @@ export class WebGLBackend implements SceneBackend {
             image.angle,
             radius,
             opacity,
+          ] as const;
+          if (hash) {
+            const [u1, v1, u2, v2] = hash.uv;
+            push(
+              QUAD.image,
+              hash.page,
+              ...box,
+              [
+                u1 + uv[0] * (u2 - u1),
+                v1 + uv[1] * (v2 - v1),
+                u1 + uv[2] * (u2 - u1),
+                v1 + uv[3] * (v2 - v1),
+              ],
+              clip,
+              null,
+            );
+            if (!texture) {
+              return;
+            }
+          }
+          push(
+            texture ? QUAD.image : QUAD.solid,
+            texture,
+            ...box,
             uv,
             clip,
-            placeholder,
+            // the picture fades in over the blur
+            hash ? null : placeholder,
             isDark && entry?.mimeType === MIME_TYPES.svg,
             gif ? 0 : record?.fadeStart,
             gif ? null : record?.previous?.texture,
           );
         };
-        if (element.id === appState.croppingElementId && image.crop) {
+        if (
+          !isCover &&
+          element.id === appState.croppingElementId &&
+          image.crop
+        ) {
           const [flipX, flipY] = image.scale;
           const whole = getUncroppedImageElement(image, elementsMap);
           pushImage(
@@ -1301,15 +1359,19 @@ export class WebGLBackend implements SceneBackend {
           continue;
         }
         pushImage(image, node.uv, state.opacity, node.radius);
-        if (!texture) {
+        if (isCover) {
+          hasCover = true;
+          hasMore = !this.pushSpoilerButton(node, scene, now, push) || hasMore;
+        } else if (!texture && !hash && !this.hashes.hasSkipped) {
           this.pushPlaceholderIcon(node, scene, now, clip, push);
         }
       } else {
-        if (
-          !node.entry ||
-          // during a zoom, the button grows with its image
-          (isExact && node.zoom !== null && node.zoom !== zoom)
-        ) {
+        if (node.kind === "image" && !this.hasPlaceholder) {
+          this.hasPlaceholder = true;
+          // its icon is an image that loads
+          this.window.setTimeout(this.onFonts, 500);
+        }
+        if (!node.entry) {
           this.prepareCells(node, scene);
         }
         const picture = this.cells.get(node.entry!, element, scene, state, {
@@ -1361,6 +1423,7 @@ export class WebGLBackend implements SceneBackend {
         this.retries = 0;
       }
     }
+    hasMore ||= this.hashes.hasSkipped;
     batches.push(batch);
     this.program.setQuads(this.quads.subarray(0, count * FLOATS_PER_QUAD));
     this.list = {
@@ -1370,10 +1433,127 @@ export class WebGLBackend implements SceneBackend {
       view,
       unready,
       gifs,
+      orientation: hasCover ? getOrientation(scene) : null,
     };
     this.missing = missing;
     this.freeGifs(now);
     return hasMore;
+  }
+
+  /** The icon and the button of a hidden image. They have one size and stay level
+   * on screen, so all images share their pictures. Returns whether it is done. */
+  private pushSpoilerButton(
+    { element, state, clip }: Node,
+    scene: LayeredSceneRenderConfig,
+    now: number,
+    push: PushQuad,
+  ) {
+    const { appState, renderConfig, scale: ratio } = scene;
+    const overlay = getSpoilerOverlay(element, renderConfig);
+    if (!overlay) {
+      return true;
+    }
+    const zoom = appState.zoom.value;
+    const { icon, button } = getSpoilerOverlayLayout(
+      overlay.element,
+      zoom,
+      overlay.label,
+      overlay.view,
+    );
+    if (!icon) {
+      return true;
+    }
+    const key = [
+      "spoiler",
+      ratio,
+      button && [overlay.hovered, overlay.label],
+    ].join(":");
+    let cell = this.icons.get(key);
+    // an element in which there is room for both, or only for the icon
+    const side = button ? 2000 : 2 * SPOILER_ICON_SIZE;
+    const box = getSpoilerOverlayLayout(
+      { width: side, height: side, angle: 0 as Radians },
+      1,
+      overlay.label,
+    );
+    const width = Math.ceil(
+      ((box.button?.width ?? box.icon!.size) + 2 * SPOILER_MARGIN) * ratio,
+    );
+    const height = Math.ceil(
+      (box.button
+        ? box.button.y + box.button.height - box.icon!.y + box.icon!.size / 2
+        : box.icon!.size) *
+        ratio +
+        2 * SPOILER_MARGIN * ratio,
+    );
+    if (!cell?.isAlive) {
+      const reserved = this.atlas.reserve(
+        width + 2 * GUTTER,
+        height + 2 * GUTTER,
+        now,
+      );
+      if (!reserved) {
+        return false;
+      }
+      cell = reserved;
+      const { iconCanvas } = this;
+      iconCanvas.width = cell.width;
+      iconCanvas.height = cell.height;
+      const context = iconCanvas.getContext("2d", {
+        willReadFrequently: true,
+      })!;
+      context.setTransform(
+        ratio,
+        0,
+        0,
+        ratio,
+        cell.width / 2 - (side / 2) * ratio,
+        cell.height / 2 - (side / 2) * ratio,
+      );
+      drawSpoilerOverlay(
+        { ...overlay.element, width: side, height: side, angle: 0 as Radians },
+        context,
+        {
+          zoom: 1,
+          label: overlay.label,
+          hovered: overlay.hovered,
+          flipped: false,
+          view: { viewpointRotation: 0 as Radians },
+        },
+      );
+      this.atlas.fill(cell, iconCanvas);
+      this.icons.set(key, cell);
+    }
+    this.atlas.use(cell, now, true);
+    // a small image has a smaller icon
+    const size = button ? 1 : (icon.size * zoom) / SPOILER_ICON_SIZE;
+    const pixel = 1 / (zoom * ratio);
+    let x = element.x + element.width / 2 + state.offset.x;
+    let y = element.y + element.height / 2 + state.offset.y;
+    if (size === 1 && !appState.viewpointRotation) {
+      // on whole px, for the text
+      x = (Math.round(x / pixel - width / 2) + width / 2) * pixel;
+      y = (Math.round(y / pixel - height / 2) + height / 2) * pixel;
+    }
+    const [a, b, c, d] = getViewMatrix(appState);
+    const isMirrored = a * d - b * c < 0;
+    const [u1, v1, u2, v2] = this.atlas.getUV(cell, GUTTER);
+    push(
+      QUAD.cell,
+      cell.page.texture,
+      x,
+      y,
+      (width / 2) * pixel * size,
+      (height / 2) * pixel * size,
+      // the direction in the scene that goes to the right on the screen
+      isMirrored ? Math.atan2(b, -d) : Math.atan2(-b, d),
+      0,
+      state.opacity,
+      isMirrored ? [u1, v2, u2, v1] : [u1, v1, u2, v2],
+      clip,
+      null,
+    );
+    return true;
   }
 
   /** The picture of a picture, on an image that has nothing to show yet. */
@@ -1431,22 +1611,27 @@ export class WebGLBackend implements SceneBackend {
     this.schedule();
   };
 
+  /** as `getImageCover` does it */
+  private hasHash({ status, thumbHash }: InitializedImage) {
+    return status !== "error" && !!thumbHash;
+  }
+
+  /** nothing comes, as far as we know now */
+  private isGone(image: InitializedImage, record: ImageRecord | null) {
+    return !!record?.hasFailed || this.isLostImage(image, record);
+  }
+
   /** Neither a file nor a thumbnail: shows the picture for that, or the blur
    * of its hash. */
   private isLostImage(
     { fileId }: InitializedImage,
     record: ImageRecord | null,
   ) {
-    const isLost =
+    return (
       !record?.current &&
       !this.app.files[fileId] &&
-      !this.app.imageCache.has(fileId);
-    if (isLost && !this.hasPlaceholder) {
-      this.hasPlaceholder = true;
-      // its icon is an image that loads
-      this.window.setTimeout(this.onFonts, 500);
-    }
-    return isLost;
+      !this.app.imageCache.has(fileId)
+    );
   }
 
   private pushLink(
@@ -1766,6 +1951,7 @@ export class WebGLBackend implements SceneBackend {
 
   getStats(): SceneBackendStats {
     const atlasBytes = this.isLost ? 0 : this.atlas.getBytes();
+    const hashBytes = this.isLost ? 0 : this.hashes.getBytes();
     const isInView = this.scene && createGrownViewTest(this.scene.appState, 1);
     const unready =
       this.list?.unready.filter(({ bounds }) => isInView!(bounds)) ?? [];
@@ -1778,7 +1964,8 @@ export class WebGLBackend implements SceneBackend {
       draws: this.draws,
       missing: unready.filter(({ isMissing }) => isMissing).length,
       pending: unready.length || (isWaiting ? 1 : 0),
-      textureBytes: this.images.getBytes() + atlasBytes + this.getGifBytes(),
+      textureBytes:
+        this.images.getBytes() + atlasBytes + hashBytes + this.getGifBytes(),
     };
   }
 
@@ -1808,6 +1995,7 @@ export class WebGLBackend implements SceneBackend {
     this.images.destroy();
     this.cells.destroy();
     this.atlas.destroy();
+    this.hashes.destroy();
     this.iconCanvas.width = 0;
     // Safari keeps the memory of a context until the garbage collector runs
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();

@@ -81,6 +81,20 @@ export const generateThumbHash = (image: HTMLImageElement) => {
 /** Call it when the browser has emptied the canvases. */
 export const clearThumbHashPlaceholders = () => thumbHashCanvasCache.clear();
 
+/** The pixels of a ThumbHash, at most 32 x 32, or null when it is not valid. */
+export const decodeThumbHash = (thumbHash: string) => {
+  if (invalidThumbHashes.has(thumbHash)) {
+    return null;
+  }
+  try {
+    return thumbHashToRGBA(base64ToBytes(thumbHash));
+  } catch (error) {
+    invalidThumbHashes.add(thumbHash);
+    console.warn("Invalid ThumbHash", error);
+    return null;
+  }
+};
+
 export const getThumbHashPlaceholder = (thumbHash: string) => {
   if (invalidThumbHashes.has(thumbHash)) {
     return null;

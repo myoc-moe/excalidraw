@@ -2,17 +2,12 @@ import {
   createPlaceholderEmbeddableLabel,
   elementWithCanvasCache,
   getBoundTextElement,
-  drawSpoilerOverlay,
   getCanvasPadding,
   getElementAbsoluteCoords,
   getElementBounds,
-  getSpoilerOverlay,
   getSelectorAlpha,
-  getSpoilerOverlayKey,
   isEmbeddableElement,
   isIframeLikeElement,
-  isImageElement,
-  isImageSpoilerHidden,
   renderElement,
   resolveElementRenderState,
 } from "@excalidraw/element";
@@ -158,7 +153,6 @@ export class ElementCells {
     { opacity }: ElementRenderState,
   ) {
     const text = getBoundTextElement(element, scene.allElementsMap);
-    const overlay = getSpoilerOverlay(element, scene.renderConfig);
     const key = [
       this.epoch,
       scene.appState.theme,
@@ -172,11 +166,6 @@ export class ElementCells {
       text && getSelectorAlpha(text, scene.appState),
       // it is not always in the middle
       text && [text.x - element.x, text.y - element.y, text.opacity],
-      // its cover can be there without a button
-      isImageSpoilerHidden(element, scene.renderConfig.spoiler),
-      overlay && getSpoilerOverlayKey(overlay),
-      // the button keeps its size on screen
-      overlay && scene.appState.zoom.value,
       isIframeLikeElement(element) &&
         scene.renderConfig.embedsValidationStatus.get(element.id),
     ].join("|");
@@ -437,7 +426,7 @@ export class ElementCells {
     };
     const renderConfig: typeof scene.renderConfig = {
       ...scene.renderConfig,
-      // an image comes here only for its cover or its placeholder
+      // an image comes here only for its placeholder
       imageCache: new Map(),
       zoomRedraw: null,
       getMissingBitmapMode: () => "direct",
@@ -480,28 +469,6 @@ export class ElementCells {
         },
         here,
       );
-    }
-    const overlay = getSpoilerOverlay(element, scene.renderConfig);
-    if (overlay && isImageElement(element)) {
-      context.save();
-      context.translate(
-        element.x + element.width / 2,
-        element.y + element.height / 2,
-      );
-      context.rotate(element.angle);
-      if (overlay.flipped) {
-        context.scale(element.scale[0], element.scale[1]);
-      }
-      context.translate(-element.width / 2, -element.height / 2);
-      context.globalAlpha = state.opacity;
-      drawSpoilerOverlay(element, context, {
-        zoom: appState.zoom.value,
-        label: overlay.label,
-        hovered: overlay.hovered,
-        flipped: overlay.flipped,
-        view: overlay.view,
-      });
-      context.restore();
     }
     this.rasters++;
     if (columns * rows > 1) {
