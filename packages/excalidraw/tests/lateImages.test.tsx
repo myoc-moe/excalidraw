@@ -1127,7 +1127,7 @@ describe("medium copy of a photo", () => {
       vi
         .mocked(HTMLCanvasElement.prototype.getContext)
         .mock.results.flatMap(
-          ({ value }) => (value as any)?.drawImage?.mock.calls ?? [],
+          ({ value }) => (value as any)?.drawImage?.mock?.calls ?? [],
         )
         .filter(([image]) => image === getEntry("a")!.image)
         .map((args) => args.slice(1)),

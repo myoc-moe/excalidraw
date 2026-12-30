@@ -1265,11 +1265,14 @@ describe("canvas layers", () => {
     contextOf(sceneCanvas()).stroke.mockClear();
     makeOverview();
     expect(overview().width).toBe(1536);
-    const sources = canvases.flatMap((canvas) =>
-      contextOf(canvas).drawImage.mock.calls.map(
-        ([source]: unknown[]) => source,
-      ),
-    );
+    const sources = canvases
+      // its context is watched, see `watchInk`
+      .filter((canvas) => canvas !== GlobalTestState.interactiveCanvas)
+      .flatMap((canvas) =>
+        contextOf(canvas).drawImage.mock.calls.map(
+          ([source]: unknown[]) => source,
+        ),
+      );
     expect(sources).toContain(
       elementWithCanvasCache.get(h.elements[0])!.canvas,
     );

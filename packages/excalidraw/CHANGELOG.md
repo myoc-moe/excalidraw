@@ -17,6 +17,8 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
+- MyOC: the interactive canvas (selection, handles, cursors of others) takes no graphics memory while it is empty. Its bitmap is then 1 x 1 px; its CSS size does not change.
+
 - MyOC: add the `mediumImages` prop: `{ maxSide, read }`. When a photo needs more pixels than its thumbnail, but not more than `maxSide` on its longest side, the editor asks `read` for a medium copy and draws that instead of the original. Without a copy it loads the original, as before. The crop editor, exports and copies always use the original.
 
 - MyOC: add the experimental `renderer` prop. `renderer="webgl"` draws the scene with WebGL2 in place of Canvas 2D (`"canvas"`, the default). It can change while the editor is open. The editor goes back to Canvas 2D when WebGL2, workers or `OffscreenCanvas` do not work, and calls `onRendererFallback`. A host with a Content-Security-Policy must allow `blob:` in `worker-src`. Exports always use Canvas 2D. On phones and iPads, it takes less memory after the browser has taken the WebGL context away, and goes back to Canvas 2D when that happens twice within 2 minutes.
