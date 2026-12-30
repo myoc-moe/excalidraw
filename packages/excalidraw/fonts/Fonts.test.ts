@@ -14,6 +14,8 @@ const getCssRequests = (fetchMock: { mock: { calls: unknown[][] } }) =>
     .map(([url]) => new URL(String(url)))
     .filter(({ pathname }) => pathname === "/css2");
 
+const editor = {};
+
 describe("Google Fonts registration retry", () => {
   it("keeps the scene family and retries after the CSS request fails", async () => {
     const fontFamily = toGoogleFontFamily("Retry Font");
@@ -110,7 +112,7 @@ describe("Google Fonts weights and sources", () => {
 
   it("retries a family with the next source when its faces fail to load", async () => {
     resetGoogleFontSourceFailures();
-    setGoogleFontCssSources(() => [
+    setGoogleFontCssSources(editor, () => [
       "https://relay.example.com/css2",
       "https://fonts.googleapis.com/css2",
     ]);
@@ -155,7 +157,7 @@ describe("Google Fonts weights and sources", () => {
     load.mockRestore();
     consoleError.mockRestore();
     consoleWarn.mockRestore();
-    setGoogleFontCssSources(undefined);
+    setGoogleFontCssSources(editor, undefined);
     resetGoogleFontSourceFailures();
   });
 });

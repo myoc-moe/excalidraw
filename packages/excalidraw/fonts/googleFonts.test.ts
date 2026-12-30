@@ -12,6 +12,8 @@ import {
   setGoogleFontCssSources,
 } from "./googleFonts";
 
+const editor = {};
+
 describe("Google Fonts CSS loader", () => {
   it("requests the regular family face from CSS2", () => {
     const url = getGoogleFontCssUrl("Open Sans");
@@ -77,7 +79,7 @@ describe("Google Fonts CSS loader", () => {
 
   it("falls back to the next source and remembers the failed one", async () => {
     resetGoogleFontSourceFailures();
-    setGoogleFontCssSources(() => [
+    setGoogleFontCssSources(editor, () => [
       "https://relay.example.com/css2",
       "https://fonts.googleapis.com/css2",
     ]);
@@ -102,13 +104,13 @@ describe("Google Fonts CSS loader", () => {
     );
 
     fetchMock.mockRestore();
-    setGoogleFontCssSources(undefined);
+    setGoogleFontCssSources(editor, undefined);
     resetGoogleFontSourceFailures();
   });
 
   it("does not skip a source for other families after a 4xx", async () => {
     resetGoogleFontSourceFailures();
-    setGoogleFontCssSources(() => [
+    setGoogleFontCssSources(editor, () => [
       "https://relay.example.com/css2",
       "https://fonts.googleapis.com/css2",
     ]);
@@ -129,7 +131,7 @@ describe("Google Fonts CSS loader", () => {
     expect(b.source).toBe("https://relay.example.com/css2");
 
     fetchMock.mockRestore();
-    setGoogleFontCssSources(undefined);
+    setGoogleFontCssSources(editor, undefined);
     resetGoogleFontSourceFailures();
   });
 
