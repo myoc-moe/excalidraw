@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { isShallowEqual } from "@excalidraw/common";
 import { hasActiveGifDecode } from "@excalidraw/element";
@@ -8,17 +8,21 @@ import type {
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
-import { isRenderThrottlingEnabled } from "../../reactUtils";
+import { isRenderThrottlingEnabled, promptEditors } from "../../reactUtils";
 import { GROUND_CONFIG_KEYS } from "../../renderer/canvasLayers";
+import { createSceneBackend } from "../../renderer/sceneBackend";
 import { renderStaticScene } from "../../renderer/staticScene";
 
+import type { SceneBackend } from "../../renderer/sceneBackend";
 import type {
+  LayeredSceneRenderConfig,
   RenderableElementsMap,
   StaticCanvasRenderConfig,
 } from "../../scene/types";
 import type {
   AppClassProperties,
   AppState,
+  SceneRenderer,
   StaticCanvasAppState,
 } from "../../types";
 import type { RoughCanvas } from "roughjs/bin/canvas";
@@ -42,6 +46,23 @@ type StaticCanvasProps = {
   scale: number;
   appState: StaticCanvasAppState;
   renderConfig: StaticCanvasRenderConfig;
+  renderer: SceneRenderer;
+};
+
+const readGroundColors = (
+  wrapper: HTMLElement,
+  renderConfig: StaticCanvasRenderConfig,
+) => {
+  const style = getComputedStyle(wrapper);
+  const read = (name: string) => style.getPropertyValue(name).trim();
+  return {
+    gridColorBold: read("--color-grid-bold"),
+    gridColorRegular: read("--color-grid-regular"),
+    // MyOC: a color from `dotGrid.style` wins over the CSS vars
+    dotGridColor: renderConfig.dotGridColor || read("--color-dot-grid"),
+    dotGridBoldColor:
+      renderConfig.dotGridBoldColor || read("--color-dot-grid-bold"),
+  };
 };
 
 const StaticCanvas = (props: StaticCanvasProps) => {
@@ -55,6 +76,9 @@ const StaticCanvas = (props: StaticCanvasProps) => {
   /** MyOC: see `StaticSceneLayers` */
   const versionRef = useRef({ content: 0, frame: 0 });
   const versionPropsRef = useRef(props);
+  const colorsRef = useRef<
+    ({ frame: number } & ReturnType<typeof readGroundColors>) | null
+  >(null);
 
   const renderCanvas = React.useCallback(() => {
     const currentProps = propsRef.current;
@@ -71,46 +95,47 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       return;
     }
 
-    const gridColorBold = getComputedStyle(wrapper)
-      .getPropertyValue("--color-grid-bold")
-      .trim();
-    const gridColorRegular = getComputedStyle(wrapper)
-      .getPropertyValue("--color-grid-regular")
-      .trim();
+    // they only change with the theme or the host, and reading them on
+    // each step of a pan makes the browser compute the styles again
+    const canReuseColors =
+      !!currentProps.app.canvasLayers.backend &&
+      colorsRef.current?.frame === versionRef.current.frame &&
+      currentProps.appState.theme === versionProps.appState.theme;
+    if (!canReuseColors) {
+      colorsRef.current = {
+        frame: versionRef.current.frame,
+        ...readGroundColors(wrapper, currentProps.renderConfig),
+      };
+    }
+    const { gridColorBold, gridColorRegular, dotGridColor, dotGridBoldColor } =
+      colorsRef.current!;
 
-    // MyOC: a color from `dotGrid.style` wins over the CSS vars
-    const dotGridColor =
-      currentProps.renderConfig.dotGridColor ||
-      getComputedStyle(wrapper).getPropertyValue("--color-dot-grid").trim();
-    const dotGridBoldColor =
-      currentProps.renderConfig.dotGridBoldColor ||
-      getComputedStyle(wrapper)
-        .getPropertyValue("--color-dot-grid-bold")
-        .trim();
-
-    renderStaticScene(
-      {
-        canvas: currentProps.canvas,
-        rc: currentProps.rc,
-        scale: currentProps.scale,
-        elementsMap: currentProps.elementsMap,
-        allElementsMap: currentProps.allElementsMap,
-        visibleElements: currentProps.visibleElements,
-        appState: currentProps.appState,
-        renderConfig: {
-          ...currentProps.renderConfig,
-          gridColorBold,
-          gridColorRegular,
-          dotGridColor,
-          dotGridBoldColor,
-        },
-        layers: {
-          canvasLayers: currentProps.app.canvasLayers,
-          ...versionRef.current,
-        },
+    const scene: LayeredSceneRenderConfig = {
+      canvas: currentProps.canvas,
+      rc: currentProps.rc,
+      scale: currentProps.scale,
+      elementsMap: currentProps.elementsMap,
+      allElementsMap: currentProps.allElementsMap,
+      visibleElements: currentProps.visibleElements,
+      appState: currentProps.appState,
+      renderConfig: {
+        ...currentProps.renderConfig,
+        gridColorBold,
+        gridColorRegular,
+        dotGridColor,
+        dotGridBoldColor,
       },
-      isRenderThrottlingEnabled(),
-    );
+      layers: {
+        canvasLayers: currentProps.app.canvasLayers,
+        ...versionRef.current,
+      },
+    };
+    const { canvasLayers } = currentProps.app;
+    if (canvasLayers.backend) {
+      canvasLayers.renderWithBackend(scene);
+    } else {
+      renderStaticScene(scene, isRenderThrottlingEnabled());
+    }
 
     const transitionDuration =
       currentProps.renderConfig.imageTransitionDuration ?? 0;
@@ -151,12 +176,28 @@ const StaticCanvas = (props: StaticCanvasProps) => {
   }, []);
   renderCanvasRef.current = renderCanvas;
 
+  const [hasBackend, setHasBackend] = useState(false);
+  /** the wanted one does not work here */
+  const isCanvas2DForced = useRef(false);
+  const wantedRenderer = useRef<SceneRenderer>("canvas");
+
   useEffect(() => {
+    if (props.app.canvasLayers.backend) {
+      // its canvas follows the size of the view
+      return;
+    }
     props.canvas.style.width = `${props.appState.width}px`;
     props.canvas.style.height = `${props.appState.height}px`;
     props.canvas.width = props.appState.width * props.scale;
     props.canvas.height = props.appState.height * props.scale;
-  }, [props.appState.height, props.appState.width, props.canvas, props.scale]);
+  }, [
+    props.app,
+    props.appState.height,
+    props.appState.width,
+    props.canvas,
+    props.scale,
+    hasBackend,
+  ]);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -171,6 +212,40 @@ const StaticCanvas = (props: StaticCanvasProps) => {
 
       props.app.canvasLayers.mount(wrapper, canvas);
       canvas.classList.add("excalidraw__canvas", "static");
+    }
+
+    // React's strict mode unmounts the editor once, which ends the backend
+    const { app, renderer } = props;
+    if (
+      wantedRenderer.current !== renderer ||
+      (renderer !== "canvas" &&
+        !app.canvasLayers.backend &&
+        !isCanvas2DForced.current)
+    ) {
+      wantedRenderer.current = renderer;
+      const setBackend = (backend: SceneBackend | null) => {
+        const last = app.canvasLayers.backend;
+        app.canvasLayers.setBackend(backend);
+        last?.destroy();
+        isCanvas2DForced.current = !backend;
+        if (backend) {
+          promptEditors.add(app);
+        } else {
+          promptEditors.delete(app);
+          if (last) {
+            // the photos that the backend has loaded itself
+            app.lateImages.schedule();
+          }
+        }
+        setHasBackend(!!backend);
+      };
+      setBackend(
+        createSceneBackend(renderer, app, () => {
+          if (app.canvasLayers.backend) {
+            setBackend(null);
+          }
+        }),
+      );
     }
 
     renderCanvas();
@@ -339,6 +414,7 @@ const areEqual = (
   if (
     prevProps.canvasNonce !== nextProps.canvasNonce ||
     prevProps.scale !== nextProps.scale ||
+    prevProps.renderer !== nextProps.renderer ||
     // we need to memoize on elementsMap because they may have renewed
     // even if canvasNonce didn't change (e.g. we filter elements out based
     // on appState)

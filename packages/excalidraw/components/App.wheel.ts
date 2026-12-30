@@ -1,7 +1,7 @@
 import { CLASSES, KEYS, MIN_ZOOM, ZOOM_STEP } from "@excalidraw/common";
 
 import { resolveInputDevice } from "../appState";
-import { withBatchedUpdates } from "../reactUtils";
+import { updatePromptly } from "../reactUtils";
 import { getNormalizedZoom } from "../scene";
 import { getViewportForZoomWithScrollConstraints } from "../viewport";
 
@@ -9,6 +9,12 @@ import type App from "./App";
 
 /** `MouseEvent.buttons` bit of the wheel (middle) button */
 const WHEEL_BUTTON_MASK = 4;
+
+/** MyOC: from this size on, a wheel step is one notch of a mouse. A trackpad
+ * sends many small ones. */
+const NOTCH_DELTA = 40;
+/** ms in which a glide gets about two thirds of the way to its end */
+const GLIDE_TIME = 42;
 
 /**
  * Wheel input over the editor: pans the canvas, or zooms it around the
@@ -37,7 +43,9 @@ export class AppWheel {
     );
   };
 
-  handle = withBatchedUpdates((event: WheelEvent) => {
+  handle = (event: WheelEvent) => updatePromptly(() => this.handleEvent(event));
+
+  private handleEvent = (event: WheelEvent) => {
     // NOTE no preventDefault so the page can scroll over the editor
     if (!this.app.isNavigationEnabled()) {
       return;
@@ -112,8 +120,9 @@ export class AppWheel {
       return;
     }
 
+    this.stopGlide();
     this.app.viewport.panBy({ x: -deltaX, y: -deltaY }, { isPanStep: true });
-  });
+  };
 
   /**
    * Prevents the browser's own zoom over the non-interactive editor while
@@ -126,9 +135,76 @@ export class AppWheel {
     }
   };
 
+  /** MyOC: the zoom that a glide goes to */
+  private glide: { target: number; time: number; frame: number } | null = null;
+
+  /** MyOC: with a `SceneBackend`, a notch of a mouse wheel glides to the next
+   * zoom and does not jump: each step on the way costs almost nothing there. The
+   * first step is in the frame of the event, so nothing starts later. */
+  private glideBy(deltaY: number) {
+    const { app } = this;
+    const { state, ownerWindow } = app;
+    const sign = Math.sign(deltaY);
+    const from = this.glide?.target ?? state.zoom.value;
+    const target = Math.max(
+      state.scrollConstraints?.lockZoom
+        ? state.scrollConstraints.zoom
+        : MIN_ZOOM,
+      getNormalizedZoom(
+        from - sign * (ZOOM_STEP + Math.log10(Math.max(1, from))),
+      ),
+    );
+    if (this.glide) {
+      this.glide.target = target;
+      return;
+    }
+    const glide = { target, time: performance.now() - 16, frame: 0 };
+    this.glide = glide;
+    const step = () => {
+      const now = performance.now();
+      const zoom = app.state.zoom.value;
+      const share = 1 - Math.exp(-(now - glide.time) / GLIDE_TIME);
+      glide.time = now;
+      const rest = glide.target / zoom;
+      const isEnd = Math.abs(Math.log(rest)) < 0.004;
+      const didMove = this.zoomTo(() =>
+        isEnd ? glide.target : zoom * rest ** share,
+      );
+      if (isEnd || !didMove || app.unmounted) {
+        this.glide = null;
+      } else {
+        glide.frame = ownerWindow.requestAnimationFrame(() =>
+          updatePromptly(step),
+        );
+      }
+    };
+    step();
+  }
+
+  /** Call it when something else moves the view. */
+  stopGlide = () => {
+    if (this.glide) {
+      this.app.ownerWindow.cancelAnimationFrame(this.glide.frame);
+      this.glide = null;
+    }
+  };
+
+  private canGlide(deltaY: number) {
+    return (
+      Math.abs(deltaY) >= NOTCH_DELTA &&
+      !!this.app.canvasLayers.backend &&
+      !this.app.ownerWindow.matchMedia?.("(prefers-reduced-motion: reduce)")
+        .matches
+    );
+  }
+
   /** Zooms by a wheel delta (positive = zoom out) around the pointer. */
   zoomBy = (deltaY: number) => {
-    const { viewport } = this.app;
+    if (this.canGlide(deltaY)) {
+      this.glideBy(deltaY);
+      return;
+    }
+    this.stopGlide();
 
     const sign = Math.sign(deltaY);
     const MAX_STEP = ZOOM_STEP * 100;
@@ -137,6 +213,22 @@ export class AppWheel {
     if (absDelta > MAX_STEP) {
       delta = MAX_STEP * sign;
     }
+
+    this.zoomTo((zoom) => {
+      let newZoom = zoom - delta / 100;
+      // increase zoom steps the more zoomed-in we are (applies to >100% only)
+      newZoom +=
+        Math.log10(Math.max(1, zoom)) *
+        -sign *
+        // reduced amplification for small deltas (small movements on a trackpad)
+        Math.min(1, absDelta / 20);
+      return newZoom;
+    });
+  };
+
+  /** Zooms around the pointer. `getZoom` gets the zoom before. */
+  private zoomTo = (getZoom: (zoom: number) => number) => {
+    const { viewport } = this.app;
 
     // where the pointer is now — the updater below runs when React flushes,
     // by which time the pointer may have moved on (`lastPosition` is live)
@@ -147,13 +239,7 @@ export class AppWheel {
       // ticks arriving before React has flushed the previous one would
       // otherwise all start from the same zoom and collapse into one step
       (state) => {
-        let newZoom = state.zoom.value - delta / 100;
-        // increase zoom steps the more zoomed-in we are (applies to >100% only)
-        newZoom +=
-          Math.log10(Math.max(1, state.zoom.value)) *
-          -sign *
-          // reduced amplification for small deltas (small movements on a trackpad)
-          Math.min(1, absDelta / 20);
+        const newZoom = getZoom(state.zoom.value);
 
         const minZoom = state.scrollConstraints?.lockZoom
           ? state.scrollConstraints.zoom
@@ -183,5 +269,6 @@ export class AppWheel {
     if (didTranslate) {
       this.app.resetShouldCacheIgnoreZoomDebounced(pointer);
     }
+    return didTranslate;
   };
 }

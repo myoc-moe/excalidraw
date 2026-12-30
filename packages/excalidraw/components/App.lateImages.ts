@@ -148,6 +148,10 @@ export class AppLateImages {
 
   /** Call it when the view or an element may have changed. */
   schedule = () => {
+    if (this.app.canvasLayers.backend) {
+      // it decodes the files itself, with no `<img>` for them
+      return;
+    }
     const { ownerWindow } = this.app;
     if (this.ownerWindow !== ownerWindow) {
       // the last one can be closed, and then nothing in it ends

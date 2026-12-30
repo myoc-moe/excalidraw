@@ -220,6 +220,15 @@ Preserve these Myoc UI removals when merging upstream Excalidraw:
   - A newer copy stops an older one that still reads its images (`supersedePendingCopy`), and a paste uses a copy that the clipboard does not have yet (`getPendingCopy`). A copy in another app or tab during that time is not seen.
   - A host with a Content-Security-Policy must allow `blob:` in `img-src` and `connect-src`.
   - Tests: `tests/imageBlobs.test.tsx`.
+- Experimental WebGL renderer (feng, 2026-12-30): the `renderer` prop, `"canvas"` by default. `"webgl"` draws the static scene in a canvas of its own (`renderer/webgl/`, made by `createSceneBackend`); the ground, the interactive canvas and all exports stay Canvas 2D. Rules:
+  - When upstream changes what `drawElement`, `renderSceneElements` or the clip of a frame draws, check the WebGL renderer too: it takes shapes and texts from `renderElement`, and draws images, frames, links and dots itself.
+  - It loads the files of images in its own workers, so `AppLateImages` does nothing while it is on. Never add a load of an original in an `<img>` for it.
+  - On iOS, stability comes before speed: one photo in memory at a time, workers that end after 3 photos, and shorter limits. With more, Safari ended the page. Do not raise these numbers without runs on an iPad.
+  - It must draw nothing at rest, and must not decide on two sizes of a texture that take turns.
+  - It falls back to Canvas 2D without WebGL2, `OffscreenCanvas` or workers (a Content-Security-Policy needs `blob:` in `worker-src`), and when a lost context does not come back.
+  - `updatePromptly` (`reactUtils.ts`) shows a gesture one frame earlier, only while an editor with this renderer is open.
+  - Tests: `tests/webglRenderer.test.tsx`.
+- Two fingers move the content exactly as far as they go (feng, 2026-12-30). Upstream multiplies the pan by 2, to make up for the first of two events that gets lost before a render. Keep our `updateMultiTouchGesture`, which works from the state before each step. Tests: `rotateView.test.tsx`, `viewpointFlip.test.tsx`, `viewpointRotation.test.tsx`.
 - Host error callback (feng, 2026-12-19): every error the editor shows to the user goes through `App.reportError` / `App.reportErrorToast` with a stable `ExcalidrawErrorCode` (exported from `index.tsx`, listed in `types.ts`). With the `onError` prop the host gets `{ code, message, error? }` and the editor shows no error dialog or error toast of its own; without it the editor behaves as before. A dropped file that is not an image reports `unsupportedFileType` (only to `onError`). When an upstream merge adds a new `errorMessage`, error toast or `window.alert`, route it through `reportError` with a new code. Tests: `tests/onError.test.tsx`.
 - Keep Excalidraw's app-level end-to-end encryption shield and tooltip out of the Myoc UI.
 - Preserve Myoc alignment behavior: the shared Stacking editor preference defaults off, so left/right/top/bottom alignment compacts selected groups without bounding-box overlap using the Arrange gap; enabling Stacking restores exact-edge overlap, while center alignment remains unchanged.

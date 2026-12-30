@@ -135,7 +135,7 @@ const isThumbnail = (
   return !!getLoadedThumbnail(renderConfig.imageCache.get(element.fileId));
 };
 
-const getCanvasPadding = (element: ExcalidrawElement) => {
+export const getCanvasPadding = (element: ExcalidrawElement) => {
   switch (element.type) {
     case "freedraw":
       return element.strokeWidth * 12;
@@ -265,7 +265,7 @@ type SpoilerOverlay = {
 /** MyOC: the "Show spoiler" overlay of `element`, or null when the element
  * draws none: it is not a hidden image, the render config has no overlay (an
  * export, or no input), or a centre status owns the element centre. */
-const getSpoilerOverlay = (
+export const getSpoilerOverlay = (
   element: ExcalidrawElement,
   renderConfig: StaticCanvasRenderConfig,
 ): SpoilerOverlay | null => {
@@ -295,7 +295,9 @@ const getSpoilerOverlay = (
  * The overlay cancels the blit rotation and flip and the view orientation, so
  * the key has the angle, the applied flip and the view orientation: a rotation
  * or a flip mutates the element in place and keeps the cache entry. */
-const getSpoilerOverlayKey = (overlay: SpoilerOverlay | null): string | null =>
+export const getSpoilerOverlayKey = (
+  overlay: SpoilerOverlay | null,
+): string | null =>
   overlay
     ? [
         overlay.hovered ? 1 : 0,
@@ -461,7 +463,9 @@ const generateElementCanvas = (
 
 export const DEFAULT_LINK_SIZE = 14;
 
-const IMAGE_PLACEHOLDER_SRC = `data:${MIME_TYPES.svg},${encodeURIComponent(
+export const IMAGE_PLACEHOLDER_SRC = `data:${
+  MIME_TYPES.svg
+},${encodeURIComponent(
   `<svg aria-hidden="true" focusable="false" data-prefix="fas" data-icon="image" class="svg-inline--fa fa-image fa-w-16" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="#888" d="M464 448H48c-26.51 0-48-21.49-48-48V112c0-26.51 21.49-48 48-48h416c26.51 0 48 21.49 48 48v288c0 26.51-21.49 48-48 48zM112 120c-30.928 0-56 25.072-56 56s25.072 56 56 56 56-25.072 56-56-25.072-56-56-56zM64 384h384V272l-87.515-87.515c-4.686-4.686-12.284-4.686-16.971 0L208 320l-55.515-55.515c-4.686-4.686-12.284-4.686-16.971 0L64 336v48z"></path></svg>`,
 )}`;
 
@@ -538,7 +542,7 @@ const placeholderImgCache = new WeakMap<
  * a progressive load), and created from the environment's document when it
  * has one, so placeholders don't take images meant for the scene's files.
  */
-const getPlaceholderImg = (src: string, env: RenderEnvironment) => {
+export const getPlaceholderImg = (src: string, env: RenderEnvironment) => {
   let cache = placeholderImgCache.get(env);
   if (!cache) {
     cache = new Map();

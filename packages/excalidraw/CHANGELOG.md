@@ -17,6 +17,10 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
+- MyOC: add the experimental `renderer` prop. `renderer="webgl"` draws the scene with WebGL2 in place of Canvas 2D (`"canvas"`, the default). It can change while the editor is open. The editor goes back to Canvas 2D when WebGL2, workers or `OffscreenCanvas` do not work. A host with a Content-Security-Policy must allow `blob:` in `worker-src`. Exports always use Canvas 2D.
+
+- MyOC: two fingers move the content exactly as far as they go. Before, the distance was doubled, which was right only when the browser sent the events of both fingers before a render.
+
 - MyOC: an insert of several images puts all of them in the scene at once, in their final places, with their files, as one undo step. Each one shows as soon as it is decoded. `onChange` now gets the elements with their `fileId`, `fileName` and status `saved` before the images show; their `thumbHash` follows later. An image of a file that cannot be loaded is removed again.
 
 - MyOC: add the `onBeforeInsertFiles` prop. The editor calls it before image files go into the scene (drop, paste, image tool, pasted image elements, Shift-drop scene merge, library insert, `addImageElementsToScene`) with the final file ids, the source and the scene position, and waits for it. `false` cancels the insert with no element, no file and no undo entry, and keeps view mode for a paste or drop in view mode. `addImageElementsToScene` now resolves to `false` when no image was inserted. The editor now compresses and hashes image files before it creates their placeholders. An image paste or drop in view mode now keeps view mode when the host `onPaste` vetoes it or when no file can be prepared.
