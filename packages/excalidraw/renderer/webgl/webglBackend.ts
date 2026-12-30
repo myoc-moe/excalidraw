@@ -122,10 +122,23 @@ const MB = 1024 * 1024;
 /** Frames of GIFs in normal memory. Canvas 2D can have more: there, no textures
  * come on top. */
 const GIF_FRAMES_BYTES = isIOS ? 48 * MB : Infinity;
+/** enough for one of 1920 x 1080 */
+const MIN_GIF_FRAMES_BYTES = 32 * MB;
 /** the same for their textures */
 const GIF_TEXTURES_BYTES = (isIOS ? 20 : isAndroid ? 32 : 128) * MB;
 /** MB of uploads in one frame, for some time after a loss of the context */
 const CALM_MEGABYTES = 1;
+/** those of all editors of the page */
+const backends = new Set<object>();
+const limitGifFrames = () =>
+  gifFrames.limitTo(
+    backends.size
+      ? Math.max(MIN_GIF_FRAMES_BYTES, GIF_FRAMES_BYTES * lossGuard.share)
+      : // after a loss, Canvas 2D has no more memory than we had at first
+      lossGuard.share < 1
+      ? GIF_FRAMES_BYTES
+      : undefined,
+  );
 /** ms that a lost context may take to come back */
 const RESTORE_TIMEOUT = 4000;
 
@@ -289,6 +302,7 @@ export class WebGLBackend implements SceneBackend {
    * the view has room */
   private coarse = 0;
   private coarseZoom = 0;
+  private coarseView: Bounds = [0, 0, 0, 0];
   private retries = 0;
   /** Pages can be full of cells that nothing uses, between some that are in
    * use. Then all go at once, and one frame draws the view again. */
@@ -387,9 +401,11 @@ export class WebGLBackend implements SceneBackend {
     this.program = new QuadProgram(this.gl);
     this.atlas = new Atlas(
       this.gl,
-      Math.max(1, Math.round(ATLAS_MAX_PAGES * lossGuard.share)),
+      // one has fewer px than the screen of a large iPad
+      Math.max(2, Math.round(ATLAS_MAX_PAGES * lossGuard.share)),
     );
-    gifFrames.limitTo(GIF_FRAMES_BYTES * lossGuard.share);
+    backends.add(this);
+    limitGifFrames();
     this.cells = new ElementCells(this.atlas, this.app.ownerDocument);
     this.hashes = new HashTextures(this.gl);
     this.list = null;
@@ -1055,6 +1071,16 @@ export class WebGLBackend implements SceneBackend {
     const now = ++this.now;
     if (this.coarseZoom !== zoom) {
       this.coarseZoom = zoom;
+      this.coarse = 0;
+      this.retries = 0;
+      this.compaction = "no";
+      this.coarseView = view;
+    } else if (
+      Math.abs(view[0] - this.coarseView[0]) > view[2] - view[0] ||
+      Math.abs(view[1] - this.coarseView[1]) > view[3] - view[1]
+    ) {
+      // other elements are in the view now: all of it can have room again
+      this.coarseView = view;
       this.coarse = 0;
       this.retries = 0;
       this.compaction = "no";
@@ -1928,9 +1954,10 @@ export class WebGLBackend implements SceneBackend {
     const { iconCanvas } = this;
     iconCanvas.width = width;
     iconCanvas.height = height;
-    iconCanvas
-      .getContext("2d", { willReadFrequently: true })!
-      .drawImage(frame, 0, 0, width, height);
+    const context = iconCanvas.getContext("2d", { willReadFrequently: true })!;
+    // else a small one shimmers. The size of the canvas has reset it.
+    context.imageSmoothingQuality = "high";
+    context.drawImage(frame, 0, 0, width, height);
     return iconCanvas;
   }
 
@@ -2159,10 +2186,8 @@ export class WebGLBackend implements SceneBackend {
       "loadingdone",
       this.onFonts,
     );
-    // after a loss, Canvas 2D has no more memory than we had
-    gifFrames.limitTo(
-      lossGuard.share < 1 ? GIF_FRAMES_BYTES * lossGuard.share : undefined,
-    );
+    backends.delete(this);
+    limitGifFrames();
     this.images.destroy();
     this.cells.destroy();
     this.atlas.destroy();

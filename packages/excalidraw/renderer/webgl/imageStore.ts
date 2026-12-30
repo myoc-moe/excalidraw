@@ -54,6 +54,11 @@ const SMALL_BATCH = 4;
 const FIRST_PICTURES = 26;
 /** ms for the upload of one `<img>`: where it takes longer, the workers do it */
 const SLOW_THUMBNAIL = 1;
+/** of the limit, for the texture of one image */
+const MAX_SHARE_OF_ONE = 0.45;
+/** GIFs take their part of the limit in steps of this size, so that a change of
+ * them seldom changes the size of an image */
+const GIF_STEP = 8 * MB;
 /** ms until an image that found no room tries it again: the fade of another one
  * can have ended then */
 const RETRY_DELAY = 250;
@@ -61,7 +66,7 @@ const RETRY_DELAY = 250;
  * in `AppLateImages`. */
 const RETRY_FILE_DELAY = 10_000;
 const MAX_RETRY_FILE_DELAY = 5 * 60_000;
-/** files that the host reads again at one time */
+/** files that the host reads at one time: again, or medium copies */
 const MAX_REREADS = 6;
 /** ms after which one no longer counts for that */
 const SLOW_REREAD = 3000;
@@ -88,6 +93,10 @@ export type ImageRecord = {
   natural: number;
   /** a smaller file of the same picture */
   middle: Blob | null;
+  /** its longest side */
+  middleSize: number;
+  /** The medium copy of the host (`mediumImages`): `none` when it has none. */
+  hostCopy: "unknown" | "asked" | "none" | "used";
   /** a middle copy was made before it was needed, or could not be made */
   isPrepared: boolean;
   /** longest side of the thumbnail in px. 0: not known yet, -1: not readable */
@@ -129,6 +138,9 @@ export type ImageRecord = {
   refusals: number;
   /** no room was left: not again before this time */
   retryAt: number;
+  /** what it needed then, and how much was in use */
+  refusedNeed: number;
+  refusedBytes: number;
 };
 
 type Upload = {
@@ -189,6 +201,7 @@ export class ImageStore {
   private fileTimer: { at: number; id: number } | null = null;
   private rereads: { record: ImageRecord; file: BinaryFileData }[] = [];
   private runningRereads = 0;
+  private askedCopies = 0;
   /** `startDecodes` made a texture itself */
   private hasNew = false;
   /** an image that needs a decode did not get it in the last frame */
@@ -242,7 +255,7 @@ export class ImageStore {
       {
         workers: Math.max(
           1,
-          Math.min(isIOS ? 3 : isAndroid ? 4 : 5, cores - 1),
+          Math.min(isIOS ? 2 : isAndroid ? 4 : 5, cores - 1),
         ),
         // the page and the graphics chip need some cores too, while they move
         moving: Math.max(1, cores >= 8 ? 3 : Math.ceil((cores - 1) / 2)),
@@ -327,6 +340,8 @@ export class ImageStore {
           info: null,
           natural: Infinity,
           middle: null,
+          middleSize: MIDDLE_SIZE,
+          hostCopy: "unknown",
           isPrepared: false,
           thumbnail: 0,
           hasFailed: false,
@@ -351,6 +366,8 @@ export class ImageStore {
           isUploading: false,
           refusals: 0,
           retryAt: 0,
+          refusedNeed: 0,
+          refusedBytes: 0,
         };
         this.records.set(fileId, record);
       }
@@ -365,6 +382,7 @@ export class ImageStore {
       record.natural = Infinity;
       record.isPrepared = false;
       this.dropMiddle(record);
+      record.hostCopy = "unknown";
       if (
         file &&
         file.mimeType !== MIME_TYPES.svg &&
@@ -439,8 +457,14 @@ export class ImageStore {
   }
 
   private dropMiddle(record: ImageRecord) {
-    this.middleBytes -= record.middle?.size ?? 0;
+    if (record.hostCopy === "used") {
+      // it was never ours
+      record.hostCopy = "none";
+    } else {
+      this.middleBytes -= record.middle?.size ?? 0;
+    }
     record.middle = null;
+    record.middleSize = MIDDLE_SIZE;
   }
 
   private scheduleRetry(delay: number) {
@@ -535,7 +559,8 @@ export class ImageStore {
   /** Call it before a list is made. */
   startList(now: number, gifBytes: number) {
     const limit = IMAGE_TEXTURES_MAX_BYTES * lossGuard.share;
-    this.maxBytes = limit - Math.min(gifBytes, limit / 2);
+    this.maxBytes =
+      limit - Math.min(Math.ceil(gifBytes / GIF_STEP) * GIF_STEP, limit / 2);
     this.now = now;
     this.wanted = [];
   }
@@ -578,7 +603,7 @@ export class ImageStore {
       const size = Math.min(
         roundUp((record.need * this.share) / STRETCH),
         this.getLimit(record),
-        MAX_SIZE,
+        this.getMaxSize(record),
       );
       const scale = size / Math.max(width, height);
       return getBytes(width * scale, height * scale);
@@ -609,9 +634,19 @@ export class ImageStore {
           record.current?.size ?? 0,
           this.getThumbnailBlob(record) ? record.thumbnail : 0,
           this.getThumbnailSize(record),
-          record.middle ? MIDDLE_SIZE : 0,
+          record.middle ? record.middleSize : 0,
         )
       : record.natural;
+  }
+
+  /** The new texture of an image and the one before it must fit together, or it
+   * would be decoded again and again. Does not depend on the present one, so that
+   * two sizes cannot take turns. */
+  private getMaxSize({ info }: ImageRecord) {
+    const { width, height } = info ?? { width: 4, height: 3 };
+    const pixels = (this.maxBytes * MAX_SHARE_OF_ONE * 3) / 16;
+    const ratio = Math.max(width, height) / Math.min(width, height);
+    return Math.min(MAX_SIZE, Math.floor(Math.sqrt(pixels * ratio)));
   }
 
   /** the icon shows, until the file is tried again */
@@ -625,7 +660,7 @@ export class ImageStore {
     return Math.min(
       (record.need * this.share) / stretch,
       this.getLimit(record),
-      MAX_SIZE,
+      this.getMaxSize(record),
     );
   }
 
@@ -642,14 +677,17 @@ export class ImageStore {
   private isPerfect(record: ImageRecord) {
     return (
       this.isSharp(record) &&
-      (this.isLost(record) ||
-        record.current!.size >= Math.min(MAX_SIZE, this.getPerfect(record)))
+      (this.isLost(record) || record.current!.size >= this.getPerfect(record))
     );
   }
 
   private getPerfect(record: ImageRecord) {
     return Math.floor(
-      Math.min(record.need * this.share, this.getLimit(record), MAX_SIZE),
+      Math.min(
+        record.need * this.share,
+        this.getLimit(record),
+        this.getMaxSize(record),
+      ),
     );
   }
 
@@ -770,6 +808,8 @@ export class ImageStore {
           upload.target = this.create(width, height, record);
           if (!upload.target) {
             record.refusals++;
+            record.refusedNeed = record.need;
+            record.refusedBytes = this.bytes;
             record.retryAt = time + RETRY_DELAY;
             // nothing else may happen until then
             this.app.ownerWindow.setTimeout(this.options.onWork, RETRY_DELAY);
@@ -874,6 +914,10 @@ export class ImageStore {
 
   /** px of the texture that is made for an image now */
   private getTarget(record: ImageRecord) {
+    if (!record.current && record.refusals) {
+      // a soft picture is better than none
+      return SMALL_SIZE;
+    }
     return Math.max(
       1,
       this.isExact && record.need
@@ -884,7 +928,7 @@ export class ImageStore {
             // (a large one takes too much memory for that)
             roundUp(record.need * this.share, record.need > 1024 ? 4 : 1),
             this.getLimit(record),
-            MAX_SIZE,
+            this.getMaxSize(record),
           ),
     );
   }
@@ -980,13 +1024,10 @@ export class ImageStore {
   private startDecodes(time: number, isMoving: boolean) {
     const calm = lossGuard.getCalm(performance.now());
     if (calm) {
-      // blurs and thumbnails show meanwhile
-      this.hasSkipped = true;
       this.calmTimer ??= this.app.ownerWindow.setTimeout(() => {
         this.calmTimer = null;
         this.options.onWork();
       }, calm);
-      return;
     }
     for (const record of this.wanted) {
       if (
@@ -1018,6 +1059,11 @@ export class ImageStore {
         this.hasSkipped = true;
         continue;
       }
+      if (calm && file.mimeType !== MIME_TYPES.svg) {
+        // blurs and thumbnails show meanwhile, which an SVG does not have
+        this.hasSkipped = true;
+        continue;
+      }
       let size = this.getTarget(record);
       if (
         file.mimeType === MIME_TYPES.svg ||
@@ -1026,7 +1072,7 @@ export class ImageStore {
         this.uploadImage(record, size, time);
         continue;
       }
-      if (record.isDead && !(record.middle && size <= MIDDLE_SIZE)) {
+      if (record.isDead && !(record.middle && size <= record.middleSize)) {
         if (this.getThumbnailSize(record) > (record.current?.size ?? 0)) {
           this.hasNew = this.uploadThumbnail(record, time) || this.hasNew;
         }
@@ -1034,16 +1080,20 @@ export class ImageStore {
       }
       if (
         record.middle &&
-        size > MIDDLE_SIZE &&
+        size > record.middleSize &&
         record.isInView &&
-        (record.current?.size ?? 0) < MIDDLE_SIZE / 2
+        (record.current?.size ?? 0) < record.middleSize / 2
       ) {
         // the copy first, which is there in no time, and then the photo
-        size = MIDDLE_SIZE;
+        size = record.middleSize;
       }
-      const isFromMiddle = !!record.middle && size <= MIDDLE_SIZE;
+      if (!record.middle && this.askForCopy(record, file)) {
+        this.hasSkipped = true;
+        continue;
+      }
+      const isFromMiddle = !!record.middle && size <= record.middleSize;
       const pixels = isFromMiddle
-        ? MIDDLE_SIZE * MIDDLE_SIZE
+        ? record.middleSize * record.middleSize
         : record.info
         ? record.info.width * record.info.height
         : 12e6;
@@ -1099,6 +1149,59 @@ export class ImageStore {
     }
   }
 
+  /** Returns whether to wait for the medium copy of the host. It has it already: a
+   * copy of our own needs the whole photo in memory once. */
+  private askForCopy(record: ImageRecord, file: BinaryFileData) {
+    const { mediumImages } = this.app.props;
+    if (!mediumImages || record.hostCopy === "none") {
+      return false;
+    }
+    if (record.hostCopy === "asked" || this.askedCopies >= MAX_REREADS) {
+      return true;
+    }
+    const { info } = record;
+    if (info && Math.max(info.width, info.height) <= mediumImages.maxSide) {
+      // the file is as small
+      return false;
+    }
+    record.hostCopy = "asked";
+    this.askedCopies++;
+    const { ownerWindow } = this.app;
+    const isAsked = () =>
+      record.hostCopy === "asked" &&
+      this.records.get(record.fileId) === record &&
+      this.app.files[record.fileId] === file;
+    let hasEnded = false;
+    const end = (copy: Blob | null) => {
+      if (hasEnded) {
+        return;
+      }
+      hasEnded = true;
+      this.askedCopies--;
+      ownerWindow.clearTimeout(timer);
+      if (!isAsked()) {
+        return;
+      }
+      if (copy) {
+        record.hostCopy = "used";
+        record.middle = copy;
+        record.middleSize = mediumImages.maxSide;
+      } else {
+        record.hostCopy = "none";
+      }
+      this.options.onWork();
+    };
+    // the photo itself, when the host takes too long
+    const timer = ownerWindow.setTimeout(() => end(null), SLOW_REREAD);
+    Promise.resolve()
+      .then(() => mediumImages.read(file))
+      .then(end, (error) => {
+        console.warn("Could not read the medium copy of an image", error);
+        end(null);
+      });
+    return true;
+  }
+
   private onMiddle = (id: string, blob: Blob) => {
     const record = this.records.get(id as FileId);
     if (
@@ -1135,6 +1238,8 @@ export class ImageStore {
           !hasFailed &&
           !isRereading &&
           !this.isHidden(record) &&
+          // the host has made one
+          (!this.app.props.mediumImages || record.hostCopy === "none") &&
           Math.max(info.width, info.height) > MIN_FOR_MIDDLE &&
           this.app.files[fileId]
         ) {
@@ -1164,10 +1269,21 @@ export class ImageStore {
     });
   }
 
-  /** An image outside the view found no room some times: it does not ask again
-   * until it is in the view. */
-  private hasGivenUp({ isInView, refusals }: ImageRecord) {
-    return !isInView && refusals > 2;
+  /** An image found no room some times: it does not ask again until it comes
+   * into the view, or needs another size, or there is more room. */
+  private hasGivenUp({
+    isInView,
+    refusals,
+    need,
+    refusedNeed,
+    refusedBytes,
+  }: ImageRecord) {
+    return (
+      refusals > 2 &&
+      (!isInView ||
+        (Math.abs(need / refusedNeed - 1) < 0.1 &&
+          this.bytes > refusedBytes * 0.8))
+    );
   }
 
   /** see `PHOTO_PAUSE` */
