@@ -80,8 +80,8 @@ const MOVE_BUDGET = isSmallDevice ? 4 : 5;
 /** The same when nothing moves: nobody feels a longer frame then. */
 const STILL_BUDGET = 10;
 /** MB of uploads in one frame */
-const MOVE_MEGABYTES = isSmallDevice ? 1.5 : 6;
-const STILL_MEGABYTES = isSmallDevice ? 4 : 16;
+const MOVE_MEGABYTES = isSmallDevice ? 2 : 3;
+const STILL_MEGABYTES = isSmallDevice ? 4 : 8;
 /** ms in one frame for elements in the view that have no picture yet */
 const NEW_CELLS_MS = 12;
 /** ms without a change of the view until it counts as still */
@@ -246,6 +246,9 @@ class WebGLBackend implements SceneBackend {
   private motion = new ViewMotion();
   private stillTimer: number | null = null;
   private restTimer: number | null = null;
+  /** ms between the last frames, and the time of the last one */
+  private intervals: number[] = [];
+  private lastFrame = 0;
   private isLost = false;
   private restoreTimer: number | null = null;
   private isDestroyed = false;
@@ -420,12 +423,33 @@ class WebGLBackend implements SceneBackend {
 
   private schedule() {
     if (this.frameId === null && !this.isDestroyed) {
-      this.frameId = this.window.requestAnimationFrame(() => {
+      this.frameId = this.window.requestAnimationFrame((time) => {
         this.frameId = null;
+        this.measureInterval(time);
         this.lastDrawFrame = this.app.ownerDocument.timeline?.currentTime;
         this.update();
       });
     }
+  }
+
+  /** The shortest time between two frames of late is that of the screen. */
+  private measureInterval(time: number) {
+    const ms = time - this.lastFrame;
+    this.lastFrame = time;
+    if (ms > 3 && ms < 40) {
+      this.intervals.push(ms);
+      if (this.intervals.length > 30) {
+        this.intervals.shift();
+      }
+    }
+  }
+
+  /** ms of work in a frame of a move. A screen with 165 frames in a second has 6
+   * for all, and not 16. */
+  private getMoveBudget() {
+    return this.intervals.length < 10
+      ? MOVE_BUDGET
+      : Math.min(MOVE_BUDGET, Math.min(...this.intervals) * 0.4);
   }
 
   private isMoving() {
@@ -459,7 +483,7 @@ class WebGLBackend implements SceneBackend {
     try {
       this.budget.begin(
         this.isMoving() || this.app.state.cursorButton === "down"
-          ? MOVE_BUDGET
+          ? this.getMoveBudget()
           : STILL_BUDGET,
         this.isMoving() ? MOVE_MEGABYTES : STILL_MEGABYTES,
       );
@@ -1019,6 +1043,7 @@ class WebGLBackend implements SceneBackend {
               // almost sharp ones can wait
               (have * 1.5 > size ? 1 : 0) -
               (have ? 0 : 4),
+            isZoomIn && !isSoon(bounds),
           );
         }
       }
@@ -1596,7 +1621,7 @@ class WebGLBackend implements SceneBackend {
     const isWaiting =
       this.isListOld ||
       this.needsDraw ||
-      this.images.hasWork() ||
+      this.images.hasVisibleWork() ||
       this.isMoving();
     const { stats } = this.images;
     return {

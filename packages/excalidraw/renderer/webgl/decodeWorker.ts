@@ -197,7 +197,7 @@ const forgetLeft = () => {
 const encodeMiddle = (bitmap, isOpaque, isStepwise) =>
   draw(bitmap, MIDDLE, isStepwise, () =>
     canvas.convertToBlob(
-      isOpaque ? { type: "image/jpeg", quality: 0.92 } : { type: "image/png" },
+      isOpaque ? { type: "image/jpeg", quality: 0.86 } : { type: "image/png" },
     ),
   );
 
@@ -355,7 +355,12 @@ export class DecodeWorkers {
 
   constructor(
     private readonly window: Window & typeof globalThis,
-    private readonly limits: { workers: number; pixels: number },
+    private readonly limits: {
+      workers: number;
+      /** of them, while the view moves */
+      moving: number;
+      pixels: number;
+    },
     private readonly on: {
       decoded: (image: DecodedImage) => void;
       failed: (id: string) => void;
@@ -399,11 +404,8 @@ export class DecodeWorkers {
   /** Fewer while the view moves: the page and the graphics chip need the
    * processor then too. */
   hasFreeWorker(isMoving: boolean) {
-    const { workers } = this.limits;
-    return (
-      this.busy.size <
-      (isMoving ? Math.max(1, Math.ceil(workers / 2)) : workers)
-    );
+    const { workers, moving } = this.limits;
+    return this.busy.size < (isMoving ? Math.min(moving, workers) : workers);
   }
 
   start(job: DecodeJob, pixels: number) {

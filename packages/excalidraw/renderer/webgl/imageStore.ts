@@ -17,7 +17,7 @@ export const IMAGE_TEXTURES_MAX_BYTES = (isSmallDevice ? 112 : 256) * MB;
 /** decoded pictures that wait for their upload */
 const MAX_WAITING_BYTES = (isSmallDevice ? 24 : 64) * MB;
 /** The middle copies are files, which a browser can keep on the disk. */
-const MAX_MIDDLE_BYTES = (isSmallDevice ? 48 : 192) * MB;
+const MAX_MIDDLE_BYTES = (isSmallDevice ? 64 : 192) * MB;
 /** An original with fewer px (longest side) decodes fast enough without one. */
 const MIN_FOR_MIDDLE = MIDDLE_SIZE * 1.5;
 /** The smallest upload in MB, unless less is left. */
@@ -39,7 +39,7 @@ const THUMBNAIL_BATCH = 12;
 const SMALL_BATCH = 4;
 /** ms that a frame of a still view may take for images that have no picture yet:
  * on an open board, one long frame is better than some frames with icons */
-const FIRST_PICTURES = 30;
+const FIRST_PICTURES = 26;
 /** ms for the upload of one `<img>`: where it takes longer, the workers do it */
 const SLOW_THUMBNAIL = 1;
 /** ms until an image that found no room tries it again: the fade of another one
@@ -82,6 +82,8 @@ export type ImageRecord = {
   /** longest side that the last list needs, in px */
   need: number;
   isInView: boolean;
+  /** it is in the view, but a zoom is about to push it out */
+  isLeaving: boolean;
   priority: number;
   /** whether the limit has room for it, after all that are more urgent */
   hasRoom: boolean;
@@ -184,10 +186,15 @@ export class ImageStore {
     this.workers = new DecodeWorkers(
       ownerWindow,
       {
-        workers: Math.max(1, Math.min(isSmallDevice ? 3 : 5, cores - 1)),
+        workers: Math.max(
+          1,
+          Math.min(isIOS ? 3 : isAndroid ? 4 : 5, cores - 1),
+        ),
+        // the page and the graphics chip need some cores too, while they move
+        moving: Math.max(1, cores >= 8 ? 3 : Math.ceil((cores - 1) / 2)),
         // Decoded originals: 4 bytes for each pixel. Safari always has all px of
         // a photo in memory, and ends a page that takes too much.
-        pixels: (isIOS ? 16 : isAndroid ? 26 : 80) * 1e6,
+        pixels: (isIOS ? 16 : isAndroid ? 40 : 80) * 1e6,
       },
       {
         decoded: this.onDecoded,
@@ -274,6 +281,7 @@ export class ImageStore {
           fadeStart: 0,
           need: 0,
           isInView: false,
+          isLeaving: false,
           priority: 0,
           hasRoom: false,
           lastUse: 0,
@@ -312,11 +320,18 @@ export class ImageStore {
 
   /** `size`: longest side of the whole image on screen, in device px. A lower
    * `priority` comes first. */
-  want(record: ImageRecord, size: number, isInView: boolean, priority: number) {
+  want(
+    record: ImageRecord,
+    size: number,
+    isInView: boolean,
+    priority: number,
+    isLeaving = false,
+  ) {
     if (record.lastUse !== this.now) {
       record.lastUse = this.now;
       record.need = size;
       record.isInView = isInView;
+      record.isLeaving = isLeaving;
       record.priority = priority;
       this.wanted.push(record);
       return;
@@ -324,6 +339,7 @@ export class ImageStore {
     // two elements with the same file
     record.need = Math.max(record.need, size);
     record.isInView ||= isInView;
+    record.isLeaving &&= isLeaving;
     record.priority = Math.min(record.priority, priority);
   }
 
@@ -411,6 +427,13 @@ export class ImageStore {
 
   hasWork() {
     return this.uploads.length > 0;
+  }
+
+  /** the same, but only for what a person can see now */
+  hasVisibleWork() {
+    return this.uploads.some(
+      ({ record }) => record.isInView && record.lastUse === this.now,
+    );
   }
 
   /** Uploads what fits into the frame, and gives the workers new files. Returns
@@ -578,6 +601,17 @@ export class ImageStore {
     );
   }
 
+  /** It has enough px, or at least many more than what shows now: a soft picture
+   * at once, and the sharp one when the photo is decoded. */
+  private isThumbnailUseful(record: ImageRecord) {
+    return (
+      this.isThumbnailEnough(record) ||
+      (!!this.getThumbnailBlob(record) &&
+        !!record.current &&
+        record.thumbnail >= record.current.size * 1.7)
+    );
+  }
+
   private isReady(record: ImageRecord) {
     return this.isRefining && record.isInView
       ? this.isPerfect(record)
@@ -626,7 +660,7 @@ export class ImageStore {
         (record.current &&
           (!record.hasRoom ||
             this.isReady(record) ||
-            !this.isThumbnailEnough(record)))
+            !this.isThumbnailUseful(record)))
       ) {
         continue;
       }
@@ -697,6 +731,8 @@ export class ImageStore {
         record.retryAt > time ||
         this.isReady(record) ||
         this.isThumbnailEnough(record) ||
+        // its place in the queue is worth more to those that stay
+        (record.isLeaving && !!record.current) ||
         file.mimeType === MIME_TYPES.gif ||
         (!record.current && this.getThumbnailSize(record) >= record.need) ||
         !record.hasRoom
@@ -707,10 +743,19 @@ export class ImageStore {
         this.hasSkipped = true;
         continue;
       }
-      const size = this.getTarget(record);
+      let size = this.getTarget(record);
       if (file.mimeType === MIME_TYPES.svg) {
         this.uploadSVG(record, size, time);
         continue;
+      }
+      if (
+        record.middle &&
+        size > MIDDLE_SIZE &&
+        record.isInView &&
+        (record.current?.size ?? 0) < MIDDLE_SIZE / 2
+      ) {
+        // the copy first, which is there in no time, and then the photo
+        size = MIDDLE_SIZE;
       }
       const isFromMiddle = !!record.middle && size <= MIDDLE_SIZE;
       const pixels = isFromMiddle
