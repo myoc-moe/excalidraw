@@ -1270,7 +1270,11 @@ export class WebGPUScene implements SceneBackend {
       if (gif) {
         push(quad, gif.slot, kind);
       } else if (quad.image) {
-        const image = images.get(quad.image.key, quad.image.blob);
+        const image = images.get(
+          quad.image.key,
+          quad.image.blob,
+          quad.image.thumbnail,
+        );
         const slot = images.getSlot(image);
         const fade = slot && images.getFade(image, now);
         if (!slot || (fade && !fade.slot)) {
