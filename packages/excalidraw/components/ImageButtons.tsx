@@ -15,6 +15,8 @@ import type {
 } from "@excalidraw/element/types";
 
 import { useExcalidrawAppState } from "./App";
+import { RIGHT_SIDEBAR_WIDTH } from "./App.viewport";
+import { isTouchEditor } from "./HintViewer";
 import { gifPlayIcon } from "./icons";
 import {
   IMAGE_BUTTON_METRICS,
@@ -27,9 +29,6 @@ import {
 import "./ImageButtons.scss";
 
 import type { AppClassProperties, AppState, BinaryFiles } from "../types";
-
-/** `--right-sidebar-width` of the default sidebar */
-const SIDEBAR_WIDTH = 302;
 
 const downloadIcon = (
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -125,7 +124,7 @@ export const ImageButtons = ({
 }: {
   app: AppClassProperties;
   files: BinaryFiles;
-  /** the one of the canvas: the menu of the image opens on a button too */
+  /** the one of the canvas: the menu for this spot opens on a button too */
   onContextMenu: (event: React.MouseEvent<HTMLElement>) => void;
 }) => {
   const appState = useExcalidrawAppState();
@@ -160,12 +159,15 @@ export const ImageButtons = ({
       : [];
   });
 
-  const { formFactor, isTouchScreen } = app.editorInterface;
-  const metrics = IMAGE_BUTTON_METRICS[isTouchScreen ? "touch" : "mouse"];
+  // a phone counts before its first touch
+  const metrics =
+    IMAGE_BUTTON_METRICS[
+      isTouchEditor(app.editorInterface) ? "touch" : "mouse"
+    ];
   const strips = getToolbarStrips({
-    isPhone: formFactor === "phone",
+    isPhone: app.editorInterface.formFactor === "phone",
     height: appState.height,
-    sidebarWidth: appState.openSidebar ? SIDEBAR_WIDTH : 0,
+    sidebarWidth: appState.openSidebar ? RIGHT_SIDEBAR_WIDTH : 0,
   });
 
   return layoutImageButtons(stacks, appState, strips, metrics).map(

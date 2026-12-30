@@ -30,8 +30,8 @@ export type ViewStrips = { top: number; right: number; bottom: number };
 
 type Box = { left: number; top: number; right: number; bottom: number };
 
+/** the box is the one around the part of the image that is drawn */
 export type ImageButtonStack = Box & {
-  // the box is the one around the part of the image that is drawn
   /** one for each button */
   labels: readonly string[];
 };
@@ -58,9 +58,9 @@ export const getToolbarStrips = ({
   height: number;
   sidebarWidth: number;
 }): ViewStrips =>
-  // a phone in landscape has no room for two rows of toolbars
-  isPhone && height >= 500
-    ? { top: 120, right: 0, bottom: 110 }
+  isPhone
+    ? // two rows at the bottom; in landscape, the top has room for one only
+      { top: height < 500 ? 64 : 120, right: sidebarWidth, bottom: 110 }
     : { top: 64, right: sidebarWidth, bottom: 64 };
 
 /** The most that a button can take, for the short labels that we use. The button

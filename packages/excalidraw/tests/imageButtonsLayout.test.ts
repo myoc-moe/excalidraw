@@ -151,6 +151,8 @@ describe("layoutImageButtons", () => {
       height: 340,
       sidebarWidth: 0,
     });
-    expect(340 - top - bottom).toBeGreaterThan(200);
+    expect(340 - top - bottom).toBeGreaterThan(150);
+    // the two rows of its toolbars
+    expect(bottom).toBeGreaterThanOrEqual(90);
   });
 });

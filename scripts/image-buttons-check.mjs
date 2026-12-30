@@ -117,6 +117,13 @@ const VIEWS = {
   touch: { isTouch: true },
   phone: { size: PHONE, zoom: { value: 0.6 }, scrollX: -60, scrollY: 100 },
   landscape: { size: { width: 844, height: 390 }, zoom: { value: 0.6 } },
+  // images behind the two rows of toolbars at the bottom
+  "landscape, low": {
+    size: { width: 844, height: 390 },
+    zoom: { value: 0.6 },
+    scrollX: -150,
+    scrollY: 210,
+  },
 };
 
 /** The buttons, and for each one what is on top at 5 of its points. */
@@ -208,7 +215,7 @@ try {
     );
     await sleep(500);
     const buttons = await page.evaluate(inspect);
-    if (buttons.length < (size ? 2 : 5)) {
+    if (buttons.length < (size ? 1 : 5)) {
       faults.push(`${name}: only ${buttons.length} buttons`);
     }
     for (const button of buttons) {
@@ -232,7 +239,7 @@ try {
     if (args.out) {
       fs.mkdirSync(args.out, { recursive: true });
       await page.screenshot({
-        path: path.join(args.out, `${name.replace(" ", "-")}.png`),
+        path: path.join(args.out, `${name.replace(/\W+/g, "-")}.png`),
       });
     }
     console.info(`${name}: ${buttons.length} buttons`);

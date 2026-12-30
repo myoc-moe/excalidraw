@@ -65,7 +65,7 @@ const getBindingTaggedKey = (id: BindingId, keymap?: Keymap) => {
 /** MyOC: a touch device has no keyboard or mouse buttons, so its hints name
  * gestures. `isTouchScreen` is set only after the first touch, so the user agent
  * check covers the hints shown before it. */
-const isTouchEditor = (editorInterface: EditorInterface) =>
+export const isTouchEditor = (editorInterface: EditorInterface) =>
   editorInterface.isTouchScreen || editorInterface.userAgent.isMobileDevice;
 
 /** MyOC: with the magnet on, the key turns the lock to 15 degrees off */

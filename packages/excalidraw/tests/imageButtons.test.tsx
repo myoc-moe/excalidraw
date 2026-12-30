@@ -120,6 +120,19 @@ describe("the download button of an image", () => {
     await waitFor(() => expect(h.state.zoom.value).toBeGreaterThan(1));
   });
 
+  it("has the size for a finger on a phone before the first touch", async () => {
+    await setup();
+    offer();
+    expect(button()!.style.height).toBe("30px");
+    const { userAgent } = h.app.editorInterface;
+    h.app.editorInterface = {
+      ...h.app.editorInterface,
+      userAgent: { ...userAgent, isMobileDevice: true },
+    };
+    act(() => h.app.setState({ scrollX: 1 }));
+    expect(button()!.style.height).toBe("44px");
+  });
+
   it("opens the menu of the image on a right click", async () => {
     await setup();
     offer();
