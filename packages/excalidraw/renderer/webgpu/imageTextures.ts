@@ -46,10 +46,14 @@ const UPLOAD_LIMITS = {
   moving: { bytes: 4 * 1024 * 1024, time: 1.5 },
   resting: { bytes: 16 * 1024 * 1024, time: 5 },
 };
+/** ms for a view that rests and has images with no picture yet */
+const FIRST_PICTURES_TIME = 30;
 const STRIP_BYTES = 2 * 1024 * 1024;
 /** While the zoom changes, an image is sharp enough with this part of the px that
  * it needs. */
 const ZOOM_TOLERANCE = 0.6;
+/** The same for a pan: the rest comes when the view rests. */
+const PAN_TOLERANCE = 0.72;
 /** Below it, the better picture fades in: a jump would be seen. */
 const FADE_BELOW = 0.7;
 export const FADE_TIME = 140;
@@ -65,7 +69,8 @@ const MAX_WAITING_BYTES = 96 * 1024 * 1024;
 type LevelTexture = { slot: TextureSlot; bytes: number };
 
 export type GpuImage = {
-  blob: Blob;
+  /** Null while only the thumbnail is there: the host can load files later. */
+  blob: Blob | null;
   thumbnail: Blob | null;
   hasThumbnailFailed: boolean;
   /** px of its longest side, as soon as it is decoded */
@@ -170,8 +175,11 @@ export class ImageTextures {
     private readonly onReady: () => void,
   ) {}
 
-  get(key: string, blob: Blob, thumbnail: Blob | null = null): GpuImage {
+  get(key: string, blob: Blob | null, thumbnail: Blob | null): GpuImage {
     let image = this.images.get(key);
+    if (image && !image.blob && blob && image.thumbnail === thumbnail) {
+      image.blob = blob;
+    }
     if (image && image.blob !== blob) {
       // another file: the old picture stays away, it can be a hidden one
       this.remove(key);
@@ -209,8 +217,8 @@ export class ImageTextures {
   }
 
   /** whether the browser could not decode it */
-  hasFailed(blob: Blob) {
-    return this.failedBlobs.has(blob);
+  hasFailed(blob: Blob | null) {
+    return !!blob && this.failedBlobs.has(blob);
   }
 
   /** Call it with each new view, before `want`. */
@@ -281,7 +289,7 @@ export class ImageTextures {
     for (const image of this.images.values()) {
       image.wanted = SMALLEST;
       image.later = image.laterSize
-        ? this.getLevel(image, image.laterSize)
+        ? this.getLoadLevel(image, image.laterSize)
         : SMALLEST;
       if (image.wantedSize) {
         wanted.push(image);
@@ -292,7 +300,7 @@ export class ImageTextures {
     const setWanted = (sharpness: number) => {
       let bytes = 0;
       for (const image of wanted) {
-        image.wanted = this.getLevel(image, image.wantedSize * sharpness);
+        image.wanted = this.getLoadLevel(image, image.wantedSize * sharpness);
         bytes +=
           image.wanted === SMALLEST ? 0 : this.getBytes(image, image.wanted);
       }
@@ -391,7 +399,7 @@ export class ImageTextures {
     const marginY = (y2 - y1) * DETAIL_MARGIN;
     const density = this.getDensity(image);
     this.partWorker.run(
-      image.blob,
+      image.blob!,
       [
         Math.max(0, x1 - marginX),
         Math.max(0, y1 - marginY),
@@ -466,6 +474,15 @@ export class ImageTextures {
     return longest > MAX_LEVEL ? MAX_LEVEL : 0;
   }
 
+  /** While the view moves, a smaller one that is there sooner is better, but not
+   * than the right one that is there already. */
+  private getLoadLevel(image: GpuImage, size: number): Level {
+    const level = this.getLevel(image, size);
+    return this.isMoving && !image.levels.has(level)
+      ? this.getLevel(image, size * PAN_TOLERANCE)
+      : level;
+  }
+
   /** Whether the thumbnail has enough px for this size, or may have them. */
   private isFromThumbnail(image: GpuImage, level: Level) {
     const { thumbnail, thumbnailSize, hasThumbnailFailed } = image;
@@ -490,15 +507,12 @@ export class ImageTextures {
   }
 
   /** A larger one is as good, while there is space for it. */
-  private hasWanted({
-    levels,
-    wanted,
-    wantedSize,
-    refused,
-    topRank,
-  }: GpuImage) {
+  private hasWanted(image: GpuImage) {
+    const { blob, levels, wanted, wantedSize, refused, topRank } = image;
     return (
       levels.has(wanted) ||
+      // the best that there is until the file comes
+      (!blob && topRank >= 0 && !this.isFromThumbnail(image, wanted)) ||
       refused === wanted ||
       (this.isZooming &&
         topRank >= 0 &&
@@ -594,6 +608,7 @@ export class ImageTextures {
     if (
       image.isLoading ||
       image.failed ||
+      !image.blob ||
       // its thumbnail comes first
       (this.isFromThumbnail(image, SMALLEST) && !image.thumbnailSize)
     ) {
@@ -668,7 +683,7 @@ export class ImageTextures {
         levels.push(level);
       }
       this.workers.run({
-        blob: image.blob,
+        blob: image.blob!,
         levels,
         onDone: (result) => this.receive(image, result),
       });
@@ -685,9 +700,12 @@ export class ImageTextures {
         waiting.push({ image, level });
       }
     }
+    // What the view shows gets sharp before the rest of the board gets anything.
+    const getOrder = ({ isInView, laterSize, topRank }: GpuImage) =>
+      (isInView ? 0 : laterSize ? 2 : 4) + (topRank < 0 ? 0 : 1);
     this.thumbnailQueue = waiting.sort(
       (a, b) =>
-        Math.sign(b.image.topRank) - Math.sign(a.image.topRank) ||
+        getOrder(b.image) - getOrder(a.image) ||
         b.image.distance - a.image.distance,
     );
     this.continueThumbnails();
@@ -764,8 +782,8 @@ export class ImageTextures {
             image.thumbnailSize = Math.max(result.width, result.height);
             this.addUploads(
               image,
+              // a thumbnail that is too small is not sharp at this size
               result.levels.filter(({ level: made, bitmap }) => {
-                // a thumbnail that is too small is not sharp at this size
                 const isGood = this.isFromThumbnail(image, made);
                 if (!isGood) {
                   bitmap.close();
@@ -814,7 +832,7 @@ export class ImageTextures {
   private receive(image: GpuImage, result: Decoded | null) {
     if (!result) {
       image.failed = true;
-      this.failedBlobs.add(image.blob);
+      this.failedBlobs.add(image.blob!);
       this.failedCount++;
       image.isLoading = false;
       this.version++;
@@ -848,9 +866,13 @@ export class ImageTextures {
   ) {
     let isShown = false;
     const base = UPLOAD_LIMITS[isMoving ? "moving" : "resting"];
+    // on a board that opens, one long frame is better than some with no pictures
+    const isFirst = !isMoving && this.getMissing() > 0;
     const limit = {
-      bytes: base.bytes * slowness,
-      time: Math.min(base.time * slowness, maxTime),
+      bytes: base.bytes * slowness * (isFirst ? 4 : 1),
+      time: isFirst
+        ? FIRST_PICTURES_TIME
+        : Math.min(base.time * slowness, maxTime),
     };
     const start = performance.now();
     let bytes = 0;

@@ -7,6 +7,8 @@ const AHEAD = 350;
 /** A step that comes later than this starts a new move. */
 const MAX_STEP = 120;
 const MAX_ZOOM_AHEAD = 4;
+/** views. A small screen moves over more of them in the same time. */
+const MAX_PAN_AHEAD = 2.5;
 
 const getWidth = ([x1, , x2]: Box) => x2 - x1;
 
@@ -89,9 +91,17 @@ export class ViewMotion {
       return null;
     }
     const limit = (value: number, size: number) =>
-      Math.min(size, Math.max(-size, value * AHEAD * 2));
+      Math.min(
+        size * MAX_PAN_AHEAD,
+        Math.max(-size * MAX_PAN_AHEAD, value * AHEAD * 2),
+      );
     const x = limit(speed.x, x2 - x1);
     const y = limit(speed.y, y2 - y1);
+    // half a view apart
+    const count =
+      Math.ceil(
+        Math.max(Math.abs(x) / (x2 - x1), Math.abs(y) / (y2 - y1)) * 2,
+      ) + 1;
     // all that is on the way
     return {
       bounds: [
@@ -101,12 +111,15 @@ export class ViewMotion {
         Math.max(y2, y2 + y),
       ],
       px,
-      steps: [0, 1 / 3, 2 / 3, 1].map((part) => [
-        x1 + x * part,
-        y1 + y * part,
-        x2 + x * part,
-        y2 + y * part,
-      ]),
+      steps: Array.from({ length: count }, (_, index) => {
+        const part = index / Math.max(1, count - 1);
+        return [
+          x1 + x * part,
+          y1 + y * part,
+          x2 + x * part,
+          y2 + y * part,
+        ] as const;
+      }),
     };
   }
 

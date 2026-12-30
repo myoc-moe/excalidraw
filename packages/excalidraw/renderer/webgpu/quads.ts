@@ -63,7 +63,8 @@ export type SceneQuad = {
   raster: { key: string; source: RasterSource } | null;
   image: {
     key: string;
-    blob: Blob;
+    /** null while the file is not there yet */
+    blob: Blob | null;
     /** a small picture of the file that the host gave, if any */
     thumbnail: Blob | null;
     /** the longest side of the whole image, in the scene */
@@ -188,7 +189,7 @@ export type QuadOptions = {
   files: BinaryFiles;
   /** changes when a font has loaded */
   fontVersion: number;
-  hasFailed: (blob: Blob) => boolean;
+  hasFailed: (blob: Blob | null) => boolean;
   /** What is drawn now. The quads of an element can be older than that. */
   getScene: () => LayeredSceneRenderConfig;
   cache: QuadCache;
@@ -420,10 +421,19 @@ export const createQuads = (
     };
     const gif = entry?.gif?.frames.length ? element : null;
     const key = `${element.fileId}`;
-    const blob = getBlob(options.files[key]);
+    const file = options.files[key];
+    const blob = getBlob(file);
+    const thumbnail =
+      entry?.thumbnailBlob &&
+      // a JPEG has lost the transparency of the file
+      (!blob ||
+        entry.mimeType !== MIME_TYPES.jpg ||
+        blob.type === MIME_TYPES.jpg)
+        ? entry.thumbnailBlob
+        : null;
     if (
       !isHidden &&
-      blob &&
+      (blob || (!file && thumbnail)) &&
       isInitializedImageElement(element) &&
       element.status !== "error" &&
       !options.hasFailed(blob)
@@ -435,12 +445,7 @@ export const createQuads = (
       const image = {
         key,
         blob,
-        thumbnail:
-          // a JPEG has lost the transparency of the file
-          entry?.thumbnailBlob &&
-          (entry.mimeType !== MIME_TYPES.jpg || blob.type === MIME_TYPES.jpg)
-            ? entry.thumbnailBlob
-            : null,
+        thumbnail,
         longest,
       };
       if (crop && element.id === appState.croppingElementId) {

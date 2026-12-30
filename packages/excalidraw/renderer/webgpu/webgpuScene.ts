@@ -46,8 +46,10 @@ const RASTER_TIME = { moving: 1.5, movingNeeded: 3, resting: 5 };
 /** An element that is redrawn for each step of a zoom, because it is too large
  * for more, waits until it has less than this part of its px. */
 const LARGE_TOLERANCE = 0.75;
-/** The image below a resting pointer is loaded for this many times the zoom. */
+/** The image below a resting pointer is loaded for this many times the zoom, and
+ * at least for this zoom: the wheel goes there next. */
 const HOVER_ZOOM = 3;
+const HOVER_LEAST_ZOOM = 1;
 const HOVER_DELAY = 150;
 /** Thumbnails are ready for up to this many views on each side, the closest first,
  * as far as the memory goes. */
@@ -121,6 +123,21 @@ const contains = (outer: Box, inner: Box) =>
   outer[1] <= inner[1] &&
   outer[2] >= inner[2] &&
   outer[3] >= inner[3];
+
+/** what the view shows at any angle */
+const getTurnBounds = (
+  [x1, y1, x2, y2]: Box,
+  {
+    width,
+    height,
+    zoom,
+  }: Pick<LayeredSceneRenderConfig["appState"], "width" | "height" | "zoom">,
+): Box => {
+  const radius = Math.hypot(width, height) / 2 / zoom.value;
+  const x = (x1 + x2) / 2;
+  const y = (y1 + y2) / 2;
+  return [x - radius, y - radius, x + radius, y + radius];
+};
 
 const join = (a: Box, b: Box): Box => [
   Math.min(a[0], b[0]),
@@ -247,7 +264,9 @@ export class WebGPUScene implements SceneBackend {
       const workers = new DecodeWorkers(
         ownerWindow,
         IS_MOBILE
-          ? 2
+          ? isAndroid && ownerWindow.navigator.hardwareConcurrency >= 8
+            ? 3
+            : 2
           : Math.max(
               2,
               Math.min(8, ownerWindow.navigator.hardwareConcurrency / 2),
@@ -472,6 +491,16 @@ export class WebGPUScene implements SceneBackend {
     if (!parts || !scene) {
       return;
     }
+    if (
+      !this.isFlushed &&
+      this.isMoving(scene) &&
+      performance.now() - this.lastDraw < this.getFrameTime() * 2.5
+    ) {
+      // The editor draws each frame of a gesture itself. A second draw in the same
+      // frame would be for nothing.
+      this.schedule();
+      return;
+    }
     const isShown = this.uploadSome(scene);
     if (
       isShown ||
@@ -544,7 +573,6 @@ export class WebGPUScene implements SceneBackend {
       this.isFading ||
       this.hasMoreGifs ||
       this.hasMoreNear ||
-      this.isChoiceOld ||
       (this.pendingRasters && !this.isMoving(scene))
     ) {
       this.schedule();
@@ -587,6 +615,7 @@ export class WebGPUScene implements SceneBackend {
     const isNew = !this.isChoiceOld && this.chooseTextures(scene, viewBounds);
     if (this.isChoiceOld) {
       images.startFreeWorkers();
+      this.chooseLater();
     }
     const chosen = performance.now();
 
@@ -812,17 +841,22 @@ export class WebGPUScene implements SceneBackend {
     const isMoving = now - this.lastView.time < MOVE_STEP;
     this.lastView = { key, time: now };
     if (isMoving) {
-      const { ownerWindow } = this.options;
       this.movesUntil = now + MOVE_END;
-      if (this.moveTimer !== null) {
-        ownerWindow.clearTimeout(this.moveTimer);
-      }
-      this.moveTimer = ownerWindow.setTimeout(() => {
-        this.moveTimer = null;
-        this.isChoiceOld = true;
-        this.schedule();
-      }, MOVE_END + 10);
+      this.chooseLater();
     }
+  }
+
+  /** Looks for textures when the view rests, also when nothing else draws. */
+  private chooseLater() {
+    const { ownerWindow } = this.options;
+    if (this.moveTimer !== null) {
+      ownerWindow.clearTimeout(this.moveTimer);
+    }
+    this.moveTimer = ownerWindow.setTimeout(() => {
+      this.moveTimer = null;
+      this.isChoiceOld = true;
+      this.schedule();
+    }, MOVE_END + 10);
   }
 
   private lastView = { key: "", time: -Infinity };
@@ -840,8 +874,10 @@ export class WebGPUScene implements SceneBackend {
     if (!isMoving) {
       this.motion.stop();
     }
-    // a move with no direction, as a turn, shows little that is new
-    const around = grow(viewBounds, isMoving ? 0.15 : 0.5);
+    // A move with no direction is a turn: all that it can show is in this circle.
+    const around = isMoving
+      ? getTurnBounds(viewBounds, appState)
+      : grow(viewBounds, 0.5);
     const ahead = (isMoving && this.motion.getAhead()) || {
       bounds: around,
       px,
@@ -930,7 +966,8 @@ export class WebGPUScene implements SceneBackend {
               : null,
           size: isInView ? image.longest * px : 0,
           laterSize: isHovered
-            ? image.longest * px * HOVER_ZOOM
+            ? image.longest *
+              Math.max(px * HOVER_ZOOM, scale * HOVER_LEAST_ZOOM)
             : isSoonInView
             ? image.longest * ahead.px
             : 0,
@@ -1017,10 +1054,12 @@ export class WebGPUScene implements SceneBackend {
     // for the look at all elements the time has gone already
     const timeLeft = isMoving ? this.getTimeLeft() : Infinity;
     let drawn = 0;
+    let copied = 0;
     jobs.sort((a, b) => a.rank - b.rank || a.order - b.order);
     for (const job of jobs) {
       const { quad, rank } = job;
-      const time = performance.now() - rasterStart;
+      // the copy of all of them comes after the last one
+      const time = performance.now() - rasterStart + copied * this.copyCost;
       const limit = Math.min(
         timeLeft,
         this.getSlowness() *
@@ -1031,7 +1070,8 @@ export class WebGPUScene implements SceneBackend {
             : RASTER_TIME.moving),
       );
       const isAhead = rank === 3;
-      const cost = this.getRasterPixels(job) * this.rasterCost;
+      const cost =
+        this.getRasterPixels(job) * (this.rasterCost + this.copyCost);
       if (
         // the first one comes in any case, else a large one never would
         (time >= limit || (drawn > 0 && time + cost > limit)) &&
@@ -1049,6 +1089,7 @@ export class WebGPUScene implements SceneBackend {
       const pixels = this.getRasterPixels(job);
       const raster = this.drawRaster(quad, job.scale, job.bounds);
       drawn++;
+      copied += pixels;
       this.rasterCost =
         this.rasterCost * 0.9 +
         ((performance.now() - before) / Math.max(pixels, 4096)) * 0.1;
@@ -1057,6 +1098,9 @@ export class WebGPUScene implements SceneBackend {
       }
     }
     rasters.flush();
+    if (copied > 4096) {
+      this.copyCost = this.copyCost * 0.8 + (rasters.copyTime / copied) * 0.2;
+    }
     this.rasterTime = performance.now() - rasterStart;
     rasters.trim(this.view);
     isNew = this.dropGifs() || isNew;
@@ -1064,7 +1108,9 @@ export class WebGPUScene implements SceneBackend {
   }
 
   /** ms for each px of a text or a shape, from the last ones */
-  private rasterCost = 0;
+  private rasterCost = 5e-6;
+  /** the same for the way to the graphics chip */
+  private copyCost = 5e-6;
 
   private getRasterPixels(job: {
     quad: SceneQuad;
@@ -1270,7 +1316,11 @@ export class WebGPUScene implements SceneBackend {
       if (gif) {
         push(quad, gif.slot, kind);
       } else if (quad.image) {
-        const image = images.get(quad.image.key, quad.image.blob);
+        const image = images.get(
+          quad.image.key,
+          quad.image.blob,
+          quad.image.thumbnail,
+        );
         const slot = images.getSlot(image);
         const fade = slot && images.getFade(image, now);
         if (!slot || (fade && !fade.slot)) {

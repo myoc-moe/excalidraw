@@ -97,9 +97,9 @@ describe("ViewMotion", () => {
     }
     const { bounds, px, steps } = motion.getAhead()!;
     expect(px).toBe(1);
-    expect(bounds).toEqual([100, 0, 300, 100]);
+    expect(bounds).toEqual([100, 0, 450, 100]);
     expect(steps[0]).toEqual([100, 0, 200, 100]);
-    expect(steps[3]).toEqual([200, 0, 300, 100]);
+    expect(steps[steps.length - 1]).toEqual([350, 0, 450, 100]);
   });
 
   it("expects nothing after a rest", () => {
