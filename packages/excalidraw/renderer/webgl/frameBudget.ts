@@ -7,10 +7,15 @@ export class FrameBudget {
   private start = 0;
   private limit = 0;
   private steps = 0;
+  /** MB that may still go to the graphics chip in this frame. The time of an
+   * upload says little on a phone: the call returns, and the chip stalls later,
+   * where no timer of the page sees it. */
+  private megabytes = 0;
   /** how long the graphics chip takes for an upload, learned on the way */
   msPerMB = 2;
 
-  begin(limit: number) {
+  begin(limit: number, megabytes: number) {
+    this.megabytes = megabytes;
     this.start = performance.now();
     this.limit = limit;
     this.steps = 0;
@@ -26,6 +31,16 @@ export class FrameBudget {
     return true;
   }
 
+  /** MB that are left */
+  getMegabytes() {
+    return Math.max(0, this.megabytes);
+  }
+
+  /** Call it for each upload. */
+  use(megabytes: number) {
+    this.megabytes -= megabytes;
+  }
+
   /** ms that are left */
   getRest() {
     return Math.max(0, this.limit - this.getTime());
@@ -37,6 +52,7 @@ export class FrameBudget {
   }
 
   addUpload(megabytes: number, ms: number) {
+    this.use(megabytes);
     // Some browsers have a clock of 1 ms, and small uploads say little. Never so
     // low that one frame takes on a whole large picture.
     const weight = Math.min(0.3, megabytes * 0.2);

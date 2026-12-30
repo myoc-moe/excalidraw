@@ -171,8 +171,9 @@ export class ImageStore {
       ownerWindow,
       {
         workers: Math.max(1, Math.min(isSmallDevice ? 3 : 5, cores - 1)),
-        // decoded originals: 4 bytes for each pixel
-        pixels: (isSmallDevice ? 26 : 80) * 1e6,
+        // Decoded originals: 4 bytes for each pixel. Safari always has all px of
+        // a photo in memory, and ends a page that takes too much.
+        pixels: (isIOS ? 16 : isAndroid ? 26 : 80) * 1e6,
       },
       {
         decoded: this.onDecoded,
@@ -408,13 +409,16 @@ export class ImageStore {
         continue;
       }
       if (
-        !budget.has(this.thumbnailMs) &&
+        (!budget.getMegabytes() || !budget.has(this.thumbnailMs)) &&
         (isMoving || !record.isInView || budget.getTime() > FIRST_PICTURES)
       ) {
         this.options.onWork();
         break;
       }
-      isNew = this.uploadThumbnail(record, time) || isNew;
+      if (this.uploadThumbnail(record, time)) {
+        budget.use(record.current!.bytes / 1e6);
+        isNew = true;
+      }
     }
 
     {
@@ -435,7 +439,7 @@ export class ImageStore {
         const rowMB = (width * 4) / 1e6;
         const left = (height - upload.row) * rowMB;
         const least = Math.min(left, MIN_UPLOAD);
-        if (!budget.has(least * budget.msPerMB)) {
+        if (!budget.getMegabytes() || !budget.has(least * budget.msPerMB)) {
           break;
         }
         if (!upload.target) {
@@ -449,7 +453,10 @@ export class ImageStore {
         // as many rows as the frame has time for
         const megabytes = Math.min(
           left,
-          Math.max(least, budget.getRest() / budget.msPerMB),
+          Math.max(
+            least,
+            Math.min(budget.getMegabytes(), budget.getRest() / budget.msPerMB),
+          ),
         );
         const rows = Math.min(
           height - upload.row,
@@ -898,6 +905,7 @@ export class ImageStore {
           this.bytes < IMAGE_TEXTURES_MAX_BYTES * 0.4 &&
           this.uploadThumbnail(record, time)
         ) {
+          budget.use(record.current!.bytes / 1e6);
           this.shrink(record, SMALL_SIZE);
           isNew ||= isUsed;
         }
@@ -911,7 +919,7 @@ export class ImageStore {
         this.shrink(record, this.getMinimum(record));
         isNew ||= current !== record.current;
       }
-      if (!budget.has(0.5)) {
+      if (!budget.getMegabytes() || !budget.has(0.5)) {
         return { isNew, more: true };
       }
     }

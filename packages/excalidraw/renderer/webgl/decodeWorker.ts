@@ -162,7 +162,10 @@ const draw = async (bitmap, size, isStepwise, use) => {
   context.imageSmoothingQuality = "low";
   context.drawImage(source, 0, 0, width, height);
   if (source !== bitmap) { source.close(); }
-  return use(context, width, height);
+  const result = await use(context, width, height);
+  // no picture stays in memory between two jobs, unless another one draws now
+  if (canvas.width === width && canvas.height === height) { canvas.width = 0; }
+  return result;
 };
 
 /** With the colors multiplied by the alpha, as the graphics chip wants them. */
