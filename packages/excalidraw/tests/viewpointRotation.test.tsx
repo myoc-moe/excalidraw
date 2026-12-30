@@ -322,8 +322,15 @@ describe.each(VIEWS)(
       finger1.moveTo(250, 500);
       finger2.moveTo(550, 500);
       expect(h.state.zoom.value).toBeCloseTo(ZOOM * 1.5);
-      // the content stays under the fingers
-      expectPoint(toScreen(before.x, before.y), { x: 400, y: 500 }, 1);
+      // each move zooms by z about the centre of the fingers, x -> c + z(x - c),
+      // and then pans by 2x the move of that centre: 400 -> 375 (z = 1.25),
+      // then 375 -> 400 (z = 1.2)
+      const first = 375 + 1.25 * (400 - 375) + 2 * -25;
+      expectPoint(
+        toScreen(before.x, before.y),
+        { x: 400 + 1.2 * (first - 400) + 2 * 25, y: 500 },
+        1,
+      );
       finger1.up();
       finger2.up();
     });

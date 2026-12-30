@@ -505,6 +505,7 @@ import type {
 import type { ToolbarToolType } from "./Tools";
 import type { StaticCanvasRepaint } from "./canvases/StaticCanvas";
 import type { BindingId } from "../keymap";
+import type { ViewPivot } from "../viewport";
 import type { RoughCanvas } from "roughjs/bin/canvas";
 import type { Action, ActionResult } from "../actions/types";
 
@@ -1190,8 +1191,6 @@ class App extends React.Component<AppProps, AppState> {
 
   constructor(props: AppProps) {
     super(props);
-    // set before any scene font load kicks off
-    setGoogleFontCssSources(props.googleFonts?.fontCssUrls);
     const defaultAppState = getDefaultAppState();
     const {
       viewModeEnabled = false,
@@ -3784,8 +3783,9 @@ class App extends React.Component<AppProps, AppState> {
     this.unmounted = false;
     this.unsubscribeSpoilerImageStatus?.();
     this.unsubscribeSpoilerImageStatus = this.spoilers.subscribeToImageStatus();
-    // also set here as unmount resets it (StrictMode remounts skip the constructor)
-    setGoogleFontCssSources(this.props.googleFonts?.fontCssUrls);
+    // Set before the scene fonts load. Not in the constructor: an instance that
+    // React drops before it mounts would never remove its sources.
+    setGoogleFontCssSources(this, this.props.googleFonts?.fontCssUrls);
     this.api = this.createExcalidrawAPI();
     this.host.sync();
 
@@ -3883,7 +3883,7 @@ class App extends React.Component<AppProps, AppState> {
   public componentWillUnmount() {
     this.endPinchDebounced.cancel();
     this.resetShouldCacheIgnoreZoomDebounced.cancel();
-    setGoogleFontCssSources(undefined);
+    setGoogleFontCssSources(this, undefined);
     this.gifPlayback.stop();
     this.unsubscribeSpoilerImageStatus?.();
     this.unsubscribeSpoilerImageStatus = null;
@@ -4276,7 +4276,7 @@ class App extends React.Component<AppProps, AppState> {
     if (
       prevProps.googleFonts?.fontCssUrls !== this.props.googleFonts?.fontCssUrls
     ) {
-      setGoogleFontCssSources(this.props.googleFonts?.fontCssUrls);
+      setGoogleFontCssSources(this, this.props.googleFonts?.fontCssUrls);
     }
 
     // must be updated *before* state change listeners are triggered below
@@ -5230,7 +5230,10 @@ class App extends React.Component<AppProps, AppState> {
       });
       const placeholderEntry = {
         image: imagePromise,
-        thumbnailBlob: normalizedFile as Blob,
+        // only a `SceneBackend` reads it
+        ...(this.props.renderer === "webgl" && {
+          thumbnailBlob: normalizedFile as Blob,
+        }),
         mimeType: normalizedFile.type as ValueOf<typeof IMAGE_MIME_TYPES>,
         isPlaceholder: true,
         gifDecodeStatus:
@@ -9159,49 +9162,84 @@ class App extends React.Component<AppProps, AppState> {
             event[KEYS.CTRL_OR_CMD],
           );
 
-      updatePromptly(() =>
-        this.viewport.translate(
-          // MyOC: from the state before it, so that no step gets lost. Each
-          // finger sends its own event, and two of them come before a render.
-          (state) => {
-            // Preserve any existing screen-space overscroll through the zoom,
-            // then apply this step's pan delta on top. `viewport.translate`
-            // rubberband-clamps the combined result against the scroll lock.
-            const zoomedViewport = getViewportForZoomWithScrollConstraints(
-              {
-                // where the fingers were: the pan brings that point to where
-                // they are now
-                viewportX: lastCenter.x,
-                viewportY: lastCenter.y,
-                nextZoom,
-              },
-              state,
-            );
-            const pan = viewportVectorToSceneVector(
-              { x: deltaX, y: deltaY },
-              { ...state, zoom: zoomedViewport.zoom },
-            );
-
-            return {
-              zoom: zoomedViewport.zoom,
-              viewpointRotation: state.viewpointRotation,
-              scrollX: zoomedViewport.scrollX + pan.x,
-              scrollY: zoomedViewport.scrollY + pan.y,
-              // MyOC: a twist keeps its scene point between the fingers
-              ...(turn && {
-                viewpointRotation: turn.viewpointRotation,
-                ...getScrollForPivot(turn.pivot, {
-                  ...state,
-                  zoom: zoomedViewport.zoom,
-                  viewpointRotation: turn.viewpointRotation,
-                }),
-              }),
-              shouldCacheIgnoreZoom: true,
-            };
+      const getNextView = (
+        state: Readonly<AppState>,
+        anchor: { x: number; y: number },
+        panFactor: number,
+        pivot: ViewPivot | null | undefined,
+      ) => {
+        // Preserve any existing screen-space overscroll through the zoom,
+        // then apply this frame's pan delta on top. `viewport.translate`
+        // rubberband-clamps the combined result against the scroll lock.
+        const zoomedViewport = getViewportForZoomWithScrollConstraints(
+          {
+            viewportX: anchor.x,
+            viewportY: anchor.y,
+            nextZoom,
           },
-          { zoomPreConstrained: true },
-        ),
-      );
+          state,
+        );
+        const pan = viewportVectorToSceneVector(
+          { x: panFactor * deltaX, y: panFactor * deltaY },
+          { ...state, zoom: zoomedViewport.zoom },
+        );
+
+        return {
+          zoom: zoomedViewport.zoom,
+          viewpointRotation: state.viewpointRotation,
+          scrollX: zoomedViewport.scrollX + pan.x,
+          scrollY: zoomedViewport.scrollY + pan.y,
+          // MyOC: a twist keeps its scene point between the fingers
+          ...(turn &&
+            pivot && {
+              viewpointRotation: turn.viewpointRotation,
+              ...getScrollForPivot(pivot, {
+                ...state,
+                zoom: zoomedViewport.zoom,
+                viewpointRotation: turn.viewpointRotation,
+              }),
+            }),
+          shouldCacheIgnoreZoom: true,
+        };
+      };
+
+      if (this.canvasLayers.backend) {
+        // MyOC: from the state before it, so that no step gets lost: the content
+        // stays under the fingers. The zoom is around where the fingers were,
+        // and the pan brings that point to where they are now.
+        updatePromptly(this, () =>
+          this.viewport.translate(
+            (state) =>
+              getNextView(
+                state,
+                lastCenter,
+                1,
+                turn?.getPivot(state, {
+                  clientX: lastCenter.x,
+                  clientY: lastCenter.y,
+                }),
+              ),
+            { zoomPreConstrained: true },
+          ),
+        );
+      } else {
+        const pivot = turn?.getPivot(this.state, {
+          clientX: center.x,
+          clientY: center.y,
+        });
+        this.setState((state) => {
+          // 2x multiplier is just a magic number that makes this work correctly
+          // on touchscreen devices (note: if we get report that panning is slower/faster
+          // than actual movement, consider swapping with devicePixelRatio)
+          // MyOC: each finger sends its own event, and the first of two before a
+          // render gets lost here.
+          this.viewport.translate(getNextView(state, center, 2, pivot), {
+            zoomPreConstrained: true,
+          });
+
+          return null;
+        });
+      }
       if (!this.viewport.isLockedTransitionPending) {
         this.resetShouldCacheIgnoreZoomDebounced.cancel();
         this.endPinchDebounced(center);
@@ -9302,14 +9340,18 @@ class App extends React.Component<AppProps, AppState> {
     isDraggingScrollBar = true;
     pointerDownState.lastCoords.x = event.clientX;
     pointerDownState.lastCoords.y = event.clientY;
-    const onPointerMove = withBatchedUpdatesThrottled((event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof this.ownerWindow.HTMLElement)) {
-        return;
-      }
+    const onPointerMove = withBatchedUpdatesThrottled(
+      (event: PointerEvent) => {
+        const target = event.target;
+        if (!(target instanceof this.ownerWindow.HTMLElement)) {
+          return;
+        }
 
-      this.handlePointerMoveOverScrollbars(event, pointerDownState);
-    }, this.ownerWindow);
+        this.handlePointerMoveOverScrollbars(event, pointerDownState);
+      },
+      this.ownerWindow,
+      this,
+    );
     const onPointerUp = withBatchedUpdates(() => {
       this.host.setPointerUp(null);
       isDraggingScrollBar = false;
@@ -10068,426 +10110,437 @@ class App extends React.Component<AppProps, AppState> {
   private onPointerMoveFromPointerDownHandler(
     pointerDownState: PointerDownState,
   ) {
-    return withBatchedUpdatesThrottled((event: PointerEvent) => {
-      if (this.state.openDialog?.name === "elementLinkSelector") {
-        return;
-      }
-      const pointerCoords = viewportCoordsToSceneCoords(event, this.state);
+    return withBatchedUpdatesThrottled(
+      (event: PointerEvent) => {
+        if (this.state.openDialog?.name === "elementLinkSelector") {
+          return;
+        }
+        const pointerCoords = viewportCoordsToSceneCoords(event, this.state);
 
-      if (this.state.activeLockedId) {
-        this.setState({
-          activeLockedId: null,
-        });
-      }
+        if (this.state.activeLockedId) {
+          this.setState({
+            activeLockedId: null,
+          });
+        }
 
-      if (
-        this.state.selectedLinearElement &&
-        this.state.selectedLinearElement.elbowed &&
-        this.state.selectedLinearElement.initialState.segmentMidpoint.index
-      ) {
+        if (
+          this.state.selectedLinearElement &&
+          this.state.selectedLinearElement.elbowed &&
+          this.state.selectedLinearElement.initialState.segmentMidpoint.index
+        ) {
+          const [gridX, gridY] = getGridPoint(
+            pointerCoords.x,
+            pointerCoords.y,
+            event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
+          );
+
+          let index =
+            this.state.selectedLinearElement.initialState.segmentMidpoint.index;
+          if (index < 0) {
+            const nextCoords = LinearElementEditor.getSegmentMidpointHitCoords(
+              {
+                ...this.state.selectedLinearElement,
+                segmentMidPointHoveredCoords: null,
+              },
+              { x: gridX, y: gridY },
+              this.state,
+              this.scene.getNonDeletedElementsMap(),
+            );
+            index = nextCoords
+              ? LinearElementEditor.getSegmentMidPointIndex(
+                  this.state.selectedLinearElement,
+                  this.state,
+                  nextCoords,
+                  this.scene.getNonDeletedElementsMap(),
+                )
+              : -1;
+          }
+
+          const ret = LinearElementEditor.moveFixedSegment(
+            this.state.selectedLinearElement,
+            index,
+            gridX,
+            gridY,
+            this.scene,
+          );
+
+          this.setState({
+            selectedLinearElement: {
+              ...this.state.selectedLinearElement,
+              isDragging: true,
+              segmentMidPointHoveredCoords: ret.segmentMidPointHoveredCoords,
+              initialState: ret.initialState,
+            },
+          });
+          return;
+        }
+
+        // We need to initialize dragOffsetXY only after we've updated
+        // `state.selectedElementIds` on pointerDown. Doing it here in pointerMove
+        // event handler should hopefully ensure we're already working with
+        // the updated state.
+        if (pointerDownState.drag.offset === null) {
+          pointerDownState.drag.offset = tupleToCoors(
+            getDragOffsetXY(
+              this.scene.getSelectedElements(this.state),
+              pointerDownState.origin.x,
+              pointerDownState.origin.y,
+            ),
+          );
+        }
+        const target = event.target;
+        if (!(target instanceof this.ownerWindow.HTMLElement)) {
+          return;
+        }
+
+        if (this.handlePointerMoveOverScrollbars(event, pointerDownState)) {
+          return;
+        }
+
+        if (this.textTool.handlePointerMove(event, pointerDownState)) {
+          return;
+        }
+
+        if (isEraserActive(this.state)) {
+          this.handleEraser(event, pointerCoords);
+          return;
+        }
+
+        if (this.state.activeTool.type === "laser") {
+          this.laserTrails.addPointToPath(pointerCoords.x, pointerCoords.y);
+        }
+
+        if (this.drawShape.handlePointerMove(pointerCoords)) {
+          return;
+        }
+
         const [gridX, gridY] = getGridPoint(
           pointerCoords.x,
           pointerCoords.y,
           event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
         );
 
-        let index =
-          this.state.selectedLinearElement.initialState.segmentMidpoint.index;
-        if (index < 0) {
-          const nextCoords = LinearElementEditor.getSegmentMidpointHitCoords(
-            {
-              ...this.state.selectedLinearElement,
-              segmentMidPointHoveredCoords: null,
-            },
-            { x: gridX, y: gridY },
-            this.state,
-            this.scene.getNonDeletedElementsMap(),
-          );
-          index = nextCoords
-            ? LinearElementEditor.getSegmentMidPointIndex(
-                this.state.selectedLinearElement,
-                this.state,
-                nextCoords,
-                this.scene.getNonDeletedElementsMap(),
-              )
-            : -1;
-        }
-
-        const ret = LinearElementEditor.moveFixedSegment(
-          this.state.selectedLinearElement,
-          index,
-          gridX,
-          gridY,
-          this.scene,
-        );
-
-        this.setState({
-          selectedLinearElement: {
-            ...this.state.selectedLinearElement,
-            isDragging: true,
-            segmentMidPointHoveredCoords: ret.segmentMidPointHoveredCoords,
-            initialState: ret.initialState,
-          },
-        });
-        return;
-      }
-
-      // We need to initialize dragOffsetXY only after we've updated
-      // `state.selectedElementIds` on pointerDown. Doing it here in pointerMove
-      // event handler should hopefully ensure we're already working with
-      // the updated state.
-      if (pointerDownState.drag.offset === null) {
-        pointerDownState.drag.offset = tupleToCoors(
-          getDragOffsetXY(
-            this.scene.getSelectedElements(this.state),
-            pointerDownState.origin.x,
-            pointerDownState.origin.y,
-          ),
-        );
-      }
-      const target = event.target;
-      if (!(target instanceof this.ownerWindow.HTMLElement)) {
-        return;
-      }
-
-      if (this.handlePointerMoveOverScrollbars(event, pointerDownState)) {
-        return;
-      }
-
-      if (this.textTool.handlePointerMove(event, pointerDownState)) {
-        return;
-      }
-
-      if (isEraserActive(this.state)) {
-        this.handleEraser(event, pointerCoords);
-        return;
-      }
-
-      if (this.state.activeTool.type === "laser") {
-        this.laserTrails.addPointToPath(pointerCoords.x, pointerCoords.y);
-      }
-
-      if (this.drawShape.handlePointerMove(pointerCoords)) {
-        return;
-      }
-
-      const [gridX, gridY] = getGridPoint(
-        pointerCoords.x,
-        pointerCoords.y,
-        event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
-      );
-
-      if (pointerDownState.resize.isResizing) {
-        pointerDownState.lastCoords.x = pointerCoords.x;
-        pointerDownState.lastCoords.y = pointerCoords.y;
-        if (this.selectionTool.maybeHandleResize(pointerDownState, event)) {
-          return true;
-        }
-      }
-      const elementsMap = this.scene.getNonDeletedElementsMap();
-
-      if (this.state.selectedLinearElement) {
-        const linearElementEditor = this.state.selectedLinearElement;
-
-        // Handle focus point dragging if needed
-        if (linearElementEditor.draggedFocusPointBinding) {
-          handleFocusPointDrag(
-            linearElementEditor,
-            elementsMap,
-            pointerCoords,
-            this.scene,
-            this.state,
-            this.getEffectiveGridSize(),
-            event.altKey,
-          );
-          this.setState({
-            selectedLinearElement: {
-              ...linearElementEditor,
-              isDragging: false,
-              selectedPointsIndices: [],
-              initialState: {
-                ...linearElementEditor.initialState,
-                lastClickedPoint: -1,
-              },
-            },
-          });
-          return;
-        }
-
-        if (
-          this.arrowText.maybeDragLabel(
-            linearElementEditor,
-            pointerDownState,
-            pointerCoords,
-          )
-        ) {
-          return;
-        }
-
-        if (
-          LinearElementEditor.shouldAddMidpoint(
-            this.state.selectedLinearElement,
-            pointerCoords,
-            this.state,
-            elementsMap,
-          )
-        ) {
-          const ret = LinearElementEditor.addMidpoint(
-            this.state.selectedLinearElement,
-            pointerCoords,
-            this,
-            !event[KEYS.CTRL_OR_CMD],
-            this.scene,
-          );
-          if (!ret) {
-            return;
+        if (pointerDownState.resize.isResizing) {
+          pointerDownState.lastCoords.x = pointerCoords.x;
+          pointerDownState.lastCoords.y = pointerCoords.y;
+          if (this.selectionTool.maybeHandleResize(pointerDownState, event)) {
+            return true;
           }
+        }
+        const elementsMap = this.scene.getNonDeletedElementsMap();
 
-          // Since we are reading from previous state which is not possible with
-          // automatic batching in React 18 hence using flush sync to synchronously
-          // update the state. Check https://github.com/excalidraw/excalidraw/pull/5508 for more details.
+        if (this.state.selectedLinearElement) {
+          const linearElementEditor = this.state.selectedLinearElement;
 
-          flushSync(() => {
-            if (this.state.selectedLinearElement) {
-              this.setState({
-                selectedLinearElement: {
-                  ...this.state.selectedLinearElement,
-                  initialState: ret.pointerDownState,
-                  selectedPointsIndices: ret.selectedPointsIndices,
-                  segmentMidPointHoveredCoords: null,
-                  isDragging: true,
-                },
-              });
-            }
-          });
-
-          return;
-        } else if (
-          linearElementEditor.initialState.segmentMidpoint.value !== null &&
-          !linearElementEditor.initialState.segmentMidpoint.added
-        ) {
-          return;
-        } else if (linearElementEditor.initialState.lastClickedPoint > -1) {
-          const element = LinearElementEditor.getElement(
-            linearElementEditor.elementId,
-            elementsMap,
-          );
-
-          if (element?.isDeleted) {
-            return;
-          }
-
-          if (isBindingElement(element) && getFeatureFlag("COMPLEX_BINDINGS")) {
-            const hoveredElement = getHoveredElementForBinding(
-              pointFrom<GlobalPoint>(pointerCoords.x, pointerCoords.y),
-              this.scene.getNonDeletedElements(),
+          // Handle focus point dragging if needed
+          if (linearElementEditor.draggedFocusPointBinding) {
+            handleFocusPointDrag(
+              linearElementEditor,
               elementsMap,
-              this.state.zoom,
+              pointerCoords,
+              this.scene,
+              this.state,
+              this.getEffectiveGridSize(),
+              event.altKey,
             );
-
-            this.handleDelayedBindModeChange(element, hoveredElement);
+            this.setState({
+              selectedLinearElement: {
+                ...linearElementEditor,
+                isDragging: false,
+                selectedPointsIndices: [],
+                initialState: {
+                  ...linearElementEditor.initialState,
+                  lastClickedPoint: -1,
+                },
+              },
+            });
+            return;
           }
 
           if (
-            event.altKey &&
-            !this.state.selectedLinearElement?.initialState
-              ?.arrowStartIsInside &&
-            getFeatureFlag("COMPLEX_BINDINGS")
+            this.arrowText.maybeDragLabel(
+              linearElementEditor,
+              pointerDownState,
+              pointerCoords,
+            )
           ) {
-            this.handleSkipBindMode();
-          }
-
-          // Ignore drag requests if the arrow modification already happened
-          if (linearElementEditor.initialState.lastClickedPoint === -1) {
             return;
           }
 
-          const newState = LinearElementEditor.handlePointDragging(
-            event,
-            this,
-            pointerCoords.x,
-            pointerCoords.y,
-            linearElementEditor,
-          );
-
-          if (newState) {
-            pointerDownState.lastCoords.x = pointerCoords.x;
-            pointerDownState.lastCoords.y = pointerCoords.y;
-            pointerDownState.drag.hasOccurred = true;
-
-            // NOTE: Optimize setState calls because it
-            // affects history and performance
-            if (
-              newState.suggestedBinding !== this.state.suggestedBinding ||
-              !isShallowEqual(
-                newState.selectedLinearElement?.selectedPointsIndices ?? [],
-                this.state.selectedLinearElement?.selectedPointsIndices ?? [],
-              ) ||
-              newState.selectedLinearElement?.hoverPointIndex !==
-                this.state.selectedLinearElement?.hoverPointIndex ||
-              newState.selectedLinearElement?.customLineAngle !==
-                this.state.selectedLinearElement?.customLineAngle ||
-              this.state.selectedLinearElement.isDragging !==
-                newState.selectedLinearElement?.isDragging ||
-              this.state.selectedLinearElement?.initialState?.altFocusPoint !==
-                newState.selectedLinearElement?.initialState?.altFocusPoint
-            ) {
-              this.setState(newState);
+          if (
+            LinearElementEditor.shouldAddMidpoint(
+              this.state.selectedLinearElement,
+              pointerCoords,
+              this.state,
+              elementsMap,
+            )
+          ) {
+            const ret = LinearElementEditor.addMidpoint(
+              this.state.selectedLinearElement,
+              pointerCoords,
+              this,
+              !event[KEYS.CTRL_OR_CMD],
+              this.scene,
+            );
+            if (!ret) {
+              return;
             }
 
+            // Since we are reading from previous state which is not possible with
+            // automatic batching in React 18 hence using flush sync to synchronously
+            // update the state. Check https://github.com/excalidraw/excalidraw/pull/5508 for more details.
+
+            flushSync(() => {
+              if (this.state.selectedLinearElement) {
+                this.setState({
+                  selectedLinearElement: {
+                    ...this.state.selectedLinearElement,
+                    initialState: ret.pointerDownState,
+                    selectedPointsIndices: ret.selectedPointsIndices,
+                    segmentMidPointHoveredCoords: null,
+                    isDragging: true,
+                  },
+                });
+              }
+            });
+
             return;
+          } else if (
+            linearElementEditor.initialState.segmentMidpoint.value !== null &&
+            !linearElementEditor.initialState.segmentMidpoint.added
+          ) {
+            return;
+          } else if (linearElementEditor.initialState.lastClickedPoint > -1) {
+            const element = LinearElementEditor.getElement(
+              linearElementEditor.elementId,
+              elementsMap,
+            );
+
+            if (element?.isDeleted) {
+              return;
+            }
+
+            if (
+              isBindingElement(element) &&
+              getFeatureFlag("COMPLEX_BINDINGS")
+            ) {
+              const hoveredElement = getHoveredElementForBinding(
+                pointFrom<GlobalPoint>(pointerCoords.x, pointerCoords.y),
+                this.scene.getNonDeletedElements(),
+                elementsMap,
+                this.state.zoom,
+              );
+
+              this.handleDelayedBindModeChange(element, hoveredElement);
+            }
+
+            if (
+              event.altKey &&
+              !this.state.selectedLinearElement?.initialState
+                ?.arrowStartIsInside &&
+              getFeatureFlag("COMPLEX_BINDINGS")
+            ) {
+              this.handleSkipBindMode();
+            }
+
+            // Ignore drag requests if the arrow modification already happened
+            if (linearElementEditor.initialState.lastClickedPoint === -1) {
+              return;
+            }
+
+            const newState = LinearElementEditor.handlePointDragging(
+              event,
+              this,
+              pointerCoords.x,
+              pointerCoords.y,
+              linearElementEditor,
+            );
+
+            if (newState) {
+              pointerDownState.lastCoords.x = pointerCoords.x;
+              pointerDownState.lastCoords.y = pointerCoords.y;
+              pointerDownState.drag.hasOccurred = true;
+
+              // NOTE: Optimize setState calls because it
+              // affects history and performance
+              if (
+                newState.suggestedBinding !== this.state.suggestedBinding ||
+                !isShallowEqual(
+                  newState.selectedLinearElement?.selectedPointsIndices ?? [],
+                  this.state.selectedLinearElement?.selectedPointsIndices ?? [],
+                ) ||
+                newState.selectedLinearElement?.hoverPointIndex !==
+                  this.state.selectedLinearElement?.hoverPointIndex ||
+                newState.selectedLinearElement?.customLineAngle !==
+                  this.state.selectedLinearElement?.customLineAngle ||
+                this.state.selectedLinearElement.isDragging !==
+                  newState.selectedLinearElement?.isDragging ||
+                this.state.selectedLinearElement?.initialState
+                  ?.altFocusPoint !==
+                  newState.selectedLinearElement?.initialState?.altFocusPoint
+              ) {
+                this.setState(newState);
+              }
+
+              return;
+            }
           }
         }
-      }
 
-      if (
-        this.selectionTool.handleSelectionDragOnPointerMove(
-          event,
-          pointerDownState,
-          pointerCoords,
-          elementsMap,
-        )
-      ) {
-        return;
-      }
-
-      if (this.state.selectionElement) {
-        pointerDownState.lastCoords.x = pointerCoords.x;
-        pointerDownState.lastCoords.y = pointerCoords.y;
-        if (event.altKey) {
-          this.setActiveTool(
-            { type: "lasso", fromSelection: true },
-            { keepSelection: event.shiftKey },
-          );
-          this.lassoTrail.startPath(
-            pointerDownState.origin.x,
-            pointerDownState.origin.y,
-            event.shiftKey,
-          );
-          this.setAppState({
-            selectionElement: null,
-          });
+        if (
+          this.selectionTool.handleSelectionDragOnPointerMove(
+            event,
+            pointerDownState,
+            pointerCoords,
+            elementsMap,
+          )
+        ) {
           return;
         }
-        this.maybeDragNewGenericElement(pointerDownState, event);
-      } else if (this.state.activeTool.type === "lasso") {
-        if (!event.altKey && this.state.activeTool.fromSelection) {
-          this.setActiveTool({ type: "selection" });
-          this.createGenericElementOnPointerDown("selection", pointerDownState);
+
+        if (this.state.selectionElement) {
           pointerDownState.lastCoords.x = pointerCoords.x;
           pointerDownState.lastCoords.y = pointerCoords.y;
-          this.maybeDragNewGenericElement(pointerDownState, event);
-          this.lassoTrail.endPath();
-        } else {
-          this.lassoTrail.addPointToPath(
-            pointerCoords.x,
-            pointerCoords.y,
-            event.shiftKey,
-          );
-        }
-      } else {
-        // It is very important to read this.state within each move event,
-        // otherwise we would read a stale one!
-        const newElement = this.state.newElement;
-
-        if (!newElement) {
-          return;
-        }
-
-        if (newElement.type === "freedraw") {
-          const points = newElement.points;
-          const dx = pointerCoords.x - newElement.x;
-          const dy = pointerCoords.y - newElement.y;
-
-          const lastPoint = points.length > 0 && points[points.length - 1];
-          const discardPoint =
-            lastPoint && lastPoint[0] === dx && lastPoint[1] === dy;
-
-          if (!discardPoint) {
-            const pressures = newElement.simulatePressure
-              ? newElement.pressures
-              : [...newElement.pressures, event.pressure];
-
-            this.scene.mutateElement(
-              newElement,
-              {
-                points: [...points, pointFrom<LocalPoint>(dx, dy)],
-                pressures,
-              },
-              {
-                informMutation: false,
-                isDragging: false,
-              },
+          if (event.altKey) {
+            this.setActiveTool(
+              { type: "lasso", fromSelection: true },
+              { keepSelection: event.shiftKey },
             );
+            this.lassoTrail.startPath(
+              pointerDownState.origin.x,
+              pointerDownState.origin.y,
+              event.shiftKey,
+            );
+            this.setAppState({
+              selectionElement: null,
+            });
+            return;
+          }
+          this.maybeDragNewGenericElement(pointerDownState, event);
+        } else if (this.state.activeTool.type === "lasso") {
+          if (!event.altKey && this.state.activeTool.fromSelection) {
+            this.setActiveTool({ type: "selection" });
+            this.createGenericElementOnPointerDown(
+              "selection",
+              pointerDownState,
+            );
+            pointerDownState.lastCoords.x = pointerCoords.x;
+            pointerDownState.lastCoords.y = pointerCoords.y;
+            this.maybeDragNewGenericElement(pointerDownState, event);
+            this.lassoTrail.endPath();
+          } else {
+            this.lassoTrail.addPointToPath(
+              pointerCoords.x,
+              pointerCoords.y,
+              event.shiftKey,
+            );
+          }
+        } else {
+          // It is very important to read this.state within each move event,
+          // otherwise we would read a stale one!
+          const newElement = this.state.newElement;
+
+          if (!newElement) {
+            return;
+          }
+
+          if (newElement.type === "freedraw") {
+            const points = newElement.points;
+            const dx = pointerCoords.x - newElement.x;
+            const dy = pointerCoords.y - newElement.y;
+
+            const lastPoint = points.length > 0 && points[points.length - 1];
+            const discardPoint =
+              lastPoint && lastPoint[0] === dx && lastPoint[1] === dy;
+
+            if (!discardPoint) {
+              const pressures = newElement.simulatePressure
+                ? newElement.pressures
+                : [...newElement.pressures, event.pressure];
+
+              this.scene.mutateElement(
+                newElement,
+                {
+                  points: [...points, pointFrom<LocalPoint>(dx, dy)],
+                  pressures,
+                },
+                {
+                  informMutation: false,
+                  isDragging: false,
+                },
+              );
+
+              this.setState({
+                newElement,
+              });
+            }
+          } else if (isLinearElement(newElement) && !newElement.isDeleted) {
+            pointerDownState.drag.hasOccurred = true;
+            const points = newElement.points;
+
+            invariant(
+              points.length > 1,
+              "Do not create linear elements with less than 2 points",
+            );
+
+            let linearElementEditor = this.state.selectedLinearElement;
+
+            if (
+              !linearElementEditor ||
+              linearElementEditor.elementId !== newElement.id
+            ) {
+              linearElementEditor = new LinearElementEditor(
+                newElement,
+                this.scene.getNonDeletedElementsMap(),
+              );
+            }
+
+            const lastClickedPointOutOfBounds =
+              linearElementEditor &&
+              (linearElementEditor.initialState.lastClickedPoint < 0 ||
+                linearElementEditor.initialState.lastClickedPoint >=
+                  points.length);
+            if (lastClickedPointOutOfBounds) {
+              console.warn(
+                "Last clicked point is out of bounds. Attempting to fix it.",
+              );
+              linearElementEditor = {
+                ...linearElementEditor,
+                selectedPointsIndices: [points.length - 1],
+                initialState: {
+                  ...linearElementEditor.initialState,
+                  prevSelectedPointsIndices: null,
+                  lastClickedPoint: points.length - 1,
+                },
+                hoverPointIndex: points.length - 1,
+              };
+            }
 
             this.setState({
               newElement,
+              ...LinearElementEditor.handlePointDragging(
+                event,
+                this,
+                gridX,
+                gridY,
+                linearElementEditor,
+              )!,
             });
+          } else {
+            pointerDownState.lastCoords.x = pointerCoords.x;
+            pointerDownState.lastCoords.y = pointerCoords.y;
+            this.maybeDragNewGenericElement(pointerDownState, event, false);
           }
-        } else if (isLinearElement(newElement) && !newElement.isDeleted) {
-          pointerDownState.drag.hasOccurred = true;
-          const points = newElement.points;
-
-          invariant(
-            points.length > 1,
-            "Do not create linear elements with less than 2 points",
-          );
-
-          let linearElementEditor = this.state.selectedLinearElement;
-
-          if (
-            !linearElementEditor ||
-            linearElementEditor.elementId !== newElement.id
-          ) {
-            linearElementEditor = new LinearElementEditor(
-              newElement,
-              this.scene.getNonDeletedElementsMap(),
-            );
-          }
-
-          const lastClickedPointOutOfBounds =
-            linearElementEditor &&
-            (linearElementEditor.initialState.lastClickedPoint < 0 ||
-              linearElementEditor.initialState.lastClickedPoint >=
-                points.length);
-          if (lastClickedPointOutOfBounds) {
-            console.warn(
-              "Last clicked point is out of bounds. Attempting to fix it.",
-            );
-            linearElementEditor = {
-              ...linearElementEditor,
-              selectedPointsIndices: [points.length - 1],
-              initialState: {
-                ...linearElementEditor.initialState,
-                prevSelectedPointsIndices: null,
-                lastClickedPoint: points.length - 1,
-              },
-              hoverPointIndex: points.length - 1,
-            };
-          }
-
-          this.setState({
-            newElement,
-            ...LinearElementEditor.handlePointDragging(
-              event,
-              this,
-              gridX,
-              gridY,
-              linearElementEditor,
-            )!,
-          });
-        } else {
-          pointerDownState.lastCoords.x = pointerCoords.x;
-          pointerDownState.lastCoords.y = pointerCoords.y;
-          this.maybeDragNewGenericElement(pointerDownState, event, false);
         }
-      }
 
-      this.selectionTool.handleBoxSelectionOnPointerMove(
-        event,
-        pointerDownState,
-      );
-    }, this.ownerWindow);
+        this.selectionTool.handleBoxSelectionOnPointerMove(
+          event,
+          pointerDownState,
+        );
+      },
+      this.ownerWindow,
+      this,
+    );
   }
 
   // Returns whether the pointer move happened over either scrollbar

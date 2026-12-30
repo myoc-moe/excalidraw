@@ -1574,7 +1574,9 @@ export interface GoogleFontsConfig {
    * CSS2 base URLs (without query) to load a family's `@font-face` rules from,
    * tried in order; a failing source is skipped for the rest of the session.
    * The fork sets the `family` (`<Family>:wght@<weight>`) and `display`
-   * params. Defaults to `https://fonts.googleapis.com/css2`.
+   * params. Defaults to `https://fonts.googleapis.com/css2`, also for an empty
+   * list. All editors on the page share their font loads: of the mounted
+   * editors with this function, the one that got it last is used.
    */
   fontCssUrls?: (family: string) => readonly string[];
 }
@@ -1670,6 +1672,7 @@ export type AppClassProperties = {
   imagePlaceholderUpdateEmitter: App["imagePlaceholderUpdateEmitter"];
   canvasLayers: App["canvasLayers"];
   lateImages: App["lateImages"];
+  zoomRedraw: App["zoomRedraw"];
   spoilers: App["spoilers"];
   files: BinaryFiles;
   editorInterface: App["editorInterface"];

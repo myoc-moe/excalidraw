@@ -63,6 +63,8 @@ class FakeWorker {
   static isBroken = false;
   /** files that cannot be read */
   static gone = new Set<Blob>();
+  /** files that a worker never ends with */
+  static stuck = new Set<Blob>();
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror: (() => void) | null = null;
   private isEnded = false;
@@ -75,6 +77,9 @@ class FakeWorker {
 
   postMessage(job: Job) {
     FakeWorker.jobs.push(job);
+    if (FakeWorker.stuck.has(job.blob)) {
+      return;
+    }
     const picture = (id: string, size: number, natural: number) => ({
       id,
       natural: { width: natural, height: natural },
@@ -123,7 +128,11 @@ const settle = () =>
     expect(stats.missing).toBe(0);
   });
 
-const addPhoto = (id: string, x = 0) => {
+const addPhoto = (
+  id: string,
+  x = 0,
+  blob = new Blob([id], { type: MIME_TYPES.jpg }),
+) => {
   API.setElements([
     ...h.elements,
     API.createElement({
@@ -143,7 +152,7 @@ const addPhoto = (id: string, x = 0) => {
         id: id as FileId,
         fileName: `${id}.jpg`,
         mimeType: MIME_TYPES.jpg,
-        blob: new Blob([id], { type: MIME_TYPES.jpg }),
+        blob,
         created: 1,
       },
     ]),
@@ -162,6 +171,7 @@ describe("MyOC: the experimental WebGL renderer", () => {
     FakeWorker.jobs = [];
     FakeWorker.isBroken = false;
     FakeWorker.gone.clear();
+    FakeWorker.stuck.clear();
     mockBoundingClientRect({ width: 1000, height: 800 });
     Object.assign(document.fonts, {
       addEventListener: () => {},
@@ -203,6 +213,20 @@ describe("MyOC: the experimental WebGL renderer", () => {
     expect(contexts).toHaveLength(0);
     expect(FakeWorker.jobs).toHaveLength(0);
     expect(promptEditors.size).toBe(0);
+    // and keeps nothing for it
+    addPhoto("photo");
+    void h.app.addImagePlaceholder(
+      "thumbnail" as FileId,
+      new File(["thumbnail"], "a.png", { type: MIME_TYPES.png }),
+    );
+    await waitFor(() =>
+      expect(h.app.imageCache.has("thumbnail" as FileId)).toBe(true),
+    );
+    expect(
+      h.app.imageCache.get("thumbnail" as FileId)!.thumbnailBlob,
+    ).toBeUndefined();
+    expect(contexts).toHaveLength(0);
+    expect(FakeWorker.jobs).toHaveLength(0);
   });
 
   it("draws the scene in a canvas of its own", async () => {
@@ -419,6 +443,284 @@ describe("MyOC: the experimental WebGL renderer", () => {
     const { length } = FakeWorker.jobs;
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(FakeWorker.jobs).toHaveLength(length);
+  });
+
+  /** its texture got smaller while it was out of the view */
+  const shrink = (id: string, size: number) => {
+    const { images } = getBackend() as any;
+    images.shrink(getRecord(id), size);
+  };
+  const setImage = (id: string, width: number, height: number) => {
+    const image = new Image();
+    Object.defineProperties(image, {
+      naturalWidth: { value: width },
+      naturalHeight: { value: height },
+    });
+    h.app.imageCache.set(id as FileId, {
+      image,
+      mimeType: MIME_TYPES.jpg,
+    });
+  };
+  const countDecodes = () =>
+    FakeWorker.jobs.filter(({ type }) => type === "decode").length;
+
+  it("does not decode a file that is gone again and again", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("photo");
+    await settle();
+    setImage("photo", 250, 250);
+    shrink("photo", 100);
+    expect(getRecord("photo").current.size).toBeLessThan(250);
+
+    FakeWorker.gone.add(h.app.files.photo.blob!);
+    API.setAppState({ zoom: { value: 2 as any } });
+    await waitFor(() => expect(getRecord("photo").isDead).toBe(true));
+    // the `<img>` that is there has more
+    await waitFor(() => expect(getRecord("photo").current.size).toBe(250));
+    await settle();
+    const count = countDecodes();
+    for (let i = 0; i < 10; i++) {
+      API.setAppState({ scrollX: i * 5 });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(countDecodes()).toBe(count);
+  });
+
+  it("tries a file again when the page shows", async () => {
+    let blob: Blob | null = null;
+    const rereadFile = vi.fn(async () => blob);
+    await render(<Excalidraw renderer="webgl" rereadFile={rereadFile} />);
+    addPhoto("photo");
+    await settle();
+    FakeWorker.gone.add(h.app.files.photo.blob!);
+    API.setAppState({ zoom: { value: 2 as any } });
+    await waitFor(() => expect(getRecord("photo").isDead).toBe(true));
+
+    blob = new Blob(["again"], { type: MIME_TYPES.jpg });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() =>
+      expect(getRecord("photo").current.size).toBeGreaterThanOrEqual(800),
+    );
+    // this one gets lost too
+    FakeWorker.gone.add(blob);
+    blob = new Blob(["and again"], { type: MIME_TYPES.jpg });
+    await settle();
+    shrink("photo", 300);
+    API.setAppState({ zoom: { value: 4 as any } });
+    await waitFor(() =>
+      expect(getRecord("photo").current.size).toBeGreaterThanOrEqual(1500),
+    );
+    expect(rereadFile).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows an image with no picture at all when its file is back", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    const gone = new Blob(["gone"], { type: MIME_TYPES.jpg });
+    FakeWorker.gone.add(gone);
+    addPhoto("photo", 0, gone);
+    await waitFor(() => expect(getRecord("photo")?.hasFailed).toBe(true));
+    FakeWorker.gone.clear();
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(getRecord("photo").current).not.toBe(null));
+    expect(getRecord("photo").hasFailed).toBe(false);
+    await settle();
+  });
+
+  it("takes a new file in place of one that is gone", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("photo");
+    await settle();
+    FakeWorker.gone.add(h.app.files.photo.blob!);
+    API.setAppState({ zoom: { value: 2 as any } });
+    await waitFor(() => expect(getRecord("photo").isDead).toBe(true));
+    h.app.files = {
+      photo: {
+        ...h.app.files.photo,
+        blob: new Blob(["new"], { type: MIME_TYPES.jpg }),
+      },
+    } as any;
+    API.setElements([...h.elements]);
+    API.updateElement(h.elements[0], { x: 10 });
+    await waitFor(() =>
+      expect(getRecord("photo").current.size).toBeGreaterThanOrEqual(800),
+    );
+  });
+
+  it("goes back to the file when its smaller copy cannot be decoded", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("photo");
+    await settle();
+    const middle = new Blob(["middle"], { type: MIME_TYPES.jpg });
+    const { images } = getBackend() as any;
+    images.onMiddle("photo", middle);
+    expect(getRecord("photo").middle).toBe(middle);
+    FakeWorker.gone.add(middle);
+    API.setAppState({ zoom: { value: 2 as any } });
+    await waitFor(() =>
+      expect(getRecord("photo").current.size).toBeGreaterThanOrEqual(800),
+    );
+    expect(getRecord("photo").middle).toBe(null);
+    expect(images.getMiddleBytes()).toBe(0);
+  });
+
+  it("asks the host for a few files at one time", async () => {
+    let running = 0;
+    let most = 0;
+    const rereadFile = vi.fn(async () => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      running--;
+      return null;
+    });
+    await render(<Excalidraw renderer="webgl" rereadFile={rereadFile} />);
+    for (let i = 0; i < 10; i++) {
+      const gone = new Blob([`${i}`], { type: MIME_TYPES.jpg });
+      FakeWorker.gone.add(gone);
+      addPhoto(`photo${i}`, i, gone);
+    }
+    await waitFor(() => expect(rereadFile).toHaveBeenCalledTimes(10));
+    expect(most).toBeLessThanOrEqual(6);
+  });
+
+  it("takes an image that is removed and comes back during its decode", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("photo");
+    const { elements } = h;
+    await waitFor(() => expect(countDecodes()).toBeGreaterThan(0));
+    API.setElements([]);
+    await waitFor(() => expect(getRecord("photo")).toBe(undefined));
+    API.setElements(elements);
+    await waitFor(() => expect(getRecord("photo")?.current).toBeTruthy());
+    await settle();
+    expect((getBackend() as any).images.getWaitingBytes()).toBe(0);
+  });
+
+  it("gets an SVG sharp up to its largest size, and then rests", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("svg");
+    await settle();
+    setImage("svg", 100, 100);
+    h.app.imageCache.get("svg" as FileId)!.mimeType = MIME_TYPES.svg;
+    h.app.files = {
+      svg: {
+        ...h.app.files.svg,
+        mimeType: MIME_TYPES.svg,
+        blob: new Blob(["svg"], { type: MIME_TYPES.svg }),
+      },
+    } as any;
+    for (const zoom of [6, 10]) {
+      API.setAppState({ zoom: { value: zoom as any } });
+      API.updateElement(h.elements[0], { x: zoom });
+      await waitFor(() => expect(getRecord("svg").current.size).toBe(2048));
+      await settle();
+    }
+  });
+
+  it("draws the label of a shape again after it was edited", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    const container = API.createElement({
+      type: "rectangle",
+      id: "box",
+      width: 200,
+      height: 100,
+      boundElements: [{ id: "label", type: "text" }],
+    });
+    const text = API.createElement({
+      type: "text",
+      id: "label",
+      text: "label",
+      containerId: "box",
+    });
+    API.setElements([container, text]);
+    await settle();
+    const getNode = () => (getBackend() as any).nodeOf.get("box");
+    const { key } = getNode().entry;
+    // no draw of its own, or it would show twice
+    API.setAppState({ editingTextElement: text as any });
+    await waitFor(() => expect(getNode().isTextShown).toBe(false));
+    await settle();
+    expect(getNode().entry.key).not.toBe(key);
+    const { rasters } = (getBackend() as any).cells;
+    API.setAppState({ editingTextElement: null });
+    await waitFor(() => expect(getNode().isTextShown).toBe(true));
+    await settle();
+    expect((getBackend() as any).cells.rasters).toBeGreaterThan(rasters);
+  });
+
+  it("frees what does not show when the page is hidden", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("a");
+    addPhoto("b", 5000);
+    await settle();
+    const { images } = getBackend() as any;
+    images.workers.idle.push({ terminate: vi.fn() });
+    const bytes = images.getBytes();
+    getBackend()!.goToBackground();
+    expect(images.workers.idle).toHaveLength(0);
+    expect(images.getBytes()).toBeLessThanOrEqual(bytes);
+    expect(getRecord("a").current.size).toBeGreaterThanOrEqual(400);
+  });
+
+  it("replaces a worker that never answers", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    const { workers } = (getBackend() as any).images;
+    const blob = new Blob(["stuck"]);
+    FakeWorker.stuck.add(blob);
+    const failed = vi.spyOn(workers.on, "failed");
+    vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    vi.useFakeTimers();
+    try {
+      workers.start(
+        { id: "x", blob, info: null, size: 100, wantsMiddle: "no" },
+        1,
+      );
+      expect(workers.isBusy("x")).toBe(true);
+      vi.advanceTimersByTime(29_000);
+      expect(failed).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2000);
+      expect(failed).toHaveBeenCalledWith("x");
+      expect(workers.isBusy("x")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes back to Canvas 2D when a restored context does not work", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onRendererFallback = vi.fn();
+    await render(
+      <Excalidraw renderer="webgl" onRendererFallback={onRendererFallback} />,
+    );
+    const backend = getBackend() as any;
+    backend.canvas.dispatchEvent(new Event("webglcontextlost"));
+    backend.start = () => {
+      throw new Error("no program");
+    };
+    act(() => {
+      backend.canvas.dispatchEvent(new Event("webglcontextrestored"));
+    });
+    expect(onRendererFallback).toHaveBeenCalledTimes(1);
+    expect(getBackend()).toBe(null);
+  });
+
+  it("draws at once when it is switched off during a zoom", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    API.setElements([API.createElement({ type: "rectangle", width: 100 })]);
+    await settle();
+    API.setAppState({
+      shouldCacheIgnoreZoom: true,
+      zoom: { value: 1.1 as any },
+    });
+    const layers = h.app.canvasLayers as any;
+    const widths: number[] = [];
+    const { update } = layers;
+    layers.update = (...args: unknown[]) => {
+      widths.push(h.app.canvas.width);
+      return update.apply(layers, args);
+    };
+    GlobalTestState.renderResult.rerender(<Excalidraw renderer="canvas" />);
+    await waitFor(() => expect(widths.length).toBeGreaterThan(0));
+    expect(Math.min(...widths)).toBeGreaterThan(0);
   });
 
   it("forgets the images that are gone from the board", async () => {

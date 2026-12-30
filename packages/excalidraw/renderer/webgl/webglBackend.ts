@@ -121,6 +121,8 @@ type Node = {
   /** the text in it, or null */
   text: NonDeletedExcalidrawElement | null;
   textVersion: number;
+  /** false while it is edited: the editor shows it then */
+  isTextShown: boolean;
   epoch: number;
   override: unknown;
   isErased: boolean;
@@ -179,7 +181,6 @@ type PushQuad = (
   color: RGBA | null,
 ) => void;
 
-/** longest and mean ms of a part of the work, for the report */
 /** MyOC: draws the static scene with WebGL2. Elements are pictures in textures, and
  * a pan or a zoom only changes a matrix. */
 export class WebGLBackend implements SceneBackend {
@@ -249,7 +250,6 @@ export class WebGLBackend implements SceneBackend {
   private isDestroyed = false;
 
   private draws = 0;
-  /** for the report */
   private hasPlaceholder = false;
   private placeholderIcon: Cell | null = null;
 
@@ -298,7 +298,7 @@ export class WebGLBackend implements SceneBackend {
     }
     this.canvas.addEventListener("webglcontextlost", this.onLost);
     this.canvas.addEventListener("webglcontextrestored", this.onRestored);
-    ownerDocument.addEventListener("visibilitychange", this.waitForContext);
+    ownerDocument.addEventListener("visibilitychange", this.onVisibility);
     ownerDocument.fonts?.addEventListener("loadingdone", this.onFonts);
   }
 
@@ -348,10 +348,34 @@ export class WebGLBackend implements SceneBackend {
     }
   };
 
+  private onVisibility = () => {
+    this.waitForContext();
+    if (!this.app.ownerDocument.hidden) {
+      // a file can be back, e.g. after a time offline
+      this.images.retryFiles();
+      this.schedule();
+    }
+  };
+
+  goToBackground() {
+    if (this.isLost) {
+      return;
+    }
+    this.images.goToBackground();
+    this.atlas.trim(this.now);
+    this.gl.flush();
+  }
+
   private onRestored = () => {
     this.isLost = false;
     this.waitForContext();
-    this.start();
+    try {
+      this.start();
+    } catch (error) {
+      console.error(error);
+      this.fallBack();
+      return;
+    }
     this.needsDraw = true;
     this.schedule();
   };
@@ -582,7 +606,14 @@ export class WebGLBackend implements SceneBackend {
     }
     this.restTimer = this.window.setTimeout(() => {
       this.restTimer = null;
-      if (this.isLost || this.isDestroyed || this.isMoving() || !this.view) {
+      if (
+        this.isLost ||
+        this.isDestroyed ||
+        this.isMoving() ||
+        !this.view ||
+        // `onVisibility` goes on
+        this.app.ownerDocument.hidden
+      ) {
         return;
       }
       const time = performance.now();
@@ -693,6 +724,7 @@ export class WebGLBackend implements SceneBackend {
         (!!element.link &&
           known.isSelected !== !!appState.selectedElementIds[element.id]) ||
         known.text !== text ||
+        known.isTextShown !== (!!text && elementsMap.has(text.id)) ||
         known.textVersion !== (text?.version ?? 0)
       ) {
         try {
@@ -736,6 +768,13 @@ export class WebGLBackend implements SceneBackend {
       this.isListOld = true;
     }
     this.cells.keep(elementsMap);
+    for (const [id, gif] of this.gifs) {
+      if (!nodeOf.has(id)) {
+        this.gl.deleteTexture(gif.texture);
+        this.gifs.delete(id);
+        this.isListOld = true;
+      }
+    }
   }
 
   private createNode(
@@ -772,6 +811,7 @@ export class WebGLBackend implements SceneBackend {
       version: element.version,
       text,
       textVersion: text?.version ?? 0,
+      isTextShown: !!text && elementsMap.has(text.id),
       epoch: this.epoch,
       override: renderConfig.elementRenderOverrides?.get(element.id),
       isErased: renderConfig.elementsPendingErasure.has(element.id),
@@ -1020,7 +1060,7 @@ export class WebGLBackend implements SceneBackend {
     };
 
     // images first, because they decide together how many px each can have
-    this.images.startList(now);
+    this.images.startList(now, this.getGifBytes());
     const near: {
       node: Node;
       isInView: boolean;
@@ -1132,6 +1172,9 @@ export class WebGLBackend implements SceneBackend {
         const gif = entry?.gif ? this.getGif(image, entry, scene) : null;
         if (entry?.gif) {
           gifs.push(image);
+        }
+        if (record) {
+          record.needsStill = !gif;
         }
         const texture = gif?.texture ?? record?.current?.texture ?? null;
         const isGif = entry?.mimeType === MIME_TYPES.gif;
@@ -1482,6 +1525,14 @@ export class WebGLBackend implements SceneBackend {
     return gif;
   }
 
+  private getGifBytes() {
+    let sum = 0;
+    for (const { bytes } of this.gifs.values()) {
+      sum += bytes;
+    }
+    return sum;
+  }
+
   private freeGifs(now: number) {
     for (const [id, gif] of this.gifs) {
       if (gif.lastUse < now - 60) {
@@ -1646,10 +1697,6 @@ export class WebGLBackend implements SceneBackend {
   }
 
   getStats(): SceneBackendStats {
-    let gifBytes = 0;
-    for (const { bytes } of this.gifs.values()) {
-      gifBytes += bytes;
-    }
     const atlasBytes = this.isLost ? 0 : this.atlas.getBytes();
     const isInView = this.scene && createGrownViewTest(this.scene.appState, 1);
     const unready =
@@ -1663,7 +1710,7 @@ export class WebGLBackend implements SceneBackend {
       draws: this.draws,
       missing: unready.filter(({ isMissing }) => isMissing).length,
       pending: unready.length || (isWaiting ? 1 : 0),
-      textureBytes: this.images.getBytes() + atlasBytes + gifBytes,
+      textureBytes: this.images.getBytes() + atlasBytes + this.getGifBytes(),
     };
   }
 
@@ -1684,7 +1731,7 @@ export class WebGLBackend implements SceneBackend {
     this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
     this.app.ownerDocument.removeEventListener(
       "visibilitychange",
-      this.waitForContext,
+      this.onVisibility,
     );
     this.app.ownerDocument.fonts?.removeEventListener(
       "loadingdone",
