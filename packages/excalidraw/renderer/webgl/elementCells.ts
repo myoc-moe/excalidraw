@@ -6,6 +6,7 @@ import {
   getElementAbsoluteCoords,
   getElementBounds,
   getSpoilerOverlay,
+  getSelectorAlpha,
   getSpoilerOverlayKey,
   isEmbeddableElement,
   isIframeLikeElement,
@@ -153,6 +154,8 @@ export class ElementCells {
       opacity,
       getLook(element),
       text && getLook(text),
+      getSelectorAlpha(element, scene.appState),
+      text && getSelectorAlpha(text, scene.appState),
       // it is not always in the middle
       text && [text.x - element.x, text.y - element.y, text.opacity],
       overlay && getSpoilerOverlayKey(overlay),

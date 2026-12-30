@@ -238,6 +238,9 @@ const StaticCanvas = (props: StaticCanvasProps) => {
           }
         }
         setHasBackend(!!backend);
+        if (!backend && renderer !== "canvas") {
+          app.props.onRendererFallback?.();
+        }
       };
       setBackend(
         createSceneBackend(renderer, app, () => {

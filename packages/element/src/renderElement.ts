@@ -1384,6 +1384,20 @@ export const renderSelectionElement = (
   context.restore();
 };
 
+/** below 1 for all but the target, while a link to an element is chosen */
+export const getSelectorAlpha = (
+  { id }: ExcalidrawElement,
+  appState: Pick<
+    StaticCanvasAppState | InteractiveCanvasAppState,
+    "openDialog" | "selectedElementIds" | "hoveredElementIds"
+  >,
+) =>
+  appState.openDialog?.name === "elementLinkSelector" &&
+  !appState.selectedElementIds[id] &&
+  !appState.hoveredElementIds[id]
+    ? DEFAULT_REDUCED_GLOBAL_ALPHA
+    : 1;
+
 export const renderElement = (
   element: NonDeletedExcalidrawElement,
   elementsMap: RenderableElementsMap,
@@ -1399,11 +1413,6 @@ export const renderElement = (
     allElementsMap,
   ),
 ) => {
-  const reduceAlphaForSelection =
-    appState.openDialog?.name === "elementLinkSelector" &&
-    !appState.selectedElementIds[element.id] &&
-    !appState.hoveredElementIds[element.id];
-
   const isDrawnDirectly =
     renderConfig.isExporting ||
     (!renderConfig.getMissingBitmapMode
@@ -1420,8 +1429,7 @@ export const renderElement = (
 
   context.save();
   context.globalAlpha =
-    renderState.opacity *
-    (reduceAlphaForSelection ? DEFAULT_REDUCED_GLOBAL_ALPHA : 1);
+    renderState.opacity * getSelectorAlpha(element, appState);
   // Cached bitmaps apply the offset before pixel snapping. Moving it into
   // the canvas transform first loses precision at half-device-pixel ties.
   if (

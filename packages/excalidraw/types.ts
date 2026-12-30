@@ -1272,6 +1272,12 @@ export interface ExcalidrawProps {
    */
   renderer?: SceneRenderer;
   /**
+   * MyOC: called when the editor draws with Canvas 2D although `renderer` asks
+   * for another one: at once when the browser cannot do it, or later when it
+   * stops. The editor does not try again until `renderer` changes.
+   */
+  onRendererFallback?: () => void;
+  /**
    * MyOC: called when the browser has emptied pictures of the canvas and the
    * editor draws them again, so that the host can count it. Only on iPad and
    * iPhone.

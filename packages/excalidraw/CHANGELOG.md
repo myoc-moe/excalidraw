@@ -17,7 +17,7 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
-- MyOC: add the experimental `renderer` prop. `renderer="webgl"` draws the scene with WebGL2 in place of Canvas 2D (`"canvas"`, the default). It can change while the editor is open. The editor goes back to Canvas 2D when WebGL2, workers or `OffscreenCanvas` do not work. A host with a Content-Security-Policy must allow `blob:` in `worker-src`. Exports always use Canvas 2D.
+- MyOC: add the experimental `renderer` prop. `renderer="webgl"` draws the scene with WebGL2 in place of Canvas 2D (`"canvas"`, the default). It can change while the editor is open. The editor goes back to Canvas 2D when WebGL2, workers or `OffscreenCanvas` do not work, and calls `onRendererFallback`. A host with a Content-Security-Policy must allow `blob:` in `worker-src`. Exports always use Canvas 2D.
 
 - MyOC: two fingers move the content exactly as far as they go. Before, the distance was doubled, which was right only when the browser sent the events of both fingers before a render.
 

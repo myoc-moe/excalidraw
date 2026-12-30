@@ -225,7 +225,7 @@ Preserve these Myoc UI removals when merging upstream Excalidraw:
   - It loads the files of images in its own workers, so `AppLateImages` does nothing while it is on. Never add a load of an original in an `<img>` for it.
   - On iOS, stability comes before speed: one photo in memory at a time, workers that end after 3 photos, and shorter limits. With more, Safari ended the page. Do not raise these numbers without runs on an iPad.
   - It must draw nothing at rest, and must not decide on two sizes of a texture that take turns.
-  - It falls back to Canvas 2D without WebGL2, `OffscreenCanvas` or workers (a Content-Security-Policy needs `blob:` in `worker-src`), and when a lost context does not come back.
+  - It falls back to Canvas 2D (and calls `onRendererFallback`) without WebGL2, `OffscreenCanvas` or workers (a Content-Security-Policy needs `blob:` in `worker-src`), and when a lost context does not come back.
   - `updatePromptly` (`reactUtils.ts`) shows a gesture one frame earlier, only while an editor with this renderer is open.
   - Tests: `tests/webglRenderer.test.tsx`.
 - Two fingers move the content exactly as far as they go (feng, 2026-12-30). Upstream multiplies the pan by 2, to make up for the first of two events that gets lost before a render. Keep our `updateMultiTouchGesture`, which works from the state before each step. Tests: `rotateView.test.tsx`, `viewpointFlip.test.tsx`, `viewpointRotation.test.tsx`.

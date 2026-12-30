@@ -225,16 +225,23 @@ describe("MyOC: the experimental WebGL renderer", () => {
   });
 
   it("can change while the editor is open", async () => {
-    await render(<Excalidraw />);
+    const onRendererFallback = vi.fn();
+    await render(<Excalidraw onRendererFallback={onRendererFallback} />);
     const { rerender } = GlobalTestState.renderResult;
 
-    rerender(<Excalidraw renderer="webgl" />);
+    rerender(
+      <Excalidraw renderer="webgl" onRendererFallback={onRendererFallback} />,
+    );
     await waitFor(() => expect(getBackend()).not.toBe(null));
     const { canvas } = getBackend()!;
     expect(promptEditors.has(h.app)).toBe(true);
 
-    rerender(<Excalidraw renderer="canvas" />);
+    rerender(
+      <Excalidraw renderer="canvas" onRendererFallback={onRendererFallback} />,
+    );
     await waitFor(() => expect(getBackend()).toBe(null));
+    // the host wanted that
+    expect(onRendererFallback).not.toHaveBeenCalled();
     expect(canvas.isConnected).toBe(false);
     expect(promptEditors.size).toBe(0);
     // it has its size again
@@ -247,7 +254,11 @@ describe("MyOC: the experimental WebGL renderer", () => {
   it("goes back to Canvas 2D without WebGL2", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     hasWebGL2 = false;
-    await render(<Excalidraw renderer="webgl" />);
+    const onRendererFallback = vi.fn();
+    await render(
+      <Excalidraw renderer="webgl" onRendererFallback={onRendererFallback} />,
+    );
+    expect(onRendererFallback).toHaveBeenCalledTimes(1);
     expect(getBackend()).toBe(null);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(h.app.canvas.width).toBeGreaterThan(0);
@@ -256,8 +267,12 @@ describe("MyOC: the experimental WebGL renderer", () => {
   it("goes back to Canvas 2D without workers, e.g. for a CSP", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     FakeWorker.isBroken = true;
-    await render(<Excalidraw renderer="webgl" />);
+    const onRendererFallback = vi.fn();
+    await render(
+      <Excalidraw renderer="webgl" onRendererFallback={onRendererFallback} />,
+    );
     await waitFor(() => expect(getBackend()).toBe(null));
+    expect(onRendererFallback).toHaveBeenCalledTimes(1);
     expect(promptEditors.size).toBe(0);
     // and does not try again with each render
     const count = contexts.length;

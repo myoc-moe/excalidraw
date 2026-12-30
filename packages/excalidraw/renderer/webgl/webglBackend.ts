@@ -10,6 +10,7 @@ import {
 } from "@excalidraw/common";
 import {
   getBoundTextElement,
+  getSelectorAlpha,
   getCornerRadius,
   getElementAbsoluteCoords,
   getElementBounds,
@@ -620,6 +621,9 @@ export class WebGLBackend implements SceneBackend {
       appState.frameToHighlight?.version,
       appState.selectedElementsAreBeingDragged,
       appState.croppingElementId,
+      ...(appState.openDialog?.name === "elementLinkSelector"
+        ? [appState.selectedElementIds, appState.hoveredElementIds]
+        : []),
       // it moves whole groups into a frame
       appState.frameToHighlight && appState.selectedElementIds,
       renderConfig.spoiler,
@@ -725,20 +729,28 @@ export class WebGLBackend implements SceneBackend {
     getClipFrame: ReturnType<typeof createFrameClipTest>,
   ): Node {
     const { appState, elementsMap, allElementsMap, renderConfig } = scene;
-    const state = resolveElementRenderState(
+    const renderState = resolveElementRenderState(
       element,
       elementsMap,
       renderConfig,
       allElementsMap,
     );
-    const { x, y } = state.offset;
+    const { x, y } = renderState.offset;
     const [x1, y1, x2, y2] = getElementBounds(element, allElementsMap);
     const isFrame = isFrameLikeElement(element);
-    const frame = isFrame ? null : getClipFrame(element, state);
+    const frame = isFrame ? null : getClipFrame(element, renderState);
     const isImage =
       isInitializedImageElement(element) &&
       element.status !== "error" &&
       !isImageSpoilerHidden(element, renderConfig.spoiler);
+    // a shape gets it in its picture
+    const state =
+      isFrame || isImage
+        ? {
+            ...renderState,
+            opacity: renderState.opacity * getSelectorAlpha(element, appState),
+          }
+        : renderState;
     const node: Node = {
       element,
       version: element.version,
