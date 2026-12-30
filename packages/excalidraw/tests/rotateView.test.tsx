@@ -549,6 +549,35 @@ describe("MyOC regression: two-finger twist", () => {
     release();
   });
 
+  it("keeps the content under the fingers when a pan becomes a twist", async () => {
+    await setup();
+    h.app.canvasLayers.backend = {
+      canvas: document.createElement("canvas"),
+      render: () => {},
+      flush: () => {},
+      destroy: () => {},
+    } as unknown as SceneBackend;
+    press();
+    const toClient = ({ x, y }: { x: number; y: number }) =>
+      sceneCoordsToViewportCoords({ sceneX: x, sceneY: y }, h.state);
+    const point = viewportCoordsToSceneCoords(
+      { clientX: CENTRE.x, clientY: CENTRE.y },
+      h.state,
+    );
+    for (let step = 1; step <= 12; step++) {
+      const centre = { x: CENTRE.x + step * 20, y: CENTRE.y };
+      // both events come before a render
+      act(() => {
+        unstable_batchedUpdates(() => moveTo(step * 4, 200, centre));
+      });
+      const client = toClient(point);
+      expect(client.x).toBeCloseTo(centre.x, 0);
+      expect(client.y).toBeCloseTo(centre.y, 0);
+    }
+    expect(h.state.viewpointRotation).not.toBe(0);
+    release();
+  });
+
   it("turns about the point between the fingers after the threshold", async () => {
     await setup();
     API.setAppState({

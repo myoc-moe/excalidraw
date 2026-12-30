@@ -1651,6 +1651,7 @@ export type AppClassProperties = {
   imagePlaceholderUpdateEmitter: App["imagePlaceholderUpdateEmitter"];
   canvasLayers: App["canvasLayers"];
   lateImages: App["lateImages"];
+  zoomRedraw: App["zoomRedraw"];
   spoilers: App["spoilers"];
   files: BinaryFiles;
   editorInterface: App["editorInterface"];

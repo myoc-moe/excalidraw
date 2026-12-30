@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { isShallowEqual } from "@excalidraw/common";
-import { hasActiveGifDecode } from "@excalidraw/element";
+import {
+  elementWithCanvasCache,
+  hasActiveGifDecode,
+} from "@excalidraw/element";
 
 import type {
   NonDeletedExcalidrawElement,
@@ -230,7 +233,13 @@ const StaticCanvas = (props: StaticCanvasProps) => {
         isCanvas2DForced.current = !backend;
         if (backend) {
           promptEditors.add(app);
+          // all that Canvas 2D has in memory
           app.lateImages.release();
+          app.zoomRedraw.destroy();
+          elementWithCanvasCache.release(app.renderEnvironment);
+          for (const element of app.scene.getNonDeletedElements()) {
+            elementWithCanvasCache.remove(element);
+          }
         } else {
           promptEditors.delete(app);
           if (last) {
@@ -252,6 +261,11 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       );
     }
 
+    if (hasBackend !== !!app.canvasLayers.backend) {
+      // The next render comes at once, with the size of the canvas. A draw now
+      // would count as the one that shows, and the new size clears it.
+      return;
+    }
     renderCanvas();
   });
 

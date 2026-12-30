@@ -43,7 +43,8 @@ export class AppWheel {
     );
   };
 
-  handle = (event: WheelEvent) => updatePromptly(() => this.handleEvent(event));
+  handle = (event: WheelEvent) =>
+    updatePromptly(this.app, () => this.handleEvent(event));
 
   private handleEvent = (event: WheelEvent) => {
     // NOTE no preventDefault so the page can scroll over the editor
@@ -109,6 +110,7 @@ export class AppWheel {
       return;
     }
 
+    this.stopGlide();
     // Shift pans horizontally; ctrl/cmd+shift pans vertically.
     if (event.shiftKey) {
       // on Mac, shift+wheel tends to result in deltaX
@@ -120,7 +122,6 @@ export class AppWheel {
       return;
     }
 
-    this.stopGlide();
     this.app.viewport.panBy({ x: -deltaX, y: -deltaY }, { isPanStep: true });
   };
 
@@ -194,7 +195,7 @@ export class AppWheel {
         this.glide = null;
       } else {
         glide.frame = ownerWindow.requestAnimationFrame(() =>
-          updatePromptly(step),
+          updatePromptly(app, step),
         );
       }
     };

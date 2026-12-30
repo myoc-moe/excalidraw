@@ -164,9 +164,14 @@ const halve = async (bitmap, size, isStepwise) => {
   // each of them.
   let halved = bitmap;
   for (let part = 2; part <= half; part *= 2) {
-    const next = await scaleTo(halved, width / part, height / part, "low");
-    if (halved !== bitmap) { halved.close(); }
-    halved = next;
+    try {
+      const next = await scaleTo(halved, width / part, height / part, "low");
+      if (halved !== bitmap) { halved.close(); }
+      halved = next;
+    } catch (error) {
+      if (halved !== bitmap) { halved.close(); }
+      throw error;
+    }
   }
   return halved;
 };
@@ -181,17 +186,23 @@ const draw = async (bitmap, size, isStepwise, use) => {
   const height = Math.max(1, Math.round(bitmap.height * scale));
   const source = await halve(bitmap, size, isStepwise);
   canvas ??= new OffscreenCanvas(1, 1);
-  // clears it too
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  context.imageSmoothingQuality = "low";
-  context.drawImage(source, 0, 0, width, height);
-  if (source !== bitmap) { source.close(); }
-  const result = await use(context, width, height);
-  // no picture stays in memory between two jobs, unless another one draws now
-  if (canvas.width === width && canvas.height === height) { canvas.width = 0; }
-  return result;
+  try {
+    let context;
+    try {
+      // clears it too
+      canvas.width = width;
+      canvas.height = height;
+      context = canvas.getContext("2d", { willReadFrequently: true });
+      context.imageSmoothingQuality = "low";
+      context.drawImage(source, 0, 0, width, height);
+    } finally {
+      if (source !== bitmap) { source.close(); }
+    }
+    return await use(context, width, height);
+  } finally {
+    // no picture stays in memory between two jobs, unless another one draws now
+    if (canvas.width === width && canvas.height === height) { canvas.width = 0; }
+  }
 };
 
 /** With the colors multiplied by the alpha, as the graphics chip wants them. */
@@ -251,10 +262,17 @@ const decode = async ({ id, blob, info, size, wantsMiddle, isStepwise }) => {
     ? { width: info?.width ?? bitmap.width, height: info?.height ?? bitmap.height }
     : null;
   const longest = Math.max(natural?.width ?? 0, natural?.height ?? 0);
-  const { data, width, height } = await draw(
-    bitmap, size, isStepwise,
-    (context, width, height) => context.getImageData(0, 0, width, height),
-  );
+  let picture;
+  try {
+    picture = await draw(
+      bitmap, size, isStepwise,
+      (context, width, height) => context.getImageData(0, 0, width, height),
+    );
+  } catch (error) {
+    bitmap.close();
+    throw error;
+  }
+  const { data, width, height } = picture;
   if (info?.type !== "image/jpeg") { premultiply(data); }
   const makesMiddle = isFull && wantsMiddle !== "no" && longest > MIDDLE * 1.5;
   if (makesMiddle) {
@@ -374,15 +392,24 @@ type Message =
   | { type: "middle"; id: string; blob: Blob }
   | { type: "prepared"; id: string; blob: Blob | null };
 
+type Job = {
+  ids: string[];
+  /** of the file, which the worker has in memory */
+  pixels: number;
+  timer?: number;
+};
+
+/** ms after which a worker that does not answer is replaced */
+const JOB_TIMEOUT = 30_000;
+
 export class DecodeWorkers {
   private url: string | null = null;
   private idle: Worker[] = [];
-  /** the pixels of the file that each worker has in memory */
   /** when the last decode of a photo ended */
   lastPhoto = 0;
   /** photos that each worker has decoded */
   private photos = new Map<Worker, number>();
-  private busy = new Map<Worker, { ids: string[]; pixels: number }>();
+  private busy = new Map<Worker, Job>();
   /** workers with thumbnails */
   private batches = 0;
   private probes = new Set<Worker>();
@@ -450,10 +477,37 @@ export class DecodeWorkers {
     return this.busy.size < (isMoving ? Math.min(moving, workers) : workers);
   }
 
+  /** `failure`: what counts as the answer when none comes. One stuck worker
+   * would else keep its place, on iOS that of the only photo. */
+  private setBusy(
+    worker: Worker,
+    ids: string[],
+    pixels: number,
+    failure: Message,
+  ) {
+    const job: Job = { ids, pixels };
+    this.busy.set(worker, job);
+    const wait = () => {
+      const start = performance.now();
+      job.timer = this.window.setTimeout(() => {
+        if (
+          this.window.document.hidden ||
+          performance.now() - start > JOB_TIMEOUT * 1.5
+        ) {
+          // the browser stopped the page, and the worker with it
+          wait();
+        } else {
+          this.take(worker, failure, true);
+        }
+      }, JOB_TIMEOUT);
+    };
+    wait();
+  }
+
   start(job: DecodeJob, pixels: number) {
     const worker = this.idle.pop() ?? this.create();
     if (worker) {
-      this.busy.set(worker, { ids: [job.id], pixels });
+      this.setBusy(worker, [job.id], pixels, { type: "failed", id: job.id });
       worker.postMessage({ type: "decode", ...job });
     }
   }
@@ -462,7 +516,11 @@ export class DecodeWorkers {
     const worker = this.idle.pop() ?? this.create();
     if (worker) {
       const pixels = job.info ? job.info.width * job.info.height : 12e6;
-      this.busy.set(worker, { ids: [job.id], pixels });
+      this.setBusy(worker, [job.id], pixels, {
+        type: "prepared",
+        id: job.id,
+        blob: null,
+      });
       worker.postMessage({ type: "prepare", ...job });
     }
   }
@@ -474,7 +532,11 @@ export class DecodeWorkers {
     const worker = this.idle.pop() ?? this.create();
     if (worker) {
       this.batches++;
-      this.busy.set(worker, { ids: files.map(({ id }) => id), pixels: 0 });
+      const ids = files.map(({ id }) => id);
+      this.setBusy(worker, ids, 0, {
+        type: "thumbnails",
+        images: ids.map((id) => ({ id, natural: null })),
+      });
       worker.postMessage({ type: "thumbnails", files, isStepwise });
     }
   }
@@ -515,41 +577,8 @@ export class DecodeWorkers {
         new Blob([DECODE_WORKER_SOURCE], { type: "text/javascript" }),
       );
       const worker = new Worker(this.url);
-      worker.onmessage = ({ data }: MessageEvent<Message>) => {
-        if (data.type === "probed") {
-          // each has one job only
-          this.probes.delete(worker);
-          worker.terminate();
-          this.on.probed(data.infos);
-          return;
-        }
-        if (data.type === "middle") {
-          this.on.middle(data.id, data.blob);
-          return;
-        }
-        const isPhoto = (this.busy.get(worker)?.pixels ?? 0) > PHOTO_PIXELS;
-        this.busy.delete(worker);
-        if (isPhoto) {
-          this.lastPhoto = performance.now();
-          this.photos.set(worker, (this.photos.get(worker) ?? 0) + 1);
-        }
-        if ((this.photos.get(worker) ?? 0) >= this.limits.photos) {
-          this.photos.delete(worker);
-          worker.terminate();
-        } else {
-          this.idle.push(worker);
-        }
-        if (data.type === "thumbnails") {
-          this.batches--;
-          this.on.thumbnails(data.images);
-        } else if (data.type === "prepared") {
-          this.on.prepared(data.id, data.blob);
-        } else if (data.type === "decoded") {
-          this.on.decoded(data);
-        } else {
-          this.on.failed(data.id);
-        }
-      };
+      worker.onmessage = ({ data }: MessageEvent<Message>) =>
+        this.take(worker, data);
       worker.onerror = () => this.on.noWorker();
       return worker;
     } catch {
@@ -558,11 +587,57 @@ export class DecodeWorkers {
     }
   }
 
+  private take(worker: Worker, data: Message, isStuck = false) {
+    if (data.type === "probed") {
+      // each has one job only
+      this.probes.delete(worker);
+      worker.terminate();
+      this.on.probed(data.infos);
+      return;
+    }
+    if (data.type === "middle") {
+      this.on.middle(data.id, data.blob);
+      return;
+    }
+    const job = this.busy.get(worker);
+    const isPhoto = (job?.pixels ?? 0) > PHOTO_PIXELS;
+    this.window.clearTimeout(job?.timer);
+    this.busy.delete(worker);
+    if (isPhoto) {
+      this.lastPhoto = performance.now();
+      this.photos.set(worker, (this.photos.get(worker) ?? 0) + 1);
+    }
+    if (
+      isStuck ||
+      (this.photos.get(worker) ?? 0) >= this.limits.photos ||
+      // see `endIdle`
+      this.window.document.hidden
+    ) {
+      this.photos.delete(worker);
+      worker.terminate();
+    } else {
+      this.idle.push(worker);
+    }
+    if (data.type === "thumbnails") {
+      this.batches--;
+      this.on.thumbnails(data.images);
+    } else if (data.type === "prepared") {
+      this.on.prepared(data.id, data.blob);
+    } else if (data.type === "decoded") {
+      this.on.decoded(data);
+    } else {
+      this.on.failed(data.id);
+    }
+  }
+
   destroy() {
     for (const worker of [...this.idle, ...this.busy.keys(), ...this.probes]) {
       worker.terminate();
     }
     this.idle = [];
+    for (const { timer } of this.busy.values()) {
+      this.window.clearTimeout(timer);
+    }
     this.busy.clear();
     this.probes.clear();
     if (this.url) {

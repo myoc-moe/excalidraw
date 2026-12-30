@@ -18,11 +18,19 @@ export const promptEditors = new Set<object>();
 /** frame of the last prompt update: a second one in it would be for nothing */
 let promptFrame: unknown = null;
 
-/** Runs the update of a gesture, so that the next frame on screen has it. */
-export const updatePromptly = (update: () => void) => {
+/** Runs the update of a gesture. For an editor in `promptEditors`, the next frame
+ * on screen has it. */
+export const updatePromptly = (
+  editor: object | undefined,
+  update: () => void,
+) => {
+  if (!editor || !promptEditors.has(editor)) {
+    unstable_batchedUpdates(update);
+    return;
+  }
   const frame =
     typeof document === "undefined" ? null : document.timeline?.currentTime;
-  if (promptEditors.size && (!frame || frame !== promptFrame)) {
+  if (!frame || frame !== promptFrame) {
     promptFrame = frame;
     flushSync(update);
   } else {
@@ -48,12 +56,14 @@ export const withBatchedUpdatesThrottled = <
 >(
   func: Parameters<TFunction>["length"] extends 0 | 1 ? TFunction : never,
   ownerWindow: Window = window,
+  /** see `updatePromptly` */
+  editor?: object,
 ) => {
   return throttleRAF<Parameters<TFunction>>(
     // @ts-ignore
     ((event) => {
       // @ts-ignore
-      updatePromptly(() => func(event));
+      updatePromptly(editor, () => func(event));
     }) as TFunction,
     ownerWindow,
   );

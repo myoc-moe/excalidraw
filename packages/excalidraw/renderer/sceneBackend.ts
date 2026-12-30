@@ -19,6 +19,8 @@ export interface SceneBackend {
   /** Draws now, so that the canvas can be read in the same task. The dots of the
    * ground are left out. */
   flush(): void;
+  /** Frees what the last draw did not show: the page is hidden now. */
+  goToBackground(): void;
   /** whether it draws the dots of the ground itself */
   readonly drawsDots?: boolean;
   /** For tests and measurements. */

@@ -154,6 +154,8 @@ export class ElementCells {
       opacity,
       getLook(element),
       text && getLook(text),
+      // a text that is edited is not drawn
+      text && scene.elementsMap.has(text.id),
       getSelectorAlpha(element, scene.appState),
       text && getSelectorAlpha(text, scene.appState),
       // it is not always in the middle

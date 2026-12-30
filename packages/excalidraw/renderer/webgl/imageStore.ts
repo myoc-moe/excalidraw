@@ -56,6 +56,14 @@ const SLOW_THUMBNAIL = 1;
 /** ms until an image that found no room tries it again: the fade of another one
  * can have ended then */
 const RETRY_DELAY = 250;
+/** The same for a file that cannot be read, twice as long after each failure, as
+ * in `AppLateImages`. */
+const RETRY_FILE_DELAY = 10_000;
+const MAX_RETRY_FILE_DELAY = 5 * 60_000;
+/** files that the host reads again at one time */
+const MAX_REREADS = 6;
+/** ms after which one no longer counts for that */
+const SLOW_REREAD = 3000;
 /** ms of the change from a soft picture to a sharp one */
 export const FADE = 140;
 /** a smaller step in size cannot be seen, so it needs no fade */
@@ -84,6 +92,10 @@ export type ImageRecord = {
   /** longest side of the thumbnail in px. 0: not known yet, -1: not readable */
   thumbnail: number;
   hasFailed: boolean;
+  /** The file cannot be read now. It is tried again after a pause. */
+  isDead: boolean;
+  /** the pause after the last failure, in ms */
+  deadDelay: number;
   /** the bytes that the host gave again, when the file could not be read */
   reread: Blob | null;
   /** The host was asked for them. It is asked once. */
@@ -91,6 +103,10 @@ export type ImageRecord = {
   isRereading: boolean;
   /** the last decode was that of the middle copy */
   isFromMiddle: boolean;
+  /** a GIF: no frame of it plays yet */
+  needsStill: boolean;
+  /** the `source` of the last decode */
+  decoded: unknown;
   decodes: number;
   current: ImageTexture | null;
   /** shows below the current one until the fade ends */
@@ -155,6 +171,8 @@ export class ImageStore {
   private uploads: Upload[] = [];
   private workers: DecodeWorkers;
   private bytes = 0;
+  /** what the frames of GIFs leave of the limit */
+  private maxBytes = IMAGE_TEXTURES_MAX_BYTES;
   private waitingBytes = 0;
   private middleBytes = 0;
   /** of the images in the view and those around it */
@@ -164,6 +182,12 @@ export class ImageStore {
   /** false during a zoom, when the size on screen changes with each step */
   private isExact = true;
   private photoTimer: number | null = null;
+  /** tries dead files again */
+  private fileTimer: { at: number; id: number } | null = null;
+  private rereads: { record: ImageRecord; file: BinaryFileData }[] = [];
+  private runningRereads = 0;
+  /** `startDecodes` made a texture itself */
+  private hasNew = false;
   /** an image that needs a decode did not get it in the last frame */
   private hasSkipped = false;
   /** the view is still, and wants its images as sharp as they can be */
@@ -301,10 +325,14 @@ export class ImageStore {
           isPrepared: false,
           thumbnail: 0,
           hasFailed: false,
+          isDead: false,
+          deadDelay: 0,
           reread: null,
           wasReread: false,
           isRereading: false,
           isFromMiddle: false,
+          needsStill: true,
+          decoded: null,
           decodes: 0,
           current: null,
           previous: null,
@@ -324,8 +352,14 @@ export class ImageStore {
       record.source = source;
       record.thumbnail = 0;
       record.hasFailed = false;
+      record.isDead = false;
+      record.deadDelay = 0;
       record.reread = null;
       record.wasReread = false;
+      record.info = null;
+      record.natural = Infinity;
+      record.isPrepared = false;
+      this.dropMiddle(record);
       if (
         file &&
         file.mimeType !== MIME_TYPES.svg &&
@@ -358,7 +392,7 @@ export class ImageStore {
           this.free(texture);
         }
       }
-      this.middleBytes -= record.middle?.size ?? 0;
+      this.dropMiddle(record);
       this.records.delete(fileId);
       hasRemoved = true;
     }
@@ -370,55 +404,117 @@ export class ImageStore {
 
   /** A file, or its middle copy, could not be decoded. */
   private onFailed(record: ImageRecord) {
+    if (record.decoded !== record.source) {
+      // there is another file now
+      return;
+    }
     if (record.isFromMiddle && record.middle) {
       // the file can still be fine
-      this.middleBytes -= record.middle.size;
-      record.middle = null;
+      this.dropMiddle(record);
       return;
     }
     const file = this.app.files[record.fileId];
     if (file && !record.wasReread && this.app.props.rereadFile) {
-      this.reread(record, file);
+      record.wasReread = true;
+      record.isRereading = true;
+      this.rereads.push({ record, file });
+      this.startRereads();
       return;
     }
-    // no more px than what is there, so that nothing asks for the file again
+    record.isDead = true;
     record.isPrepared = true;
-    const size = Math.max(
-      record.current?.size ?? 0,
-      record.thumbnail,
-      this.getThumbnailSize(record),
-      record.middle ? MIDDLE_SIZE : 0,
+    record.reread = null;
+    // Until then, what is there shows as it is. Without anything, the icon does.
+    record.hasFailed = !this.getLimit(record);
+    record.deadDelay = Math.min(
+      record.deadDelay * 2 || RETRY_FILE_DELAY,
+      MAX_RETRY_FILE_DELAY,
     );
-    if (size > 0) {
-      record.natural = size;
-    } else {
-      record.hasFailed = true;
+    this.scheduleRetry(record.deadDelay);
+  }
+
+  private dropMiddle(record: ImageRecord) {
+    this.middleBytes -= record.middle?.size ?? 0;
+    record.middle = null;
+  }
+
+  private scheduleRetry(delay: number) {
+    const at = performance.now() + delay;
+    if (this.fileTimer && this.fileTimer.at <= at) {
+      return;
+    }
+    const { ownerWindow } = this.app;
+    ownerWindow.clearTimeout(this.fileTimer?.id);
+    this.fileTimer = { at, id: ownerWindow.setTimeout(this.retryFiles, delay) };
+  }
+
+  /** Tries the files again that could not be read. Those that the view does not
+   * need cost nothing. */
+  retryFiles = () => {
+    this.app.ownerWindow.clearTimeout(this.fileTimer?.id);
+    this.fileTimer = null;
+    let hasDead = false;
+    for (const record of this.records.values()) {
+      if (record.isDead) {
+        record.isDead = false;
+        record.wasReread = false;
+        hasDead = true;
+      }
+    }
+    if (hasDead) {
+      this.options.onWork();
+    }
+  };
+
+  /** A few at a time: the host can have to download them. One that takes long
+   * makes room for the next. */
+  private startRereads() {
+    while (this.runningRereads < MAX_REREADS && this.rereads.length) {
+      const { record, file } = this.rereads.shift()!;
+      this.runningRereads++;
+      let hasEnded = false;
+      const end = () => {
+        if (!hasEnded) {
+          hasEnded = true;
+          this.runningRereads--;
+          this.startRereads();
+        }
+      };
+      const { ownerWindow } = this.app;
+      const timer = ownerWindow.setTimeout(end, SLOW_REREAD);
+      this.reread(record, file).finally(() => {
+        ownerWindow.clearTimeout(timer);
+        end();
+      });
     }
   }
 
   /** see `RereadFile` */
   private async reread(record: ImageRecord, file: BinaryFileData) {
-    const { source } = record;
-    record.wasReread = true;
-    record.isRereading = true;
+    const isCurrent = () =>
+      this.records.get(record.fileId) === record &&
+      this.app.files[record.fileId] === file;
     let blob: Blob | null = null;
     try {
-      blob = (await this.app.props.rereadFile?.(file)) ?? null;
+      blob = (isCurrent() && (await this.app.props.rereadFile?.(file))) || null;
     } catch (error) {
       console.error(error);
     }
     record.isRereading = false;
-    if (
-      this.records.get(record.fileId) !== record ||
-      record.source !== source
-    ) {
+    if (this.records.get(record.fileId) !== record) {
       return;
     }
-    if (blob) {
-      record.reread = getBinaryFileBlob({ ...file, blob, dataURL: undefined });
-      record.isPrepared = false;
-    } else {
-      this.onFailed(record);
+    if (isCurrent()) {
+      if (blob) {
+        record.reread = getBinaryFileBlob({
+          ...file,
+          blob,
+          dataURL: undefined,
+        });
+        record.isPrepared = false;
+      } else {
+        this.onFailed(record);
+      }
     }
     this.options.onWork();
   }
@@ -432,7 +528,10 @@ export class ImageStore {
   }
 
   /** Call it before a list is made. */
-  startList(now: number) {
+  startList(now: number, gifBytes: number) {
+    this.maxBytes =
+      IMAGE_TEXTURES_MAX_BYTES -
+      Math.min(gifBytes, IMAGE_TEXTURES_MAX_BYTES / 2);
     this.now = now;
     this.wanted = [];
   }
@@ -474,7 +573,7 @@ export class ImageStore {
       const { width, height } = record.info ?? { width: 4, height: 3 };
       const size = Math.min(
         roundUp((record.need * this.share) / STRETCH),
-        record.natural,
+        this.getLimit(record),
         MAX_SIZE,
       );
       const scale = size / Math.max(width, height);
@@ -485,11 +584,11 @@ export class ImageStore {
     for (const record of this.wanted) {
       bytes += record.isInView ? getNeeded(record) : 0;
     }
-    const room = IMAGE_TEXTURES_MAX_BYTES * 0.8;
+    const room = this.maxBytes * 0.8;
     this.share = bytes > room ? Math.sqrt(room / bytes) : 1;
     // Those around the view leave some room. Else each new texture throws out
     // another one, which is made again a moment later.
-    const roomAround = IMAGE_TEXTURES_MAX_BYTES * 0.5;
+    const roomAround = this.maxBytes * 0.5;
     let sum = 0;
     for (const record of this.wanted) {
       sum += getNeeded(record);
@@ -498,15 +597,37 @@ export class ImageStore {
     this.neededBytes = Math.min(sum, room);
   }
 
+  /** Longest side of the best picture that can be made now. For a file that
+   * cannot be read, that is what the page has besides it. */
+  private getLimit(record: ImageRecord) {
+    return record.isDead
+      ? Math.max(
+          record.current?.size ?? 0,
+          this.getThumbnailBlob(record) ? record.thumbnail : 0,
+          this.getThumbnailSize(record),
+          record.middle ? MIDDLE_SIZE : 0,
+        )
+      : record.natural;
+  }
+
+  /** the icon shows, until the file is tried again */
+  private isLost(record: ImageRecord) {
+    return record.hasFailed && record.isDead;
+  }
+
   /** px that the texture should have at least */
-  private getMinimum({ need, natural }: ImageRecord) {
+  private getMinimum(record: ImageRecord) {
     const stretch = this.isExact ? STRETCH : ZOOM_STRETCH;
-    return Math.min((need * this.share) / stretch, natural, MAX_SIZE);
+    return Math.min(
+      (record.need * this.share) / stretch,
+      this.getLimit(record),
+      MAX_SIZE,
+    );
   }
 
   isSharp(record: ImageRecord) {
     return (
-      record.hasFailed ||
+      this.isLost(record) ||
       (!!record.current &&
         record.current.size >= Math.floor(this.getMinimum(record)))
     );
@@ -517,13 +638,15 @@ export class ImageStore {
   private isPerfect(record: ImageRecord) {
     return (
       this.isSharp(record) &&
-      (record.hasFailed ||
+      (this.isLost(record) ||
         record.current!.size >= Math.min(MAX_SIZE, this.getPerfect(record)))
     );
   }
 
-  private getPerfect({ need, natural }: ImageRecord) {
-    return Math.floor(Math.min(need * this.share, natural, MAX_SIZE));
+  private getPerfect(record: ImageRecord) {
+    return Math.floor(
+      Math.min(record.need * this.share, this.getLimit(record), MAX_SIZE),
+    );
   }
 
   /** Call it when all is sharp and the view is still. Returns whether some
@@ -533,7 +656,7 @@ export class ImageStore {
       this.isRefining ||
       !this.isExact ||
       // a sharper one would take px from the others in the view
-      this.bytes > IMAGE_TEXTURES_MAX_BYTES * 0.85
+      this.bytes > this.maxBytes * 0.85
     ) {
       return false;
     }
@@ -695,10 +818,11 @@ export class ImageStore {
 
     const start = performance.now();
     this.hasSkipped = false;
+    this.hasNew = false;
     this.startThumbnails(time, isMoving);
     this.startDecodes(time, isMoving);
     this.stats.decodeStartMs += performance.now() - start;
-    return isNew;
+    return isNew || this.hasNew;
   }
 
   /** the file of the thumbnail, for a worker */
@@ -752,7 +876,7 @@ export class ImageStore {
             // so large that the next steps of the zoom need no other one
             // (a large one takes too much memory for that)
             roundUp(record.need * this.share, record.need > 1024 ? 4 : 1),
-            record.natural,
+            this.getLimit(record),
             MAX_SIZE,
           ),
     );
@@ -762,9 +886,7 @@ export class ImageStore {
     let files: { id: string; blob: Blob; size: number }[] = [];
     // More px than now, as far as the memory goes, so that a zoom needs no other
     // one. A px has 4 bytes, and few pictures are square.
-    const roomy = Math.sqrt(
-      (IMAGE_TEXTURES_MAX_BYTES * 0.5) / this.wanted.length / 4,
-    );
+    const roomy = Math.sqrt((this.maxBytes * 0.5) / this.wanted.length / 4);
     const isFew = this.wanted.filter(({ isInView }) => isInView).length < 40;
     let hasVisible = false;
     const start = () => {
@@ -860,7 +982,7 @@ export class ImageStore {
         // its place in the queue is worth more to those that stay
         (record.isLeaving && !!record.current) ||
         // its frames have textures of their own
-        !!this.app.imageCache.get(record.fileId)?.gif ||
+        (!!this.app.imageCache.get(record.fileId)?.gif && !record.needsStill) ||
         (!record.current && this.getThumbnailSize(record) >= record.need) ||
         !record.hasRoom
       ) {
@@ -876,6 +998,12 @@ export class ImageStore {
         file.mimeType === MIME_TYPES.gif
       ) {
         this.uploadImage(record, size, time);
+        continue;
+      }
+      if (record.isDead && !(record.middle && size <= MIDDLE_SIZE)) {
+        if (this.getThumbnailSize(record) > (record.current?.size ?? 0)) {
+          this.hasNew = this.uploadThumbnail(record, time) || this.hasNew;
+        }
         continue;
       }
       if (
@@ -919,6 +1047,7 @@ export class ImageStore {
         continue;
       }
       record.isFromMiddle = isFromMiddle;
+      record.decoded = record.source;
       this.stats.fromMiddle += isFromMiddle ? 1 : 0;
       this.workers.start(
         {
@@ -1040,6 +1169,11 @@ export class ImageStore {
     if (!record) {
       return;
     }
+    if (!record.isFromMiddle && record.decoded === record.source) {
+      // when it gets lost again, the host is asked again
+      record.wasReread = false;
+      record.deadDelay = 0;
+    }
     if (image.natural && !record.info) {
       // that of a middle copy is not larger than what is known
       const natural = Math.max(image.natural.width, image.natural.height);
@@ -1118,6 +1252,9 @@ export class ImageStore {
       }
       record.natural = natural;
     }
+    if (size > 2048) {
+      record.natural = Math.min(record.natural, 2048);
+    }
     const largest = Math.min(size, 2048, isSVG ? Infinity : natural);
     if (record.current && record.current.size >= largest) {
       return;
@@ -1132,12 +1269,12 @@ export class ImageStore {
         .getContext("2d", { willReadFrequently: true })!
         .drawImage(image, 0, 0, scratch.width, scratch.height);
       this.upload(target.texture, scratch);
-      if (size > 2048) {
-        record.natural = Math.min(record.natural, 2048);
-      }
       this.show(record, target, time);
+      this.hasNew = true;
       this.options.onWork();
     }
+    // up to 16 MB
+    scratch.width = 0;
   }
 
   private show(record: ImageRecord, target: ImageTexture, time: number) {
@@ -1151,6 +1288,7 @@ export class ImageStore {
     const old = record.current;
     record.current = target;
     record.refusals = 0;
+    record.hasFailed = false;
     const isVisible =
       record.isInView &&
       record.lastUse === this.now &&
@@ -1172,8 +1310,8 @@ export class ImageStore {
   /** null when there is no room */
   private create(width: number, height: number, owner: ImageRecord) {
     const bytes = getBytes(width, height);
-    return this.bytes + bytes <= IMAGE_TEXTURES_MAX_BYTES ||
-      this.trim(IMAGE_TEXTURES_MAX_BYTES - bytes, owner)
+    return this.bytes + bytes <= this.maxBytes ||
+      this.trim(this.maxBytes - bytes, owner)
       ? this.allocate(width, height)
       : null;
   }
@@ -1332,10 +1470,7 @@ export class ImageStore {
     let isNew = false;
     // a small picture of each image, so that a pan has no empty places
     const files: { id: string; blob: Blob; size: number }[] = [];
-    if (
-      this.bytes < IMAGE_TEXTURES_MAX_BYTES * 0.4 &&
-      this.workers.hasFreeWorker(true)
-    ) {
+    if (this.bytes < this.maxBytes * 0.4 && this.workers.hasFreeWorker(true)) {
       for (const record of this.records.values()) {
         const blob =
           !record.current && !record.hasFailed && !record.isUploading
@@ -1362,7 +1497,7 @@ export class ImageStore {
         if (
           !record.hasFailed &&
           !this.getThumbnailBlob(record) &&
-          this.bytes < IMAGE_TEXTURES_MAX_BYTES * 0.4 &&
+          this.bytes < this.maxBytes * 0.4 &&
           this.uploadThumbnail(record, time)
         ) {
           budget.use(record.current!.bytes / 1e6);
@@ -1385,6 +1520,18 @@ export class ImageStore {
       }
     }
     return { isNew, more: false };
+  }
+
+  /** The pictures of the last draw stay, so that nothing blinks on the way
+   * back. */
+  goToBackground() {
+    for (const upload of this.uploads.filter(
+      ({ record }) => record.lastUse !== this.now,
+    )) {
+      this.dropUpload(upload);
+    }
+    this.shrinkUnused(0);
+    this.workers.endIdle();
   }
 
   private shrinkUnused(limit: number) {
@@ -1421,6 +1568,10 @@ export class ImageStore {
 
   destroy() {
     this.workers.destroy();
+    const { ownerWindow } = this.app;
+    ownerWindow.clearTimeout(this.fileTimer?.id);
+    ownerWindow.clearTimeout(this.photoTimer ?? undefined);
+    this.rereads = [];
     for (const record of this.records.values()) {
       for (const texture of [record.current, record.previous]) {
         if (texture) {
