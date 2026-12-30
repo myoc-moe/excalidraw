@@ -2814,7 +2814,11 @@ class App extends React.Component<AppProps, AppState> {
                           />
                           {this.isDefaultUIEnabled() && <CursorHint />}
                           {this.isDefaultUIEnabled() && (
-                            <ImageButtons app={this} files={this.files} />
+                            <ImageButtons
+                              app={this}
+                              files={this.files}
+                              onContextMenu={this.handleCanvasContextMenu}
+                            />
                           )}
                           {this.isDefaultUIEnabled() &&
                             this.props.viewRotationEnabled && (

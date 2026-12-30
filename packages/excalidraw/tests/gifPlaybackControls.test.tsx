@@ -4,7 +4,7 @@ import { cleanup } from "@testing-library/react";
 import type { ExcalidrawImageElement, FileId } from "@excalidraw/element/types";
 import type { Radians } from "@excalidraw/math";
 
-import { IMAGE_BUTTON_INSET } from "../components/imageButtonsLayout";
+import { IMAGE_BUTTON_METRICS } from "../components/imageButtonsLayout";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -109,8 +109,8 @@ const loadLargeStyle = () => {
   const wrapper = document.querySelector<HTMLElement>(".image-buttons");
   expect(wrapper).not.toBeNull();
   return {
-    left: parseFloat(wrapper!.style.left) + IMAGE_BUTTON_INSET,
-    top: parseFloat(wrapper!.style.top) + IMAGE_BUTTON_INSET,
+    left: parseFloat(wrapper!.style.left) + IMAGE_BUTTON_METRICS.mouse.inset,
+    top: parseFloat(wrapper!.style.top) + IMAGE_BUTTON_METRICS.mouse.inset,
   };
 };
 

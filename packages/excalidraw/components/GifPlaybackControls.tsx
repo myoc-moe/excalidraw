@@ -16,17 +16,11 @@ import type {
 } from "@excalidraw/element/types";
 
 import { useExcalidrawAppState } from "./App";
-import { frames, nextFrame, prevFrame } from "./icons";
+import { frames, gifPlayIcon, nextFrame, prevFrame } from "./icons";
 
 import "./GifPlaybackControls.scss";
 
 import type { AppClassProperties, AppState, BinaryFiles } from "../types";
-
-const gifPlayIcon = (
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <path d="M8 5v14l11 -7z" />
-  </svg>
-);
 
 const gifPauseIcon = (
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

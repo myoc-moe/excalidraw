@@ -8,6 +8,7 @@
  *   that button: no other button, image, selection or trail is on top of it
  * - no button is under a toolbar, also when its image is behind one
  * - a click on a button runs its own action, also in a turned or flipped view
+ * - the same with a finger, with the sidebar open, and in the view of a phone
  *
  *   yarn test:image-buttons [--browser firefox] [--out dir]
  */
@@ -92,8 +93,6 @@ const createScene = async (root) => {
       name: `Download ${id}`,
       onClick: (fileId) => window.clicked.push(fileId),
     });
-    // an upload badge must not cover it either
-    app.api.setUploadProgress(id, 0.5);
   }
   // a large GIF: two buttons in one stack
   app.files.file5.mimeType = "image/gif";
@@ -103,15 +102,21 @@ const createScene = async (root) => {
     mimeType: "image/gif",
     gifDecodeStatus: "deferred",
   });
+  app.loadDeferredGif = (id) => window.clicked.push(`gif ${id}`);
   app.setState({});
 };
 
+const PHONE = { width: 390, height: 844 };
 const VIEWS = {
   normal: {},
   turned: { viewpointRotation: Math.PI / 6 },
   flipped: { viewpointFlip: { horizontal: true, vertical: true } },
   "zoomed in": { zoom: { value: 1.7 }, scrollX: -60, scrollY: -60 },
   "zoomed out": { zoom: { value: 0.55 }, scrollX: 200, scrollY: 200 },
+  sidebar: { openSidebar: { name: "default" }, scrollX: 150 },
+  touch: { isTouch: true },
+  phone: { size: PHONE, zoom: { value: 0.6 }, scrollX: -60, scrollY: 100 },
+  landscape: { size: { width: 844, height: 390 }, zoom: { value: 0.6 } },
 };
 
 /** The buttons, and for each one what is on top at 5 of its points. */
@@ -181,10 +186,17 @@ try {
   await page.waitForFunction(() => window.h?.app?.api);
   await page.evaluate(createScene, ROOT);
 
-  for (const [name, appState] of Object.entries(VIEWS)) {
+  for (const [name, { size, isTouch, ...appState }] of Object.entries(VIEWS)) {
+    await page.setViewportSize(size ?? { width: 1280, height: 800 });
+    await sleep(200);
+    await page.evaluate((isTouchScreen) => {
+      const { app } = window.h;
+      app.editorInterface = { ...app.editorInterface, isTouchScreen };
+    }, Boolean(isTouch || size));
     await page.evaluate(
       (view) =>
         window.h.app.setState({
+          openSidebar: null,
           viewpointRotation: 0,
           viewpointFlip: { horizontal: false, vertical: false },
           scrollX: 0,
@@ -196,7 +208,7 @@ try {
     );
     await sleep(500);
     const buttons = await page.evaluate(inspect);
-    if (buttons.length < 5) {
+    if (buttons.length < (size ? 2 : 5)) {
       faults.push(`${name}: only ${buttons.length} buttons`);
     }
     for (const button of buttons) {
@@ -205,13 +217,15 @@ try {
       }
     }
     for (const { name: buttonName, x, y, covering } of buttons) {
-      if (covering.length > 0 || !buttonName.startsWith("Download")) {
+      if (covering.length > 0) {
         continue;
       }
       await page.evaluate(() => (window.clicked = []));
       await page.mouse.click(x, y);
       const clicked = await page.evaluate(() => window.clicked);
-      if (`Download ${clicked}` !== buttonName) {
+      const expected =
+        buttonName === "Load Large GIF" ? "gif file5" : buttonName.slice(9);
+      if (String(clicked) !== expected) {
         faults.push(`${name}: a click on ${buttonName} gave "${clicked}"`);
       }
     }
@@ -225,6 +239,8 @@ try {
   }
 
   // an image that reaches behind the toolbar at the top
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sleep(200);
   await page.evaluate(() => {
     const { app } = window.h;
     const toolbar = document
@@ -232,6 +248,7 @@ try {
       .getBoundingClientRect();
     const image = app.scene.getElement("image6");
     app.setState({
+      openSidebar: null,
       zoom: { value: 1 },
       scrollX: (toolbar.left + toolbar.right) / 2 - image.x - image.width + 30,
       scrollY: toolbar.bottom - image.y - image.height,

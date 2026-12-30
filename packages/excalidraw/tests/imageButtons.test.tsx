@@ -1,5 +1,5 @@
 import { MIME_TYPES } from "@excalidraw/common";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
 import type { FileId } from "@excalidraw/element/types";
@@ -72,6 +72,7 @@ describe("the download button of an image", () => {
     fireEvent.pointerUp(button()!);
     fireEvent.click(button()!);
     expect(h.state.selectedElementIds).toEqual({});
+    expect(h.elements.length).toBe(1);
   });
 
   it("goes when the host takes the offer back, also after an upload badge", async () => {
@@ -106,6 +107,45 @@ describe("the download button of an image", () => {
     expect(button()).toBe(null);
     act(() => h.app.api.setSpoileredFileVisibility(PHOTO, "shown"));
     expect(button()).not.toBe(null);
+  });
+
+  it("lets the wheel pan and zoom the canvas over it, also over its icon", async () => {
+    await setup();
+    offer();
+    const { scrollY } = h.state;
+    fireEvent.wheel(button()!, { deltaY: 40 });
+    fireEvent.wheel(button()!.querySelector("svg")!, { deltaY: 40 });
+    await waitFor(() => expect(h.state.scrollY).toBeLessThan(scrollY - 40));
+    fireEvent.wheel(button()!, { deltaY: -40, ctrlKey: true });
+    await waitFor(() => expect(h.state.zoom.value).toBeGreaterThan(1));
+  });
+
+  it("opens the menu of the image on a right click", async () => {
+    await setup();
+    offer();
+    fireEvent.contextMenu(button()!, { button: 2, clientX: 480, clientY: 480 });
+    expect(h.state.contextMenu).not.toBe(null);
+    expect(h.state.selectedElementIds).toEqual({ "photo-el": true });
+  });
+
+  it("goes to the corner of the part that its frame shows", async () => {
+    await setup();
+    const [image] = h.elements;
+    const frame = API.createElement({
+      type: "frame",
+      id: "frame",
+      x: 100,
+      y: 200,
+      width: 300,
+      height: 200,
+    });
+    API.setElements([{ ...image, frameId: "frame" } as any, frame]);
+    offer();
+    const { left, top } = button()!.parentElement!.style;
+    const { offsetLeft, offsetTop, scrollX, scrollY } = h.state;
+    expect(offsetLeft + offsetTop).toBe(0);
+    expect(parseFloat(left)).toBe(400 + scrollX - 6);
+    expect(parseFloat(top)).toBe(400 + scrollY - 6);
   });
 
   it("stacks with the Load Large GIF button in one group", async () => {

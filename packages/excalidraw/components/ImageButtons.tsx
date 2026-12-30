@@ -3,37 +3,37 @@ import React from "react";
 import { MIME_TYPES, sceneBoundsToViewportBox } from "@excalidraw/common";
 import {
   getCommonBounds,
+  getContainingFrame,
   isInitializedImageElement,
 } from "@excalidraw/element";
 
+import type { Bounds } from "@excalidraw/common";
 import type {
-  ExcalidrawImageElement,
   InitializedExcalidrawImageElement,
   NonDeleted,
+  NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
 import { useExcalidrawAppState } from "./App";
+import { gifPlayIcon } from "./icons";
 import {
-  IMAGE_BUTTON_SIZE,
-  TOOLBAR_STRIPS,
+  IMAGE_BUTTON_METRICS,
+  IMAGE_BUTTON_PILL_SIZE,
   getImageButtonMaxWidth,
+  getToolbarStrips,
   layoutImageButtons,
 } from "./imageButtonsLayout";
 
 import "./ImageButtons.scss";
 
-import type { AppClassProperties, BinaryFiles } from "../types";
-import type { ImageButtonStack } from "./imageButtonsLayout";
+import type { AppClassProperties, AppState, BinaryFiles } from "../types";
+
+/** `--right-sidebar-width` of the default sidebar */
+const SIDEBAR_WIDTH = 302;
 
 const downloadIcon = (
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.2 4.2 0 0 1 .3 8.4M12 11v8.5M9 16.5l3 3 3-3" />
-  </svg>
-);
-
-const gifIcon = (
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <path d="M8 5v14l11-7z" />
   </svg>
 );
 
@@ -59,10 +59,9 @@ const getImageButtons = (
     return [];
   }
   const buttons: ImageButton[] = [];
-  const status = app.imageStatus.get(fileId);
-  const offer = status?.downloadOffer;
+  const offer = app.imageStatus.get(fileId)?.downloadOffer;
   // a running or failed download shows in the centre of the image
-  if (offer && !status.downloadError && !app.imageLoadingProgress.has(fileId)) {
+  if (offer && !app.spoilers.hasCenterStatus(fileId)) {
     buttons.push({
       type: "download",
       icon: downloadIcon,
@@ -77,7 +76,7 @@ const getImageButtons = (
   ) {
     buttons.push({
       type: "gif",
-      icon: gifIcon,
+      icon: gifPlayIcon,
       label: "Load Large GIF",
       name: "Load Large GIF",
       onClick: () => app.loadDeferredGif(fileId),
@@ -86,12 +85,48 @@ const getImageButtons = (
   return buttons;
 };
 
+/** The box on screen of the part of an image that is drawn, in the coords of
+ * the editor container. Null when its frame cuts all of it off. */
+const getVisibleBox = (
+  element: NonDeletedExcalidrawElement,
+  app: AppClassProperties,
+  appState: AppState,
+) => {
+  const boxOf = (bounds: Bounds) => {
+    const box = sceneBoundsToViewportBox(bounds, appState);
+    return {
+      left: box.left - appState.offsetLeft,
+      top: box.top - appState.offsetTop,
+      right: box.right - appState.offsetLeft,
+      bottom: box.bottom - appState.offsetTop,
+    };
+  };
+  const { enabled, clip } = appState.frameRendering;
+  const frame =
+    enabled && clip
+      ? getContainingFrame(element, app.scene.getNonDeletedElementsMap())
+      : null;
+  const bounds = getCommonBounds([element]);
+  if (!frame) {
+    return boxOf(bounds);
+  }
+  const frameBounds = getCommonBounds([frame]);
+  const minX = Math.max(bounds[0], frameBounds[0]);
+  const minY = Math.max(bounds[1], frameBounds[1]);
+  const maxX = Math.min(bounds[2], frameBounds[2]);
+  const maxY = Math.min(bounds[3], frameBounds[3]);
+  return minX < maxX && minY < maxY ? boxOf([minX, minY, maxX, maxY]) : null;
+};
+
 export const ImageButtons = ({
   app,
   files,
+  onContextMenu,
 }: {
   app: AppClassProperties;
   files: BinaryFiles;
+  /** the one of the canvas: the menu of the image opens on a button too */
+  onContextMenu: (event: React.MouseEvent<HTMLElement>) => void;
 }) => {
   const appState = useExcalidrawAppState();
   const [, rerender] = React.useReducer((version: number) => version + 1, 0);
@@ -106,42 +141,43 @@ export const ImageButtons = ({
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
   }, [app]);
 
-  const buttonsById = new Map<ExcalidrawImageElement["id"], ImageButton[]>();
-  const stacks: ImageButtonStack[] = [];
-  for (const element of app.scene.getNonDeletedElements()) {
+  const stacks = app.scene.getNonDeletedElements().flatMap((element) => {
     if (!isInitializedImageElement(element)) {
-      continue;
+      return [];
     }
     const buttons = getImageButtons(element, app, files);
-    if (buttons.length === 0) {
-      continue;
-    }
-    const box = sceneBoundsToViewportBox(getCommonBounds([element]), appState);
-    buttonsById.set(element.id, buttons);
-    stacks.push({
-      id: element.id,
-      left: box.left - appState.offsetLeft,
-      top: box.top - appState.offsetTop,
-      right: box.right - appState.offsetLeft,
-      bottom: box.bottom - appState.offsetTop,
-      labels: buttons.map(({ label }) => label),
-    });
-  }
+    const box =
+      buttons.length > 0 ? getVisibleBox(element, app, appState) : null;
+    return box
+      ? [
+          {
+            ...box,
+            id: element.id,
+            buttons,
+            labels: buttons.map(({ label }) => label),
+          },
+        ]
+      : [];
+  });
 
-  const strips =
-    TOOLBAR_STRIPS[
-      app.editorInterface.formFactor === "phone" ? "phone" : "desktop"
-    ];
+  const { formFactor, isTouchScreen } = app.editorInterface;
+  const metrics = IMAGE_BUTTON_METRICS[isTouchScreen ? "touch" : "mouse"];
+  const strips = getToolbarStrips({
+    isPhone: formFactor === "phone",
+    height: appState.height,
+    sidebarWidth: appState.openSidebar ? SIDEBAR_WIDTH : 0,
+  });
 
-  return layoutImageButtons(stacks, appState, strips).map(
-    ({ id, right, bottom, compact }) => (
+  return layoutImageButtons(stacks, appState, strips, metrics).map(
+    ({ stack: { id, buttons }, right, bottom, compact }) => (
       <div
         key={id}
         className="image-buttons"
-        style={{ left: right, top: bottom }}
+        style={{ left: right, top: bottom, gap: metrics.gap }}
         onPointerDown={(event) => event.stopPropagation()}
+        onContextMenu={onContextMenu}
       >
-        {buttonsById.get(id)!.map(({ type, icon, label, name, onClick }) => (
+        {buttons.map(({ type, icon, label, name, onClick }) => (
           <button
             key={type}
             type="button"
@@ -150,13 +186,22 @@ export const ImageButtons = ({
             aria-label={name}
             title={name}
             style={{
-              height: IMAGE_BUTTON_SIZE,
-              maxWidth: getImageButtonMaxWidth(label, compact),
+              height: metrics.size,
+              minWidth: metrics.size,
+              maxWidth: getImageButtonMaxWidth(label, compact, metrics),
+              padding: (metrics.size - IMAGE_BUTTON_PILL_SIZE) / 2,
             }}
             onClick={onClick}
           >
-            {icon}
-            {!compact && <span>{label}</span>}
+            <span
+              className="image-buttons__pill"
+              style={{ height: IMAGE_BUTTON_PILL_SIZE }}
+            >
+              {icon}
+              {!compact && (
+                <span className="image-buttons__label">{label}</span>
+              )}
+            </span>
           </button>
         ))}
       </div>
