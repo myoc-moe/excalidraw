@@ -103,6 +103,8 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     onBeforeInsertFiles,
     rereadFile,
     onPicturesLost,
+    renderer,
+    onRendererFallback,
     onError,
     detectScroll = true,
     handleKeyboardGlobally = false,
@@ -252,6 +254,8 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           onBeforeInsertFiles={onBeforeInsertFiles}
           rereadFile={rereadFile}
           onPicturesLost={onPicturesLost}
+          renderer={renderer}
+          onRendererFallback={onRendererFallback}
           onError={onError}
           detectScroll={detectScroll}
           handleKeyboardGlobally={handleKeyboardGlobally}
