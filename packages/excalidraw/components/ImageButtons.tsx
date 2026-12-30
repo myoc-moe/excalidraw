@@ -121,11 +121,14 @@ export const ImageButtons = ({
   app,
   files,
   onContextMenu,
+  hostBottomInset = 0,
 }: {
   app: AppClassProperties;
   files: BinaryFiles;
   /** the one of the canvas: the menu for this spot opens on a button too */
   onContextMenu: (event: React.MouseEvent<HTMLElement>) => void;
+  /** the height of the host's own UI at the bottom */
+  hostBottomInset?: number;
 }) => {
   const appState = useExcalidrawAppState();
   const [, rerender] = React.useReducer((version: number) => version + 1, 0);
@@ -167,6 +170,7 @@ export const ImageButtons = ({
   const strips = getToolbarStrips({
     isPhone: app.editorInterface.formFactor === "phone",
     height: appState.height,
+    hostBottomInset,
     sidebarWidth: appState.openSidebar ? RIGHT_SIDEBAR_WIDTH : 0,
   });
 

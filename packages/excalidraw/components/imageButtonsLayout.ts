@@ -53,15 +53,19 @@ export const getToolbarStrips = ({
   isPhone,
   height,
   sidebarWidth,
+  hostBottomInset,
 }: {
   isPhone: boolean;
   height: number;
   sidebarWidth: number;
-}): ViewStrips =>
-  isPhone
-    ? // two rows at the bottom; in landscape, the top has room for one only
-      { top: height < 500 ? 64 : 120, right: sidebarWidth, bottom: 110 }
-    : { top: 64, right: sidebarWidth, bottom: 64 };
+  hostBottomInset: number;
+}): ViewStrips => ({
+  // in landscape, the top of a phone has room for one row only
+  top: isPhone && height >= 500 ? 120 : 64,
+  right: sidebarWidth,
+  // a phone has two rows at the bottom
+  bottom: Math.max(isPhone ? 110 : 64, hostBottomInset),
+});
 
 /** The most that a button can take, for the short labels that we use. The button
  * gets it as its `max-width`, so the layout can rely on it. */

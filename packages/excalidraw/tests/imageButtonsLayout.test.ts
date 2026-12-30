@@ -150,9 +150,21 @@ describe("layoutImageButtons", () => {
       isPhone: true,
       height: 340,
       sidebarWidth: 0,
+      hostBottomInset: 0,
     });
     expect(340 - top - bottom).toBeGreaterThan(150);
     // the two rows of its toolbars
     expect(bottom).toBeGreaterThanOrEqual(90);
+  });
+
+  it("leaves room for the UI of the host at the bottom", () => {
+    const options = { isPhone: false, height: 800, sidebarWidth: 0 };
+    expect(getToolbarStrips({ ...options, hostBottomInset: 140 }).bottom).toBe(
+      140,
+    );
+    // the toolbars stay clear when the host needs less
+    expect(getToolbarStrips({ ...options, hostBottomInset: 10 }).bottom).toBe(
+      64,
+    );
   });
 });

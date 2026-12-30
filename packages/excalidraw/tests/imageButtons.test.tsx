@@ -18,8 +18,13 @@ const { h } = window;
 
 const PHOTO = "photo" as FileId;
 
-const setup = async () => {
-  await render(<Excalidraw handleKeyboardGlobally={true} />);
+const setup = async (hostBottomInset?: number) => {
+  await render(
+    <Excalidraw
+      handleKeyboardGlobally={true}
+      hostBottomInset={hostBottomInset}
+    />,
+  );
   API.setElements([
     API.createElement({
       type: "image",
@@ -159,6 +164,13 @@ describe("the download button of an image", () => {
     expect(offsetLeft + offsetTop).toBe(0);
     expect(parseFloat(left)).toBe(400 + scrollX - 6);
     expect(parseFloat(top)).toBe(400 + scrollY - 6);
+  });
+
+  it("stays above the UI of the host at the bottom", async () => {
+    // the view is 900 high, and the image ends at 500
+    await setup(450);
+    offer();
+    expect(parseFloat(button()!.parentElement!.style.top)).toBe(900 - 450 - 6);
   });
 
   it("stacks with the Load Large GIF button in one group", async () => {

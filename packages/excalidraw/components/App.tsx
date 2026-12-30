@@ -2818,6 +2818,7 @@ class App extends React.Component<AppProps, AppState> {
                               app={this}
                               files={this.files}
                               onContextMenu={this.handleCanvasContextMenu}
+                              hostBottomInset={this.props.hostBottomInset}
                             />
                           )}
                           {this.isDefaultUIEnabled() &&
