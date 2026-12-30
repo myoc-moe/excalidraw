@@ -2,6 +2,9 @@
  * tenth of the time of a photo of 12 megapixels. */
 export const MIDDLE_SIZE = 1280;
 
+/** a file with more px takes much memory */
+export const PHOTO_PIXELS = 3e6;
+
 /**
  * Runs from a `blob:` URL, so that no bundler or host has to know a file.
  *
@@ -118,6 +121,24 @@ const decodeSmall = async (blob, info, size) => {
   }
 };
 
+/** The picture of the file, but not all px of it when fewer are enough: at half the
+ * size, a photo takes a quarter of the memory. Safari has no other way. Half of it
+ * has the same px as a later step from the whole one, and less than half is not
+ * better. */
+const decodeWhole = (blob, info, size, isStepwise) => {
+  const longest = Math.max(info?.width ?? 0, info?.height ?? 0);
+  const scale = Math.max(0.5, size / longest);
+  if (!isStepwise || !longest || info.isPlain === false || scale >= 1) {
+    return createImageBitmap(blob, options);
+  }
+  return createImageBitmap(blob, {
+    ...options,
+    resizeWidth: Math.max(1, Math.round(info.width * scale)),
+    resizeHeight: Math.max(1, Math.round(info.height * scale)),
+    resizeQuality: "low",
+  });
+};
+
 const scaleTo = (bitmap, width, height, resizeQuality) =>
   createImageBitmap(bitmap, {
     ...options,
@@ -223,9 +244,13 @@ const decode = async ({ id, blob, info, size, wantsMiddle, isStepwise }) => {
   info ??= await readInfo(blob).catch(() => null);
   let bitmap = await decodeSmall(blob, info, size);
   const isFull = !bitmap;
-  bitmap ??= await createImageBitmap(blob, options);
-  const natural = isFull ? { width: bitmap.width, height: bitmap.height } : null;
-  const longest = Math.max(bitmap.width, bitmap.height);
+  // the middle copy needs its px too
+  const least = wantsMiddle === "no" ? size : Math.max(size, MIDDLE);
+  bitmap ??= await decodeWhole(blob, info, least, isStepwise);
+  const natural = isFull
+    ? { width: info?.width ?? bitmap.width, height: info?.height ?? bitmap.height }
+    : null;
+  const longest = Math.max(natural?.width ?? 0, natural?.height ?? 0);
   const { data, width, height } = await draw(
     bitmap, size, isStepwise,
     (context, width, height) => context.getImageData(0, 0, width, height),
@@ -247,8 +272,9 @@ const prepare = async ({ id, blob, info, isStepwise }) => {
   let middle = null;
   let bitmap = null;
   try {
-    bitmap = (await decodeSmall(blob, info, MIDDLE)) ?? (await createImageBitmap(blob, options));
-    middle = await encodeMiddle(bitmap, info.type === "image/jpeg", isStepwise);
+    info ??= await readInfo(blob);
+    bitmap = (await decodeSmall(blob, info, MIDDLE)) ?? (await decodeWhole(blob, info, MIDDLE, isStepwise));
+    middle = await encodeMiddle(bitmap, info?.type === "image/jpeg", isStepwise);
   } catch {
     // it is only faster with it
   } finally {
@@ -352,10 +378,14 @@ export class DecodeWorkers {
   private url: string | null = null;
   private idle: Worker[] = [];
   /** the pixels of the file that each worker has in memory */
+  /** when the last decode of a photo ended */
+  lastPhoto = 0;
+  /** photos that each worker has decoded */
+  private photos = new Map<Worker, number>();
   private busy = new Map<Worker, { ids: string[]; pixels: number }>();
   /** workers with thumbnails */
   private batches = 0;
-  private probe: Worker | null = null;
+  private probes = new Set<Worker>();
 
   constructor(
     private readonly window: Window & typeof globalThis,
@@ -364,6 +394,9 @@ export class DecodeWorkers {
       /** of them, while the view moves */
       moving: number;
       pixels: number;
+      /** A worker ends after that many photos, and a new one starts when it is
+       * needed. That gives back all memory that it still holds. */
+      photos: number;
     },
     private readonly on: {
       decoded: (image: DecodedImage) => void;
@@ -383,6 +416,11 @@ export class DecodeWorkers {
       }
     }
     return false;
+  }
+
+  /** Whether one of them has a photo in memory. */
+  hasPhoto() {
+    return [...this.busy.values()].some(({ pixels }) => pixels > PHOTO_PIXELS);
   }
 
   get running() {
@@ -423,7 +461,7 @@ export class DecodeWorkers {
   prepare(job: Pick<DecodeJob, "id" | "blob" | "info" | "isStepwise">) {
     const worker = this.idle.pop() ?? this.create();
     if (worker) {
-      const pixels = job.info ? job.info.width * job.info.height : 0;
+      const pixels = job.info ? job.info.width * job.info.height : 12e6;
       this.busy.set(worker, { ids: [job.id], pixels });
       worker.postMessage({ type: "prepare", ...job });
     }
@@ -441,9 +479,22 @@ export class DecodeWorkers {
     }
   }
 
+  /** Gives back the memory of the workers that have nothing to do. New ones start
+   * with the next job. */
+  endIdle() {
+    for (const worker of this.idle) {
+      worker.terminate();
+      this.photos.delete(worker);
+    }
+    this.idle = [];
+  }
+
   readInfos(files: { id: string; blob: Blob }[]) {
-    this.probe ??= this.create();
-    this.probe?.postMessage({ type: "probe", files });
+    const worker = this.create();
+    if (worker) {
+      this.probes.add(worker);
+      worker.postMessage({ type: "probe", files });
+    }
   }
 
   /** Starts the workers, which takes longer than the first decode does. */
@@ -466,6 +517,9 @@ export class DecodeWorkers {
       const worker = new Worker(this.url);
       worker.onmessage = ({ data }: MessageEvent<Message>) => {
         if (data.type === "probed") {
+          // each has one job only
+          this.probes.delete(worker);
+          worker.terminate();
           this.on.probed(data.infos);
           return;
         }
@@ -473,8 +527,18 @@ export class DecodeWorkers {
           this.on.middle(data.id, data.blob);
           return;
         }
+        const isPhoto = (this.busy.get(worker)?.pixels ?? 0) > PHOTO_PIXELS;
         this.busy.delete(worker);
-        this.idle.push(worker);
+        if (isPhoto) {
+          this.lastPhoto = performance.now();
+          this.photos.set(worker, (this.photos.get(worker) ?? 0) + 1);
+        }
+        if ((this.photos.get(worker) ?? 0) >= this.limits.photos) {
+          this.photos.delete(worker);
+          worker.terminate();
+        } else {
+          this.idle.push(worker);
+        }
         if (data.type === "thumbnails") {
           this.batches--;
           this.on.thumbnails(data.images);
@@ -495,12 +559,12 @@ export class DecodeWorkers {
   }
 
   destroy() {
-    for (const worker of [...this.idle, ...this.busy.keys(), this.probe]) {
-      worker?.terminate();
+    for (const worker of [...this.idle, ...this.busy.keys(), ...this.probes]) {
+      worker.terminate();
     }
     this.idle = [];
     this.busy.clear();
-    this.probe = null;
+    this.probes.clear();
     if (this.url) {
       this.window.URL.revokeObjectURL(this.url);
       this.url = null;

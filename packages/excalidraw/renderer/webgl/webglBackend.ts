@@ -557,14 +557,22 @@ class WebGLBackend implements SceneBackend {
         // the browser would keep them until the next draw
         this.gl.flush();
       }
+      const lastList = this.list;
       const hasMore = this.updateList(scene);
+      // the workers got what the last list wants, and this one can want more
+      const wantsMore = this.list !== lastList && !!this.list?.unready.length;
       if (this.updateGifs(scene) || this.images.isFading(time)) {
         this.needsDraw = true;
       }
       if (this.needsDraw) {
         this.draw(scene, time);
       }
-      if (hasMore || this.images.hasWork() || this.images.isFading(time)) {
+      if (
+        hasMore ||
+        wantsMore ||
+        this.images.hasWork() ||
+        this.images.isFading(time)
+      ) {
         this.schedule();
       } else {
         this.scheduleRest(0);
@@ -623,7 +631,7 @@ class WebGLBackend implements SceneBackend {
         // draws nothing until a sharper picture is there
         this.schedule();
       } else {
-        this.images.prepare();
+        this.images.prepare(mayTrim);
         if (!mayTrim) {
           this.scheduleRest(TRIM_DELAY);
         }
@@ -1105,7 +1113,8 @@ class WebGLBackend implements SceneBackend {
               (isIn ? 0 : 2) +
               // almost sharp ones can wait
               (have * 1.5 > size ? 1 : 0) -
-              (have ? 0 : 4),
+              // no empty place in the view, and then all else that is in it
+              (have || !isIn ? 0 : 4),
             isZoomIn && !isSoon(bounds),
           );
         }

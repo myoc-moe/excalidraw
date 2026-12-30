@@ -3,7 +3,7 @@ import { getBinaryFileBlob } from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
 
-import { DecodeWorkers, MIDDLE_SIZE } from "./decodeWorker";
+import { DecodeWorkers, MIDDLE_SIZE, PHOTO_PIXELS } from "./decodeWorker";
 
 import type { AppClassProperties } from "../../types";
 import type { DecodedImage, DecodedThumbnail, ImageInfo } from "./decodeWorker";
@@ -14,9 +14,15 @@ const MB = 1024 * 1024;
 
 /** The hard limit for the textures of all images. */
 export const IMAGE_TEXTURES_MAX_BYTES =
-  (isIOS ? 96 : isAndroid ? 112 : 256) * MB;
+  (isIOS ? 80 : isAndroid ? 112 : 256) * MB;
 /** decoded pictures that wait for their upload */
-const MAX_WAITING_BYTES = (isSmallDevice ? 24 : 64) * MB;
+const MAX_WAITING_BYTES = (isIOS ? 8 : isAndroid ? 24 : 64) * MB;
+/** ms between two photos. Safari ends a page that takes too much memory, and gives
+ * that of a decoded photo back a moment later: so an iPad gets them one by one.
+ * Until then, their thumbnails or middle copies show. */
+const PHOTO_PAUSE = isIOS ? 120 : 0;
+/** the same while the view moves */
+const PHOTO_PAUSE_MOVING = isIOS ? 500 : 0;
 /** The middle copies are files, which a browser can keep on the disk. */
 const MAX_MIDDLE_BYTES = (isSmallDevice ? 64 : 192) * MB;
 /** An original with fewer px (longest side) decodes fast enough without one. */
@@ -33,8 +39,9 @@ const SMALL_SIZE = 64;
 /** What a still view keeps besides its own images: this many times their size, so
  * that a short way back needs no decode. */
 const KEEP = 1;
-/** Up to this many times larger than its texture, an image looks sharp. */
-const STRETCH = 1.09;
+/** Up to this many times larger than its texture, an image looks sharp. On iOS a
+ * bit less so: it saves a photo in memory for each, and at rest they still come. */
+const STRETCH = isIOS ? 1.25 : 1.09;
 /** the same during a zoom, when nobody can see so much detail */
 const ZOOM_STRETCH = 1.25;
 /** Thumbnails that one worker decodes at once. One for each message would be a
@@ -149,6 +156,7 @@ export class ImageStore {
   private share = 1;
   /** false during a zoom, when the size on screen changes with each step */
   private isExact = true;
+  private photoTimer: number | null = null;
   /** an image that needs a decode did not get it in the last frame */
   private hasSkipped = false;
   /** the view is still, and wants its images as sharp as they can be */
@@ -205,6 +213,7 @@ export class ImageStore {
         // Decoded originals: 4 bytes for each pixel. Safari always has all px of
         // a photo in memory, and ends a page that takes too much.
         pixels: (isIOS ? 16 : isAndroid ? 40 : 80) * 1e6,
+        photos: isIOS ? 3 : Infinity,
       },
       {
         decoded: this.onDecoded,
@@ -340,6 +349,9 @@ export class ImageStore {
     if (record.lastUse !== this.now) {
       record.lastUse = this.now;
       record.need = size;
+      if (isInView && !record.isInView) {
+        record.refusals = 0;
+      }
       record.isInView = isInView;
       record.isLeaving = isLeaving;
       record.priority = priority;
@@ -668,6 +680,7 @@ export class ImageStore {
         record.hasFailed ||
         record.isUploading ||
         record.retryAt > time ||
+        this.hasGivenUp(record) ||
         (record.current &&
           (!record.hasRoom ||
             this.isReady(record) ||
@@ -740,6 +753,7 @@ export class ImageStore {
         !file ||
         record.isUploading ||
         record.retryAt > time ||
+        this.hasGivenUp(record) ||
         this.isReady(record) ||
         this.isThumbnailEnough(record) ||
         // its place in the queue is worth more to those that stay
@@ -774,12 +788,31 @@ export class ImageStore {
         : record.info
         ? record.info.width * record.info.height
         : 12e6;
+      const isPhoto = !isFromMiddle && pixels > PHOTO_PIXELS;
+      if (isPhoto && !this.canStartPhoto(isMoving)) {
+        // a copy, or a small file, can still come
+        this.hasSkipped = true;
+        continue;
+      }
       if (!this.workers.canStart(pixels)) {
         this.hasSkipped = true;
         return;
       }
       this.stats.decodes++;
       record.decodes++;
+      if (
+        isIOS &&
+        isPhoto &&
+        size <= MIDDLE_SIZE &&
+        !record.isPrepared &&
+        this.middleBytes < MAX_MIDDLE_BYTES * 0.95
+      ) {
+        // The copy, and all sizes from it: the photo is in memory only once, and
+        // not again for each step of a zoom.
+        this.hasSkipped = true;
+        this.startPrepare(record);
+        continue;
+      }
       this.stats.fromMiddle += isFromMiddle ? 1 : 0;
       this.workers.start(
         {
@@ -821,9 +854,13 @@ export class ImageStore {
   /** Makes the middle copy of one image that has none, those near the view
    * first, so that a later zoom or pan has small files to decode. Call it only
    * when nothing else is to do. */
-  prepare() {
+  prepare(isLongRest: boolean) {
     // the last one could be too large to keep
-    if (this.workers.running || this.middleBytes > MAX_MIDDLE_BYTES * 0.95) {
+    if (
+      this.workers.running ||
+      // what the view needs comes first
+      this.hasSkipped
+    ) {
       return;
     }
     const find = (records: Iterable<ImageRecord>) => {
@@ -842,16 +879,52 @@ export class ImageStore {
       }
       return null;
     };
-    const record = find(this.wanted) ?? find(this.records.values());
+    const record =
+      this.middleBytes < MAX_MIDDLE_BYTES * 0.95
+        ? find(this.wanted) ?? find(this.records.values())
+        : null;
     if (record) {
-      record.isPrepared = true;
-      this.workers.prepare({
-        id: record.fileId,
-        blob: getBinaryFileBlob(this.app.files[record.fileId]),
-        info: record.info,
-        isStepwise: !isChrome,
-      });
+      this.startPrepare(record);
+    } else if (isIOS && isLongRest) {
+      this.workers.endIdle();
     }
+  }
+
+  private startPrepare(record: ImageRecord) {
+    record.isPrepared = true;
+    this.workers.prepare({
+      id: record.fileId,
+      blob: getBinaryFileBlob(this.app.files[record.fileId]),
+      info: record.info,
+      isStepwise: !isChrome,
+    });
+  }
+
+  /** An image outside the view found no room some times: it does not ask again
+   * until it is in the view. */
+  private hasGivenUp({ isInView, refusals }: ImageRecord) {
+    return !isInView && refusals > 2;
+  }
+
+  /** see `PHOTO_PAUSE` */
+  private canStartPhoto(isMoving: boolean) {
+    if (!isIOS) {
+      return true;
+    }
+    if (this.workers.hasPhoto() || this.waitingBytes > 2 * MB) {
+      // the end of it starts the next frame
+      return false;
+    }
+    const pause = isMoving ? PHOTO_PAUSE_MOVING : PHOTO_PAUSE;
+    const left = this.workers.lastPhoto + pause - performance.now();
+    if (left <= 0) {
+      return true;
+    }
+    this.photoTimer ??= this.app.ownerWindow.setTimeout(() => {
+      this.photoTimer = null;
+      this.options.onWork();
+    }, left);
+    return false;
   }
 
   private onDecoded = (image: DecodedImage) => {
@@ -1092,6 +1165,15 @@ export class ImageStore {
         (record) => this.shrink(record, Math.min(256, this.getMinimum(record))),
       ],
     ];
+    if (except?.isInView) {
+      // what is only near the view gives way to what is in it
+      steps.push([
+        used
+          .filter(({ isInView }) => !isInView)
+          .sort((a, b) => b.priority - a.priority),
+        (record) => this.shrink(record, SMALL_SIZE),
+      ]);
+    }
     // The small pictures of all others are worth more than one that is sharper:
     // without them, a zoom out shows an empty board. Only when it has no picture
     // at all, or found no room some times.
