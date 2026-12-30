@@ -20,9 +20,9 @@ const MAX_WAITING_BYTES = (isIOS ? 8 : isAndroid ? 24 : 64) * MB;
 /** ms between two photos. Safari ends a page that takes too much memory, and gives
  * that of a decoded photo back a moment later: so an iPad gets them one by one.
  * Until then, their thumbnails or middle copies show. */
-const PHOTO_PAUSE = isIOS ? 120 : 0;
+const PHOTO_PAUSE = isIOS ? 60 : 0;
 /** the same while the view moves */
-const PHOTO_PAUSE_MOVING = isIOS ? 500 : 0;
+const PHOTO_PAUSE_MOVING = isIOS ? 250 : 0;
 /** The middle copies are files, which a browser can keep on the disk. */
 const MAX_MIDDLE_BYTES = (isSmallDevice ? 64 : 192) * MB;
 /** An original with fewer px (longest side) decodes fast enough without one. */
