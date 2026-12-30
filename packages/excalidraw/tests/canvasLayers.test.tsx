@@ -745,26 +745,51 @@ describe("canvas layers", () => {
       browser.isIOS = false;
     });
 
-    it("are away while the view turns or zooms, and come back once", () => {
+    it("are away during a zoom, also when the fingers rest, and come back at its end", () => {
       turn(20);
-      expect(dots().hidden).toBe(true);
-      const { backgroundSize, transform } = dots().style;
+      wait(300);
+      expect(dots().hidden).toBe(false);
+      const { backgroundSize } = dots().style;
       for (const zoom of [1.1, 1.2, 1.3]) {
-        wait(299);
         zoomTo(zoom);
+        expect(dots().hidden).toBe(true);
+        wait(500);
         expect(dots().hidden).toBe(true);
       }
       // no step gave them a picture
       expect(dots().style.backgroundSize).toBe(backgroundSize);
-      wait(300);
+      API.setAppState({ shouldCacheIgnoreZoom: false });
       expect(dots().hidden).toBe(false);
       expect(dots().style.backgroundSize).not.toBe(backgroundSize);
-      expect(dots().style.transform).not.toBe(transform);
+    });
+
+    it("are away while the view turns, or gets another size", () => {
+      for (const degrees of [20, 25, 30]) {
+        turn(degrees);
+        wait(299);
+        expect(dots().hidden).toBe(true);
+      }
+      wait(1);
+      expect(dots().hidden).toBe(false);
+      API.setAppState({ height: 500 });
+      expect(dots().hidden).toBe(true);
+      wait(300);
+      expect(dots().hidden).toBe(false);
+    });
+
+    it("show again after a loss of pictures while they were away", () => {
+      turn(20);
+      h.app.canvasLayers.reset();
+      wait(300);
+      expect(dots().hidden).toBe(true);
+      API.setAppState({ scrollX: 5 });
+      expect(dots().hidden).toBe(false);
     });
 
     // at 300%, each dot is an image of its own
     it.each([1, 3])("stay during a pan, at zoom %s", (zoom) => {
       zoomTo(zoom);
+      API.setAppState({ shouldCacheIgnoreZoom: false });
       turn(20);
       wait(300);
       for (let scrollX = 7; scrollX < 300; scrollX += 7) {

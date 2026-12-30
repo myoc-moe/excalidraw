@@ -37,7 +37,7 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
-- MyOC: on iPads and phones, the dots of a turned view go away while the view zooms or turns, and come back 0.3 s after it stops. Each step made a new picture of the dots of up to 34 MB, and Safari then emptied all pictures of the page. A pan keeps the dots.
+- MyOC: on iPads and iPhones, the dots of a turned view go away while the view zooms or turns, and come back when it stops. Each step made a new picture of the dots of up to 34 MB, and Safari then emptied all pictures of the page. A move with one finger keeps the dots. Two fingers nearly always zoom a little too.
 
 - MyOC: a pinch, or a pan with two fingers, ends when a finger lifts or the fingers rest for about 0.7 s, not after 80 ms without a step. On a board with hundreds of images, a step can take longer than that, and all images were then drawn again in the middle of the pinch. A wheel zoom still ends after 80 ms.
 

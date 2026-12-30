@@ -1,7 +1,6 @@
 import {
   applyDarkModeFilter,
   COLOR_WHITE,
-  isAndroid,
   isIOS,
   THEME,
 } from "@excalidraw/common";
@@ -17,8 +16,8 @@ type GroundConfig = Pick<
   "scale" | "appState" | "renderConfig"
 >;
 
-/** ms without another size of the dots until they show again. More than the
- * time between two steps of a gesture on a slow device. */
+/** ms after the last step of a turn or a zoom that does not tell when it ends,
+ * until the dots show again */
 const DOTS_DELAY = 300;
 
 /**
@@ -35,7 +34,7 @@ export class Ground {
   private lastDots: DotGridCSS | null = null;
   /** the zoom, the rotation and the size of the view of `lastDots` */
   private dotsView = "";
-  /** set while the dots are away */
+  /** set while the dots wait to show again */
   private dotsTimer: { id: number; window: Window } | null = null;
 
   constructor(private readonly document: Document) {
@@ -96,33 +95,47 @@ export class Ground {
    * In a turned view, the dots have a layer of their own (see `getDotGridCSS`).
    * Each step of a zoom or a turn gives it another size, and so a new picture of
    * up to 34 MB on an iPad. Safari then emptied all pictures of the page. So on
-   * iPads and phones the dots are away until the size stays the same, as it does
-   * in a pan.
+   * iPads and iPhones the dots are away until the view stops. A move only moves
+   * the layer.
    */
   private updateDots(
     dots: DotGridCSS | null,
-    { zoom, viewpointRotation, width, height }: GroundConfig["appState"],
+    {
+      zoom,
+      viewpointRotation,
+      width,
+      height,
+      shouldCacheIgnoreZoom,
+    }: GroundConfig["appState"],
   ) {
-    // all that the size depends on
     const view = [zoom.value, viewpointRotation, width, height].join();
-    const isNewSize = view !== this.dotsView;
+    const isNewView = view !== this.dotsView;
     this.dotsView = view;
     this.lastDots = dots;
-    if (isNewSize && dots?.willChange && (isIOS || isAndroid)) {
-      this.clearDotsTimer();
-      this.dots.hidden = true;
-      const ownerWindow = this.document.defaultView ?? window;
-      this.dotsTimer = {
-        window: ownerWindow,
-        id: ownerWindow.setTimeout(() => {
-          this.dotsTimer = null;
-          this.showDots();
-        }, DOTS_DELAY),
-      };
-    } else if (!this.dotsTimer || !dots?.willChange) {
+    if (!isIOS || !dots?.willChange) {
       this.clearDotsTimer();
       this.showDots();
+    } else if (isNewView || shouldCacheIgnoreZoom) {
+      this.clearDotsTimer();
+      this.dots.hidden = true;
+      // a zoom and a turn with two fingers tell when they end
+      if (!shouldCacheIgnoreZoom) {
+        this.startDotsTimer();
+      }
+    } else if (!this.dotsTimer) {
+      this.showDots();
     }
+  }
+
+  private startDotsTimer() {
+    const ownerWindow = this.document.defaultView ?? window;
+    this.dotsTimer = {
+      window: ownerWindow,
+      id: ownerWindow.setTimeout(() => {
+        this.dotsTimer = null;
+        this.showDots();
+      }, DOTS_DELAY),
+    };
   }
 
   private showDots() {
@@ -137,11 +150,9 @@ export class Ground {
     }
   }
 
-  /** Frees the memory and the timer. The next update starts again from here. */
+  /** Frees the memory of the grid, and the timer. */
   reset() {
     this.clearDotsTimer();
-    this.lastDots = null;
-    this.dotsView = "";
     this.removeGrid();
   }
 
