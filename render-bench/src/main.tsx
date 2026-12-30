@@ -226,6 +226,7 @@ const Page = () => {
         round % 2 ? [...chosen].reverse() : chosen,
       ).flat();
       for (const [index, backend] of order.entries()) {
+        const resultsSoFar = results;
         const result = await runRenderer({
           board,
           label: backend.label,
@@ -244,7 +245,7 @@ const Page = () => {
               step: `${name} images, ${backend.label}, ${step}`,
               done: toText([
                 ...tests,
-                { board: name, results, differences: [] },
+                { board: name, results: resultsSoFar, differences: [] },
               ]),
             });
           },
