@@ -1191,8 +1191,6 @@ class App extends React.Component<AppProps, AppState> {
 
   constructor(props: AppProps) {
     super(props);
-    // set before any scene font load kicks off
-    setGoogleFontCssSources(props.googleFonts?.fontCssUrls);
     const defaultAppState = getDefaultAppState();
     const {
       viewModeEnabled = false,
@@ -3785,8 +3783,9 @@ class App extends React.Component<AppProps, AppState> {
     this.unmounted = false;
     this.unsubscribeSpoilerImageStatus?.();
     this.unsubscribeSpoilerImageStatus = this.spoilers.subscribeToImageStatus();
-    // also set here as unmount resets it (StrictMode remounts skip the constructor)
-    setGoogleFontCssSources(this.props.googleFonts?.fontCssUrls);
+    // Set before the scene fonts load. Not in the constructor: an instance that
+    // React drops before it mounts would never remove its sources.
+    setGoogleFontCssSources(this, this.props.googleFonts?.fontCssUrls);
     this.api = this.createExcalidrawAPI();
     this.host.sync();
 
@@ -3884,7 +3883,7 @@ class App extends React.Component<AppProps, AppState> {
   public componentWillUnmount() {
     this.endPinchDebounced.cancel();
     this.resetShouldCacheIgnoreZoomDebounced.cancel();
-    setGoogleFontCssSources(undefined);
+    setGoogleFontCssSources(this, undefined);
     this.gifPlayback.stop();
     this.unsubscribeSpoilerImageStatus?.();
     this.unsubscribeSpoilerImageStatus = null;
@@ -4277,7 +4276,7 @@ class App extends React.Component<AppProps, AppState> {
     if (
       prevProps.googleFonts?.fontCssUrls !== this.props.googleFonts?.fontCssUrls
     ) {
-      setGoogleFontCssSources(this.props.googleFonts?.fontCssUrls);
+      setGoogleFontCssSources(this, this.props.googleFonts?.fontCssUrls);
     }
 
     // must be updated *before* state change listeners are triggered below
