@@ -11,6 +11,7 @@ import type { Radians } from "@excalidraw/math";
 import {
   getApp,
   getDraws,
+  getLook,
   getMemory,
   getWaiting,
   hasBlurryImage,
@@ -64,6 +65,9 @@ export type RendererResult = {
   /** the renderer that really ran: a backend can give up */
   ran: string;
   firstPicture: number;
+  /** ms until nothing on screen is blurry or missing any more */
+  looksSharp: number;
+  /** ms until all work ends, also that for images outside the view */
   sharp: number;
   steps: Record<string, Motion>;
   feel: Record<string, Feel>;
@@ -335,6 +339,7 @@ export const runRenderer = async ({
   unmount,
   speed,
   onStep,
+  isWarmUp,
 }: {
   board: Board;
   label: string;
@@ -344,6 +349,8 @@ export const runRenderer = async ({
   /** 1 for the real test. More makes each part shorter. */
   speed: number;
   onStep: (step: string) => void;
+  /** only opens the board, and measures nothing */
+  isWarmUp?: boolean;
 }): Promise<RendererResult> => {
   const errors: string[] = [];
   const onError = (event: ErrorEvent) => errors.push(event.message);
@@ -382,9 +389,32 @@ export const runRenderer = async ({
       }
     };
     void watchFirst();
+    let looksSharp = -1;
+    let isOpening = true;
+    const watchLook = async () => {
+      while (isOpening) {
+        await nextFrame();
+        if (!isOpening) {
+          return;
+        }
+        const look = getLook(board);
+        const isSharp =
+          app.visibleElements.length > 0 && !look.blurry && !look.missing;
+        looksSharp = !isSharp
+          ? -1
+          : looksSharp < 0
+          ? performance.now() - start
+          : looksSharp;
+      }
+    };
+    void watchLook();
     await opened;
     await sleep(500);
     const sharp = await waitUntilQuiet(start, 60_000);
+    isOpening = false;
+    if (isWarmUp) {
+      return undefined as any;
+    }
     sampleMemory();
 
     const steps: Record<string, Motion> = {};
@@ -394,6 +424,9 @@ export const runRenderer = async ({
       const feel = await runFeel(board, async (view) => {
         setView(view);
         await waitUntilQuiet(performance.now(), 20_000);
+        await sleep(
+          1000 * Number(new URLSearchParams(location.search).get("pause")),
+        );
       });
       const none = { seconds: 0, draws: 0, longest: 0 };
       const { backend } = app.canvasLayers;
@@ -401,6 +434,7 @@ export const runRenderer = async ({
         label,
         ran: backend ? "new" : "Canvas 2D",
         firstPicture,
+        looksSharp,
         sharp,
         steps,
         feel,
@@ -526,6 +560,7 @@ export const runRenderer = async ({
       label,
       ran: backend ? "new" : "Canvas 2D",
       firstPicture,
+      looksSharp,
       sharp,
       steps,
       feel,

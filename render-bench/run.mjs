@@ -33,6 +33,9 @@ const { values: args } = parseArgs({
     /** `feel`: only the wheel and the trackpad */
     shrink: { type: "string", default: "1" },
     part: { type: "string", default: "" },
+    /** seconds of rest before each gesture of the feel test, as a person who
+     * looks at the board */
+    pause: { type: "string", default: "0" },
     window: { type: "boolean", default: false },
     /** WebGL draws nothing: else the software renderer takes the processor that
      * the workers need, and nothing gets sharp in time */
@@ -109,7 +112,7 @@ try {
   }
   const { port } = server.address();
   await page.goto(
-    `http://127.0.0.1:${port}/?speed=${args.speed}&part=${args.part}&shrink=${args.shrink}`,
+    `http://127.0.0.1:${port}/?speed=${args.speed}&part=${args.part}&shrink=${args.shrink}&pause=${args.pause}`,
   );
   await page.waitForFunction(() => window.bench?.backends.length);
   await page.evaluate(

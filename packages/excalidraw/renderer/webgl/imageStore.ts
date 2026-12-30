@@ -18,6 +18,8 @@ export const IMAGE_TEXTURES_MAX_BYTES = (isSmallDevice ? 112 : 256) * MB;
 const MAX_WAITING_BYTES = (isSmallDevice ? 24 : 64) * MB;
 /** The middle copies are files, which a browser can keep on the disk. */
 const MAX_MIDDLE_BYTES = (isSmallDevice ? 48 : 192) * MB;
+/** An original with fewer px (longest side) decodes fast enough without one. */
+const MIN_FOR_MIDDLE = MIDDLE_SIZE * 1.5;
 /** The smallest upload in MB, unless less is left. */
 const MIN_UPLOAD = 0.25;
 const MAX_SIZE = 4096;
@@ -31,6 +33,9 @@ const KEEP = 1;
 const STRETCH = 1.09;
 /** the same during a zoom, when nobody can see so much detail */
 const ZOOM_STRETCH = 1.25;
+/** ms that a frame of a still view may take for images that have no picture yet:
+ * on an open board, one long frame is better than some frames with icons */
+const FIRST_PICTURES = 30;
 /** ms of the change from a soft picture to a sharp one */
 export const FADE = 140;
 /** a smaller step in size cannot be seen, so it needs no fade */
@@ -54,6 +59,8 @@ export type ImageRecord = {
   natural: number;
   /** a smaller file of the same picture */
   middle: Blob | null;
+  /** a middle copy was made before it was needed, or could not be made */
+  isPrepared: boolean;
   hasFailed: boolean;
   decodes: number;
   current: ImageTexture | null;
@@ -117,6 +124,8 @@ export class ImageStore {
   private share = 1;
   /** false during a zoom, when the size on screen changes with each step */
   private isExact = true;
+  /** an image that needs a decode did not get it in the last frame */
+  private hasSkipped = false;
   /** the view is still, and wants its images as sharp as they can be */
   private isRefining = false;
   private now = 0;
@@ -131,6 +140,7 @@ export class ImageStore {
   stats = {
     decodes: 0,
     middles: 0,
+    prepared: 0,
     fromMiddle: 0,
     shrunk: 0,
     dropped: 0,
@@ -151,6 +161,8 @@ export class ImageStore {
       /** work waits */
       onWork: () => void;
       onNoWorker: () => void;
+      /** the middle copy of one more image is ready */
+      onPrepared: () => void;
     },
   ) {
     const { ownerDocument, ownerWindow } = app;
@@ -181,21 +193,23 @@ export class ImageStore {
           }
           options.onWork();
         },
-        middle: (id, blob) => {
-          const record = this.records.get(id as FileId);
-          if (
-            record &&
-            !record.middle &&
-            this.middleBytes + blob.size < MAX_MIDDLE_BYTES
-          ) {
-            record.middle = blob;
-            this.middleBytes += blob.size;
-            this.stats.middles++;
+        middle: this.onMiddle,
+        prepared: (id, blob) => {
+          if (blob) {
+            this.stats.prepared++;
+            this.onMiddle(id, blob);
+          }
+          if (this.hasSkipped) {
+            // a decode had to wait for this worker, or for this file
+            options.onWork();
+          } else {
+            options.onPrepared();
           }
         },
         noWorker: options.onNoWorker,
       },
     );
+    this.workers.warmUp();
     this.scratch = ownerDocument.createElement("canvas");
   }
 
@@ -211,9 +225,11 @@ export class ImageStore {
     return this.middleBytes;
   }
 
-  /** Call it for all images of the board, when the board changed. */
+  /** Call it for all images of the board, when the board changed. Returns whether
+   * the list has to be made again, because it could not ask for an image yet. */
   sync(fileIds: Iterable<FileId>) {
     const { files, imageCache } = this.app;
+    let isListOld = false;
     const unknown: { id: string; blob: Blob }[] = [];
     for (const fileId of fileIds) {
       const file = files[fileId];
@@ -221,9 +237,11 @@ export class ImageStore {
         ? file.blob ?? file.dataURL
         : imageCache.get(fileId)?.image;
       let record = this.records.get(fileId);
-      if (record?.source === source) {
+      // an image is there before its thumbnail, with no source at all
+      if (record && record.source === source) {
         continue;
       }
+      isListOld ||= !record || record.hasFailed;
       if (!record) {
         record = {
           fileId,
@@ -231,6 +249,7 @@ export class ImageStore {
           info: null,
           natural: Infinity,
           middle: null,
+          isPrepared: false,
           hasFailed: false,
           decodes: 0,
           current: null,
@@ -259,6 +278,7 @@ export class ImageStore {
     if (unknown.length) {
       this.workers.readInfos(unknown);
     }
+    return isListOld;
   }
 
   get(fileId: FileId) {
@@ -387,7 +407,10 @@ export class ImageStore {
       if (record.current || record.hasFailed) {
         continue;
       }
-      if (!budget.has(this.thumbnailMs)) {
+      if (
+        !budget.has(this.thumbnailMs) &&
+        (isMoving || !record.isInView || budget.getTime() > FIRST_PICTURES)
+      ) {
         this.options.onWork();
         break;
       }
@@ -471,11 +494,13 @@ export class ImageStore {
   }
 
   private startDecodes(time: number, isMoving: boolean) {
+    this.hasSkipped = false;
     for (const record of this.wanted) {
       if (
         !this.workers.hasFreeWorker(isMoving) ||
         this.waitingBytes > MAX_WAITING_BYTES
       ) {
+        this.hasSkipped = true;
         return;
       }
       const file = this.app.files[record.fileId];
@@ -488,9 +513,12 @@ export class ImageStore {
           : this.isSharp(record)) ||
         file.mimeType === MIME_TYPES.gif ||
         (!record.current && this.getThumbnailSize(record) >= record.need) ||
-        this.workers.isBusy(record.fileId) ||
         !record.hasRoom
       ) {
+        continue;
+      }
+      if (this.workers.isBusy(record.fileId)) {
+        this.hasSkipped = true;
         continue;
       }
       const size = Math.max(
@@ -516,6 +544,7 @@ export class ImageStore {
         ? record.info.width * record.info.height
         : 12e6;
       if (!this.workers.canStart(pixels)) {
+        this.hasSkipped = true;
         return;
       }
       this.stats.decodes++;
@@ -539,6 +568,55 @@ export class ImageStore {
         },
         pixels,
       );
+    }
+  }
+
+  private onMiddle = (id: string, blob: Blob) => {
+    const record = this.records.get(id as FileId);
+    if (
+      record &&
+      !record.middle &&
+      this.middleBytes + blob.size < MAX_MIDDLE_BYTES
+    ) {
+      record.middle = blob;
+      this.middleBytes += blob.size;
+      this.stats.middles++;
+    }
+  };
+
+  /** Makes the middle copy of one image that has none, those near the view
+   * first, so that a later zoom or pan has small files to decode. Call it only
+   * when nothing else is to do. */
+  prepare() {
+    // the last one could be too large to keep
+    if (this.workers.running || this.middleBytes > MAX_MIDDLE_BYTES * 0.95) {
+      return;
+    }
+    const find = (records: Iterable<ImageRecord>) => {
+      for (const record of records) {
+        const { info, middle, isPrepared, hasFailed, fileId } = record;
+        if (
+          info &&
+          !middle &&
+          !isPrepared &&
+          !hasFailed &&
+          Math.max(info.width, info.height) > MIN_FOR_MIDDLE &&
+          this.app.files[fileId]
+        ) {
+          return record;
+        }
+      }
+      return null;
+    };
+    const record = find(this.wanted) ?? find(this.records.values());
+    if (record) {
+      record.isPrepared = true;
+      this.workers.prepare({
+        id: record.fileId,
+        blob: getBinaryFileBlob(this.app.files[record.fileId]),
+        info: record.info,
+        isStepwise: !isChrome,
+      });
     }
   }
 

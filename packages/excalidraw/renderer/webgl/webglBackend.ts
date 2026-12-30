@@ -85,6 +85,9 @@ const NEW_CELLS_MS = 12;
 const STILL_DELAY = 90;
 /** ms of a still view until larger textures than it needs may go */
 const TRIM_DELAY = 5000;
+/** ms between two images whose smaller copies are made before they are needed,
+ * so that a device does not get warm from it */
+const PREPARE_PAUSE = 100;
 /** Images load for where the view will be in this many ms. */
 const LOOK_AHEAD = 250;
 /** The same for images that are not near the view yet. Most files take longer to
@@ -283,6 +286,11 @@ class WebGLBackend implements SceneBackend {
       onNoWorker: () => {
         console.warn("Excalidraw: no worker for the WebGL renderer");
         this.window.setTimeout(this.fallBack);
+      },
+      onPrepared: () => {
+        if (this.frameId === null && !this.isMoving()) {
+          this.scheduleRest(PREPARE_PAUSE);
+        }
       },
     });
     this.start();
@@ -523,8 +531,11 @@ class WebGLBackend implements SceneBackend {
       } else if (this.images.refine()) {
         // draws nothing until a sharper picture is there
         this.schedule();
-      } else if (!mayTrim) {
-        this.scheduleRest(TRIM_DELAY);
+      } else {
+        this.images.prepare();
+        if (!mayTrim) {
+          this.scheduleRest(TRIM_DELAY);
+        }
       }
     }, delay + 40);
   }
@@ -650,7 +661,9 @@ class WebGLBackend implements SceneBackend {
     }
     this.nodes = nodes;
     this.nodeOf = nodeOf;
-    this.images.sync(fileIds);
+    if (this.images.sync(fileIds)) {
+      this.isListOld = true;
+    }
     this.cells.keep(elementsMap);
     this.timers.sync.add(start);
   }
@@ -1591,9 +1604,9 @@ class WebGLBackend implements SceneBackend {
       extra: {
         "image textures, MB": Math.round(this.images.getBytes() / 2 ** 20),
         "atlas, MB": Math.round(atlasBytes / 2 ** 20),
-        "middle copies, files": `${stats.middles}, ${Math.round(
-          this.images.getMiddleBytes() / 1e6,
-        )} MB`,
+        "middle copies, files": `${stats.middles} (${
+          stats.prepared
+        } ahead), ${Math.round(this.images.getMiddleBytes() / 1e6)} MB`,
         "ms for a frame of the renderer, mean": String(this.timers.frame),
         "ms to look at the elements, mean": String(this.timers.sync),
         "ms for a list, mean": String(this.timers.list),

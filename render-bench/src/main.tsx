@@ -216,6 +216,19 @@ const Page = () => {
       const order = Array.from({ length: rounds }, (_, round) =>
         round % 2 ? [...chosen].reverse() : chosen,
       ).flat();
+      // The first one that opens a board waits for the code and the fonts to get
+      // warm, which took up to 0.9 s and would count for it.
+      for (const backend of chosen) {
+        await runRenderer({
+          board,
+          label: backend.label,
+          mount: () => mountEditor(host.current!, backend),
+          unmount: unmountEditor,
+          speed,
+          onStep: () => setStatus({ type: "running", text: "warm up" }),
+          isWarmUp: true,
+        });
+      }
       for (const [index, backend] of order.entries()) {
         const result = await runRenderer({
           board,

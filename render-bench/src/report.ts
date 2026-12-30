@@ -38,7 +38,8 @@ export const getRows = (results: RendererResult[]): [string, ...string[]][] => {
   const steps = Object.keys(results[0]?.steps ?? {});
   return [
     row("Open: first pictures", (r) => ms(r.firstPicture)),
-    row("Open: all sharp", (r) => ms(r.sharp)),
+    row("Open: sharp on screen", (r) => ms(r.looksSharp)),
+    row("Open: all work done", (r) => ms(r.sharp)),
     ...steps.flatMap((step) => [
       row(`${step}: frames per second, median`, (r) =>
         r.steps[step].fps.toFixed(0),
@@ -146,7 +147,7 @@ const getScores = (results: RendererResult[]): Score[] => {
     score("Largest step of a wheel zoom", "%", false, (r) =>
       Math.max(...feels.map((name) => 100 * (r.feel[name].jump - 1))),
     ),
-    score("Open: all sharp", "ms", false, (r) => r.sharp),
+    score("Open: sharp on screen", "ms", false, (r) => r.looksSharp),
     score(
       "Most memory for pictures, with image files",
       "MB",

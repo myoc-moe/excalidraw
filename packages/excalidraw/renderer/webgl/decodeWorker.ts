@@ -8,6 +8,8 @@ export const MIDDLE_SIZE = 1280;
  * - `probe`: the size and the kind of each file, from its first bytes
  * - `decode`: a picture with at most `size` px on its longest side, as bytes
  *
+ * - `prepare`: only the middle copy, for later
+ *
  * After a decode of an original, with nothing else to do, it makes the middle
  * copy of it from the pixels that are there already.
  */
@@ -188,15 +190,18 @@ const forgetLeft = () => {
   }
 };
 
+const encodeMiddle = (bitmap, isOpaque, isStepwise) =>
+  draw(bitmap, MIDDLE, isStepwise, () =>
+    canvas.convertToBlob(
+      isOpaque ? { type: "image/jpeg", quality: 0.92 } : { type: "image/png" },
+    ),
+  );
+
 const makeMiddle = async () => {
   const { id, bitmap, isOpaque, isStepwise } = left;
   left = null;
   try {
-    const blob = await draw(bitmap, MIDDLE, isStepwise, () =>
-      canvas.convertToBlob(
-        isOpaque ? { type: "image/jpeg", quality: 0.92 } : { type: "image/png" },
-      ),
-    );
+    const blob = await encodeMiddle(bitmap, isOpaque, isStepwise);
     self.postMessage({ type: "middle", id, blob });
   } catch {
     // it is only faster with it
@@ -206,6 +211,8 @@ const makeMiddle = async () => {
 };
 
 const decode = async ({ id, blob, info, size, wantsMiddle, isStepwise }) => {
+  // on an open board, the first images are here before all files are probed
+  info ??= await readInfo(blob).catch(() => null);
   let bitmap = await decodeSmall(blob, info, size);
   const isFull = !bitmap;
   bitmap ??= await createImageBitmap(blob, options);
@@ -228,8 +235,26 @@ const decode = async ({ id, blob, info, size, wantsMiddle, isStepwise }) => {
   }
 };
 
+const prepare = async ({ id, blob, info, isStepwise }) => {
+  let middle = null;
+  let bitmap = null;
+  try {
+    bitmap = (await decodeSmall(blob, info, MIDDLE)) ?? (await createImageBitmap(blob, options));
+    middle = await encodeMiddle(bitmap, info.type === "image/jpeg", isStepwise);
+  } catch {
+    // it is only faster with it
+  } finally {
+    bitmap?.close();
+  }
+  self.postMessage({ type: "prepared", id, blob: middle });
+};
+
 self.onmessage = async ({ data }) => {
   forgetLeft();
+  if (data.type === "prepare") {
+    await prepare(data);
+    return;
+  }
   if (data.type === "probe") {
     const infos = [];
     for (const { id, blob } of data.files) {
@@ -280,7 +305,8 @@ type Message =
   | ({ type: "decoded" } & DecodedImage)
   | { type: "failed"; id: string }
   | { type: "probed"; infos: [string, ImageInfo | null][] }
-  | { type: "middle"; id: string; blob: Blob };
+  | { type: "middle"; id: string; blob: Blob }
+  | { type: "prepared"; id: string; blob: Blob | null };
 
 export class DecodeWorkers {
   private url: string | null = null;
@@ -297,6 +323,7 @@ export class DecodeWorkers {
       failed: (id: string) => void;
       probed: (infos: [string, ImageInfo | null][]) => void;
       middle: (id: string, blob: Blob) => void;
+      prepared: (id: string, blob: Blob | null) => void;
       noWorker: () => void;
     },
   ) {}
@@ -343,9 +370,29 @@ export class DecodeWorkers {
     }
   }
 
+  prepare(job: Pick<DecodeJob, "id" | "blob" | "info" | "isStepwise">) {
+    const worker = this.idle.pop() ?? this.create();
+    if (worker) {
+      const pixels = job.info ? job.info.width * job.info.height : 0;
+      this.busy.set(worker, { id: job.id, pixels });
+      worker.postMessage({ type: "prepare", ...job });
+    }
+  }
+
   readInfos(files: { id: string; blob: Blob }[]) {
     this.probe ??= this.create();
     this.probe?.postMessage({ type: "probe", files });
+  }
+
+  /** Starts the workers, which takes longer than the first decode does. */
+  warmUp() {
+    while (this.idle.length + this.busy.size < this.limits.workers) {
+      const worker = this.create();
+      if (!worker) {
+        return;
+      }
+      this.idle.push(worker);
+    }
   }
 
   private create() {
@@ -366,7 +413,9 @@ export class DecodeWorkers {
         }
         this.busy.delete(worker);
         this.idle.push(worker);
-        if (data.type === "decoded") {
+        if (data.type === "prepared") {
+          this.on.prepared(data.id, data.blob);
+        } else if (data.type === "decoded") {
           this.on.decoded(data);
         } else {
           this.on.failed(data.id);
