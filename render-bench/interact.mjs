@@ -63,7 +63,10 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.waitForFunction(() => window.bench?.backends.length);
   await page.evaluate(() =>
-    window.bench.openByHand("350", window.bench.backends[0]),
+    window.bench.openByHand(
+      "350",
+      window.bench.backends.find(({ id }) => id === "webgl"),
+    ),
   );
   const quiet = () =>
     page
