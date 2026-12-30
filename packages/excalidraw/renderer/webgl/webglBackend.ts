@@ -5,6 +5,7 @@ import {
   IMAGE_PLACEHOLDER_COLOR,
   isAndroid,
   isIOS,
+  isShallowEqual,
   MIME_TYPES,
   THEME,
 } from "@excalidraw/common";
@@ -44,6 +45,7 @@ import {
   getExternalLinkImg,
   getLinkHandleFromCoords,
 } from "../../components/hyperlink/helpers";
+import { GROUND_CONFIG_KEYS } from "../canvasLayers";
 import { snapScrollToDevicePixels } from "../helpers";
 import { createFrameClipTest } from "../staticScene";
 
@@ -62,7 +64,10 @@ import { FrameBudget } from "./frameBudget";
 import { FADE, ImageStore } from "./imageStore";
 import { FLOATS_PER_QUAD, QUAD, QuadProgram, TEXTURE_SLOTS } from "./program";
 
-import type { LayeredSceneRenderConfig } from "../../scene/types";
+import type {
+  LayeredSceneRenderConfig,
+  StaticCanvasRenderConfig,
+} from "../../scene/types";
 import type { AppClassProperties } from "../../types";
 import type { SceneBackend, SceneBackendStats } from "../sceneBackend";
 import type { Cell } from "./atlas";
@@ -213,6 +218,12 @@ export class WebGLBackend implements SceneBackend {
   private epoch = 0;
   private epochInputs: unknown[] = [];
   private mustSync = true;
+  /** those of the last sync */
+  private spoiler: StaticCanvasRenderConfig["spoiler"];
+  private background: string | null = null;
+  /** what the dots depend on, besides the view */
+  private ground: unknown[] = [];
+  private isWaitingForIcon = false;
 
   private list: List | null = null;
   private isListOld = true;
@@ -401,21 +412,45 @@ export class WebGLBackend implements SceneBackend {
     const appState = snapScrollToDevicePixels(scene.appState, scene.scale);
     this.scene = { ...scene, appState };
     const { layers } = scene;
-    if (layers.frame !== this.frameVersion) {
+    const isNewFrame = layers.frame !== this.frameVersion;
+    if (isNewFrame) {
       this.frameVersion = layers.frame;
       this.mustSync = true;
       this.needsDraw = true;
     }
     this.moveView(appState, scene.scale);
+    // neither changes the version of the frame
+    const ground = GROUND_CONFIG_KEYS.map((key) => scene.renderConfig[key]);
+    if (!isShallowEqual(ground, this.ground)) {
+      this.ground = ground;
+      this.needsDraw = true;
+    }
+    if (!this.isMoving() && this.isSpoilerOld()) {
+      this.mustSync = true;
+      this.needsDraw = true;
+    }
     // the first call of a frame draws at once, so that the scene moves in the
     // same frame as the interactive canvas
     const frame = this.app.ownerDocument.timeline?.currentTime;
-    if (this.needsDraw && (!frame || frame !== this.lastDrawFrame)) {
-      this.lastDrawFrame = frame;
+    if (
+      this.needsDraw &&
+      // an image that is a spoiler now may not show for one more frame
+      (isNewFrame || !frame || frame !== this.lastDrawFrame)
+    ) {
       this.update();
     } else {
       this.schedule();
     }
+  }
+
+  /** The buttons of hidden images are level again, in another language, or gone.
+   * While the view turns, they turn with it: a new picture for each step would
+   * cost too much. */
+  private isSpoilerOld() {
+    return (
+      this.scene!.renderConfig.spoiler !== this.spoiler &&
+      this.nodes.some(({ isHidden }) => isHidden)
+    );
   }
 
   private moveView(
@@ -466,6 +501,7 @@ export class WebGLBackend implements SceneBackend {
       this.motion.stop();
       this.velocity = { x: 0, y: 0, zoom: 0 };
       this.isListOld = true;
+      this.mustSync ||= this.isSpoilerOld();
       this.schedule();
     }, STILL_DELAY);
   }
@@ -475,7 +511,6 @@ export class WebGLBackend implements SceneBackend {
       this.frameId = this.window.requestAnimationFrame((time) => {
         this.frameId = null;
         this.measureInterval(time);
-        this.lastDrawFrame = this.app.ownerDocument.timeline?.currentTime;
         this.update();
       });
     }
@@ -679,7 +714,6 @@ export class WebGLBackend implements SceneBackend {
         : []),
       // it moves whole groups into a frame
       appState.frameToHighlight && appState.selectedElementIds,
-      renderConfig.spoiler,
       renderConfig.renderLinks,
       renderConfig.scale,
       ...frames,
@@ -690,6 +724,13 @@ export class WebGLBackend implements SceneBackend {
     ) {
       this.epochInputs = inputs;
       this.epoch++;
+    }
+
+    this.spoiler = renderConfig.spoiler;
+    if (this.background !== appState.viewBackgroundColor) {
+      // the link icons are filled with it
+      this.background = appState.viewBackgroundColor;
+      this.isListOld = true;
     }
 
     // the elements that are dragged into a frame are drawn above it
@@ -1568,10 +1609,17 @@ export class WebGLBackend implements SceneBackend {
   ) {
     const environment = getRenderEnvironment(renderConfig.renderEnvironment);
     const isElement = isElementLink(link);
-    const { status, img } = isElement
+    const { status, img, settled } = isElement
       ? getElementLinkImg(environment)
       : getExternalLinkImg(environment);
     if (status !== "decoded") {
+      if (status === "decoding" && !this.isWaitingForIcon) {
+        this.isWaitingForIcon = true;
+        settled.then(() => {
+          this.isWaitingForIcon = false;
+          this.onIconLoad();
+        });
+      }
       return null;
     }
     const color = appState.viewBackgroundColor || COLOR_WHITE;
@@ -1690,6 +1738,7 @@ export class WebGLBackend implements SceneBackend {
         : null,
     );
     this.needsDraw = false;
+    this.lastDrawFrame = this.app.ownerDocument.timeline?.currentTime;
     this.draws++;
     this.addFence(this.drawFences);
   }

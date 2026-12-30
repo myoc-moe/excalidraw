@@ -12,6 +12,7 @@ import {
   isEmbeddableElement,
   isIframeLikeElement,
   isImageElement,
+  isImageSpoilerHidden,
   renderElement,
   resolveElementRenderState,
 } from "@excalidraw/element";
@@ -171,6 +172,8 @@ export class ElementCells {
       text && getSelectorAlpha(text, scene.appState),
       // it is not always in the middle
       text && [text.x - element.x, text.y - element.y, text.opacity],
+      // its cover can be there without a button
+      isImageSpoilerHidden(element, scene.renderConfig.spoiler),
       overlay && getSpoilerOverlayKey(overlay),
       // the button keeps its size on screen
       overlay && scene.appState.zoom.value,

@@ -647,6 +647,101 @@ describe("MyOC: the experimental WebGL renderer", () => {
     expect((getBackend() as any).cells.rasters).toBeGreaterThan(rasters);
   });
 
+  describe("draws again for a change that is not in an element", () => {
+    const backend = () => getBackend() as any;
+    const draw = (change: (scene: any) => void) => {
+      const scene = {
+        ...backend().scene,
+        layers: { ...backend().scene.layers },
+        renderConfig: { ...backend().scene.renderConfig },
+      };
+      change(scene);
+      backend().render(scene);
+    };
+
+    it("at once for new content, also after another draw in the frame", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      await settle();
+      const timeline = { currentTime: 5 };
+      Object.defineProperty(document, "timeline", {
+        value: timeline,
+        configurable: true,
+      });
+      try {
+        // its own callback has drawn in this frame
+        backend().lastDrawFrame = timeline.currentTime;
+        const { draws } = getBackend()!.getStats();
+        draw(({ layers }) => layers.frame++);
+        expect(getBackend()!.getStats().draws).toBe(draws + 1);
+      } finally {
+        delete (document as any).timeline;
+      }
+    });
+
+    it("for the dots", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      await settle();
+      const { draws } = getBackend()!.getStats();
+      draw(({ renderConfig }) => (renderConfig.dotGridStrength = 0.3));
+      expect(getBackend()!.getStats().draws).toBe(draws + 1);
+      draw(() => {});
+      expect(getBackend()!.getStats().draws).toBe(draws + 1);
+    });
+
+    it("for the color behind the link icons", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      API.setElements([API.createElement({ type: "rectangle", width: 100 })]);
+      await settle();
+      const { list } = backend();
+      API.setAppState({ viewBackgroundColor: "#ff0000" });
+      await waitFor(() => expect(backend().list).not.toBe(list));
+    });
+
+    it("for the button of a hidden image, when the view rests", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      // else all is drawn again when the icon of a lost image has loaded
+      backend().hasPlaceholder = true;
+      addPhoto("photo");
+      act(() => h.app.api.markFileSpoilered("photo" as FileId, true));
+      const getNode = () => backend().nodeOf.get("photo");
+      await waitFor(() => expect(getNode().isHidden).toBe(true));
+      await settle();
+      const turn = (rotation: number) =>
+        draw((scene) => {
+          const { spoiler } = scene.renderConfig;
+          scene.appState = { ...scene.appState, viewpointRotation: rotation };
+          scene.renderConfig.spoiler = {
+            ...spoiler,
+            overlay: { ...spoiler.overlay, viewpointRotation: rotation },
+          };
+        });
+      const { key } = getNode().entry;
+      turn(0.3);
+      turn(0.5);
+      // not for each step
+      expect(getNode().entry.key).toBe(key);
+      await waitFor(() => expect(getNode().entry.key).not.toBe(key));
+      expect(getNode().entry.key).toContain("0.5");
+    });
+
+    it("for the cover of an image with no picture and no button", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      const gone = new Blob(["gone"], { type: MIME_TYPES.jpg });
+      FakeWorker.gone.add(gone);
+      addPhoto("photo", 0, gone);
+      const getKey = () => backend().nodeOf.get("photo")?.entry?.key;
+      await waitFor(() => expect(getKey()).toBeTruthy());
+      h.app.imageLoadingProgress.set("photo" as FileId, 0.5 as any);
+      const key = getKey();
+      act(() => h.app.api.markFileSpoilered("photo" as FileId, true));
+      await waitFor(() =>
+        expect(backend().nodeOf.get("photo").isHidden).toBe(true),
+      );
+      expect(getKey()).not.toBe(key);
+    });
+  });
+
   it("moves and fades a label as the host wants it", async () => {
     await render(<Excalidraw renderer="webgl" />);
     API.setElements([

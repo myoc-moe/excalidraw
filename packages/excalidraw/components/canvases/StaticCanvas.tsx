@@ -103,7 +103,11 @@ const StaticCanvas = (props: StaticCanvasProps) => {
     const canReuseColors =
       !!currentProps.app.canvasLayers.backend &&
       colorsRef.current?.frame === versionRef.current.frame &&
-      currentProps.appState.theme === versionProps.appState.theme;
+      currentProps.appState.theme === versionProps.appState.theme &&
+      currentProps.renderConfig.dotGridColor ===
+        versionProps.renderConfig.dotGridColor &&
+      currentProps.renderConfig.dotGridBoldColor ===
+        versionProps.renderConfig.dotGridBoldColor;
     if (!canReuseColors) {
       colorsRef.current = {
         frame: versionRef.current.frame,
