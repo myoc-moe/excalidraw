@@ -8,7 +8,12 @@ import {
   sceneCoordsToViewportCoords,
 } from "@excalidraw/common";
 
-import { gifFrames, hasActiveGifDecode } from "@excalidraw/element";
+import {
+  CaptureUpdateAction,
+  gifFrames,
+  hasActiveGifDecode,
+  newElementWith,
+} from "@excalidraw/element";
 
 import type {
   ExcalidrawImageElement,
@@ -1826,6 +1831,49 @@ describe("image insertion", () => {
         expect(thumbHashes().slice(1)).not.toContain(null);
         Keyboard.undo();
         expect(areDeleted()).toEqual([true, true, true]);
+      });
+
+      it("keeps an image whose thumbHash cannot be made", async () => {
+        const { files } = await setupHook();
+        const release = holdLoads();
+        await insertBy.drop(files);
+        await waitFor(() => expect(h.elements).toHaveLength(2));
+        const versions = h.elements.map(({ version }) => version);
+        vi.spyOn(
+          CanvasRenderingContext2D.prototype,
+          "getImageData",
+        ).mockImplementation(() => {
+          throw new Error("tainted");
+        });
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        await release();
+        await flush();
+        expect(areDeleted()).toEqual([false, false]);
+        expect(h.state.errorMessage).toBeFalsy();
+        expect(h.elements.map(({ version }) => version)).toEqual(versions);
+        vi.restoreAllMocks();
+      });
+
+      it("keeps a change of the host at the end of the load out of the undo steps", async () => {
+        const { files } = await setupHook();
+        await insertBy.drop(files);
+        await waitFor(() => expect(h.elements).toHaveLength(2));
+        await waitFor(() => expect(thumbHashes()).not.toContain(null));
+        const images = [...h.elements] as any[];
+        await act(async () => {
+          // the host moves an image, and React has not committed that yet
+          h.app.updateScene({
+            elements: h.elements.map((el, index) =>
+              index ? el : newElementWith(el, { x: el.x + 500 }),
+            ),
+            captureUpdate: CaptureUpdateAction.NEVER,
+          });
+          await (h.app as any).finishInsertedImages(images);
+        });
+        const [{ id, x, version, versionNonce }] = h.elements;
+        expect(h.store.snapshot.elements.get(id)).toEqual(
+          expect.objectContaining({ x, version, versionNonce }),
+        );
       });
 
       it("does not insert after the editor has closed", async () => {

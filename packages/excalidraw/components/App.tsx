@@ -11597,7 +11597,13 @@ class App extends React.Component<AppProps, AppState> {
         ) {
           throw new Error("The image could not be loaded.");
         }
-        const thumbHash = generateThumbHash(image);
+        let thumbHash: string | null = null;
+        try {
+          thumbHash = generateThumbHash(image);
+        } catch (error: any) {
+          // the image itself is fine
+          console.error(error);
+        }
         updates.set(id, { thumbHash });
         this.files = {
           ...this.files,
@@ -11624,6 +11630,8 @@ class App extends React.Component<AppProps, AppState> {
 
     // Not undoable, and only this goes into the store snapshot. The elements can have
     // other changes that no undo step has yet, e.g. in the middle of a drag.
+    // Changes that wait for a commit, e.g. of the host, must be in the snapshot first.
+    flushSync(() => this.setState({}));
     const { snapshot } = this.store;
     const snapshotElements = new Map(snapshot.elements) as SceneElementsMap;
     for (const element of this.scene.getElementsIncludingDeleted()) {
@@ -11638,9 +11646,17 @@ class App extends React.Component<AppProps, AppState> {
       });
       const inSnapshot = snapshotElements.get(element.id);
       if (inSnapshot) {
+        const { version, versionNonce } = element;
         snapshotElements.set(
           element.id,
-          newElementWith(inSnapshot as Ordered<ExcalidrawImageElement>, update),
+          newElementWith(inSnapshot as Ordered<ExcalidrawImageElement>, {
+            ...update,
+            // the same change, unless the element has others that wait
+            ...(inSnapshot.version + 1 === version && {
+              version,
+              versionNonce,
+            }),
+          }),
         );
       }
     }
