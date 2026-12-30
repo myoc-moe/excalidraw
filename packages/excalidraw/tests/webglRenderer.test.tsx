@@ -647,6 +647,34 @@ describe("MyOC: the experimental WebGL renderer", () => {
     expect((getBackend() as any).cells.rasters).toBeGreaterThan(rasters);
   });
 
+  it("covers an image as soon as it is a spoiler", async () => {
+    await render(<Excalidraw renderer="webgl" handleKeyboardGlobally />);
+    addPhoto("spoiler");
+    addPhoto("other", 500);
+    await settle();
+    // the repaint comes with the next frame, as with Canvas 2D
+    const expectKinds = (kinds: string[]) =>
+      waitFor(() => {
+        const { nodes } = getBackend() as unknown as {
+          nodes: { element: { id: string }; kind: string }[];
+        };
+        expect(
+          nodes.map(({ element, kind }) => `${element.id} ${kind}`),
+        ).toEqual(kinds);
+      });
+    await expectKinds(["spoiler image", "other image"]);
+
+    const id = "spoiler" as FileId;
+    act(() => h.app.api.markFileSpoilered(id, true));
+    await expectKinds(["spoiler cells", "other image"]);
+    act(() => h.app.api.setSpoileredFileVisibility(id, "shown"));
+    await expectKinds(["spoiler image", "other image"]);
+    act(() => h.app.api.setSpoileredFileVisibility(id, "hidden"));
+    await expectKinds(["spoiler cells", "other image"]);
+    act(() => h.app.api.markFileSpoilered(id, false));
+    await expectKinds(["spoiler image", "other image"]);
+  });
+
   it("frees what does not show when the page is hidden", async () => {
     await render(<Excalidraw renderer="webgl" />);
     addPhoto("a");

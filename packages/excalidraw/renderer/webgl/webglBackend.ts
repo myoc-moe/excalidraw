@@ -126,6 +126,8 @@ type Node = {
   epoch: number;
   override: unknown;
   isErased: boolean;
+  /** a spoiler: only its cover may show */
+  isHidden: boolean;
   isSelected: boolean;
   kind: "image" | "cells" | "frame";
   /** in the scene, with its offset */
@@ -721,6 +723,9 @@ export class WebGLBackend implements SceneBackend {
         known.epoch !== this.epoch ||
         known.override !== elementRenderOverrides?.get(element.id) ||
         known.isErased !== elementsPendingErasure.has(element.id) ||
+        // the spoiler config stays the same object when an image gets hidden
+        known.isHidden !==
+          isImageSpoilerHidden(element, renderConfig.spoiler) ||
         (!!element.link &&
           known.isSelected !== !!appState.selectedElementIds[element.id]) ||
         known.text !== text ||
@@ -794,10 +799,11 @@ export class WebGLBackend implements SceneBackend {
     const [x1, y1, x2, y2] = getElementBounds(element, allElementsMap);
     const isFrame = isFrameLikeElement(element);
     const frame = isFrame ? null : getClipFrame(element, renderState);
+    const isHidden = isImageSpoilerHidden(element, renderConfig.spoiler);
     const isImage =
       isInitializedImageElement(element) &&
       element.status !== "error" &&
-      !isImageSpoilerHidden(element, renderConfig.spoiler);
+      !isHidden;
     // a shape gets it in its picture
     const state =
       isFrame || isImage
@@ -815,6 +821,7 @@ export class WebGLBackend implements SceneBackend {
       epoch: this.epoch,
       override: renderConfig.elementRenderOverrides?.get(element.id),
       isErased: renderConfig.elementsPendingErasure.has(element.id),
+      isHidden,
       isSelected: !!appState.selectedElementIds[element.id],
       kind: isFrame ? "frame" : isImage ? "image" : "cells",
       bounds: [x1 + x, y1 + y, x2 + x, y2 + y],
