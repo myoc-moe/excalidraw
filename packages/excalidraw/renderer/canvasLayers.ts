@@ -17,6 +17,7 @@ import {
 } from "./viewMatrix";
 
 import type { DrawnView } from "./overview";
+import type { SceneBackend } from "./sceneBackend";
 import type { Matrix } from "./viewMatrix";
 import type {
   CanvasLayersRenderConfig,
@@ -118,6 +119,8 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
   /** 1 x 1, for `getColorAt` */
   private picker: CanvasRenderingContext2D | null = null;
   private overviewTimer: { id: number; window: Window } | null = null;
+  /** MyOC: draws the scene in place of the scene canvas */
+  backend: SceneBackend | null = null;
 
   constructor(
     private readonly options: {
@@ -139,6 +142,33 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     scene.style.transformOrigin = "0 0";
     wrapper.replaceChildren(ground.element, overview.canvas, scene);
     this.mounted = { ground, overview, scene };
+  }
+
+  /** MyOC: call it after `mount`. */
+  setBackend(backend: SceneBackend | null) {
+    // what the other renderer drew is gone
+    this.reset();
+    this.backend?.canvas.remove();
+    this.backend = backend;
+    if (backend && this.mounted) {
+      const { scene } = this.mounted;
+      scene.width = 0;
+      scene.height = 0;
+      scene.after(backend.canvas);
+    }
+  }
+
+  /** Draws the ground, and lets the backend draw the scene. */
+  renderWithBackend(scene: LayeredSceneRenderConfig) {
+    this.updateGround(
+      this.backend!.drawsDots && scene.renderConfig.renderDotGrid
+        ? {
+            ...scene,
+            renderConfig: { ...scene.renderConfig, renderDotGrid: false },
+          }
+        : scene,
+    );
+    this.backend!.render(scene);
   }
 
   /** Call it before each step of a pan by hand. */
@@ -193,7 +223,7 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
     if (this.mounted) {
       this.moveScene(null);
       this.mounted.overview.clear();
-      this.mounted.ground.removeGrid();
+      this.mounted.ground.reset();
     }
   }
 
@@ -302,8 +332,9 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
   getColorAt(x: number, y: number): Uint8ClampedArray {
     const { ground, overview, scene } = this.mounted!;
     const layers: [HTMLCanvasElement, Matrix][] = [
-      [scene, this.moved ?? IDENTITY],
+      [this.backend?.canvas ?? scene, this.moved ?? IDENTITY],
     ];
+    this.backend?.flush();
     if (overview.moved) {
       layers.unshift([overview.canvas, overview.moved]);
     }
@@ -374,6 +405,8 @@ export class CanvasLayers implements CanvasLayersRenderConfig {
         flippedY: appState.viewpointFlip.vertical,
         gridSize: appState.gridSize,
         gridStep: appState.gridStep,
+        // the dots of a turned view show again when it ends
+        isZooming: appState.shouldCacheIgnoreZoom,
       }),
       ...Object.fromEntries(
         GROUND_CONFIG_KEYS.map((key) => [key, renderConfig[key]]),

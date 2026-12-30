@@ -200,6 +200,7 @@ export class AppLostPictures {
   private goToBackground() {
     this.clearTimer();
     elementWithCanvasCache.freeUnseen();
+    this.app.canvasLayers.backend?.goToBackground();
     this.app.gifPlayback.goToBackground();
     // stops the workers too
     this.app.zoomRedraw.destroy();

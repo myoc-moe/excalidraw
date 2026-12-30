@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 
 import React from "react";
+import { unstable_batchedUpdates } from "react-dom";
 
 import {
   CURSOR_TYPE,
@@ -34,6 +35,8 @@ import {
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "./test-utils";
+
+import type { SceneBackend } from "../renderer/sceneBackend";
 
 const { h } = window;
 
@@ -518,6 +521,61 @@ describe("MyOC regression: two-finger twist", () => {
     expect(getDegrees()).toBeCloseTo(20);
     release();
     expect(getDegrees()).toBeCloseTo(20);
+  });
+
+  // Canvas 2D moves by twice the distance, and loses the first of two events that
+  // come before a render. A renderer that renders after each one moved too far.
+  it("moves the content as far as the fingers with a `SceneBackend`", async () => {
+    await setup();
+    h.app.canvasLayers.backend = {
+      canvas: document.createElement("canvas"),
+      render: () => {},
+      flush: () => {},
+      destroy: () => {},
+    } as unknown as SceneBackend;
+    press();
+    const { scrollX, scrollY } = h.state;
+    moveTo(0, 200, { x: CENTRE.x + 30, y: CENTRE.y + 40 });
+    expect(h.state.scrollX - scrollX).toBeCloseTo(30);
+    expect(h.state.scrollY - scrollY).toBeCloseTo(40);
+
+    act(() => {
+      unstable_batchedUpdates(() => {
+        moveTo(0, 200, { x: CENTRE.x + 50, y: CENTRE.y + 90 });
+      });
+    });
+    expect(h.state.scrollX - scrollX).toBeCloseTo(50);
+    expect(h.state.scrollY - scrollY).toBeCloseTo(90);
+    release();
+  });
+
+  it("keeps the content under the fingers when a pan becomes a twist", async () => {
+    await setup();
+    h.app.canvasLayers.backend = {
+      canvas: document.createElement("canvas"),
+      render: () => {},
+      flush: () => {},
+      destroy: () => {},
+    } as unknown as SceneBackend;
+    press();
+    const toClient = ({ x, y }: { x: number; y: number }) =>
+      sceneCoordsToViewportCoords({ sceneX: x, sceneY: y }, h.state);
+    const point = viewportCoordsToSceneCoords(
+      { clientX: CENTRE.x, clientY: CENTRE.y },
+      h.state,
+    );
+    for (let step = 1; step <= 12; step++) {
+      const centre = { x: CENTRE.x + step * 20, y: CENTRE.y };
+      // both events come before a render
+      act(() => {
+        unstable_batchedUpdates(() => moveTo(step * 4, 200, centre));
+      });
+      const client = toClient(point);
+      expect(client.x).toBeCloseTo(centre.x, 0);
+      expect(client.y).toBeCloseTo(centre.y, 0);
+    }
+    expect(h.state.viewpointRotation).not.toBe(0);
+    release();
   });
 
   it("turns about the point between the fingers after the threshold", async () => {
