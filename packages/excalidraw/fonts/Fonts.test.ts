@@ -14,7 +14,13 @@ const getCssRequests = (fetchMock: { mock: { calls: unknown[][] } }) =>
     .map(([url]) => new URL(String(url)))
     .filter(({ pathname }) => pathname === "/css2");
 
+/** Stands in for the editor that owns the sources. */
 const editor = {};
+
+afterEach(() => {
+  setGoogleFontCssSources(editor, undefined);
+  resetGoogleFontSourceFailures();
+});
 
 describe("Google Fonts registration retry", () => {
   it("keeps the scene family and retries after the CSS request fails", async () => {
@@ -157,8 +163,6 @@ describe("Google Fonts weights and sources", () => {
     load.mockRestore();
     consoleError.mockRestore();
     consoleWarn.mockRestore();
-    setGoogleFontCssSources(editor, undefined);
-    resetGoogleFontSourceFailures();
   });
 });
 

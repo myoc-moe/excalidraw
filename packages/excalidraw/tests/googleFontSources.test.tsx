@@ -1,9 +1,12 @@
 import React from "react";
 import { vi } from "vitest";
 
+import { toGoogleFontFamily } from "@excalidraw/common";
+
 import { Excalidraw } from "../index";
 import { loadGoogleFontFaces } from "../fonts/googleFonts";
 
+import { API } from "./helpers/api";
 import { render, unmountComponent, waitFor } from "./test-utils";
 
 import type { GoogleFontsConfig } from "../types";
@@ -64,6 +67,35 @@ describe("Google font sources of several editors", () => {
   afterEach(() => {
     unmountComponent();
     vi.restoreAllMocks();
+  });
+
+  it("loads the first fonts of the scene from the sources", async () => {
+    const fonts = document.fonts as any;
+    fonts.delete ??= vi.fn();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await render(
+      <Excalidraw
+        googleFonts={googleFonts(relay)}
+        initialData={{
+          elements: [
+            API.createElement({
+              type: "text",
+              text: "A",
+              fontFamily: toGoogleFontFamily("Scene Font"),
+            }),
+          ],
+        }}
+      />,
+    );
+    const cssRequests = () =>
+      vi
+        .mocked(globalThis.fetch)
+        .mock.calls.map(([url]) => new URL(String(url), "http://localhost"))
+        .filter(({ pathname }) => pathname === "/css2");
+    await waitFor(() => expect(cssRequests()).not.toHaveLength(0));
+    expect(new Set(cssRequests().map(({ origin }) => origin))).toEqual(
+      new Set([new URL(RELAY_CSS_URL).origin]),
+    );
   });
 
   it("keeps the sources of an editor while one without sources opens and closes", async () => {
