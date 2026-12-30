@@ -657,6 +657,8 @@ export class WebGLBackend implements SceneBackend {
       if (this.needsDraw) {
         this.draw(scene, time);
       }
+      // the driver gives back what this frame deleted
+      this.gl.flush();
       if (
         hasMore ||
         wantsMore ||
@@ -697,6 +699,8 @@ export class WebGLBackend implements SceneBackend {
       }
       this.budget.begin(MOVE_BUDGET, MOVE_MEGABYTES);
       const { isNew, more } = this.images.rest(this.budget, time, mayTrim);
+      // no draw may follow, and until then the driver keeps what was deleted
+      this.gl.flush();
       if (isNew) {
         this.isListOld = true;
         this.schedule();
@@ -1265,8 +1269,10 @@ export class WebGLBackend implements SceneBackend {
       if (
         node.kind === "cover" ||
         (node.kind === "image" &&
-          (this.hasHash(element as InitializedImage) ||
-            !this.isGone(element as InitializedImage, record)))
+          // One with no file yet has its placeholder here too. A picture of it
+          // in the atlas, as large as it shows, would need whole pages while a
+          // board opens.
+          (this.hasHash(element as InitializedImage) || !record?.hasFailed))
       ) {
         const image = element as InitializedImage;
         const isCover = node.kind === "cover";
@@ -1612,6 +1618,8 @@ export class WebGLBackend implements SceneBackend {
     this.atlas.use(cell, now, true);
     // as `drawImagePlaceholder` does it
     const size = Math.min(Math.min(element.width, element.height) * 0.4, 100);
+    const [u1, v1, u2, v2] = this.atlas.getUV(cell, GUTTER);
+    const [flipX, flipY] = (element as InitializedImage).scale;
     push(
       QUAD.cell,
       cell.page.texture,
@@ -1622,7 +1630,12 @@ export class WebGLBackend implements SceneBackend {
       element.angle,
       0,
       state.opacity,
-      this.atlas.getUV(cell, GUTTER),
+      [
+        flipX < 0 ? u2 : u1,
+        flipY < 0 ? v2 : v1,
+        flipX < 0 ? u1 : u2,
+        flipY < 0 ? v1 : v2,
+      ],
       clip,
       null,
     );

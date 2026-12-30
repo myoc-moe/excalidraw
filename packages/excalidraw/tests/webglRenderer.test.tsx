@@ -1141,6 +1141,65 @@ describe("MyOC: the experimental WebGL renderer", () => {
     expect(Math.min(...widths)).toBeGreaterThan(0);
   });
 
+  it("takes no room in the atlas for an image with no file yet", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    const reserve = vi.spyOn((getBackend() as any).atlas, "reserve");
+    API.setElements([
+      API.createElement({
+        type: "image",
+        id: "photo",
+        fileId: "photo" as FileId,
+        status: "saved",
+        width: 400,
+        height: 400,
+      }),
+    ]);
+    await waitFor(() =>
+      expect(getQuads()[0]).toMatchObject({
+        kind: QUAD.solid,
+        width: 400,
+        height: 400,
+      }),
+    );
+    await settle();
+    // the icon has a picture of a fixed size, which all of them share
+    for (const [width, height] of reserve.mock.calls as number[][]) {
+      expect(Math.max(width, height)).toBeLessThan(400);
+    }
+  });
+
+  it("ends each frame with a flush, after the draw", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("photo");
+    await settle();
+    const { calls } = contexts[0];
+    const backend = getBackend() as any;
+    // it has a flush of its own
+    vi.spyOn(backend, "scheduleRest").mockImplementation(() => {});
+    calls.length = 0;
+    backend.needsDraw = true;
+    backend.schedule();
+    await waitFor(() => expect(calls).toContain("clear"));
+    expect(calls.slice(calls.lastIndexOf("clear"))).toContain("flush");
+  });
+
+  it("lets the driver give back what the rest of the work deletes", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    addPhoto("photo");
+    await settle();
+    const { calls } = contexts[0];
+    const { images, gl } = getBackend() as any;
+    const { rest } = images;
+    vi.spyOn(images, "rest").mockImplementationOnce((...args: unknown[]) => {
+      gl.deleteTexture({});
+      calls.push("end of rest");
+      return rest.apply(images, args);
+    });
+    (getBackend() as any).scheduleRest(0);
+    await waitFor(() => expect(calls).toContain("end of rest"));
+    expect(calls.slice(calls.indexOf("end of rest"))).toContain("flush");
+  });
+
   it("forgets the images that are gone from the board", async () => {
     await render(<Excalidraw renderer="webgl" />);
     addPhoto("a");

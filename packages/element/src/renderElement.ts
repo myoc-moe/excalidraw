@@ -24,6 +24,8 @@ import {
   getVerticalOffset,
   invariant,
   applyDarkModeFilter,
+  isAndroid,
+  isChrome,
   isSafari,
   STICKY_NOTE_EDGE_SHADOW_OPACITY,
   STICKY_NOTE_EDGE_SHADOW_WIDTH,
@@ -382,7 +384,12 @@ const generateElementCanvas = (
 ): ExcalidrawElementWithCanvas | null => {
   const environment = getRenderEnvironment(renderConfig.renderEnvironment);
   const canvas = environment.createCanvas();
-  const context = canvas.getContext("2d")!;
+  const context = canvas.getContext("2d", {
+    // MyOC: keeps photos in normal memory. For each one on the GPU, Chrome holds
+    // more than its size. Only measured on a computer. Not for the rest: the
+    // edges of lines would look a bit different.
+    willReadFrequently: isChrome && !isAndroid && isImageElement(element),
+  })!;
   const padding = getCanvasPadding(element);
 
   const { width, height, scale } = cappedElementCanvasSize(
