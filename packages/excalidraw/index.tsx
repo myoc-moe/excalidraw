@@ -604,6 +604,7 @@ export type {
   EditorPreferences,
   ImageContextMenuItem,
   ImageDownloadErrorStatus,
+  ImageDownloadOffer,
   ImageUploadProgressStatus,
   ImageStatus,
   ImageStatusStyle,

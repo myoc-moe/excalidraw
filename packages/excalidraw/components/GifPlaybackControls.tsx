@@ -123,24 +123,6 @@ const getViewportBounds = (
   appState: AppState,
 ) => sceneBoundsToViewportBox(getCommonBounds([element]), appState);
 
-const getGifControlPosition = (
-  element: NonDeletedExcalidrawElement,
-  appState: AppState,
-) => {
-  const { right, bottom } = getViewportBounds(element, appState);
-
-  return {
-    left: Math.min(
-      Math.max(right - appState.offsetLeft, 8),
-      appState.width - 8,
-    ),
-    top: Math.min(
-      Math.max(bottom - appState.offsetTop, 8),
-      appState.height - 8,
-    ),
-  };
-};
-
 export const GifPlaybackControls = ({
   app,
   files,
@@ -248,40 +230,6 @@ export const GifPlaybackControls = ({
       app.ensureGifPlaybackLoop();
     }
   };
-
-  const deferredGifControls = app.scene
-    .getNonDeletedElements()
-    .flatMap((element) => {
-      if (
-        !isInitializedImageElement(element) ||
-        app.spoilers.isImageSpoilerHidden(element) ||
-        files[element.fileId]?.mimeType !== MIME_TYPES.gif ||
-        app.imageCache.get(element.fileId)?.gifDecodeStatus !== "deferred"
-      ) {
-        return [];
-      }
-
-      const position = getGifControlPosition(element, liveAppState);
-      return [
-        <div
-          key={element.id}
-          className="gif-playback-controls gif-playback-controls--deferred"
-          style={position}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <button
-            type="button"
-            className="gif-playback-controls__load-large"
-            title="Load Large GIF"
-            onClick={() => {
-              app.loadDeferredGif(element.fileId);
-            }}
-          >
-            Load Large GIF
-          </button>
-        </div>,
-      ];
-    });
 
   const selectedElements = app.scene.getSelectedElements(liveAppState);
   const selectedElementControls = () => {
@@ -663,10 +611,5 @@ export const GifPlaybackControls = ({
     );
   };
 
-  return (
-    <>
-      {deferredGifControls}
-      {selectedElementControls()}
-    </>
-  );
+  return selectedElementControls();
 };

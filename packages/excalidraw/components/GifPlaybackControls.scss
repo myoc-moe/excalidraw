@@ -61,35 +61,6 @@
     }
   }
 
-  .gif-playback-controls--deferred {
-    transform: translate(-100%, -100%);
-  }
-
-  .gif-playback-controls__load-large {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 1.75rem;
-    max-width: min(11rem, calc(100vw - 3rem));
-    padding: 0 0.625rem;
-    border: 0;
-    border-radius: var(--border-radius-md);
-    background: var(--island-bg-color);
-    color: var(--text-primary-color);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 16%);
-    font: inherit;
-    font-size: 0.75rem;
-    font-weight: 600;
-    opacity: 0.82;
-    white-space: nowrap;
-    cursor: pointer;
-
-    &:hover {
-      background: var(--button-hover-bg);
-      opacity: 1;
-    }
-  }
-
   .gif-speed-picker {
     position: fixed;
     transform: translateX(-50%);

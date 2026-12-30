@@ -258,7 +258,17 @@ export type ImageUploadProgressStatus = ImageStatusStyle & {
 /** Whether a spoilered file is shown or covered in this editor. */
 export type SpoilerVisibility = "shown" | "hidden";
 
+/** A button in the bottom right corner of an image that the host can download. */
+export type ImageDownloadOffer = {
+  /** short, on the button, e.g. the file size */
+  label: string;
+  /** the full name of the button, e.g. with the file name */
+  name: string;
+  onClick: (fileId: FileId) => void;
+};
+
 export type ImageStatus = {
+  downloadOffer?: ImageDownloadOffer | null;
   downloadError?: ImageDownloadErrorStatus | null;
   uploadProgress?: ImageUploadProgressStatus | null;
 };
@@ -1948,6 +1958,11 @@ export interface ExcalidrawImperativeAPI {
   setAllSpoileredFilesVisibility: (visibility: SpoilerVisibility) => void;
   /** Returns a copy of the spoilered files map. */
   getSpoileredFiles: () => ReadonlyMap<FileId, SpoilerVisibility>;
+  /**
+   * MyOC: shows a download button on the images of a file. It hides while the
+   * file has a download progress or a download error, and on a covered spoiler.
+   */
+  setDownloadOffer: (fileId: FileId, offer: ImageDownloadOffer | null) => void;
   setDownloadProgress: (fileId: FileId, progress: number | null) => void;
   setDownloadError: (
     fileId: FileId,

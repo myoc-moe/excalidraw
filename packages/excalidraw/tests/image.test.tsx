@@ -1303,7 +1303,8 @@ describe("image insertion", () => {
     );
 
     API.clearSelection();
-    API.setAppState({ viewModeEnabled: true });
+    // a button shows only on an image in the view
+    API.setAppState({ viewModeEnabled: true, width: 1200, height: 900 });
 
     await waitFor(() => {
       expect(
