@@ -14,13 +14,14 @@ const MIN_SHARE = 1 / 4;
 
 /**
  * What to do when a phone or an iPad takes the context away, which it does when it
- * has too little memory. All limits are half as high from then on, until the page
- * closes, and the pictures come back slowly. With the same limits and everything
+ * has too little memory. The limits for its pictures (`share`) are half as high from
+ * then on, until the page closes, and the pictures come back slowly. With the same limits and everything
  * at once, the next loss follows, and then Safari ends the page: that happened on
  * an iPad with 331 images, 27 s and 29 s after the first loss.
  */
 export class LossGuard {
-  /** of all limits */
+  /** of the limits for the textures of images and GIFs, the atlas, and the frames of
+   * GIFs. Some of them have a least size. */
   share = 1;
   private lastLoss = -Infinity;
   private shownAt = -Infinity;

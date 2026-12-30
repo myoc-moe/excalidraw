@@ -217,8 +217,9 @@ export type MediumImages = {
    * its thumbnail, but not larger than `maxSide`. With `null` or an error it loads
    * the original, and it does so again for a larger size and in the crop editor. It
    * must settle: the photo waits for it. Exports and copies never use a copy.
-   * The WebGL renderer asks for it too, and shows the original after 3 s
-   * without an answer.
+   * The WebGL renderer asks for it too, also for a larger size: it shows the
+   * copy until the original is there, or the original after 3 s without an
+   * answer.
    */
   read: (file: BinaryFileData) => Promise<Blob | null>;
 };

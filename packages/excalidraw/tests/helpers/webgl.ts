@@ -78,6 +78,10 @@ export type Job = { type: string; [key: string]: any };
 export class FakeWorker {
   static jobs: Job[] = [];
   static isBroken = false;
+  /** what the header of a file says, null for nothing */
+  static info: object | null = null;
+  /** px of each file */
+  static natural = 4000;
   /** files that cannot be read */
   static gone = new Set<Blob>();
   /** files that a worker never ends with */
@@ -111,7 +115,7 @@ export class FakeWorker {
           type: "probed",
           infos: job.files.map(({ id }: { id: string }) => [
             id,
-            { type: MIME_TYPES.jpg, width: 4000, height: 4000 },
+            FakeWorker.info,
           ]),
         }
       : job.type === "thumbnails"
@@ -123,7 +127,14 @@ export class FakeWorker {
         }
       : job.type === "prepare"
       ? { type: "prepared", id: job.id, blob: null }
-      : { type: "decoded", ...picture(job.id, Math.ceil(job.size), 4000) };
+      : {
+          type: "decoded",
+          ...picture(
+            job.id,
+            Math.min(FakeWorker.natural, Math.ceil(job.size)),
+            FakeWorker.natural,
+          ),
+        };
     setTimeout(() => {
       if (!this.isEnded) {
         this.onmessage?.({ data: answer });
@@ -213,6 +224,8 @@ export const useFakeWebGL = () => {
     fake.hasWebGL2 = true;
     FakeWorker.jobs = [];
     FakeWorker.isBroken = false;
+    FakeWorker.info = { type: MIME_TYPES.jpg, width: 4000, height: 4000 };
+    FakeWorker.natural = 4000;
     FakeWorker.gone.clear();
     FakeWorker.stuck.clear();
     mockBoundingClientRect({ width: 1000, height: 800 });

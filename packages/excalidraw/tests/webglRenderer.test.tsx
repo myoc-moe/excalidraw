@@ -569,6 +569,7 @@ describe("MyOC: the experimental WebGL renderer", () => {
       // also when the room is taken by something else
       images.allocate = vi.fn();
       images.create = () => null;
+      images.bytes = images.maxBytes;
       getRecord("photo").current.size = 10;
       (getBackend() as any).isListOld = true;
       (getBackend() as any).schedule();
@@ -585,24 +586,28 @@ describe("MyOC: the experimental WebGL renderer", () => {
   it("keeps shapes sharp in a long pan with a small atlas", async () => {
     await render(<Excalidraw renderer="webgl" />);
     API.setElements(
-      Array.from({ length: 40 }, (_, index) =>
+      Array.from({ length: 120 }, (_, index) =>
         API.createElement({
           type: "rectangle",
           id: `${index}`,
           x: index * 210,
+          y: 0,
+          // one tile: the empty canvas of the tests gives larger ones back
           width: 200,
-          height: 700,
-          backgroundColor: `#ff00${10 + index}`,
+          height: 450,
+          backgroundColor: `#ff0${100 + index}`,
         }),
       ),
     );
     const backend = getBackend() as any;
     backend.atlas.maxPages = 1;
-    for (let x = 0; x <= 5000; x += 100) {
+    const reserve = vi.spyOn(backend.atlas, "reserve");
+    for (let x = 0; x <= 20_000; x += 200) {
       API.setAppState({ scrollX: -x });
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     await settle();
+    expect(reserve).toHaveReturnedWith(null);
     expect(backend.coarse).toBe(0);
   });
 

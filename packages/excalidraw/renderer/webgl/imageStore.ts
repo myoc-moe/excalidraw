@@ -70,6 +70,9 @@ const MAX_RETRY_FILE_DELAY = 5 * 60_000;
 const MAX_REREADS = 6;
 /** ms after which one no longer counts for that */
 const SLOW_REREAD = 3000;
+/** ms until the host is asked again for a medium copy that it did not have, as in
+ * `AppLateImages` */
+const NO_COPY_DELAY = 10_000;
 /** ms of the change from a soft picture to a sharp one */
 export const FADE = 140;
 /** a smaller step in size cannot be seen, so it needs no fade */
@@ -97,6 +100,7 @@ export type ImageRecord = {
   middleSize: number;
   /** The medium copy of the host (`mediumImages`): `none` when it has none. */
   hostCopy: "unknown" | "asked" | "none" | "used";
+  askAgainAt: number;
   /** a middle copy was made before it was needed, or could not be made */
   isPrepared: boolean;
   /** longest side of the thumbnail in px. 0: not known yet, -1: not readable */
@@ -115,8 +119,9 @@ export type ImageRecord = {
   isFromMiddle: boolean;
   /** a GIF: no frame of it plays yet */
   needsStill: boolean;
-  /** the `source` of the last decode */
+  /** the `source` of the last decode, and the longest side that it should give */
   decoded: unknown;
+  askedSize: number;
   decodes: number;
   current: ImageTexture | null;
   /** shows below the current one until the fade ends */
@@ -138,7 +143,7 @@ export type ImageRecord = {
   refusals: number;
   /** no room was left: not again before this time */
   retryAt: number;
-  /** what it needed then, and how much was in use */
+  /** what it needed then, and the bytes of the texture */
   refusedNeed: number;
   refusedBytes: number;
 };
@@ -342,6 +347,7 @@ export class ImageStore {
           middle: null,
           middleSize: MIDDLE_SIZE,
           hostCopy: "unknown",
+          askAgainAt: 0,
           isPrepared: false,
           thumbnail: 0,
           hasFailed: false,
@@ -353,6 +359,7 @@ export class ImageStore {
           isFromMiddle: false,
           needsStill: true,
           decoded: null,
+          askedSize: 0,
           decodes: 0,
           current: null,
           previous: null,
@@ -434,6 +441,8 @@ export class ImageStore {
     if (record.isFromMiddle && record.middle) {
       // the file can still be fine
       this.dropMiddle(record);
+      record.hostCopy = "none";
+      record.askAgainAt = Infinity;
       return;
     }
     const file = this.app.files[record.fileId];
@@ -457,12 +466,7 @@ export class ImageStore {
   }
 
   private dropMiddle(record: ImageRecord) {
-    if (record.hostCopy === "used") {
-      // it was never ours
-      record.hostCopy = "none";
-    } else {
-      this.middleBytes -= record.middle?.size ?? 0;
-    }
+    this.middleBytes -= record.middle?.size ?? 0;
     record.middle = null;
     record.middleSize = MIDDLE_SIZE;
   }
@@ -520,9 +524,9 @@ export class ImageStore {
 
   /** see `RereadFile` */
   private async reread(record: ImageRecord, file: BinaryFileData) {
+    const { source } = record;
     const isCurrent = () =>
-      this.records.get(record.fileId) === record &&
-      this.app.files[record.fileId] === file;
+      this.records.get(record.fileId) === record && record.source === source;
     let blob: Blob | null = null;
     try {
       blob = (isCurrent() && (await this.app.props.rereadFile?.(file))) || null;
@@ -598,10 +602,14 @@ export class ImageStore {
     this.isExact = isExact;
     this.isRefining = false;
     this.wanted.sort((a, b) => a.priority - b.priority);
+    let isTight = false;
     const getNeeded = (record: ImageRecord) => {
       const { width, height } = record.info ?? { width: 4, height: 3 };
       const size = Math.min(
-        roundUp((record.need * this.share) / STRETCH),
+        // when they do not all fit, those that `getPerfect` gives
+        isTight
+          ? record.need * this.share
+          : roundUp((record.need * this.share) / STRETCH),
         this.getLimit(record),
         this.getMaxSize(record),
       );
@@ -609,12 +617,16 @@ export class ImageStore {
       return getBytes(width * scale, height * scale);
     };
     this.share = 1;
-    let bytes = 0;
-    for (const record of this.wanted) {
-      bytes += record.isInView ? getNeeded(record) : 0;
-    }
+    const getSum = () =>
+      this.wanted.reduce(
+        (sum, record) => sum + (record.isInView ? getNeeded(record) : 0),
+        0,
+      );
     const room = this.maxBytes * 0.8;
-    this.share = bytes > room ? Math.sqrt(room / bytes) : 1;
+    if (getSum() > room) {
+      isTight = true;
+      this.share = Math.min(1, Math.sqrt(room / getSum()));
+    }
     // Those around the view leave some room. Else each new texture throws out
     // another one, which is made again a moment later.
     const roomAround = this.maxBytes * 0.5;
@@ -809,7 +821,7 @@ export class ImageStore {
           if (!upload.target) {
             record.refusals++;
             record.refusedNeed = record.need;
-            record.refusedBytes = this.bytes;
+            record.refusedBytes = getBytes(width, height);
             record.retryAt = time + RETRY_DELAY;
             // nothing else may happen until then
             this.app.ownerWindow.setTimeout(this.options.onWork, RETRY_DELAY);
@@ -1124,6 +1136,7 @@ export class ImageStore {
       }
       record.isFromMiddle = isFromMiddle;
       record.decoded = record.source;
+      record.askedSize = size;
       this.stats.fromMiddle += isFromMiddle ? 1 : 0;
       this.workers.start(
         {
@@ -1153,53 +1166,88 @@ export class ImageStore {
    * copy of our own needs the whole photo in memory once. */
   private askForCopy(record: ImageRecord, file: BinaryFileData) {
     const { mediumImages } = this.app.props;
-    if (!mediumImages || record.hostCopy === "none") {
+    if (!mediumImages) {
       return false;
     }
-    if (record.hostCopy === "asked" || this.askedCopies >= MAX_REREADS) {
-      return true;
-    }
-    const { info } = record;
+    const { info, source } = record;
     if (info && Math.max(info.width, info.height) <= mediumImages.maxSide) {
       // the file is as small
       return false;
     }
+    const isAgain = record.hostCopy === "none";
+    if (isAgain && performance.now() < record.askAgainAt) {
+      return false;
+    }
+    if (record.hostCopy === "asked" || this.askedCopies >= MAX_REREADS) {
+      return !isAgain;
+    }
     record.hostCopy = "asked";
     this.askedCopies++;
     const { ownerWindow } = this.app;
-    const isAsked = () =>
-      record.hostCopy === "asked" &&
-      this.records.get(record.fileId) === record &&
-      this.app.files[record.fileId] === file;
     let hasEnded = false;
-    const end = (copy: Blob | null) => {
-      if (hasEnded) {
-        return;
+    /** makes room for the next one, and stops to wait */
+    const end = () => {
+      if (!hasEnded) {
+        hasEnded = true;
+        this.askedCopies--;
+        ownerWindow.clearTimeout(timer);
+        if (record.source === source && record.hostCopy === "asked") {
+          record.hostCopy = "none";
+          // the host can make one meanwhile
+          record.askAgainAt = performance.now() + NO_COPY_DELAY;
+        }
       }
-      hasEnded = true;
-      this.askedCopies--;
-      ownerWindow.clearTimeout(timer);
-      if (!isAsked()) {
-        return;
+      if (this.records.size) {
+        this.options.onWork();
       }
-      if (copy) {
-        record.hostCopy = "used";
-        record.middle = copy;
-        record.middleSize = mediumImages.maxSide;
-      } else {
-        record.hostCopy = "none";
-      }
-      this.options.onWork();
     };
     // the photo itself, when the host takes too long
-    const timer = ownerWindow.setTimeout(() => end(null), SLOW_REREAD);
+    const timer = ownerWindow.setTimeout(end, SLOW_REREAD);
     Promise.resolve()
       .then(() => mediumImages.read(file))
-      .then(end, (error) => {
-        console.warn("Could not read the medium copy of an image", error);
-        end(null);
-      });
-    return true;
+      .then(
+        (copy) => {
+          // also a late one
+          if (
+            copy &&
+            !record.middle &&
+            record.source === source &&
+            this.records.get(record.fileId) === record
+          ) {
+            record.hostCopy = "used";
+            record.middle = copy;
+            record.middleSize = mediumImages.maxSide;
+            this.middleBytes += copy.size;
+            this.freeHostCopies();
+          }
+        },
+        (error) =>
+          console.warn("Could not read the medium copy of an image", error),
+      )
+      .then(end);
+    // the second time, the photo does not wait for it
+    return !isAgain;
+  }
+
+  /** The host can give a new Blob in memory for each. It has them still, so those
+   * out of the view go first, and are asked for again. */
+  private freeHostCopies() {
+    if (this.middleBytes <= MAX_MIDDLE_BYTES) {
+      return;
+    }
+    const unused = [...this.records.values()]
+      .filter(
+        ({ hostCopy, middle, lastUse, isInView }) =>
+          middle && hostCopy === "used" && (lastUse !== this.now || !isInView),
+      )
+      .sort((a, b) => a.lastUse - b.lastUse);
+    for (const record of unused) {
+      if (this.middleBytes <= MAX_MIDDLE_BYTES) {
+        return;
+      }
+      this.dropMiddle(record);
+      record.hostCopy = "unknown";
+    }
   }
 
   private onMiddle = (id: string, blob: Blob) => {
@@ -1223,7 +1271,8 @@ export class ImageStore {
     if (
       this.workers.running ||
       // what the view needs comes first
-      this.hasSkipped
+      this.hasSkipped ||
+      lossGuard.getCalm(performance.now())
     ) {
       return;
     }
@@ -1282,7 +1331,7 @@ export class ImageStore {
       refusals > 2 &&
       (!isInView ||
         (Math.abs(need / refusedNeed - 1) < 0.1 &&
-          this.bytes > refusedBytes * 0.8))
+          this.bytes + refusedBytes > this.maxBytes))
     );
   }
 
@@ -1319,9 +1368,17 @@ export class ImageStore {
     }
     if (image.natural && !record.info) {
       // that of a middle copy is not larger than what is known
-      const natural = Math.max(image.natural.width, image.natural.height);
-      if (!record.middle) {
-        record.natural = natural;
+      if (!record.isFromMiddle) {
+        record.natural = Math.max(image.natural.width, image.natural.height);
+      }
+    }
+    const size = Math.max(image.width, image.height);
+    if (size < record.askedSize - 2) {
+      // it has no more: else it would be asked for them again and again
+      if (record.isFromMiddle) {
+        record.middleSize = size;
+      } else {
+        record.natural = size;
       }
     }
     this.addUpload(record, image);
