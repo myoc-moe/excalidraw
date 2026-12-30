@@ -13,6 +13,7 @@ import {
   isIframeLikeElement,
   isImageElement,
   renderElement,
+  resolveElementRenderState,
 } from "@excalidraw/element";
 import rough from "roughjs/bin/rough";
 
@@ -104,6 +105,15 @@ const getLook = (element: ExcalidrawElement) => {
   return key;
 };
 
+/** The label moves with its shape: the offset is that of the whole picture. */
+const getTextState = (
+  text: ExcalidrawElement,
+  { elementsMap, allElementsMap, renderConfig }: LayeredSceneRenderConfig,
+): ElementRenderState => ({
+  ...resolveElementRenderState(text, elementsMap, renderConfig, allElementsMap),
+  offset: { x: 0, y: 0 },
+});
+
 /** `Math.round`, but a tie goes the same way in each frame */
 const roundPx = (value: number) => Math.round(value + 1e-6);
 
@@ -156,6 +166,7 @@ export class ElementCells {
       text && getLook(text),
       // a text that is edited is not drawn
       text && scene.elementsMap.has(text.id),
+      text && getTextState(text, scene).opacity,
       getSelectorAlpha(element, scene.appState),
       text && getSelectorAlpha(text, scene.appState),
       // it is not always in the middle
@@ -430,7 +441,7 @@ export class ElementCells {
     };
     const paint = (
       element: NonDeletedExcalidrawElement,
-      state?: ElementRenderState,
+      state: ElementRenderState,
     ) => {
       // that of the canvas for new elements, which would be drawn in its place
       elementWithCanvasCache.remove(element);
@@ -449,7 +460,7 @@ export class ElementCells {
     paint(element, here);
     const text = getBoundTextElement(element, elementsMap);
     if (text) {
-      paint(text);
+      paint(text, getTextState(text, scene));
     }
     if (
       isEmbeddableElement(element) &&

@@ -647,6 +647,59 @@ describe("MyOC: the experimental WebGL renderer", () => {
     expect((getBackend() as any).cells.rasters).toBeGreaterThan(rasters);
   });
 
+  it("moves and fades a label as the host wants it", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    API.setElements([
+      API.createElement({
+        type: "rectangle",
+        id: "box",
+        width: 200,
+        height: 100,
+        boundElements: [{ id: "label", type: "text" }],
+      }),
+      API.createElement({
+        type: "text",
+        id: "label",
+        text: "label",
+        containerId: "box",
+      }),
+    ]);
+    await settle();
+    const getNode = () => (getBackend() as any).nodeOf.get("box");
+    const { entry } = getNode();
+    const { rasters } = (getBackend() as any).cells;
+
+    // the picture has the label in it: it moves as a whole
+    act(() =>
+      h.app.api.setElementRenderOverrides(
+        new Map([["box", { offset: { x: 50, y: 0 } }]]),
+      ),
+    );
+    await waitFor(() => expect(getNode().state.offset.x).toBe(50));
+    await settle();
+    expect(getNode().entry).toBe(entry);
+    expect((getBackend() as any).cells.rasters).toBe(rasters);
+
+    act(() =>
+      h.app.api.setElementRenderOverrides(new Map([["label", { opacity: 0 }]])),
+    );
+    await waitFor(() => expect(getNode().entry).not.toBe(entry));
+  });
+
+  it("shows an embed as soon as it is valid", async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    API.setElements([
+      API.createElement({ type: "embeddable", id: "embed", width: 200 }),
+    ]);
+    await settle();
+    const getNode = () => (getBackend() as any).nodeOf.get("embed");
+    const { validation, entry } = getNode();
+    (h.app as any).embedsValidationStatus.set("embed", !validation);
+    act(() => h.app.imagePlaceholderUpdateEmitter.trigger());
+    await waitFor(() => expect(getNode().validation).toBe(!validation));
+    expect(getNode().entry).not.toBe(entry);
+  });
+
   it("covers an image as soon as it is a spoiler", async () => {
     await render(<Excalidraw renderer="webgl" handleKeyboardGlobally />);
     addPhoto("spoiler");

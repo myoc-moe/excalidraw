@@ -123,6 +123,10 @@ type Node = {
   textVersion: number;
   /** false while it is edited: the editor shows it then */
   isTextShown: boolean;
+  textOverride: unknown;
+  isTextErased: boolean;
+  /** of an embed */
+  validation: boolean | undefined;
   epoch: number;
   override: unknown;
   isErased: boolean;
@@ -676,7 +680,6 @@ export class WebGLBackend implements SceneBackend {
       // it moves whole groups into a frame
       appState.frameToHighlight && appState.selectedElementIds,
       renderConfig.spoiler,
-      renderConfig.embedsValidationStatus.size,
       renderConfig.renderLinks,
       renderConfig.scale,
       ...frames,
@@ -730,6 +733,12 @@ export class WebGLBackend implements SceneBackend {
           known.isSelected !== !!appState.selectedElementIds[element.id]) ||
         known.text !== text ||
         known.isTextShown !== (!!text && elementsMap.has(text.id)) ||
+        known.textOverride !== (text && elementRenderOverrides?.get(text.id)) ||
+        known.isTextErased !==
+          (!!text && elementsPendingErasure.has(text.id)) ||
+        // the map stays the same object
+        known.validation !==
+          renderConfig.embedsValidationStatus.get(element.id) ||
         known.textVersion !== (text?.version ?? 0)
       ) {
         try {
@@ -818,6 +827,9 @@ export class WebGLBackend implements SceneBackend {
       text,
       textVersion: text?.version ?? 0,
       isTextShown: !!text && elementsMap.has(text.id),
+      textOverride: text && renderConfig.elementRenderOverrides?.get(text.id),
+      isTextErased: !!text && renderConfig.elementsPendingErasure.has(text.id),
+      validation: renderConfig.embedsValidationStatus.get(element.id),
       epoch: this.epoch,
       override: renderConfig.elementRenderOverrides?.get(element.id),
       isErased: renderConfig.elementsPendingErasure.has(element.id),
