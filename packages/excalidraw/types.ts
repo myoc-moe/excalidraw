@@ -205,6 +205,23 @@ export type SerializedFileData = BinaryFileMetadata & {
  */
 export type RereadFile = (file: BinaryFileData) => Promise<Blob | null>;
 
+/**
+ * MyOC: medium copies of large images, which the host keeps. A copy shows the whole
+ * image with the same proportions, and keeps its transparency.
+ */
+export type MediumImages = {
+  /** the longest side of a copy in pixels */
+  maxSide: number;
+  /**
+   * Gives the copy of a file. The editor asks when a photo is drawn larger than
+   * its thumbnail, but not larger than `maxSide`. With `null` or an error it loads
+   * the original, and it does so again for a larger size and in the crop editor. It
+   * must settle: the photo waits for it. Exports and copies never use a copy, and
+   * the WebGL renderer does not either: it loads the files itself.
+   */
+  read: (file: BinaryFileData) => Promise<Blob | null>;
+};
+
 export type BinaryFiles = Record<ExcalidrawElement["id"], BinaryFileData>;
 
 export type ImageContextMenuItem = ContextMenuCustomItem;
@@ -1262,6 +1279,8 @@ export interface ExcalidrawProps {
   ) => boolean | Promise<boolean>;
   /** MyOC: see {@link RereadFile}. A copy and a GIF that is decoded later use it. */
   rereadFile?: RereadFile;
+  /** MyOC: see {@link MediumImages}. Give the same object on each render. */
+  mediumImages?: MediumImages;
   /**
    * MyOC: what draws the scene. `"webgl"` is experimental: a pan, a zoom and a
    * turn cost less, and images stay sharper meanwhile. The editor goes back to

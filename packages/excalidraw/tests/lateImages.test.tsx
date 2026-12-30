@@ -24,11 +24,13 @@ import {
   waitFor,
 } from "./test-utils";
 
-import type { NormalizedZoomValue } from "../types";
+import type { BinaryFileData, NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
 const THUMBNAIL = { width: 250, height: 188 };
+const COPY = { width: 1600, height: 1200 };
+const BROKEN_COPY = { width: 0, height: 0 };
 const ORIGINAL = { width: 4000, height: 3000 };
 const FAR = 10_000;
 /** the content of a file that is not small */
@@ -55,7 +57,12 @@ const mockImageLoads = () => {
           naturalWidth: { value: width },
           naturalHeight: { value: height },
         });
-        const isBroken = isOriginalBroken && imageSize === ORIGINAL;
+        const isBroken =
+          imageSize === BROKEN_COPY ||
+          (isOriginalBroken && imageSize === ORIGINAL);
+        if (imageSize === BROKEN_COPY) {
+          imageSize = ORIGINAL;
+        }
         const load = () =>
           isBroken
             ? this.onerror?.(new Event("error"))
@@ -913,6 +920,328 @@ describe("original of a photo that has a thumbnail", () => {
       expect(hasOriginal("a")).toBe(false);
       expect(elementWithCanvasCache.has(element)).toBe(false);
       await waitFor(() => expect(canvas.width).toBe(0));
+    });
+  });
+});
+
+describe("medium copy of a photo", () => {
+  const COPY_BLOB = new Blob(["copy"], { type: MIME_TYPES.webp });
+  const read = vi.fn<(file: BinaryFileData) => Promise<Blob | null>>();
+  const mediumImages = { maxSide: 1600, read };
+
+  const giveCopy = async () => {
+    imageSize = COPY;
+    return COPY_BLOB;
+  };
+  const giveNothing = async () => {
+    imageSize = ORIGINAL;
+    return null;
+  };
+  /** the width of the picture on the canvas: 250, 1600 or 4000 */
+  const getWidth = (name: string) => {
+    const image = getEntry(name)?.image;
+    return image instanceof HTMLImageElement ? image.naturalWidth : null;
+  };
+  const zoomTo = (value: number) => {
+    imageSize = ORIGINAL;
+    API.setAppState({ zoom: { value: value as NormalizedZoomValue } });
+  };
+
+  beforeEach(async () => {
+    FakeImageWorker.install();
+    mockImageLoads();
+    await render(<Excalidraw mediumImages={mediumImages} />);
+    originals = 0;
+    isOriginalBroken = false;
+    heldLoads = null;
+    read.mockReset().mockImplementation(giveCopy);
+    API.setAppState({ width: 1000, height: 800, scrollX: 0, scrollY: 0 });
+  });
+
+  afterEach(() => {
+    unmountComponent();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("takes the place of the original while it has enough pixels", async () => {
+    API.setElements([createImageElement("a", 0, 200)]);
+    await addFile("a");
+    await rest();
+    // the thumbnail is enough
+    expect(read).not.toHaveBeenCalled();
+
+    zoomTo(4);
+    await waitFor(() => expect(getWidth("a")).toBe(1600));
+    expect(read.mock.calls).toEqual([[h.app.api.getFiles().a]]);
+    // a worker decodes this one
+    expect(getEntry("a")!.blob!.size).toBe(COPY_BLOB.size);
+    await rest();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(originals).toBe(0);
+  });
+
+  it("gives way to the original when a zoom needs more, and is drawn until then", async () => {
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(getWidth("a")).toBe(1600));
+    const copy = getEntry("a")!.image;
+
+    const held: (() => void)[] = [];
+    heldLoads = held;
+    zoomTo(3);
+    await waitFor(() => expect(held).toHaveLength(1));
+    expect(getEntry("a")!.image).toBe(copy);
+    await act(async () => held[0]());
+    await waitFor(() => expect(getWidth("a")).toBe(4000));
+    expect(getEntry("a")!.placeholderImage ?? copy).toBe(copy);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    // the original stays
+    zoomTo(1);
+    await rest();
+    expect(getWidth("a")).toBe(4000);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    // and it goes back to the thumbnail, not to the copy
+    act(() => (h.app.lateImages as any).trim(new Set(), 0));
+    expect(getWidth("a")).toBe(250);
+  });
+
+  it("stays when the original does not load", async () => {
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(getWidth("a")).toBe(1600));
+    isOriginalBroken = true;
+    zoomTo(3);
+    await waitFor(() => expect(originals).toBe(1));
+    await rest();
+    expect(getWidth("a")).toBe(1600);
+  });
+
+  it("is there after a zoom out when the original did not load", async () => {
+    isOriginalBroken = true;
+    API.setElements([createImageElement("a", 0, 2400)]);
+    await addFile("a");
+    await waitFor(() => expect(originals).toBe(1));
+    await rest();
+    expect(getWidth("a")).toBe(250);
+    zoomTo(0.5);
+    await waitFor(() => expect(getWidth("a")).toBe(1600));
+  });
+
+  it("is there for the smaller one of two elements when the original did not load", async () => {
+    isOriginalBroken = true;
+    API.setElements([createImageElement("a", 0, 1700)]);
+    await addFile("a");
+    await waitFor(() => expect(originals).toBe(1));
+    API.setElements([
+      { ...createImageElement("a", 0, 400), id: "a2" },
+      createImageElement("a", 0, 1700),
+    ]);
+    await waitFor(() => expect(getWidth("a")).toBe(1600));
+  });
+
+  it("goes back to the thumbnail, also while its original loads", async () => {
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(getWidth("a")).toBe(1600));
+    const held: (() => void)[] = [];
+    heldLoads = held;
+    zoomTo(3);
+    await waitFor(() => expect(held).toHaveLength(1));
+    const trim = () => act(() => (h.app.lateImages as any).trim(new Set(), 0));
+    trim();
+    expect(getWidth("a")).toBe(250);
+    await act(async () => held[0]());
+    await waitFor(() => expect(getWidth("a")).toBe(4000));
+    trim();
+    expect(getWidth("a")).toBe(250);
+  });
+
+  it("is not asked for when the photo is larger on screen", async () => {
+    API.setElements([createImageElement("a", 0, 1700)]);
+    await addFile("a");
+    await waitFor(() => expect(getWidth("a")).toBe(4000));
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("is not enough when another element with the file is larger", async () => {
+    API.setElements([
+      createImageElement("a", 0, 1700),
+      { ...createImageElement("a", 0, 400), id: "a2" },
+    ]);
+    await addFile("a");
+    await waitFor(() => expect(getWidth("a")).toBe(4000));
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the host has none", giveNothing],
+    [
+      "the host fails",
+      async () => {
+        imageSize = ORIGINAL;
+        throw new Error("cannot read");
+      },
+    ],
+  ])("is the original when %s", async (_, answer) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    read.mockImplementation(answer);
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(getWidth("a")).toBe(4000));
+    await rest();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("is the original when the copy cannot be opened", async () => {
+    read.mockImplementation(async () => {
+      imageSize = BROKEN_COPY;
+      return COPY_BLOB;
+    });
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(getWidth("a")).toBe(4000));
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts the pixels of the whole photo for a crop, and does not move the picture", async () => {
+    // the editor draws the image itself, not a bitmap of a worker
+    FakeImageWorker.failsToStart = true;
+    const crop = {
+      x: 1000,
+      y: 300,
+      width: 1000,
+      height: 750,
+      naturalWidth: 4000,
+      naturalHeight: 3000,
+    };
+    // the whole photo is 1600 px wide
+    API.setElements([{ ...createImageElement("a", 0, 400), crop }]);
+    await addFile("a");
+    await waitFor(() => expect(getWidth("a")).toBe(1600));
+    await rest();
+    // the crop in the pixels of the copy, drawn at the size of the element
+    expect(
+      vi
+        .mocked(HTMLCanvasElement.prototype.getContext)
+        .mock.results.flatMap(
+          ({ value }) => (value as any)?.drawImage?.mock.calls ?? [],
+        )
+        .filter(([image]) => image === getEntry("a")!.image)
+        .map((args) => args.slice(1)),
+    ).toContainEqual([400, 120, 400, 300, 0, 0, 400, 300]);
+
+    // and 1640 px
+    API.setElements([{ ...createImageElement("a", 0, 410), crop }]);
+    imageSize = ORIGINAL;
+    await waitFor(() => expect(getWidth("a")).toBe(4000));
+  });
+
+  it("is the original in the crop editor", async () => {
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(getWidth("a")).toBe(1600));
+    imageSize = ORIGINAL;
+    API.setAppState({ croppingElementId: "a" });
+    await waitFor(() => expect(getWidth("a")).toBe(4000));
+  });
+
+  it("is never in an export or in the files", async () => {
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    const file = h.app.api.getFiles().a;
+    await waitFor(() => expect(getWidth("a")).toBe(1600));
+    expect(h.app.api.getFiles().a).toBe(file);
+    const createObjectURL = vi.spyOn(URL, "createObjectURL");
+    await exportToCanvas({
+      elements: h.app.scene.getNonDeletedElements(),
+      files: h.app.api.getFiles(),
+    });
+    const blobs = createObjectURL.mock.calls.map(([blob]) => blob as Blob);
+    expect(blobs).toContain(file.blob);
+    expect(blobs.map(({ type }) => type)).not.toContain(COPY_BLOB.type);
+  });
+
+  it("is dropped when the file is replaced while the host reads it", async () => {
+    let answer = (_: Blob | null) => {};
+    read.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    const file = { ...h.app.files.a, version: 2 };
+    h.app.files = { ...h.app.files, a: file };
+    await act(async () => answer(new Blob(["old"])));
+    await waitFor(() => expect(getWidth("a")).toBe(1600));
+    expect(read.mock.calls[1]).toEqual([file]);
+    expect(getEntry("a")!.blob!.size).toBe(COPY_BLOB.size);
+  });
+
+  it("makes no image when the editor closes while the host reads it", async () => {
+    let answer = (_: Blob | null) => {};
+    read.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    API.setElements([createImageElement("a", 0, 800)]);
+    await addFile("a");
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    unmountComponent();
+    const createObjectURL = vi.spyOn(URL, "createObjectURL");
+    answer(COPY_BLOB);
+    await rest();
+    const blobs = createObjectURL.mock.calls.map(([blob]) => blob as Blob);
+    expect(blobs.map(({ type }) => type)).not.toContain(COPY_BLOB.type);
+  });
+
+  describe("of files that are too large together", () => {
+    const NAMES = ["a", "b", "c", "d"];
+    const getWidths = () => NAMES.map(getWidth);
+
+    beforeEach(() => {
+      // 90 MB for each original: three fit
+      vi.spyOn(Blob.prototype, "size", "get").mockImplementation(function (
+        this: Blob,
+      ) {
+        return this.type === MIME_TYPES.jpg ? 90_000_000 : 100_000;
+      });
+      API.setElements(
+        NAMES.map((name, index) => createImageElement(name, index * 1000, 900)),
+      );
+      zoomTo(0.4);
+      API.setAppState({ width: 4000 });
+    });
+
+    it("fits for all of them", async () => {
+      for (const name of NAMES) {
+        await addFile(name);
+      }
+      await waitFor(() =>
+        expect(getWidths()).toEqual([1600, 1600, 1600, 1600]),
+      );
+      expect(originals).toBe(0);
+    });
+
+    it("loads only the originals that fit when there are no copies, and asks again later", async () => {
+      read.mockImplementation(giveNothing);
+      for (const name of NAMES) {
+        await addFile(name);
+      }
+      const isLoaded = (width: number | null) => width === 4000;
+      await waitFor(() => expect(getWidths().filter(isLoaded)).toHaveLength(3));
+      await rest();
+      const soft = NAMES.find((name) => getWidth(name) === 250)!;
+
+      // the host has made one meanwhile
+      read.mockImplementation(giveCopy);
+      const now = performance.now();
+      vi.spyOn(performance, "now").mockReturnValue(now + 11_000);
+      API.setAppState({ scrollX: 20 });
+      vi.mocked(performance.now).mockReturnValue(now + 11_200);
+      await waitFor(() => expect(getWidth(soft)).toBe(1600));
+      expect(getWidths().filter(isLoaded)).toHaveLength(3);
     });
   });
 });

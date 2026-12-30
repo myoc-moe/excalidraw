@@ -14,7 +14,7 @@ import type { FileId } from "@excalidraw/element/types";
 import { getImageTargetSize } from "../renderer/zoomRedraw";
 
 import type App from "./App";
-import type { AppClassProperties, BinaryFileData } from "../types";
+import type { AppClassProperties, BinaryFileData, BinaryFiles } from "../types";
 
 type ImageCacheEntry = NonNullable<
   ReturnType<AppClassProperties["imageCache"]["get"]>
@@ -43,6 +43,11 @@ const TRIM_TO = 0.75;
 /** For a file whose size is not known: Safari gives 0 for a Blob that it has
  * lost. */
 const UNKNOWN_BYTES = 5_000_000;
+/** The guess for a medium copy that was not read yet. */
+const COPY_BYTES = 300_000;
+/** ms until the host is asked again for a medium copy that it did not have: it can
+ * make one meanwhile */
+const NO_COPY_DELAY = 10_000;
 /** An original, also one that loads, gives way to that of another photo in the
  * view only when that one is this much less sharp. Else a small zoom could swap them again and again. */
 const KEEP_FACTOR = 1.25;
@@ -77,6 +82,8 @@ type NeededPhoto = {
   isInView: boolean;
   /** how many times larger it is drawn */
   scale: number;
+  /** No element draws it larger than a medium copy can be. */
+  isCopyEnough: boolean;
   /** Its last load failed, or the load takes long. It can take the place of
    * another photo only when it has loaded. */
   isStalled: boolean;
@@ -93,15 +100,25 @@ type NeededPhoto = {
  * those that it did not need for the longest time go back to their thumbnail.
  * Exports and copies read the files, so they
  * always have the originals.
+ *
+ * With `props.mediumImages`, a medium copy of the host takes the place of the
+ * original while it has enough pixels. It is much smaller, so many more fit.
  */
 export class AppLateImages {
   private loading = new Map<FileId, Load>();
-  /** The originals that took the place of a thumbnail. The one that was near the
-   * screen last is at the end. */
+  /** The originals that took the place of a thumbnail, and the medium copies
+   * that did (`isCopy`). The one that was near the screen last is at the end. */
   private originals = new Map<
     FileId,
-    { bytes: number; thumbnailEntry: ImageCacheEntry; image: HTMLImageElement }
+    {
+      bytes: number;
+      thumbnailEntry: ImageCacheEntry;
+      image: HTMLImageElement;
+      isCopy: boolean;
+    }
   >();
+  /** the files that the host has no medium copy of, and until when that counts */
+  private withoutCopy = new Map<FileId, number>();
   /** The size of each file that was loaded once, also after its original has
    * gone: Safari does not give it for a Blob that it has lost, and a guess that
    * is too low would load the same photo again and again. */
@@ -227,6 +244,7 @@ export class AppLateImages {
     this.failed.clear();
     this.originals.clear();
     this.sizes.clear();
+    this.withoutCopy.clear();
     this.heldUntil = 0;
   };
 
@@ -286,6 +304,8 @@ export class AppLateImages {
     const isNear = createTest(0.5);
     const now = performance.now();
     const needed = new Map<FileId, NeededPhoto>();
+    /** the medium copies on the canvas that are near the view */
+    const copies = new Set<FileId>();
     let retryAt = Infinity;
     for (const element of getInitializedImageElements(
       scene.getNonDeletedElements(),
@@ -319,12 +339,21 @@ export class AppLateImages {
       ) {
         continue;
       }
+      if (original?.isCopy) {
+        // it is sharper than the thumbnail, also when its original does not fit
+        // or does not load
+        copies.add(fileId);
+      }
+      const other = needed.get(fileId);
+      const isCopyEnough =
+        !isCropped &&
+        (other?.isCopyEnough ?? true) &&
+        this.isCopyEnough(target, fileId, now);
       const failure = this.failed.get(fileId);
-      if (failure && failure.retryAt > now) {
+      if (!isCopyEnough && failure && failure.retryAt > now) {
         retryAt = Math.min(retryAt, failure.retryAt);
         continue;
       }
-      const other = needed.get(fileId);
       const scale = isCropped
         ? Infinity
         : Math.max(
@@ -333,10 +362,8 @@ export class AppLateImages {
           );
       needed.set(fileId, {
         fileId,
-        bytes:
-          this.sizes.get(fileId) ||
-          getBinaryFileBlob(file).size ||
-          UNKNOWN_BYTES,
+        bytes: this.getBytes(file, isCopyEnough),
+        isCopyEnough,
         isStalled: this.isStalled(fileId, now),
         isInView: !!other?.isInView || isCropped || isInView(bounds),
         scale: Math.max(other?.scale ?? 0, scale),
@@ -347,11 +374,12 @@ export class AppLateImages {
       ...this.choose(photos),
       ...this.choose(photos.filter(({ isStalled }) => !isStalled)),
     ]);
-    const missing = [...chosen].filter(
-      ({ fileId }) => !this.originals.has(fileId),
-    );
+    const missing = [...chosen].filter(({ fileId, isCopyEnough }) => {
+      const original = this.originals.get(fileId);
+      return !original || (original.isCopy && !isCopyEnough);
+    });
     this.trim(
-      new Set([...chosen].map(({ fileId }) => fileId)),
+      new Set([...copies, ...[...chosen].map(({ fileId }) => fileId)]),
       MAX_ORIGINAL_BYTES - missing.reduce((sum, { bytes }) => sum + bytes, 0),
     );
     if (now < this.heldUntil) {
@@ -361,7 +389,7 @@ export class AppLateImages {
     let loads = Array.from(this.loading.values()).filter(
       ({ start }) => now - start < SLOW_LOAD,
     ).length;
-    for (const { fileId } of missing) {
+    for (const { fileId, isCopyEnough } of missing) {
       if (this.loading.has(fileId)) {
         continue;
       }
@@ -370,7 +398,7 @@ export class AppLateImages {
         this.schedule();
         break;
       }
-      this.startLoad(fileId);
+      this.startLoad(fileId, isCopyEnough);
       loads++;
     }
     // a load that takes long gives its place to others from then on
@@ -380,6 +408,34 @@ export class AppLateImages {
       }
     }
     this.scheduleRetry(retryAt - now);
+  }
+
+  /** Whether a medium copy has the pixels for `target`, and the host can have one.
+   * An original that is loaded stays. */
+  private isCopyEnough(
+    target: { width: number; height: number },
+    fileId: FileId,
+    now: number,
+  ) {
+    const { mediumImages } = this.app.props;
+    const original = this.originals.get(fileId);
+    return (
+      !!mediumImages &&
+      Math.max(target.width, target.height) <= mediumImages.maxSide &&
+      (original
+        ? original.isCopy
+        : (this.withoutCopy.get(fileId) ?? -Infinity) <= now)
+    );
+  }
+
+  /** the size of what the photo needs: its medium copy or its original */
+  private getBytes(file: BinaryFileData, isCopyEnough: boolean) {
+    const fileId = file.id as FileId;
+    const bytes =
+      this.sizes.get(fileId) || getBinaryFileBlob(file).size || UNKNOWN_BYTES;
+    return isCopyEnough
+      ? this.originals.get(fileId)?.bytes ?? Math.min(COPY_BYTES, bytes)
+      : bytes;
   }
 
   private isStalled(fileId: FileId, now: number) {
@@ -478,11 +534,15 @@ export class AppLateImages {
     app.imagePlaceholderUpdateEmitter.trigger("panEnd");
   }
 
-  private startLoad(fileId: FileId) {
+  private startLoad(fileId: FileId, isCopy: boolean) {
     if (!this.loading.has(fileId)) {
       const load = { start: performance.now(), isDropped: false };
       this.loading.set(fileId, load);
-      this.load(fileId, load);
+      if (isCopy) {
+        this.loadCopy(fileId, load);
+      } else {
+        this.load(fileId, load, this.app.files);
+      }
     }
   }
 
@@ -494,49 +554,112 @@ export class AppLateImages {
     this.loading.clear();
   }
 
-  private async load(fileId: FileId, load: Load) {
+  /** Without a copy that opens, the next look loads the original. */
+  private async loadCopy(fileId: FileId, load: Load) {
     const { app } = this;
-    const thumbnailEntry = app.imageCache.get(fileId)!;
-    // not the cache of the editor: this load can be dropped meanwhile
+    const file = app.files[fileId];
+    const shownEntry = app.imageCache.get(fileId);
+    let copy: Blob | null = null;
+    try {
+      copy = (await app.props.mediumImages?.read(file)) ?? null;
+    } catch (error) {
+      console.warn("Could not read the medium copy of an image", error);
+    }
+    if (app.unmounted || load.isDropped) {
+      return;
+    }
+    if (
+      app.files[fileId] !== file ||
+      app.imageCache.get(fileId) !== shownEntry
+    ) {
+      // the copy can be of a file that was replaced
+      this.endLoad(fileId);
+      return;
+    }
+    if (!copy) {
+      this.endLoadWithoutCopy(fileId);
+      return;
+    }
+    const { dataURL, ...metadata } = file;
+    await this.load(fileId, load, {
+      [fileId]: { ...metadata, blob: copy },
+    });
+  }
+
+  private endLoadWithoutCopy(fileId: FileId) {
+    this.withoutCopy.set(fileId, performance.now() + NO_COPY_DELAY);
+    this.endLoad(fileId);
+  }
+
+  private endLoad(fileId: FileId) {
+    this.loading.delete(fileId);
+    // else the next look comes when it rests
+    if (!this.isMoving()) {
+      this.loadNeeded();
+    }
+  }
+
+  /** `files` are those of the editor, or the medium copy in place of the file. */
+  private async load(fileId: FileId, load: Load, files: BinaryFiles) {
+    const { app } = this;
+    const isCopy = files !== app.files;
+    const shownEntry = app.imageCache.get(fileId)!;
+    // the one of a medium copy that is on the canvas
+    const thumbnailEntry =
+      this.originals.get(fileId)?.thumbnailEntry ?? shownEntry;
+    // Not the cache of the editor: this load can be dropped meanwhile. A medium
+    // copy goes on until the original is ready, as a thumbnail does.
     const cache: AppClassProperties["imageCache"] = new Map([
-      [fileId, thumbnailEntry],
+      [fileId, { ...shownEntry, isPlaceholder: true }],
     ]);
     const { erroredFiles } = await updateImageCache({
       fileIds: [fileId],
-      files: app.files,
+      files,
       imageCache: cache,
       createImage: () => app.renderEnvironment.createImage(),
-      rereadFile: app.props.rereadFile,
+      rereadFile: isCopy ? undefined : app.props.rereadFile,
     });
     const entry = cache.get(fileId)!;
-    const original =
+    const image =
       erroredFiles.has(fileId) || entry.image instanceof Promise
         ? null
         : entry.image;
     if (app.unmounted || load.isDropped) {
       return;
     }
-    this.loading.delete(fileId);
-    if (!original) {
+    if (!image && isCopy) {
+      this.endLoadWithoutCopy(fileId);
+      return;
+    }
+    if (!image) {
       const delay = Math.min(
         (this.failed.get(fileId)?.delay ?? RETRY_DELAY / 2) * 2,
         MAX_RETRY_DELAY,
       );
       this.failed.set(fileId, { delay, retryAt: performance.now() + delay });
     } else {
-      this.failed.delete(fileId);
-      // else something else put another image there
-      if (app.imageCache.get(fileId) === thumbnailEntry) {
+      if (!isCopy) {
+        this.failed.delete(fileId);
+      }
+      const current = app.imageCache.get(fileId);
+      // Else something else put another image there. A copy can have gone back to
+      // its thumbnail.
+      if (current === shownEntry || current === thumbnailEntry) {
         app.imageCache.set(fileId, entry);
         const bytes =
           // what was read: Safari gives 0 for a Blob that it has lost
-          entry.blob?.size || original.naturalWidth * original.naturalHeight;
-        this.sizes.set(fileId, bytes);
-        this.originals.set(fileId, {
-          bytes,
-          thumbnailEntry,
-          image: original,
-        });
+          entry.blob?.size || image.naturalWidth * image.naturalHeight;
+        if (!isCopy) {
+          this.sizes.set(fileId, bytes);
+          this.withoutCopy.delete(fileId);
+        }
+        this.originals.set(fileId, { bytes, thumbnailEntry, image, isCopy });
+        if (
+          current !== thumbnailEntry &&
+          !(shownEntry.image instanceof Promise)
+        ) {
+          app.zoomRedraw.forgetImage(shownEntry.image);
+        }
       }
     }
     for (const element of app.scene.getNonDeletedElements()) {
@@ -553,9 +676,6 @@ export class AppLateImages {
     }
     // A pan goes on with its last drawing: this only sends the photo to a worker.
     app.imagePlaceholderUpdateEmitter.trigger("panEnd");
-    // else the next look comes when it rests
-    if (!this.isMoving()) {
-      this.loadNeeded();
-    }
+    this.endLoad(fileId);
   }
 }
