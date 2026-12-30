@@ -62,6 +62,27 @@ export class GpuCore {
   /** textures whose smaller sizes are not made yet */
   private outdatedMips: TextureSlot[] = [];
   private isDestroyed = false;
+  /** frames that the graphics chip has not finished */
+  framesInWork = 0;
+  /** what the last frames sent to it, for the report */
+  sent = { textures: 0, textureMB: 0, uploads: 0, uploadMB: 0, mipmaps: 0 };
+
+  private count(uploads: number, bytes: number) {
+    this.sent.uploads += uploads;
+    this.sent.uploadMB += bytes / 1e6;
+  }
+
+  takeSent() {
+    const { sent } = this;
+    this.sent = {
+      textures: 0,
+      textureMB: 0,
+      uploads: 0,
+      uploadMB: 0,
+      mipmaps: 0,
+    };
+    return sent;
+  }
 
   constructor(
     readonly device: GPUDevice,
@@ -164,6 +185,9 @@ export class GpuCore {
         (hasMips ? GPUTextureUsage.STORAGE_BINDING : 0),
     });
     this.bytes += getTextureBytes(width, height, layers, hasMips);
+    this.sent.textures++;
+    this.sent.textureMB +=
+      getTextureBytes(width, height, layers, hasMips) / 1e6;
     const group = this.device.createBindGroup({
       layout: this.drawPipeline.getBindGroupLayout(1),
       entries: [
@@ -207,6 +231,7 @@ export class GpuCore {
       },
       [size.width, size.height],
     );
+    this.count(1, size.width * size.height * 4);
     this.makeMips(slot);
   }
 
@@ -226,6 +251,7 @@ export class GpuCore {
       },
       [source.width, count],
     );
+    this.count(1, source.width * count * 4);
   }
 
   makeMips(slot: TextureSlot) {
@@ -327,6 +353,11 @@ export class GpuCore {
     }
     pass.end();
     device.queue.submit([encoder.finish()]);
+    this.framesInWork++;
+    const finish = () => {
+      this.framesInWork--;
+    };
+    device.queue.onSubmittedWorkDone().then(finish, finish);
   }
 
   private encodeMips(encoder: GPUCommandEncoder) {
@@ -337,6 +368,7 @@ export class GpuCore {
     pass.setPipeline(this.mipPipeline);
     for (const slot of this.outdatedMips) {
       const { texture } = slot;
+      this.sent.mipmaps++;
       this.getMipGroups(slot).forEach((group, index) => {
         pass.setBindGroup(0, group);
         pass.dispatchWorkgroups(
