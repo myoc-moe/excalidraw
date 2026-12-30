@@ -91,10 +91,12 @@ const decodeSmall = async (blob, info, size) => {
   const longest = Math.max(info?.width ?? 0, info?.height ?? 0);
   if (!self.ImageDecoder || info?.type !== "image/jpeg" || !info.isPlain || size > longest / 2) { return null; }
   let decoder;
+  let file;
   try {
     const scale = size / longest;
+    file = await blob.arrayBuffer();
     decoder = new ImageDecoder({
-      data: await blob.arrayBuffer(),
+      data: file,
       type: info.type,
       desiredWidth: Math.ceil(info.width * scale),
       desiredHeight: Math.ceil(info.height * scale),
@@ -111,6 +113,8 @@ const decodeSmall = async (blob, info, size) => {
     return null;
   } finally {
     decoder?.close();
+    // now, and not when the garbage collector runs
+    file?.transfer?.(0);
   }
 };
 

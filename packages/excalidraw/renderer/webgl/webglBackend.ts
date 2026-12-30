@@ -82,6 +82,12 @@ const STILL_BUDGET = 10;
 /** MB of uploads in one frame */
 const MOVE_MEGABYTES = isSmallDevice ? 2 : 3;
 const STILL_MEGABYTES = isSmallDevice ? 4 : 8;
+/** draws that the graphics chip may still work on when the next upload comes */
+const MAX_FRAMES_BEHIND = 3;
+/** frames with uploads that it may still work on */
+const MAX_UPLOADS_BEHIND = 2;
+/** ms without an upload, at most */
+const MAX_UPLOAD_PAUSE = 150;
 /** ms in one frame for elements in the view that have no picture yet */
 const NEW_CELLS_MS = 12;
 /** ms without a change of the view until it counts as still */
@@ -249,6 +255,12 @@ class WebGLBackend implements SceneBackend {
   /** ms between the last frames, and the time of the last one */
   private intervals: number[] = [];
   private lastFrame = 0;
+  /** one for each draw that the graphics chip has not finished */
+  private drawFences: WebGLSync[] = [];
+  /** the same for each frame with uploads */
+  private uploadFences: WebGLSync[] = [];
+  private lastUploadTime = 0;
+  private pauses = 0;
   private isLost = false;
   private restoreTimer: number | null = null;
   private isDestroyed = false;
@@ -320,6 +332,8 @@ class WebGLBackend implements SceneBackend {
     event.preventDefault();
     this.isLost = true;
     this.losses++;
+    this.drawFences = [];
+    this.uploadFences = [];
     this.images.lose();
     this.cells.destroy();
     this.gifs.clear();
@@ -432,6 +446,42 @@ class WebGLBackend implements SceneBackend {
     }
   }
 
+  /** Whether the graphics chip still works on earlier frames or uploads. The next
+   * upload would block the page until it is done with them. */
+  private isChipBehind() {
+    const { gl } = this;
+    for (const fences of [this.drawFences, this.uploadFences]) {
+      while (
+        fences.length &&
+        gl.getSyncParameter(fences[0], gl.SYNC_STATUS) === gl.SIGNALED
+      ) {
+        gl.deleteSync(fences.shift()!);
+      }
+    }
+    const isBehind =
+      (this.drawFences.length >= MAX_FRAMES_BEHIND ||
+        this.uploadFences.length >= MAX_UPLOADS_BEHIND) &&
+      // else the images would never come
+      performance.now() - this.lastUploadTime < MAX_UPLOAD_PAUSE;
+    if (isBehind) {
+      this.pauses++;
+    } else {
+      this.lastUploadTime = performance.now();
+    }
+    return isBehind;
+  }
+
+  private addFence(fences: WebGLSync[]) {
+    const { gl } = this;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (sync) {
+      fences.push(sync);
+    }
+    if (fences.length > 10) {
+      gl.deleteSync(fences.shift()!);
+    }
+  }
+
   /** The shortest time between two frames of late is that of the screen. */
   private measureInterval(time: number) {
     const ms = time - this.lastFrame;
@@ -485,14 +535,27 @@ class WebGLBackend implements SceneBackend {
         this.isMoving() || this.app.state.cursorButton === "down"
           ? this.getMoveBudget()
           : STILL_BUDGET,
-        this.isMoving() ? MOVE_MEGABYTES : STILL_MEGABYTES,
+        this.isChipBehind()
+          ? 0
+          : this.isMoving()
+          ? MOVE_MEGABYTES
+          : STILL_MEGABYTES,
       );
       if (this.mustSync) {
         this.sync(scene);
       }
       const time = this.window.performance.now();
+      const uploads = this.images.stats.uploads + this.images.stats.thumbnailMs;
       if (this.images.work(this.budget, time, this.isMoving())) {
         this.isListOld = true;
+      }
+      if (
+        uploads !==
+        this.images.stats.uploads + this.images.stats.thumbnailMs
+      ) {
+        this.addFence(this.uploadFences);
+        // the browser would keep them until the next draw
+        this.gl.flush();
       }
       const hasMore = this.updateList(scene);
       if (this.updateGifs(scene) || this.images.isFading(time)) {
@@ -1573,6 +1636,7 @@ class WebGLBackend implements SceneBackend {
     );
     this.needsDraw = false;
     this.draws++;
+    this.addFence(this.drawFences);
     this.timers.draw.add(start);
   }
 
@@ -1643,6 +1707,7 @@ class WebGLBackend implements SceneBackend {
         "ms to upload 1 MB, mean": `${(
           stats.uploadMs / (stats.uploadedMB || 1)
         ).toFixed(2)}, longest upload ${stats.longestUpload.toFixed(1)}`,
+        "frames without uploads, the graphics chip was behind": this.pauses,
         "MB uploaded": Math.round(stats.uploadedMB),
         "draw calls in the last draw": this.list?.batches.length ?? 0,
         "thumbnails decoded": stats.thumbnails,

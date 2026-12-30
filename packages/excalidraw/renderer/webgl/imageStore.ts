@@ -13,7 +13,8 @@ const isSmallDevice = isIOS || isAndroid;
 const MB = 1024 * 1024;
 
 /** The hard limit for the textures of all images. */
-export const IMAGE_TEXTURES_MAX_BYTES = (isSmallDevice ? 112 : 256) * MB;
+export const IMAGE_TEXTURES_MAX_BYTES =
+  (isIOS ? 96 : isAndroid ? 112 : 256) * MB;
 /** decoded pictures that wait for their upload */
 const MAX_WAITING_BYTES = (isSmallDevice ? 24 : 64) * MB;
 /** The middle copies are files, which a browser can keep on the disk. */
@@ -22,7 +23,10 @@ const MAX_MIDDLE_BYTES = (isSmallDevice ? 64 : 192) * MB;
 const MIN_FOR_MIDDLE = MIDDLE_SIZE * 1.5;
 /** The smallest upload in MB, unless less is left. */
 const MIN_UPLOAD = 0.25;
-const MAX_SIZE = 4096;
+/** Longest side of a texture. On the way to it, a photo is in memory as the
+ * decoded file, a canvas, bytes and the texture. At 4000 px that is 200 MB, and
+ * Safari ends the page of an iPad for less than that. */
+const MAX_SIZE = isIOS ? 3072 : 4096;
 /** the size of the texture of an image that was out of view for long. It shows
  * until a better one is there, so that no place is empty. */
 const SMALL_SIZE = 64;
@@ -117,6 +121,12 @@ const roundUp = (size: number, stepsForDouble = 4) =>
         (Math.max(0, Math.ceil(Math.log2(size / SMALL_SIZE) * stepsForDouble)) /
           stepsForDouble),
   );
+
+/** Gives the memory of a picture back at once. Else it stays until the garbage
+ * collector runs, and a gesture leaves hundreds of MB that way. */
+const freePixels = (pixels: ArrayBuffer) => {
+  (pixels as ArrayBuffer & { transfer?: (size: number) => void }).transfer?.(0);
+};
 
 /**
  * One texture for each image, with about as many px as the screen shows of it.
@@ -562,6 +572,7 @@ export class ImageStore {
         upload.row += rows;
         if (upload.row === height) {
           this.uploads.shift();
+          freePixels(pixels);
           record.isUploading = false;
           this.show(record, upload.target, time);
           // else nothing on the screen changes
@@ -778,6 +789,9 @@ export class ImageStore {
           size,
           isStepwise: !isChrome,
           wantsMiddle:
+            // The worker would keep the whole photo for it, while the next one
+            // starts already. At rest, `prepare` makes them one by one.
+            isIOS ||
             isFromMiddle ||
             record.middle ||
             this.middleBytes >= MAX_MIDDLE_BYTES
@@ -861,6 +875,7 @@ export class ImageStore {
     upload.record.isUploading = false;
     const { width, height } = upload.image;
     this.waitingBytes -= (height - upload.row) * width * 4;
+    freePixels(upload.image.pixels);
     if (upload.target) {
       this.free(upload.target);
     }
