@@ -42,6 +42,10 @@ const { values: args } = parseArgs({
     nodraw: { type: "boolean", default: false },
     /** the limits that the editor has on an iPad, not its speed */
     ipad: { type: "boolean", default: false },
+    /** the same for an Android tablet */
+    android: { type: "boolean", default: false },
+    /** how many times slower the main thread is */
+    throttle: { type: "string", default: "1" },
   },
 });
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), "dist");
@@ -96,7 +100,18 @@ try {
       userAgent:
         "Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1.1 Mobile/15E148 Safari/604.1",
     }),
+    ...(args.android && {
+      hasTouch: true,
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    }),
   });
+  if (Number(args.throttle) > 1) {
+    const session = await page.context().newCDPSession(page);
+    await session.send("Emulation.setCPUThrottlingRate", {
+      rate: Number(args.throttle),
+    });
+  }
   page.on("pageerror", (error) => console.log("page error:", error.message));
   page.on("console", (message) => {
     if (["error", "warning"].includes(message.type())) {

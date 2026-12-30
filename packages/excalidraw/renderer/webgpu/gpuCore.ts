@@ -25,8 +25,12 @@ export type ViewUniform = {
   fadeTime: number;
 };
 
-export const getMipCount = (width: number, height: number) =>
-  Math.floor(Math.log2(Math.max(width, height))) + 1;
+export const getMipCount = (
+  width: number,
+  height: number,
+  /** the longest side of the last one */
+  smallest = 1,
+) => Math.max(1, Math.floor(Math.log2(Math.max(width, height) / smallest)) + 1);
 
 export const getTextureBytes = (
   width: number,
@@ -144,11 +148,13 @@ export class GpuCore {
     height: number,
     layers: number,
     hasMips: boolean,
+    /** the longest side of the smallest mipmap */
+    smallestMip = 1,
   ): TextureSlot[] {
     const texture = this.device.createTexture({
       size: [width, height, layers],
       format: "rgba8unorm",
-      mipLevelCount: hasMips ? getMipCount(width, height) : 1,
+      mipLevelCount: hasMips ? getMipCount(width, height, smallestMip) : 1,
       usage:
         GPUTextureUsage.TEXTURE_BINDING |
         GPUTextureUsage.COPY_DST |
@@ -329,7 +335,32 @@ export class GpuCore {
     }
     const pass = encoder.beginComputePass();
     pass.setPipeline(this.mipPipeline);
-    for (const { texture, layer } of this.outdatedMips) {
+    for (const slot of this.outdatedMips) {
+      const { texture } = slot;
+      this.getMipGroups(slot).forEach((group, index) => {
+        pass.setBindGroup(0, group);
+        pass.dispatchWorkgroups(
+          Math.ceil(Math.max(1, texture.width >> (index + 1)) / 8),
+          Math.ceil(Math.max(1, texture.height >> (index + 1)) / 8),
+        );
+      });
+    }
+    pass.end();
+    this.outdatedMips = [];
+  }
+
+  /** for each layer of a texture. A layer gets many pictures in its life. */
+  private readonly mipGroups = new WeakMap<GPUTexture, GPUBindGroup[][]>();
+
+  private getMipGroups({ texture, layer }: TextureSlot) {
+    let layers = this.mipGroups.get(texture);
+    if (!layers) {
+      layers = [];
+      this.mipGroups.set(texture, layers);
+    }
+    if (!layers[layer]) {
+      const groups: GPUBindGroup[] = [];
+      layers[layer] = groups;
       const getView = (level: number) =>
         texture.createView({
           dimension: "2d",
@@ -339,8 +370,7 @@ export class GpuCore {
           arrayLayerCount: 1,
         });
       for (let level = 1; level < texture.mipLevelCount; level++) {
-        pass.setBindGroup(
-          0,
+        groups.push(
           this.device.createBindGroup({
             layout: this.mipPipeline.getBindGroupLayout(0),
             entries: [
@@ -350,14 +380,9 @@ export class GpuCore {
             ],
           }),
         );
-        pass.dispatchWorkgroups(
-          Math.ceil(Math.max(1, texture.width >> level) / 8),
-          Math.ceil(Math.max(1, texture.height >> level) / 8),
-        );
       }
     }
-    pass.end();
-    this.outdatedMips = [];
+    return layers[layer];
   }
 
   destroy() {

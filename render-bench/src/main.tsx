@@ -208,6 +208,15 @@ const Page = () => {
     setError("");
     let results: RendererResult[] = [];
     const all = new Map<Backend, RendererResult[]>();
+    // no frames come then, so the numbers of that step are wrong
+    const hiddenSteps: string[] = [];
+    const last = { step: "" };
+    const onHidden = () => {
+      if (document.hidden) {
+        hiddenSteps.push(last.step);
+      }
+    };
+    document.addEventListener("visibilitychange", onHidden);
     try {
       const board = await getBoard(name);
       const wakeLock = await (navigator as any).wakeLock
@@ -230,6 +239,7 @@ const Page = () => {
         });
       }
       for (const [index, backend] of order.entries()) {
+        const resultsSoFar = results;
         const result = await runRenderer({
           board,
           label: backend.label,
@@ -237,6 +247,7 @@ const Page = () => {
           unmount: unmountEditor,
           speed,
           onStep: (step) => {
+            last.step = `${backend.label}, ${step}`;
             setStatus({
               type: "running",
               text: `${index + 1} of ${order.length}, ${
@@ -247,7 +258,7 @@ const Page = () => {
               step: `${name} images, ${backend.label}, ${step}`,
               done: toText([
                 ...tests,
-                { board: name, results, differences: [] },
+                { board: name, results: resultsSoFar, differences: [] },
               ]),
             });
           },
@@ -271,13 +282,17 @@ const Page = () => {
           });
         }
       }
-      setTests((tests) => [...tests, { board: name, results, differences }]);
+      setTests((tests) => [
+        ...tests,
+        { board: name, results, differences, hiddenSteps },
+      ]);
       (window as any).benchDone = true;
     } catch (error: any) {
       console.error(error);
       setError(String(error?.stack ?? error));
       (window as any).benchDone = true;
     } finally {
+      document.removeEventListener("visibilitychange", onHidden);
       store.set(null);
       unmountEditor();
       setStatus({ type: "idle" });
@@ -372,6 +387,7 @@ const Page = () => {
               {backends.map((b) => b.label).join(" and ")}, moved along the same
               path. All pictures are made on this device.
             </p>
+            <p>Benchmark version: {machine.current["benchmark version"]}</p>
           </header>
           {backends.length > 0 &&
             NEW_BACKENDS.filter(({ id }) =>
@@ -433,9 +449,15 @@ const Page = () => {
             </p>
           )}
           {error && <pre className="warning">{error}</pre>}
-          {tests.map(({ board, results, differences }, index) => (
+          {tests.map(({ board, results, differences, hiddenSteps }, index) => (
             <section key={index}>
               <h2>Result, {board} images</h2>
+              {!!hiddenSteps?.length && (
+                <p className="warning">
+                  The page was in the background in: {hiddenSteps.join("; ")}.
+                  The numbers there are wrong.
+                </p>
+              )}
               <Summary results={results} />
               <h3>All numbers</h3>
               <div className="scroll">

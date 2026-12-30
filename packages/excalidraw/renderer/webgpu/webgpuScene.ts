@@ -24,7 +24,7 @@ import { QUAD_FLOATS, QuadKind } from "./shaders";
 import { ViewMotion } from "./viewMotion";
 
 import type { Run, TextureSlot } from "./gpuCore";
-import type { SceneQuad } from "./quads";
+import type { QuadCache, SceneQuad } from "./quads";
 import type { Box } from "./rasterTextures";
 import type {
   SceneBackend,
@@ -55,6 +55,22 @@ const FAR_VIEWS = 4;
 /** ms of the frames that all these limits are for */
 const FAST_FRAME = 8;
 const MAX_SLOWNESS = 10;
+/** How much of a frame all work on the main thread may take during a gesture, and
+ * how much of it is for textures also when the rest took too long. */
+const FRAME_SHARE = 0.6;
+const LEAST_SHARE = 0.1;
+/** The frames that tell how fast the screen is. The fast ones count: a slow one
+ * must not let the next one do more. */
+const FRAME_SAMPLES = 24;
+/** ms between two looks for textures during a gesture. A frame in between only
+ * moves the quads. */
+const CHOICE_INTERVAL = 30;
+/** ms between two changes of the view that belong to one move, and after the last
+ * one until the view counts as resting */
+const MOVE_STEP = 120;
+const MOVE_END = 150;
+/** Quads are recorded for this many views on each side. */
+const RECORDED_VIEWS = 1.5;
 /** GIFs that are not in the view keep their texture up to this size */
 const GIF_BYTES = (IS_MOBILE ? 8 : 32) * MB;
 /** From here on, quads get another origin: 32 bits have too few digits for a
@@ -100,6 +116,19 @@ const grow = ([x1, y1, x2, y2]: Box, factor: number): Box => {
   return [x1 - x, y1 - y, x2 + x, y2 + y];
 };
 
+const contains = (outer: Box, inner: Box) =>
+  outer[0] <= inner[0] &&
+  outer[1] <= inner[1] &&
+  outer[2] >= inner[2] &&
+  outer[3] >= inner[3];
+
+const join = (a: Box, b: Box): Box => [
+  Math.min(a[0], b[0]),
+  Math.min(a[1], b[1]),
+  Math.max(a[2], b[2]),
+  Math.max(a[3], b[3]),
+];
+
 /**
  * MyOC spike: draws the scene with WebGPU. Each element is one quad with a
  * texture. The quads of the whole scene are recorded once, so a pan or a zoom
@@ -125,8 +154,15 @@ export class WebGPUScene implements SceneBackend {
   /** which textures the recorded quads use */
   private recordedVersion = "";
   private frame: number | null = null;
-  /** whether an image is hidden as a spoiler */
-  private hasHidden = false;
+  private readonly quadCache: QuadCache = new Map();
+  /** what the recorded quads cover */
+  private recordedBounds: Box | null = null;
+  private lastChoice = 0;
+  /** where textures were asked for, and at which size */
+  private chosenFor: { bounds: Box; px: number } | null = null;
+  /** the last draw did not look for textures */
+  private isChoiceOld = false;
+  private readonly frameTimes: number[] = [];
   private fontVersion = 0;
   private drawnFontVersion = 0;
   private fonts: FontFaceSet | null = null;
@@ -289,15 +325,19 @@ export class WebGPUScene implements SceneBackend {
       core.destroy();
     }
     this.quads = [];
+    this.quadCache.clear();
     this.builtFor = [];
     this.recordedVersion = "";
+    this.chosenFor = null;
   }
 
   destroy() {
     const { ownerWindow } = this.options;
     ownerWindow.removeEventListener("pointermove", this.onPointerMove);
-    if (this.pointerTimer !== null) {
-      ownerWindow.clearTimeout(this.pointerTimer);
+    for (const timer of [this.pointerTimer, this.moveTimer]) {
+      if (timer !== null) {
+        ownerWindow.clearTimeout(timer);
+      }
     }
     this.session++;
     this.release();
@@ -442,6 +482,7 @@ export class WebGPUScene implements SceneBackend {
       this.hasMoreGifs ||
       performance.now() < parts.images.getFadeEnd() ||
       this.isFading ||
+      this.isChoiceOld ||
       this.fontVersion !== this.drawnFontVersion
     ) {
       this.draw();
@@ -450,13 +491,35 @@ export class WebGPUScene implements SceneBackend {
     }
   }
 
-  /** How many times longer than on a fast screen the last frames took. The work
-   * for the next frames is limited by time: with few frames, each can do more. */
-  private getSlowness() {
-    return Math.min(MAX_SLOWNESS, Math.max(1, this.frameTime / FAST_FRAME));
+  /** ms of a frame when nothing holds it up */
+  private getFrameTime() {
+    const sorted = [...this.frameTimes].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 4)] ?? FAST_FRAME;
   }
 
-  private frameTime = 0;
+  /** How many times longer than on a fast screen a frame is. The work for the
+   * next frames is limited by time: with few frames, each can do more. */
+  private getSlowness() {
+    return Math.min(
+      MAX_SLOWNESS,
+      Math.max(1, this.getFrameTime() / FAST_FRAME),
+    );
+  }
+
+  /** ms of this frame that are left for textures while the view moves. The editor
+   * has used some already. */
+  private getTimeLeft() {
+    const frameTime = this.getFrameTime();
+    const frameStart =
+      this.options.ownerWindow.document.timeline?.currentTime ?? null;
+    const used =
+      frameStart === null ? 0 : performance.now() - Number(frameStart);
+    return Math.max(
+      frameTime * LEAST_SHARE,
+      frameTime * FRAME_SHARE - (used < 1000 ? Math.max(0, used) : 0),
+    );
+  }
+
   private lastDraw = 0;
 
   /** at most once for each frame, also when the editor draws in it too */
@@ -466,9 +529,12 @@ export class WebGPUScene implements SceneBackend {
       return false;
     }
     this.lastUpload = now;
+    const isMoving = this.isMoving(scene);
     return this.parts!.images.uploadSome(
-      this.isMoving(scene),
+      isMoving,
       this.getSlowness(),
+      // the rest is for texts and shapes
+      isMoving ? this.getTimeLeft() / 2 : Infinity,
     );
   }
 
@@ -478,6 +544,7 @@ export class WebGPUScene implements SceneBackend {
       this.isFading ||
       this.hasMoreGifs ||
       this.hasMoreNear ||
+      this.isChoiceOld ||
       (this.pendingRasters && !this.isMoving(scene))
     ) {
       this.schedule();
@@ -497,21 +564,30 @@ export class WebGPUScene implements SceneBackend {
     const { appState, scale } = scene;
     const viewBounds = getViewBounds(appState) as Box;
     const px = appState.zoom.value * scale;
-    this.view++;
     const sinceLast = start - this.lastDraw;
     this.lastDraw = start;
     // a longer one was a rest
     if (sinceLast > 3 && sinceLast < 400) {
-      this.frameTime = this.frameTime * 0.8 + sinceLast * 0.2;
+      this.frameTimes.push(sinceLast);
+      if (this.frameTimes.length > FRAME_SAMPLES) {
+        this.frameTimes.shift();
+      }
     }
     this.motion.update(viewBounds, px, start);
+    this.noteView(viewBounds, px, start);
 
     this.build(scene, viewBounds);
     const built = performance.now();
     this.uploadSome(scene);
     const uploaded = performance.now();
     this.gifTime = 0;
-    const isNew = this.chooseTextures(scene, viewBounds);
+    parts.rasters.copyTime = 0;
+    this.rasterTime = 0;
+    this.isChoiceOld = this.canKeepTextures(scene, viewBounds, px, start);
+    const isNew = !this.isChoiceOld && this.chooseTextures(scene, viewBounds);
+    if (this.isChoiceOld) {
+      images.startFreeWorkers();
+    }
     const chosen = performance.now();
 
     const wasFading = this.isFading;
@@ -522,10 +598,11 @@ export class WebGPUScene implements SceneBackend {
     if (
       isNew ||
       version !== this.recordedVersion ||
+      !this.isRecordedFor(viewBounds) ||
       (wasFading && !this.isFading)
     ) {
       this.recordedVersion = version;
-      this.record(start);
+      this.record(start, viewBounds);
     }
 
     const recorded = performance.now();
@@ -561,7 +638,9 @@ export class WebGPUScene implements SceneBackend {
         "find changes": built - start,
         "image uploads": uploaded - built,
         GIFs: this.gifTime,
-        "texts and shapes": chosen - uploaded - this.gifTime,
+        "texts and shapes": this.rasterTime - parts.rasters.copyTime,
+        "copy of texts and shapes": parts.rasters.copyTime,
+        "choose textures": chosen - uploaded - this.gifTime - this.rasterTime,
         record: recorded - chosen,
         submit: end - recorded,
       })
@@ -570,6 +649,38 @@ export class WebGPUScene implements SceneBackend {
         .join(", "),
     );
     this.scheduleIfNeeded(scene);
+  }
+
+  /** ms for texts and shapes in the last draw */
+  private rasterTime = 0;
+
+  /** In a gesture, not each frame has to look at all elements: most of the time,
+   * the textures of the last frame are the right ones. */
+  private canKeepTextures(
+    scene: LayeredSceneRenderConfig,
+    viewBounds: Box,
+    px: number,
+    now: number,
+  ) {
+    const { chosenFor } = this;
+    return (
+      !!chosenFor &&
+      this.isMoving(scene) &&
+      now - this.lastChoice < CHOICE_INTERVAL &&
+      contains(chosenFor.bounds, viewBounds) &&
+      px < chosenFor.px * 1.4 &&
+      px > chosenFor.px / 1.4
+    );
+  }
+
+  private isRecordedFor(viewBounds: Box) {
+    const { recordedBounds: bounds } = this;
+    return (
+      !!bounds &&
+      contains(bounds, viewBounds) &&
+      // after a zoom in, most of them are far outside
+      bounds[2] - bounds[0] < (viewBounds[2] - viewBounds[0]) * 16
+    );
   }
 
   /** The scene to device px, for coords from the origin of the quads. */
@@ -611,7 +722,13 @@ export class WebGPUScene implements SceneBackend {
     }
     const { images, rasters } = this.parts!;
     const { spoiler } = renderConfig;
-    this.hasHidden =
+    // The button on a hidden image stays level, so it has to be drawn again after
+    // a turn of the view. A turn changes only the matrix for all others.
+    const turn = `${appState.viewpointRotation}:${JSON.stringify(
+      appState.viewpointFlip ?? null,
+    )}`;
+    const isTurned =
+      turn !== this.builtTurn &&
       !!spoiler?.overlay &&
       scene.visibleElements.some((element) =>
         isImageSpoilerHidden(element, spoiler),
@@ -626,11 +743,8 @@ export class WebGPUScene implements SceneBackend {
       appState.openDialog && appState.hoveredElementIds,
       appState.croppingElementId,
       appState.frameRendering,
-      // the button on a hidden image stays level
       renderConfig.spoiler?.overlay?.getHoveredElementId(),
-      // A turn of the view changes only the matrix, for all others.
-      this.hasHidden && appState.viewpointRotation,
-      this.hasHidden && appState.viewpointFlip,
+      appState.viewBackgroundColor,
       this.fontVersion,
       images.failedCount,
     ];
@@ -638,19 +752,32 @@ export class WebGPUScene implements SceneBackend {
       ? scene.visibleElements
       : [...elementsMap.values()];
     if (
+      !isTurned &&
       builtFor.every((value, index) => value === this.builtFor[index]) &&
       elements.length === this.builtElements.length &&
       elements.every((element, index) => element === this.builtElements[index])
     ) {
       return;
     }
+    // the selection and the elements are compared for each element
+    if (
+      builtFor.some(
+        (value, index) =>
+          index !== 0 && index !== 2 && value !== this.builtFor[index],
+      )
+    ) {
+      this.quadCache.clear();
+    }
     this.builtFor = builtFor;
     this.builtElements = elements;
+    this.builtTurn = turn;
+    this.chosenFor = null;
     this.quads = createQuads(scene, {
       files: this.options.getFiles(),
       fontVersion: this.fontVersion,
       hasFailed: (blob) => images.hasFailed(blob),
-      getZoom: () => this.scene?.appState.zoom.value ?? 1,
+      getScene: () => this.scene ?? scene,
+      cache: this.quadCache,
     });
     this.recordedVersion = "";
     if (!appState.selectedElementsAreBeingDragged) {
@@ -664,9 +791,43 @@ export class WebGPUScene implements SceneBackend {
     }
   }
 
+  /** the turn of the view that the quads were made for */
+  private builtTurn = "";
+
   private isMoving({ appState }: LayeredSceneRenderConfig) {
-    return !!appState.shouldCacheIgnoreZoom || this.options.isPanning();
+    return (
+      !!appState.shouldCacheIgnoreZoom ||
+      this.options.isPanning() ||
+      performance.now() < this.movesUntil
+    );
   }
+
+  /** The editor does not tell when the view turns or is moved by the app: it
+   * moves when one change follows the other. */
+  private noteView(viewBounds: Box, px: number, now: number) {
+    const key = [...viewBounds, px].join();
+    if (key === this.lastView.key) {
+      return;
+    }
+    const isMoving = now - this.lastView.time < MOVE_STEP;
+    this.lastView = { key, time: now };
+    if (isMoving) {
+      const { ownerWindow } = this.options;
+      this.movesUntil = now + MOVE_END;
+      if (this.moveTimer !== null) {
+        ownerWindow.clearTimeout(this.moveTimer);
+      }
+      this.moveTimer = ownerWindow.setTimeout(() => {
+        this.moveTimer = null;
+        this.isChoiceOld = true;
+        this.schedule();
+      }, MOVE_END + 10);
+    }
+  }
+
+  private lastView = { key: "", time: -Infinity };
+  private movesUntil = 0;
+  private moveTimer: number | null = null;
 
   /** Asks for the textures that the view needs, now and soon. Returns whether the
    * quads have to be recorded again. */
@@ -675,21 +836,29 @@ export class WebGPUScene implements SceneBackend {
     const { appState, scale } = scene;
     const px = appState.zoom.value * scale;
     const isMoving = this.isMoving(scene);
+    this.view++;
     if (!isMoving) {
       this.motion.stop();
     }
+    // a move with no direction, as a turn, shows little that is new
+    const around = grow(viewBounds, isMoving ? 0.15 : 0.5);
     const ahead = (isMoving && this.motion.getAhead()) || {
-      bounds: grow(viewBounds, 0.5),
+      bounds: around,
       px,
+      steps: [around],
     };
     const farBounds = grow(viewBounds, FAR_VIEWS);
+    // the view may go on for a while before the next look
+    const covered = join(ahead.bounds, viewBounds);
+    this.lastChoice = performance.now();
+    this.chosenFor = { bounds: covered, px };
     const pointer = isMoving ? null : this.pointer;
     const focus = this.motion.getFocus() ??
       pointer ?? {
-        x: (viewBounds[0] + viewBounds[2]) / 2,
-        y: (viewBounds[1] + viewBounds[3]) / 2,
+        // of a pan: what comes next and not what goes
+        x: (ahead.bounds[0] + ahead.bounds[2]) / 2,
+        y: (ahead.bounds[1] + ahead.bounds[3]) / 2,
       };
-    const start = performance.now();
     const jobs: {
       quad: SceneQuad;
       scale: number;
@@ -714,13 +883,14 @@ export class WebGPUScene implements SceneBackend {
     const viewKey = [...viewBounds, px, appState.viewpointRotation].join();
     images.startView(
       !!appState.shouldCacheIgnoreZoom,
+      isMoving,
       viewKey !== this.viewKey,
     );
     this.viewKey = viewKey;
     for (const quad of this.quads) {
       const { bounds, image, raster, gif } = quad;
       const isInView = overlaps(bounds, viewBounds);
-      const isSoonInView = overlaps(bounds, ahead.bounds);
+      const isSoonInView = ahead.steps.some((step) => overlaps(bounds, step));
       if (
         !isInView &&
         !isSoonInView &&
@@ -788,7 +958,8 @@ export class WebGPUScene implements SceneBackend {
           if (status === "sharp") {
             continue;
           }
-          const isUrgent = status === "none" || status === "old";
+          const isUrgent =
+            status === "none" || status === "old" || status === "cut";
           const zoomScale =
             isMoving && !isLink
               ? getZoomScale(source, rasterScale)
@@ -806,7 +977,7 @@ export class WebGPUScene implements SceneBackend {
             quad,
             scale: zoomScale,
             bounds: viewBounds,
-            rank: status === "old" ? 0 : status === "none" ? 1 : 2,
+            rank: status === "old" ? 0 : isUrgent ? 1 : 2,
             order: chosen ? chosen.scale / rasterScale : 0,
           });
         }
@@ -814,14 +985,21 @@ export class WebGPUScene implements SceneBackend {
           const soonScale = isMoving
             ? getZoomScale(source, ahead.px)
             : rasterScale;
-          const { status } = rasters.choose(
+          const { raster: chosen, status } = rasters.choose(
             key,
             source,
             // half as many px do for what may never come
             isMoving ? soonScale : soonScale / 2,
             this.getShown(quad, ahead.bounds),
           );
-          if (status === "none" || (isMoving && status === "low")) {
+          if (!isInView) {
+            // it can come into the view before the next look
+            setChosen(quad, chosen);
+          }
+          if (
+            status === "none" ||
+            (isMoving && (status === "low" || status === "cut"))
+          ) {
             jobs.push({
               quad,
               scale: soonScale,
@@ -835,19 +1013,30 @@ export class WebGPUScene implements SceneBackend {
     }
     images.endView();
 
+    const rasterStart = performance.now();
+    // for the look at all elements the time has gone already
+    const timeLeft = isMoving ? this.getTimeLeft() : Infinity;
+    let drawn = 0;
     jobs.sort((a, b) => a.rank - b.rank || a.order - b.order);
     for (const job of jobs) {
       const { quad, rank } = job;
-      const time = performance.now() - start;
-      const limit =
+      const time = performance.now() - rasterStart;
+      const limit = Math.min(
+        timeLeft,
         this.getSlowness() *
-        (!isMoving
-          ? RASTER_TIME.resting
-          : rank < 2
-          ? RASTER_TIME.movingNeeded
-          : RASTER_TIME.moving);
+          (!isMoving
+            ? RASTER_TIME.resting
+            : rank < 2
+            ? RASTER_TIME.movingNeeded
+            : RASTER_TIME.moving),
+      );
       const isAhead = rank === 3;
-      if (time >= limit && !(rank === 0 && !isMoving)) {
+      const cost = this.getRasterPixels(job) * this.rasterCost;
+      if (
+        // the first one comes in any case, else a large one never would
+        (time >= limit || (drawn > 0 && time + cost > limit)) &&
+        !(rank === 0 && !isMoving)
+      ) {
         this.missingRasters += rank === 1 ? 1 : 0;
         this.pendingRasters += isAhead ? 0 : 1;
         this.hasMoreNear ||= isAhead;
@@ -856,15 +1045,36 @@ export class WebGPUScene implements SceneBackend {
       if (isAhead && rasters.bytes > RASTER_BYTES * 0.7) {
         continue;
       }
+      const before = performance.now();
+      const pixels = this.getRasterPixels(job);
       const raster = this.drawRaster(quad, job.scale, job.bounds);
+      drawn++;
+      this.rasterCost =
+        this.rasterCost * 0.9 +
+        ((performance.now() - before) / Math.max(pixels, 4096)) * 0.1;
       if (raster && !isAhead) {
         setChosen(quad, raster);
       }
     }
     rasters.flush();
+    this.rasterTime = performance.now() - rasterStart;
     rasters.trim(this.view);
     isNew = this.dropGifs() || isNew;
     return isNew;
+  }
+
+  /** ms for each px of a text or a shape, from the last ones */
+  private rasterCost = 0;
+
+  private getRasterPixels(job: {
+    quad: SceneQuad;
+    scale: number;
+    bounds: Box;
+  }) {
+    const [x1, y1, x2, y2] = job.quad.raster!.source.box;
+    const pixels = (x2 - x1) * (y2 - y1) * job.scale ** 2;
+    // of a large one only what the view shows
+    return Math.min(pixels, 4_000_000);
   }
 
   /** Frees GIFs that the view does not show, above a limit. */
@@ -991,10 +1201,13 @@ export class WebGPUScene implements SceneBackend {
   }
 
   /** Writes all quads with their textures, and records how to draw them. */
-  private record(now: number) {
+  private record(now: number, viewBounds: Box) {
     const { core, images, gifs } = this.parts!;
+    const area = grow(viewBounds, RECORDED_VIEWS);
+    this.recordedBounds = area;
+    const quads = this.quads.filter(({ bounds }) => overlaps(bounds, area));
     // an image that fades in lies on the picture that it replaces
-    const floats = new Float32Array(this.quads.length * 3 * QUAD_FLOATS);
+    const floats = new Float32Array(quads.length * 3 * QUAD_FLOATS);
     const runs: Run[] = [];
     const { origin } = this;
     let count = 0;
@@ -1051,7 +1264,7 @@ export class WebGPUScene implements SceneBackend {
       count++;
     };
 
-    for (const quad of this.quads) {
+    for (const quad of quads) {
       const kind = quad.floats[15];
       const gif = quad.gif && gifs.get(quad.gif.id);
       if (gif) {
