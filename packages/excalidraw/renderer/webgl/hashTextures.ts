@@ -12,6 +12,8 @@ const PAGE_BYTES = PAGE_SIZE * PAGE_SIZE * 4;
 const MAX_PAGES = isIOS || isAndroid ? 2 : 4;
 /** ms for new ones in one frame. The rest shows a plain color until the next. */
 const MAX_MS = 12;
+/** the same for those that are only near the view */
+const MAX_MS_NEAR = 4;
 
 type Slot = {
   page: WebGLTexture;
@@ -34,6 +36,8 @@ export class HashTextures {
   private now = 0;
   /** one was not made, because the frame has no time left for it */
   hasSkipped = false;
+  /** this list needs all of them */
+  private isFull = false;
 
   constructor(private readonly gl: WebGL2RenderingContext) {}
 
@@ -46,26 +50,46 @@ export class HashTextures {
     this.now = now;
     this.ms = 0;
     this.hasSkipped = false;
+    this.isFull = false;
   }
 
-  /** null when it is not valid, or cannot be made now */
-  get(thumbHash: string): HashTexture | null {
+  /** `undefined`: there was no time for it. null: it is not valid, or there is no
+   * room for more. */
+  get(thumbHash: string, isInView = true): HashTexture | null | undefined {
     const known = this.slots.get(thumbHash);
     if (known) {
       known.lastUse = this.now;
       return known;
     }
-    if (this.ms > MAX_MS) {
-      this.hasSkipped = true;
+    if (this.isFull) {
       return null;
+    }
+    if (this.ms > (isInView ? MAX_MS : MAX_MS_NEAR)) {
+      this.hasSkipped = true;
+      return undefined;
     }
     const start = performance.now();
-    const picture = decodeThumbHash(thumbHash);
-    const place = picture && this.allocate();
+    try {
+      return this.make(thumbHash);
+    } finally {
+      this.ms += performance.now() - start;
+    }
+  }
+
+  private make(thumbHash: string) {
+    const place = this.findPlace();
     if (!place) {
+      this.isFull = true;
       return null;
     }
-    const { page, x, y } = place;
+    const picture = decodeThumbHash(thumbHash);
+    if (!picture) {
+      return null;
+    }
+    const { page, x, y, replaces } = place;
+    if (replaces !== undefined) {
+      this.slots.delete(replaces);
+    }
     const { w, h, rgba } = picture;
     const width = w + 2;
     const pixels = new Uint8Array(width * (h + 2) * 4);
@@ -99,7 +123,9 @@ export class HashTextures {
       pixels,
     );
     const slot: Slot = {
-      ...place,
+      page,
+      x,
+      y,
       lastUse: this.now,
       uv: [
         (x + 1) / PAGE_SIZE,
@@ -109,11 +135,16 @@ export class HashTextures {
       ],
     };
     this.slots.set(thumbHash, slot);
-    this.ms += performance.now() - start;
     return slot;
   }
 
-  private allocate() {
+  private findPlace(): {
+    page: WebGLTexture;
+    x: number;
+    y: number;
+    /** the hash that has to go for it */
+    replaces?: string;
+  } | null {
     const index = this.slots.size % CELLS;
     if (this.slots.size < this.pages.length * CELLS || this.addPage()) {
       return {
@@ -133,9 +164,8 @@ export class HashTextures {
     if (!oldest || oldest[1].lastUse >= this.now - 1) {
       return null;
     }
-    this.slots.delete(oldest[0]);
     const { page, x, y } = oldest[1];
-    return { page, x, y };
+    return { page, x, y, replaces: oldest[0] };
   }
 
   private addPage() {

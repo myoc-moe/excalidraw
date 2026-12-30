@@ -87,7 +87,12 @@ export const decodeThumbHash = (thumbHash: string) => {
     return null;
   }
   try {
-    return thumbHashToRGBA(base64ToBytes(thumbHash));
+    const picture = thumbHashToRGBA(base64ToBytes(thumbHash));
+    // a damaged one can have no size
+    if (!(picture.w > 0 && picture.h > 0)) {
+      throw new Error("no size");
+    }
+    return picture;
   } catch (error) {
     invalidThumbHashes.add(thumbHash);
     console.warn("Invalid ThumbHash", error);
@@ -96,33 +101,27 @@ export const decodeThumbHash = (thumbHash: string) => {
 };
 
 export const getThumbHashPlaceholder = (thumbHash: string) => {
-  if (invalidThumbHashes.has(thumbHash)) {
-    return null;
-  }
   const cached = thumbHashCanvasCache.get(thumbHash);
   if (cached) {
     return cached;
   }
-
-  try {
-    const { w, h, rgba } = thumbHashToRGBA(base64ToBytes(thumbHash));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const context = canvas.getContext("2d");
-    if (!context) {
-      return null;
-    }
-    const imageData = context.createImageData(w, h);
-    imageData.data.set(rgba);
-    context.putImageData(imageData, 0, 0);
-    thumbHashCanvasCache.set(thumbHash, canvas);
-    return canvas;
-  } catch (error) {
-    invalidThumbHashes.add(thumbHash);
-    console.warn("Invalid ThumbHash", error);
+  const picture = decodeThumbHash(thumbHash);
+  if (!picture) {
     return null;
   }
+  const { w, h, rgba } = picture;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    return null;
+  }
+  const imageData = context.createImageData(w, h);
+  imageData.data.set(rgba);
+  context.putImageData(imageData, 0, 0);
+  thumbHashCanvasCache.set(thumbHash, canvas);
+  return canvas;
 };
 
 export const loadHTMLImageElement = (

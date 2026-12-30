@@ -169,6 +169,8 @@ type GifTexture = {
 
 type List = {
   batches: Batch[];
+  /** all that the batches use */
+  textures: ReadonlySet<WebGLTexture>;
   origin: { x: number; y: number };
   zoom: number;
   view: Bounds;
@@ -224,6 +226,7 @@ export class WebGLBackend implements SceneBackend {
   private readonly images: ImageStore;
   private readonly budget = new FrameBudget();
   private gifs = new Map<ExcalidrawElement["id"], GifTexture>();
+  private oldGifTextures: WebGLTexture[] = [];
   private icons = new Map<string, Cell>();
   private iconCanvas: HTMLCanvasElement;
   private colors = new Map<string, RGBA | null>();
@@ -317,6 +320,10 @@ export class WebGLBackend implements SceneBackend {
     this.gl = gl;
     this.images = new ImageStore(gl, app, {
       onWork: () => this.schedule(),
+      onFreed: (texture) => {
+        // before each draw, an old list is made again
+        this.isListOld ||= !!this.list?.textures.has(texture);
+      },
       onNoWorker: () => {
         console.warn("Excalidraw: no worker for the WebGL renderer");
         this.window.setTimeout(this.fallBack);
@@ -365,6 +372,7 @@ export class WebGLBackend implements SceneBackend {
     this.images.lose();
     this.cells.destroy();
     this.gifs.clear();
+    this.oldGifTextures = [];
     this.icons.clear();
     this.placeholderIcon = null;
     this.waitForContext();
@@ -433,6 +441,18 @@ export class WebGLBackend implements SceneBackend {
     const appState = snapScrollToDevicePixels(scene.appState, scene.scale);
     this.scene = { ...scene, appState };
     const { layers } = scene;
+    if (
+      this.isLost &&
+      this.nodes.some(
+        ({ element, isHidden }) =>
+          !isHidden &&
+          isImageSpoilerHidden(element, scene.renderConfig.spoiler),
+      )
+    ) {
+      // A browser can keep the last frame on the screen, and there is no way to
+      // draw the cover now. `draw` shows the canvas again.
+      this.canvas.style.visibility = "hidden";
+    }
     const isNewFrame = layers.frame !== this.frameVersion;
     if (isNewFrame) {
       this.frameVersion = layers.frame;
@@ -1057,6 +1077,8 @@ export class WebGLBackend implements SceneBackend {
       isInverted = false,
       fadeStart = 0,
       previous: WebGLTexture | null = null,
+      /** `color` is the part of `previous` */
+      isPart = false,
     ) => {
       const { textures } = batch;
       const added =
@@ -1101,7 +1123,7 @@ export class WebGLBackend implements SceneBackend {
       quads[i++] = color ? color[3] : 0;
       quads[i++] = previousSlot;
       quads[i++] = fadeStart ? this.toShaderTime(fadeStart) : 0;
-      quads[i++] = 0;
+      quads[i++] = isPart ? 1 : 0;
       quads[i++] = 0;
       count++;
       batch.count++;
@@ -1265,7 +1287,7 @@ export class WebGLBackend implements SceneBackend {
           !!texture && !gif && !!record?.fadeStart && !record.previous;
         const hash =
           (!texture || isFadingIn) && this.hasHash(image)
-            ? this.hashes.get(image.thumbHash!)
+            ? this.hashes.get(image.thumbHash!, isInView)
             : null;
         if (
           !isCover &&
@@ -1302,22 +1324,17 @@ export class WebGLBackend implements SceneBackend {
             radius,
             opacity,
           ] as const;
+          let part: RGBA | null = null;
           if (hash) {
             const [u1, v1, u2, v2] = hash.uv;
-            push(
-              QUAD.image,
-              hash.page,
-              ...box,
-              [
-                u1 + uv[0] * (u2 - u1),
-                v1 + uv[1] * (v2 - v1),
-                u1 + uv[2] * (u2 - u1),
-                v1 + uv[3] * (v2 - v1),
-              ],
-              clip,
-              null,
-            );
+            part = [
+              u1 + uv[0] * (u2 - u1),
+              v1 + uv[1] * (v2 - v1),
+              u1 + uv[2] * (u2 - u1),
+              v1 + uv[3] * (v2 - v1),
+            ];
             if (!texture) {
+              push(QUAD.image, hash.page, ...box, part, clip, null);
               return;
             }
           }
@@ -1327,11 +1344,11 @@ export class WebGLBackend implements SceneBackend {
             ...box,
             uv,
             clip,
-            // the picture fades in over the blur
-            hash ? null : placeholder,
+            part ?? placeholder,
             isDark && entry?.mimeType === MIME_TYPES.svg,
             gif ? 0 : record?.fadeStart,
-            gif ? null : record?.previous?.texture,
+            gif ? null : record?.previous?.texture ?? hash?.page,
+            !!part,
           );
         };
         if (
@@ -1361,8 +1378,11 @@ export class WebGLBackend implements SceneBackend {
         pushImage(image, node.uv, state.opacity, node.radius);
         if (isCover) {
           hasCover = true;
-          hasMore = !this.pushSpoilerButton(node, scene, now, push) || hasMore;
-        } else if (!texture && !hash && !this.hashes.hasSkipped) {
+          if (!this.pushSpoilerButton(node, scene, now, push)) {
+            // makes room, as for a shape
+            this.cells.refused++;
+          }
+        } else if (!texture && hash === null) {
           this.pushPlaceholderIcon(node, scene, now, clip, push);
         }
       } else {
@@ -1428,6 +1448,7 @@ export class WebGLBackend implements SceneBackend {
     this.program.setQuads(this.quads.subarray(0, count * FLOATS_PER_QUAD));
     this.list = {
       batches: batches.filter(({ count }) => count > 0),
+      textures: new Set(batches.flatMap(({ textures }) => textures)),
       origin,
       zoom,
       view,
@@ -1441,7 +1462,8 @@ export class WebGLBackend implements SceneBackend {
   }
 
   /** The icon and the button of a hidden image. They have one size and stay level
-   * on screen, so all images share their pictures. Returns whether it is done. */
+   * on screen, so all images share their pictures. Returns false when there is no
+   * room for them. */
   private pushSpoilerButton(
     { element, state, clip }: Node,
     scene: LayeredSceneRenderConfig,
@@ -1721,7 +1743,10 @@ export class WebGLBackend implements SceneBackend {
       return gif ?? null;
     }
     if (gif && (gif.width !== width || gif.height !== height)) {
-      gl.deleteTexture(gif.texture);
+      // the last list still has it
+      this.oldGifTextures.push(gif.texture);
+      this.isListOld = true;
+      this.schedule();
       gif = undefined;
     }
     if (!gif) {
@@ -1779,6 +1804,8 @@ export class WebGLBackend implements SceneBackend {
   }
 
   private freeGifs(now: number) {
+    this.oldGifTextures.forEach((texture) => this.gl.deleteTexture(texture));
+    this.oldGifTextures = [];
     for (const [id, gif] of this.gifs) {
       if (gif.lastUse < now - 60) {
         this.gl.deleteTexture(gif.texture);
@@ -1922,6 +1949,7 @@ export class WebGLBackend implements SceneBackend {
           )
         : null,
     );
+    this.canvas.style.visibility = "";
     this.needsDraw = false;
     this.lastDrawFrame = this.app.ownerDocument.timeline?.currentTime;
     this.draws++;

@@ -22,7 +22,7 @@ layout(location = 2) in vec4 a_uv;     // from, to
 layout(location = 3) in vec4 a_clip;   // frame: from, to
 layout(location = 4) in vec4 a_kind;   // slot, kind, is inverted, has clip
 layout(location = 5) in vec4 a_color;
-layout(location = 6) in vec4 a_fade;   // slot of the picture before, start in ms or 0
+layout(location = 6) in vec4 a_fade;   // slot of the picture before, start in ms or 0, whether a_color is its uv
 uniform vec4 u_view;    // linear part: scene to clip space
 uniform vec2 u_offset;
 uniform float u_pixel;  // size of a device pixel in the scene
@@ -37,7 +37,7 @@ flat out vec4 v_uvs;
 flat out vec4 v_clip;
 flat out ivec4 v_kind;
 flat out vec4 v_color;
-flat out vec2 v_fade;
+flat out vec3 v_fade;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
   int kind = int(a_kind.y);
@@ -54,9 +54,10 @@ void main() {
   v_clip = a_clip;
   v_kind = ivec4(a_kind);
   v_color = a_color;
-  v_fade = vec2(
+  v_fade = vec3(
     a_fade.x,
-    a_fade.y == 0.0 ? 1.0 : smoothstep(0.0, 1.0, (u_time.x - a_fade.y) / u_time.y)
+    a_fade.y == 0.0 ? 1.0 : smoothstep(0.0, 1.0, (u_time.x - a_fade.y) / u_time.y),
+    a_fade.z
   );
   gl_Position = vec4(
     u_view.x * v_scene.x + u_view.z * v_scene.y + u_offset.x,
@@ -80,7 +81,7 @@ flat in vec4 v_uvs;
 flat in vec4 v_clip;
 flat in ivec4 v_kind;
 flat in vec4 v_color;
-flat in vec2 v_fade;
+flat in vec3 v_fade;
 out vec4 color;
 
 vec4 readTexture(int slot, vec2 uv, float bias) {
@@ -119,7 +120,10 @@ void main() {
         // from the soft picture, or from the color of the empty place
         vec4 before = v_fade.x < 0.0
           ? v_color
-          : readTexture(int(v_fade.x), uv, 0.0);
+          : readTexture(int(v_fade.x), v_fade.z == 1.0
+            // the blur is a part of another texture
+            ? mix(v_color.xy, v_color.zw, clamp(v_local / v_rect.zw * 0.5 + 0.5, 0.0, 1.0))
+            : uv, 0.0);
         color = mix(before, color, v_fade.y);
       }
     } else {
@@ -315,6 +319,12 @@ export class QuadProgram {
     dots: Dots | null,
   ) {
     const { gl, uniforms } = this;
+    // An upload leaves its texture there, and that of a hidden image may never
+    // show, also not when a later bind fails.
+    for (let slot = 0; slot < TEXTURE_SLOTS; slot++) {
+      gl.activeTexture(gl.TEXTURE0 + slot);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
     gl.viewport(0, 0, width, height);
     gl.clear(gl.COLOR_BUFFER_BIT);
     if (dots) {
