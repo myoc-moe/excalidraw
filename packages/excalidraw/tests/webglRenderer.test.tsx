@@ -203,6 +203,20 @@ describe("MyOC: the experimental WebGL renderer", () => {
     expect(contexts).toHaveLength(0);
     expect(FakeWorker.jobs).toHaveLength(0);
     expect(promptEditors.size).toBe(0);
+    // and keeps nothing for it
+    addPhoto("photo");
+    void h.app.addImagePlaceholder(
+      "thumbnail" as FileId,
+      new File(["thumbnail"], "a.png", { type: MIME_TYPES.png }),
+    );
+    await waitFor(() =>
+      expect(h.app.imageCache.has("thumbnail" as FileId)).toBe(true),
+    );
+    expect(
+      h.app.imageCache.get("thumbnail" as FileId)!.thumbnailBlob,
+    ).toBeUndefined();
+    expect(contexts).toHaveLength(0);
+    expect(FakeWorker.jobs).toHaveLength(0);
   });
 
   it("draws the scene in a canvas of its own", async () => {

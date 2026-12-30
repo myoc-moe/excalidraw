@@ -36,6 +36,8 @@ import {
   waitFor,
 } from "./test-utils";
 
+import type { SceneBackend } from "../renderer/sceneBackend";
+
 const { h } = window;
 
 const WIDTH = 1200;
@@ -521,10 +523,16 @@ describe("MyOC regression: two-finger twist", () => {
     expect(getDegrees()).toBeCloseTo(20);
   });
 
-  // upstream moves by twice the distance, and loses the first of two events that
+  // Canvas 2D moves by twice the distance, and loses the first of two events that
   // come before a render. A renderer that renders after each one moved too far.
-  it("moves the content as far as the fingers, however the events come", async () => {
+  it("moves the content as far as the fingers with a `SceneBackend`", async () => {
     await setup();
+    h.app.canvasLayers.backend = {
+      canvas: document.createElement("canvas"),
+      render: () => {},
+      flush: () => {},
+      destroy: () => {},
+    } as unknown as SceneBackend;
     press();
     const { scrollX, scrollY } = h.state;
     moveTo(0, 200, { x: CENTRE.x + 30, y: CENTRE.y + 40 });

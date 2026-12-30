@@ -134,12 +134,12 @@ describe.each([
     };
 
     // across the line between the fingers, so that the zoom ends where it
-    // began. The content stays under the fingers.
+    // began. The app moves the content by 2x the move of the centre.
     const vertical = pan([400, 300], [800, 300], { x: 0, y: 10 });
     expect(vertical.x).toBeCloseTo(0, 0);
-    expect(vertical.y).toBeCloseTo(10, 0);
+    expect(vertical.y).toBeCloseTo(20, 0);
     const horizontal = pan([600, 200], [600, 600], { x: 10, y: 0 });
-    expect(horizontal.x).toBeCloseTo(10, 0);
+    expect(horizontal.x).toBeCloseTo(20, 0);
     expect(horizontal.y).toBeCloseTo(0, 0);
   });
 

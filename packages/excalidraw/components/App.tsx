@@ -5230,7 +5230,10 @@ class App extends React.Component<AppProps, AppState> {
       });
       const placeholderEntry = {
         image: imagePromise,
-        thumbnailBlob: normalizedFile as Blob,
+        // only a `SceneBackend` reads it
+        ...(this.props.renderer === "webgl" && {
+          thumbnailBlob: normalizedFile as Blob,
+        }),
         mimeType: normalizedFile.type as ValueOf<typeof IMAGE_MIME_TYPES>,
         isPlaceholder: true,
         gifDecodeStatus:
@@ -9159,49 +9162,69 @@ class App extends React.Component<AppProps, AppState> {
             event[KEYS.CTRL_OR_CMD],
           );
 
-      updatePromptly(() =>
-        this.viewport.translate(
-          // MyOC: from the state before it, so that no step gets lost. Each
-          // finger sends its own event, and two of them come before a render.
-          (state) => {
-            // Preserve any existing screen-space overscroll through the zoom,
-            // then apply this step's pan delta on top. `viewport.translate`
-            // rubberband-clamps the combined result against the scroll lock.
-            const zoomedViewport = getViewportForZoomWithScrollConstraints(
-              {
-                // where the fingers were: the pan brings that point to where
-                // they are now
-                viewportX: lastCenter.x,
-                viewportY: lastCenter.y,
-                nextZoom,
-              },
-              state,
-            );
-            const pan = viewportVectorToSceneVector(
-              { x: deltaX, y: deltaY },
-              { ...state, zoom: zoomedViewport.zoom },
-            );
-
-            return {
-              zoom: zoomedViewport.zoom,
-              viewpointRotation: state.viewpointRotation,
-              scrollX: zoomedViewport.scrollX + pan.x,
-              scrollY: zoomedViewport.scrollY + pan.y,
-              // MyOC: a twist keeps its scene point between the fingers
-              ...(turn && {
-                viewpointRotation: turn.viewpointRotation,
-                ...getScrollForPivot(turn.pivot, {
-                  ...state,
-                  zoom: zoomedViewport.zoom,
-                  viewpointRotation: turn.viewpointRotation,
-                }),
-              }),
-              shouldCacheIgnoreZoom: true,
-            };
+      const getNextView = (
+        state: Readonly<AppState>,
+        anchor: { x: number; y: number },
+        panFactor: number,
+      ) => {
+        // Preserve any existing screen-space overscroll through the zoom,
+        // then apply this frame's pan delta on top. `viewport.translate`
+        // rubberband-clamps the combined result against the scroll lock.
+        const zoomedViewport = getViewportForZoomWithScrollConstraints(
+          {
+            viewportX: anchor.x,
+            viewportY: anchor.y,
+            nextZoom,
           },
-          { zoomPreConstrained: true },
-        ),
-      );
+          state,
+        );
+        const pan = viewportVectorToSceneVector(
+          { x: panFactor * deltaX, y: panFactor * deltaY },
+          { ...state, zoom: zoomedViewport.zoom },
+        );
+
+        return {
+          zoom: zoomedViewport.zoom,
+          viewpointRotation: state.viewpointRotation,
+          scrollX: zoomedViewport.scrollX + pan.x,
+          scrollY: zoomedViewport.scrollY + pan.y,
+          // MyOC: a twist keeps its scene point between the fingers
+          ...(turn && {
+            viewpointRotation: turn.viewpointRotation,
+            ...getScrollForPivot(turn.pivot, {
+              ...state,
+              zoom: zoomedViewport.zoom,
+              viewpointRotation: turn.viewpointRotation,
+            }),
+          }),
+          shouldCacheIgnoreZoom: true,
+        };
+      };
+
+      if (this.canvasLayers.backend) {
+        // MyOC: from the state before it, so that no step gets lost: the content
+        // stays under the fingers. The zoom is around where the fingers were,
+        // and the pan brings that point to where they are now.
+        updatePromptly(() =>
+          this.viewport.translate(
+            (state) => getNextView(state, lastCenter, 1),
+            { zoomPreConstrained: true },
+          ),
+        );
+      } else {
+        this.setState((state) => {
+          // 2x multiplier is just a magic number that makes this work correctly
+          // on touchscreen devices (note: if we get report that panning is slower/faster
+          // than actual movement, consider swapping with devicePixelRatio)
+          // MyOC: each finger sends its own event, and the first of two before a
+          // render gets lost here.
+          this.viewport.translate(getNextView(state, center, 2), {
+            zoomPreConstrained: true,
+          });
+
+          return null;
+        });
+      }
       if (!this.viewport.isLockedTransitionPending) {
         this.resetShouldCacheIgnoreZoomDebounced.cancel();
         this.endPinchDebounced(center);
