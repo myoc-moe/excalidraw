@@ -189,8 +189,18 @@ export type QuadOptions = {
   /** changes when a font has loaded */
   fontVersion: number;
   hasFailed: (blob: Blob) => boolean;
-  getZoom: () => number;
+  /** What is drawn now. The quads of an element can be older than that. */
+  getScene: () => LayeredSceneRenderConfig;
+  cache: QuadCache;
 };
+
+/** The quads of each element, and all that they were made from: after a change
+ * of one element, the others stay. The caller empties it when something changes
+ * that is not in `from`. */
+export type QuadCache = Map<
+  string,
+  { from: readonly unknown[]; quads: SceneQuad[] }
+>;
 
 /**
  * Everything that the scene shows, from the bottom to the top. The same
@@ -354,21 +364,28 @@ export const createQuads = (
     const padding = getElementDrawPadding(element);
     const halfWidth = (x2 - x1) / 2 + padding;
     const halfHeight = (y2 - y1) / 2 + padding;
+    let signature: string | null = null;
     return {
       key: `${element.type}:${element.id}`,
       source: {
-        signature: `${appState.theme}|${extraSignature}|${
-          isTextElement(element) ? options.fontVersion : ""
-        }|${getSignature(element)}`,
+        // only for an element that the view comes to
+        get signature() {
+          signature ??= `${appState.theme}|${extraSignature}|${
+            isTextElement(element) ? options.fontVersion : ""
+          }|${getSignature(element)}`;
+          return signature;
+        },
         box: [-halfWidth, -halfHeight, halfWidth, halfHeight] as const,
-        draw: (context: CanvasRenderingContext2D) =>
+        draw: (context: CanvasRenderingContext2D) => {
+          const now = options.getScene();
           drawElementContent(
             element,
-            allElementsMap,
+            now.allElementsMap,
             context,
-            renderConfig,
-            options.getZoom(),
-          ),
+            now.renderConfig,
+            now.appState.zoom.value,
+          );
+        },
       },
     };
   };
@@ -478,6 +495,13 @@ export const createQuads = (
     }
   };
 
+  const getLinkStates = () => {
+    const environment = getRenderEnvironment(renderConfig.renderEnvironment);
+    return `${getElementLinkImg(environment).status}:${
+      getExternalLinkImg(environment).status
+    }`;
+  };
+
   const addLink = (element: NonDeletedExcalidrawElement, state: State) => {
     if (
       renderConfig.renderLinks === false ||
@@ -533,6 +557,61 @@ export const createQuads = (
     }
   };
 
+  const linkStates = renderConfig.renderLinks === false ? "" : getLinkStates();
+
+  /** Everything that the quads of an element come from. */
+  const getSources = (
+    element: NonDeletedExcalidrawElement,
+    state: State,
+    clip: Clip,
+    label: ReturnType<typeof getBoundTextElement>,
+    labelState: State | null,
+  ) => {
+    const sources: unknown[] = [
+      element,
+      // one can change in place
+      element.version,
+      element.versionNonce,
+      state.opacity,
+      state.offset.x,
+      state.offset.y,
+      clip && `${clip.x},${clip.y},${clip.width},${clip.height}`,
+      label,
+      label?.version,
+      label?.versionNonce,
+      labelState?.opacity,
+      labelState && `${labelState.offset.x},${labelState.offset.y}`,
+    ];
+    if (element.link) {
+      sources.push(!!appState.selectedElementIds[element.id], linkStates);
+    }
+    if (isImageElement(element)) {
+      const entry = element.fileId
+        ? renderConfig.imageCache.get(element.fileId)
+        : undefined;
+      const file = options.files[`${element.fileId}`];
+      sources.push(
+        entry,
+        entry?.image,
+        entry?.thumbnailBlob,
+        entry?.gif,
+        entry?.gif?.frames.length,
+        entry?.gifDecodeStatus,
+        file,
+      );
+    }
+    return sources;
+  };
+
+  /** Not for what depends on more than `getSources` tells. */
+  const canKeep = (element: NonDeletedExcalidrawElement) =>
+    !appState.openDialog &&
+    !(
+      isImageElement(element) &&
+      isImageSpoilerHidden(element, renderConfig.spoiler)
+    );
+  const kept: QuadCache = new Map();
+
   // While elements are dragged into a frame, they can have their own order.
   const elements = appState.selectedElementsAreBeingDragged
     ? scene.visibleElements
@@ -551,12 +630,31 @@ export const createQuads = (
     attempt(element, () => {
       const state = getState(element);
       const clip = getClip(element, state);
-      addElement(element, state, clip);
       const label = getBoundTextElement(element, elementsMap);
+      const labelState = label && getState(label);
+      const from = canKeep(element)
+        ? getSources(element, state, clip, label, labelState)
+        : null;
+      const old = from && options.cache.get(element.id);
+      if (
+        from &&
+        old &&
+        old.from.length === from.length &&
+        from.every((value, index) => value === old.from[index])
+      ) {
+        quads.push(...old.quads);
+        kept.set(element.id, old);
+        return;
+      }
+      const first = quads.length;
+      addElement(element, state, clip);
       if (label) {
-        addElement(label, getState(label), clip);
+        addElement(label, labelState!, clip);
       }
       addLink(element, state);
+      if (from) {
+        kept.set(element.id, { from, quads: quads.slice(first) });
+      }
     });
   }
   for (const element of elements) {
@@ -596,6 +694,8 @@ export const createQuads = (
   renderConfig.pendingFlowchartNodes?.forEach((element) => {
     attempt(element, () => addElement(element, getState(element), null));
   });
+  options.cache.clear();
+  kept.forEach((entry, id) => options.cache.set(id, entry));
   return quads;
 };
 

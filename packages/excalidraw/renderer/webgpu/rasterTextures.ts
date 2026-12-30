@@ -33,12 +33,13 @@ export type Raster = {
 
 /**
  * - `none`: nothing to draw it with
- * - `old`: it looks different now, or the view shows more of it
+ * - `old`: it looks different now
+ * - `cut`: the view shows more of it than the picture has
  * - `low`: too few px, so it is blurry
  * - `high`: enough px, but not the ones of the screen
  * - `sharp`: each of its px is one of the screen
  */
-export type RasterStatus = "none" | "old" | "low" | "high" | "sharp";
+export type RasterStatus = "none" | "old" | "cut" | "low" | "high" | "sharp";
 
 /** larger ones are only drawn where the view shows them */
 const MAX_PIXELS = 4 * 1024 * 1024;
@@ -99,7 +100,9 @@ export class RasterTextures {
     height: number;
   }[] = [];
   /** the next free place in `scratch` */
-  private next = { x: 0, y: 0, rowHeight: 0 };
+  private next = { x: 0, y: 0, rowHeight: 0, width: 0 };
+  /** ms of the last copies to the graphics chip, since the last read */
+  copyTime = 0;
   /** of the elements. Pages count when they are made. */
   bytes = 0;
   drawCount = 0;
@@ -161,7 +164,14 @@ export class RasterTextures {
     if (below) {
       return { raster: below, status: "low" };
     }
-    return { raster: old, status: old ? "old" : "none" };
+    return {
+      raster: old,
+      status: !old
+        ? "none"
+        : old.signature === source.signature
+        ? "cut"
+        : "old",
+    };
   }
 
   /** The whole element when it is small enough, else what the view shows and
@@ -341,6 +351,7 @@ export class RasterTextures {
     }
     const place = { x: next.x, y: next.y };
     next.x += width;
+    next.width = Math.max(next.width, next.x);
     next.rowHeight = Math.max(next.rowHeight, height);
     return place;
   }
@@ -349,6 +360,7 @@ export class RasterTextures {
   flush() {
     const { batch, scratch, next } = this;
     if (batch.length) {
+      const start = performance.now();
       this.staging ??= this.core.createTexture(
         SCRATCH_SIZE,
         SCRATCH_SIZE,
@@ -356,14 +368,17 @@ export class RasterTextures {
         false,
       )[0];
       const height = Math.min(SCRATCH_SIZE, next.y + next.rowHeight);
-      this.core.upload(this.staging, scratch, { width: SCRATCH_SIZE, height });
+      const width = Math.min(SCRATCH_SIZE, next.width);
+      this.core.upload(this.staging, scratch, { width, height });
       this.core.copyParts(this.staging, batch);
       this.batch = [];
       scratch.getContext("2d")!.clearRect(0, 0, SCRATCH_SIZE, height);
+      this.copyTime += performance.now() - start;
     }
     next.x = 0;
     next.y = 0;
     next.rowHeight = 0;
+    next.width = 0;
   }
 
   private free(raster: Raster) {

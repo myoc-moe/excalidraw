@@ -95,9 +95,11 @@ describe("ViewMotion", () => {
     for (let step = 0; step < 6; step++) {
       motion.update([step * 20, 0, step * 20 + 100, 100], 1, step * 16);
     }
-    const { bounds, px } = motion.getAhead()!;
+    const { bounds, px, steps } = motion.getAhead()!;
     expect(px).toBe(1);
     expect(bounds).toEqual([100, 0, 300, 100]);
+    expect(steps[0]).toEqual([100, 0, 200, 100]);
+    expect(steps[3]).toEqual([200, 0, 300, 100]);
   });
 
   it("expects nothing after a rest", () => {

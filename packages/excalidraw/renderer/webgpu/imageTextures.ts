@@ -22,6 +22,7 @@ const MAX_DETAILS = 4;
 const DETAIL_MARGIN = 0.25;
 const LEVELS: readonly Level[] = [
   SMALLEST,
+  128,
   256,
   MAX_SHARED_LEVEL,
   1024,
@@ -30,9 +31,13 @@ const LEVELS: readonly Level[] = [
 /** how many images share a texture */
 const SHARED_LAYERS: Record<number, number> = {
   [SMALLEST]: 128,
+  128: 32,
   256: 16,
   [MAX_SHARED_LEVEL]: 8,
 };
+/** The longest side of the last mipmap: for less, an image has its own smallest
+ * size. */
+const SMALLEST_MIP = 16;
 /** An image can be drawn this much larger than its texture. */
 const MAX_STRETCH = 1.15;
 /** For each frame, while the view moves and while it rests: an upload runs on the
@@ -62,8 +67,7 @@ type LevelTexture = { slot: TextureSlot; bytes: number };
 export type GpuImage = {
   blob: Blob;
   thumbnail: Blob | null;
-  /** the largest size that was asked of the thumbnail */
-  thumbnailLevel: Level;
+  hasThumbnailFailed: boolean;
   /** px of its longest side, as soon as it is decoded */
   thumbnailSize: number;
   /** of the file, as soon as it is decoded */
@@ -119,12 +123,8 @@ type Upload = {
   detail: Pick<Detail, "part" | "density"> | null;
 };
 
-/** px of a thumbnail from which it is good for the largest shared size */
-const MIN_THUMBNAIL = MAX_SHARED_LEVEL * 0.7;
-const isLargeEnough = (
-  { width, height }: { width: number; height: number },
-  level: Level,
-) => Math.max(width, height) >= level * 0.7;
+/** the part of the px of a size that a thumbnail needs for it */
+const MIN_THUMBNAIL_SHARE = 0.7;
 
 /** Full size counts as larger than each other one. */
 const getRank = (level: Level) => level || Infinity;
@@ -142,6 +142,11 @@ export class ImageTextures {
   /** a load has ended, so another one can start */
   private hasFreeWorker = false;
   private isZooming = false;
+  private isMoving = false;
+  /** how much of the px that the view needs fit into the memory */
+  private sharpness = 1;
+  /** what to make of thumbnails, the next one last */
+  private thumbnailQueue: { image: GpuImage; level: Level }[] = [];
   private readonly free = new Map<Level, TextureSlot[]>();
   private uploads: Upload[] = [];
   /** of the bitmaps */
@@ -176,7 +181,7 @@ export class ImageTextures {
       image = {
         blob,
         thumbnail,
-        thumbnailLevel: 0,
+        hasThumbnailFailed: false,
         thumbnailSize: 0,
         size: null,
         levels: new Map(),
@@ -209,9 +214,10 @@ export class ImageTextures {
   }
 
   /** Call it with each new view, before `want`. */
-  startView(isZooming: boolean, isNewView: boolean) {
+  startView(isZooming: boolean, isMoving: boolean, isNewView: boolean) {
     this.view++;
     this.isZooming = isZooming;
+    this.isMoving = isMoving;
     for (const image of this.images.values()) {
       image.wantedSize = 0;
       image.laterSize = 0;
@@ -283,7 +289,7 @@ export class ImageTextures {
     }
     // the part of the limit that is not for the smallest sizes
     const limit = this.maxBytes - this.getSmallestBytes();
-    for (let sharpness = 1; sharpness > 0.02; sharpness *= 0.8) {
+    const setWanted = (sharpness: number) => {
       let bytes = 0;
       for (const image of wanted) {
         image.wanted = this.getLevel(image, image.wantedSize * sharpness);
@@ -291,10 +297,17 @@ export class ImageTextures {
           image.wanted === SMALLEST ? 0 : this.getBytes(image, image.wanted);
       }
       this.activeBytes = bytes;
-      if (bytes <= limit * 0.9) {
-        break;
-      }
+      return bytes <= limit * 0.9;
+    };
+    // from the last one: the next view needs about the same
+    let { sharpness } = this;
+    while (setWanted(sharpness) && sharpness < 1) {
+      sharpness = Math.min(1, sharpness / 0.8);
     }
+    while (sharpness > 0.02 && !setWanted(sharpness)) {
+      sharpness *= 0.8;
+    }
+    this.sharpness = sharpness;
     // the rest of the limit is for what may come, the closest first
     const others = [...this.images.values()]
       .filter(
@@ -305,7 +318,12 @@ export class ImageTextures {
       const size = image.laterSize || Math.min(image.farSize, 256);
       const bytes = this.getBytes(image, this.getLevel(image, size));
       const share = image.laterSize ? EARLY_SHARE : FAR_SHARE;
-      if (this.activeBytes + bytes > limit * share) {
+      if (
+        // What is far away can wait. During a pan it is another part of the board
+        // with each step, and most of it would leave the memory unseen.
+        (this.isMoving && !image.laterSize) ||
+        this.activeBytes + bytes > limit * share
+      ) {
         image.laterSize = 0;
         image.later = SMALLEST;
         image.farSize = 0;
@@ -429,20 +447,36 @@ export class ImageTextures {
     const longest = image.size
       ? Math.max(image.size.width, image.size.height)
       : Infinity;
+    for (const level of LEVELS) {
+      if (
+        level * MAX_STRETCH >= size &&
+        level < longest &&
+        // this one comes from the thumbnail, which has fewer px
+        !(
+          level === MAX_SHARED_LEVEL &&
+          image.thumbnailSize &&
+          size > image.thumbnailSize * MAX_STRETCH &&
+          this.isFromThumbnail(image, level)
+        )
+      ) {
+        return level;
+      }
+    }
+    // see `Detail`
+    return longest > MAX_LEVEL ? MAX_LEVEL : 0;
+  }
+
+  /** Whether the thumbnail has enough px for this size, or may have them. */
+  private isFromThumbnail(image: GpuImage, level: Level) {
+    const { thumbnail, thumbnailSize, hasThumbnailFailed } = image;
     return (
-      LEVELS.find(
-        (level) =>
-          level * MAX_STRETCH >= size &&
-          level < longest &&
-          // this one comes from the thumbnail, which has fewer px
-          !(
-            level === MAX_SHARED_LEVEL &&
-            image.thumbnailLevel === level &&
-            size > image.thumbnailSize * MAX_STRETCH
-          ),
-      ) ??
-      // see `Detail`
-      (longest > MAX_LEVEL ? MAX_LEVEL : 0)
+      !!thumbnail &&
+      !hasThumbnailFailed &&
+      !!level &&
+      level <= MAX_SHARED_LEVEL &&
+      (level === SMALLEST ||
+        !thumbnailSize ||
+        thumbnailSize >= level * MIN_THUMBNAIL_SHARE)
     );
   }
 
@@ -524,7 +558,7 @@ export class ImageTextures {
         : Infinity;
       size = Math.max(size, level || full);
     }
-    if (size === MAX_SHARED_LEVEL && image!.thumbnailLevel === size) {
+    if (size === MAX_SHARED_LEVEL && this.isFromThumbnail(image!, size)) {
       size = image!.thumbnailSize;
     }
     return image?.detail && this.hasDetail(image)
@@ -561,16 +595,20 @@ export class ImageTextures {
       image.isLoading ||
       image.failed ||
       // its thumbnail comes first
-      (image.thumbnail && !image.thumbnailLevel)
+      (this.isFromThumbnail(image, SMALLEST) && !image.thumbnailSize)
     ) {
       return null;
     }
     const best = this.getBest(image);
     const isLaterLarger = getRank(later) > getRank(wanted);
     if (isInView && !this.hasWanted(image)) {
+      // in a zoom in, not each size on the way
+      const level = this.isZooming && isLaterLarger ? later : wanted;
+      if (this.isFromThumbnail(image, level)) {
+        return null;
+      }
       return {
-        // in a zoom in, not each size on the way
-        level: this.isZooming && isLaterLarger ? later : wanted,
+        level,
         rank: best === null ? 0 : getRank(best) < wantedSize * 0.5 ? 1 : 2,
       };
     }
@@ -583,14 +621,21 @@ export class ImageTextures {
       getRank(later) > getRank(SMALLEST) &&
       // for one in the view, whose larger size was not counted
       this.activeBytes < this.maxBytes * EARLY_SHARE &&
-      image.topRank < getRank(later)
+      image.topRank < getRank(later) &&
+      !this.isFromThumbnail(image, later)
     ) {
       return { level: later, rank: 3 };
     }
     return null;
   }
 
-  /** Once for each frame: it looks at every image. */
+  /** Once for each frame at most: it looks at every image. */
+  startFreeWorkers() {
+    if (this.hasFreeWorker) {
+      this.startLoads();
+    }
+  }
+
   private startLoads() {
     this.hasFreeWorker = false;
     if (this.waitingBytes > MAX_WAITING_BYTES) {
@@ -633,68 +678,95 @@ export class ImageTextures {
   /** The smallest sizes come from the thumbnail. That takes a few ms, and the file
    * of an image that is far away is not decoded for them. */
   private startThumbnails() {
-    if (!this.thumbnailWorkers.freeCount) {
-      return;
-    }
     const waiting: { image: GpuImage; level: Level }[] = [];
     for (const image of this.images.values()) {
-      if (
-        !image.thumbnail ||
-        image.thumbnailLevel === MAX_SHARED_LEVEL ||
-        image.isLoading ||
-        image.failed
-      ) {
-        continue;
-      }
-      const size = Math.max(image.wantedSize, image.laterSize, image.farSize);
-      const level =
-        size > 256 * MAX_STRETCH &&
-        // else it was seen to be too small
-        (!image.thumbnailSize || image.thumbnailSize >= MIN_THUMBNAIL)
-          ? MAX_SHARED_LEVEL
-          : size > SMALLEST * MAX_STRETCH
-          ? 256
-          : SMALLEST;
-      if (
-        level > image.thumbnailLevel &&
-        image.topRank < level &&
-        image.refused !== level
-      ) {
+      const level = this.getThumbnailLevel(image);
+      if (level !== null) {
         waiting.push({ image, level });
       }
     }
-    waiting.sort(
+    this.thumbnailQueue = waiting.sort(
       (a, b) =>
-        Math.sign(a.image.topRank) - Math.sign(b.image.topRank) ||
-        a.image.distance - b.image.distance,
+        Math.sign(b.image.topRank) - Math.sign(a.image.topRank) ||
+        b.image.distance - a.image.distance,
     );
-    for (const { image, level } of waiting) {
-      if (!this.thumbnailWorkers.freeCount) {
+    this.continueThumbnails();
+  }
+
+  /** The size to make of the thumbnail now. */
+  private getThumbnailLevel(image: GpuImage): Level | null {
+    if (
+      image.isLoading ||
+      image.failed ||
+      !this.isFromThumbnail(image, SMALLEST)
+    ) {
+      return null;
+    }
+    if (image.isInView && this.hasWanted(image)) {
+      return image.laterSize && this.isMoving
+        ? this.getThumbnailLevelFor(image, image.later)
+        : null;
+    }
+    return this.getThumbnailLevelFor(
+      image,
+      image.isInView
+        ? this.isZooming && getRank(image.later) > getRank(image.wanted)
+          ? image.later
+          : image.wanted
+        : image.laterSize
+        ? image.later
+        : image.farSize
+        ? this.getLevel(image, Math.min(image.farSize, 256))
+        : SMALLEST,
+    );
+  }
+
+  private getThumbnailLevelFor(image: GpuImage, wanted: Level): Level | null {
+    let level = SMALLEST;
+    for (const other of LEVELS) {
+      if (
+        getRank(other) <= getRank(wanted) &&
+        this.isFromThumbnail(image, other)
+      ) {
+        level = other;
+      }
+    }
+    return image.levels.has(level) ||
+      image.refused === level ||
+      // not worth a step on the way to one from the file
+      (level < wanted && image.topRank * 2 >= level) ||
+      // Smaller than what is there, only when the view has to do with less.
+      (image.topRank > level && (!image.isInView || level !== wanted))
+      ? null
+      : level;
+  }
+
+  private continueThumbnails() {
+    while (this.thumbnailWorkers.freeCount) {
+      const next = this.thumbnailQueue.pop();
+      if (!next) {
         return;
       }
+      const { image, level } = next;
+      if (image.isLoading || !this.current.has(image)) {
+        continue;
+      }
       image.isLoading = true;
-      image.thumbnailLevel = level;
       this.thumbnailWorkers.run({
         blob: image.thumbnail!,
-        levels: [SMALLEST, 256, MAX_SHARED_LEVEL].filter(
-          (other) =>
-            other <= level &&
-            !image.levels.has(other) &&
-            // one for near and one for far are enough
-            (other === level || other === SMALLEST),
-        ),
+        levels:
+          level === SMALLEST || image.levels.has(SMALLEST)
+            ? [level]
+            : [SMALLEST, level],
         onDone: (result) => {
+          image.hasThumbnailFailed = !result;
           if (result) {
             image.thumbnailSize = Math.max(result.width, result.height);
-            if (level === MAX_SHARED_LEVEL && !isLargeEnough(result, level)) {
-              // the next smaller one can still come from it
-              image.thumbnailLevel = SMALLEST;
-            }
             this.addUploads(
               image,
               result.levels.filter(({ level: made, bitmap }) => {
                 // a thumbnail that is too small is not sharp at this size
-                const isGood = made === SMALLEST || isLargeEnough(result, made);
+                const isGood = this.isFromThumbnail(image, made);
                 if (!isGood) {
                   bitmap.close();
                 }
@@ -706,7 +778,7 @@ export class ImageTextures {
             image.isLoading = false;
           }
           // not only in the next frame: there can be a thousand of them
-          this.startThumbnails();
+          this.continueThumbnails();
           this.onReady();
         },
       });
@@ -771,10 +843,15 @@ export class ImageTextures {
     isMoving: boolean,
     /** how many times longer than on a fast screen a frame takes */
     slowness: number,
+    /** ms, a second limit */
+    maxTime: number,
   ) {
     let isShown = false;
     const base = UPLOAD_LIMITS[isMoving ? "moving" : "resting"];
-    const limit = { bytes: base.bytes * slowness, time: base.time * slowness };
+    const limit = {
+      bytes: base.bytes * slowness,
+      time: Math.min(base.time * slowness, maxTime),
+    };
     const start = performance.now();
     let bytes = 0;
     let isDone = false;
@@ -796,9 +873,6 @@ export class ImageTextures {
     if (isDone) {
       this.hasFreeWorker = true;
     }
-    if (this.hasFreeWorker) {
-      this.startLoads();
-    }
     return isShown;
   }
 
@@ -819,7 +893,6 @@ export class ImageTextures {
         if (isCurrent && !upload.detail) {
           // no space is left: what it has must do
           image.refused = level;
-          this.forgetThumbnail(image, level);
         }
         upload.rows = height;
         return 0;
@@ -916,7 +989,13 @@ export class ImageTextures {
       if (!this.makeSpace(bytes, isNeeded)) {
         return null;
       }
-      const [slot] = this.core.createTexture(width, height, 1, true);
+      const [slot] = this.core.createTexture(
+        width,
+        height,
+        1,
+        true,
+        SMALLEST_MIP,
+      );
       this.bytes += bytes;
       return { slot, bytes };
     }
@@ -932,7 +1011,15 @@ export class ImageTextures {
         const slot = slots.pop();
         return slot ? { slot, bytes: 0 } : null;
       }
-      slots.push(...this.core.createTexture(width, height, layers, true));
+      slots.push(
+        ...this.core.createTexture(
+          width,
+          height,
+          layers,
+          true,
+          level === SMALLEST ? 1 : SMALLEST_MIP,
+        ),
+      );
       this.bytes += getTextureBytes(width, height, layers, true);
     }
     return { slot: slots.pop()!, bytes: 0 };
@@ -948,7 +1035,8 @@ export class ImageTextures {
 
   private *getUnused() {
     const all = [...this.images.values()].sort(
-      (a, b) => a.lastUsed - b.lastUsed,
+      // of those that are as old, the one that is further away
+      (a, b) => a.lastUsed - b.lastUsed || b.distance - a.distance,
     );
     for (const image of all) {
       for (const level of [...image.levels.keys()]) {
@@ -994,16 +1082,8 @@ export class ImageTextures {
     if (image.fade?.from === level) {
       image.fade = null;
     }
-    this.forgetThumbnail(image, level);
     this.freeTexture(level, texture);
     this.version++;
-  }
-
-  /** A size from the thumbnail that has gone can come from it again. */
-  private forgetThumbnail(image: GpuImage, level: Level) {
-    if (image.thumbnailLevel === level && level > SMALLEST) {
-      image.thumbnailLevel = SMALLEST;
-    }
   }
 
   private freeTexture(level: Level, { slot, bytes }: LevelTexture) {

@@ -4,6 +4,8 @@ export type TestResult = {
   board: string;
   results: RendererResult[];
   differences: Difference[];
+  /** where the page was in the background */
+  hiddenSteps?: string[];
 };
 
 const getGpu = () => {
@@ -20,7 +22,10 @@ const getGpu = () => {
   return name;
 };
 
+declare const __BENCH_VERSION__: string;
+
 export const getMachine = () => ({
+  "benchmark version": __BENCH_VERSION__,
   browser: navigator.userAgent,
   graphics: getGpu(),
   screen: `${window.innerWidth} x ${window.innerHeight} at ${devicePixelRatio}x`,
@@ -196,9 +201,17 @@ export const toText = (tests: TestResult[]) => {
   return [
     "Canvas renderer test",
     ...Object.entries(machine).map(([key, value]) => `${key}: ${value}`),
-    ...tests.flatMap(({ board, results, differences }) => [
+    ...tests.flatMap(({ board, results, differences, hiddenSteps }) => [
       "",
       `## ${board} images`,
+      ...(hiddenSteps?.length
+        ? [
+            `PAGE WAS IN THE BACKGROUND, wrong numbers in: ${hiddenSteps.join(
+              "; ",
+            )}`,
+            "",
+          ]
+        : []),
       `| | ${results
         .map(({ label, ran }) =>
           ran === "Canvas 2D" && !label.startsWith("Canvas")

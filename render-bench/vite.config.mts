@@ -1,3 +1,4 @@
+import { execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { defineConfig } from "vite";
@@ -34,7 +35,38 @@ const locales = () => ({
   },
 });
 
+/** Which code the page has: a report has to say what it measured. */
+const getVersion = () => {
+  const git = (...args: string[]) => {
+    try {
+      return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    } catch {
+      return "unknown";
+    }
+  };
+  const last = (folder: string) =>
+    git(
+      "log",
+      "-1",
+      "--format=%h",
+      "--",
+      `packages/excalidraw/renderer/${folder}`,
+    );
+  const isChanged = !!git(
+    "status",
+    "--porcelain",
+    "--",
+    "packages",
+    "render-bench/src",
+  );
+  const date = new Date().toISOString().slice(0, 16).replace("T", " ");
+  return `${date} UTC, commit ${git("rev-parse", "--short", "HEAD")}${
+    isChanged ? " with later changes" : ""
+  } (WebGPU ${last("webgpu")}, WebGL ${last("webgl")})`;
+};
+
 export default defineConfig({
+  define: { __BENCH_VERSION__: JSON.stringify(getVersion()) },
   root: __dirname,
   // works in any folder, also as an artifact
   base: "./",

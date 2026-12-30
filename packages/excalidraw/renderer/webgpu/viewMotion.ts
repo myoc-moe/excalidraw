@@ -61,8 +61,10 @@ export class ViewMotion {
     this.focus = null;
   }
 
-  /** What the view shows soon, and at how many px for each scene unit. */
-  getAhead(): { bounds: Box; px: number } | null {
+  /** What the view shows soon, and at how many px for each scene unit. `steps`:
+   * where it is on the way. A pan across the corners leaves the most of `bounds`
+   * out. */
+  getAhead(): { bounds: Box; px: number; steps: Box[] } | null {
     const { last, focus, speed } = this;
     if (!last) {
       return null;
@@ -75,15 +77,13 @@ export class ViewMotion {
         Math.max(1 / MAX_ZOOM_AHEAD, 2 ** (this.zoomSpeed * AHEAD)),
       );
       const { x, y } = focus;
-      return {
-        bounds: [
-          x + (x1 - x) / factor,
-          y + (y1 - y) / factor,
-          x + (x2 - x) / factor,
-          y + (y2 - y) / factor,
-        ],
-        px: px * factor,
-      };
+      const ahead: Box = [
+        x + (x1 - x) / factor,
+        y + (y1 - y) / factor,
+        x + (x2 - x) / factor,
+        y + (y2 - y) / factor,
+      ];
+      return { bounds: ahead, px: px * factor, steps: [ahead] };
     }
     if (!speed.x && !speed.y) {
       return null;
@@ -101,6 +101,12 @@ export class ViewMotion {
         Math.max(y2, y2 + y),
       ],
       px,
+      steps: [0, 1 / 3, 2 / 3, 1].map((part) => [
+        x1 + x * part,
+        y1 + y * part,
+        x2 + x * part,
+        y2 + y * part,
+      ]),
     };
   }
 
