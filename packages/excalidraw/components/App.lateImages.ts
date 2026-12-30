@@ -165,6 +165,10 @@ export class AppLateImages {
 
   /** Call it when the view or an element may have changed. */
   schedule = () => {
+    if (this.app.canvasLayers.backend) {
+      // it decodes the files itself, with no `<img>` for them
+      return;
+    }
     const { ownerWindow } = this.app;
     if (this.ownerWindow !== ownerWindow) {
       // the last one can be closed, and then nothing in it ends
@@ -259,6 +263,13 @@ export class AppLateImages {
     this.trim(new Set(), 0);
     this.app.imagePlaceholderUpdateEmitter.trigger();
     this.retryNow();
+  };
+
+  /** For a `SceneBackend`, which loads the files itself: no original stays, and
+   * none that loads comes. */
+  release = () => {
+    this.leaveWindow();
+    this.trim(new Set(), 0);
   };
 
   private leaveWindow() {

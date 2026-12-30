@@ -86,6 +86,13 @@ type InteractiveCanvasProps = {
 const InteractiveCanvas = (props: InteractiveCanvasProps) => {
   const isComponentMounted = useRef(false);
   const rendererParams = useRef(null as InteractiveSceneRenderConfig | null);
+  const selectionLook = useRef<
+    | (ReturnType<typeof getSelectionColorAndStyle> & {
+        time: number;
+        theme: string;
+      })
+    | null
+  >(null);
   // Unique per mounted instance so concurrent editors don't share the
   // interactive scene animation slot.
   const animationKeyRef = useRef<symbol | null>(null);
@@ -179,8 +186,22 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       remotePointerButton.set(socketId, user.button);
     });
 
+    const now = performance.now();
+    if (
+      !selectionLook.current ||
+      // see `StaticCanvas`
+      !props.app.canvasLayers.backend ||
+      now - selectionLook.current.time > 500 ||
+      selectionLook.current.theme !== props.appState.theme
+    ) {
+      selectionLook.current = {
+        ...getSelectionColorAndStyle(props.containerRef?.current),
+        time: now,
+        theme: props.appState.theme,
+      };
+    }
     const { color: selectionColor, style: selectionStyle } =
-      getSelectionColorAndStyle(props.containerRef?.current);
+      selectionLook.current;
 
     rendererParams.current = {
       app: props.app,

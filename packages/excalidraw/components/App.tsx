@@ -371,7 +371,12 @@ import {
   getViewportForZoomWithScrollConstraints,
 } from "../viewport";
 import { LaserTrails } from "../laserTrails";
-import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
+import {
+  withBatchedUpdates,
+  withBatchedUpdatesThrottled,
+  promptEditors,
+  updatePromptly,
+} from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { LassoTrail } from "../lasso";
 import { EraserTrail } from "../eraser";
@@ -2475,8 +2480,9 @@ class App extends React.Component<AppProps, AppState> {
       if (
         !isElementInViewport(
           getRenderElementWithPositionOverride(f, renderState.offset),
-          this.canvas.width / this.ownerWindow.devicePixelRatio,
-          this.canvas.height / this.ownerWindow.devicePixelRatio,
+          // not of the canvas: with a `SceneBackend` it is empty
+          this.state.width,
+          this.state.height,
           this.state,
           this.scene.getNonDeletedElementsMap(),
         )
@@ -2845,6 +2851,7 @@ class App extends React.Component<AppProps, AppState> {
                           )}
                           <StaticCanvas
                             app={this}
+                            renderer={this.props.renderer ?? "canvas"}
                             canvas={this.canvas}
                             rc={this.rc}
                             elementsMap={renderableElementsMap}
@@ -3919,8 +3926,12 @@ class App extends React.Component<AppProps, AppState> {
     this.files = {};
     this.imageCache.clear();
     this.lateImages.stop();
+    this.wheel.stopGlide();
     this.zoomRedraw.destroy();
     this.canvasLayers.reset();
+    this.canvasLayers.backend?.destroy();
+    this.canvasLayers.setBackend(null);
+    promptEditors.delete(this);
     this.resizeObserver?.disconnect();
     this.unmounted = true;
     this.text.destroy();
@@ -5219,6 +5230,7 @@ class App extends React.Component<AppProps, AppState> {
       });
       const placeholderEntry = {
         image: imagePromise,
+        thumbnailBlob: normalizedFile as Blob,
         mimeType: normalizedFile.type as ValueOf<typeof IMAGE_MIME_TYPES>,
         isPlaceholder: true,
         gifDecodeStatus:
@@ -9124,8 +9136,9 @@ class App extends React.Component<AppProps, AppState> {
       gesture.initialDistance
     ) {
       const center = getCenter(gesture.pointers);
-      const deltaX = center.x - gesture.lastCenter.x;
-      const deltaY = center.y - gesture.lastCenter.y;
+      const { lastCenter } = gesture;
+      const deltaX = center.x - lastCenter.x;
+      const deltaY = center.y - lastCenter.y;
       gesture.lastCenter = center;
 
       const distance = getDistance(Array.from(gesture.pointers.values()));
@@ -9146,48 +9159,49 @@ class App extends React.Component<AppProps, AppState> {
             event[KEYS.CTRL_OR_CMD],
           );
 
-      this.setState((state) => {
-        // Preserve any existing screen-space overscroll through the zoom,
-        // then apply this frame's pan delta on top. `viewport.translate`
-        // rubberband-clamps the combined result against the scroll lock.
-        const zoomedViewport = getViewportForZoomWithScrollConstraints(
-          {
-            viewportX: center.x,
-            viewportY: center.y,
-            nextZoom,
-          },
-          state,
-        );
-        // 2x multiplier is just a magic number that makes this work correctly
-        // on touchscreen devices (note: if we get report that panning is slower/faster
-        // than actual movement, consider swapping with devicePixelRatio)
-        const pan = viewportVectorToSceneVector(
-          { x: 2 * deltaX, y: 2 * deltaY },
-          { ...state, zoom: zoomedViewport.zoom },
-        );
-
+      updatePromptly(() =>
         this.viewport.translate(
-          {
-            zoom: zoomedViewport.zoom,
-            viewpointRotation: state.viewpointRotation,
-            scrollX: zoomedViewport.scrollX + pan.x,
-            scrollY: zoomedViewport.scrollY + pan.y,
-            // MyOC: a twist keeps its scene point between the fingers
-            ...(turn && {
-              viewpointRotation: turn.viewpointRotation,
-              ...getScrollForPivot(turn.pivot, {
-                ...state,
-                zoom: zoomedViewport.zoom,
+          // MyOC: from the state before it, so that no step gets lost. Each
+          // finger sends its own event, and two of them come before a render.
+          (state) => {
+            // Preserve any existing screen-space overscroll through the zoom,
+            // then apply this step's pan delta on top. `viewport.translate`
+            // rubberband-clamps the combined result against the scroll lock.
+            const zoomedViewport = getViewportForZoomWithScrollConstraints(
+              {
+                // where the fingers were: the pan brings that point to where
+                // they are now
+                viewportX: lastCenter.x,
+                viewportY: lastCenter.y,
+                nextZoom,
+              },
+              state,
+            );
+            const pan = viewportVectorToSceneVector(
+              { x: deltaX, y: deltaY },
+              { ...state, zoom: zoomedViewport.zoom },
+            );
+
+            return {
+              zoom: zoomedViewport.zoom,
+              viewpointRotation: state.viewpointRotation,
+              scrollX: zoomedViewport.scrollX + pan.x,
+              scrollY: zoomedViewport.scrollY + pan.y,
+              // MyOC: a twist keeps its scene point between the fingers
+              ...(turn && {
                 viewpointRotation: turn.viewpointRotation,
+                ...getScrollForPivot(turn.pivot, {
+                  ...state,
+                  zoom: zoomedViewport.zoom,
+                  viewpointRotation: turn.viewpointRotation,
+                }),
               }),
-            }),
-            shouldCacheIgnoreZoom: true,
+              shouldCacheIgnoreZoom: true,
+            };
           },
           { zoomPreConstrained: true },
-        );
-
-        return null;
-      });
+        ),
+      );
       if (!this.viewport.isLockedTransitionPending) {
         this.resetShouldCacheIgnoreZoomDebounced.cancel();
         this.endPinchDebounced(center);

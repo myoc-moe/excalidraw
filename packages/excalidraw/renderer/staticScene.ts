@@ -505,21 +505,21 @@ const drawStaticScene = (scene: StaticSceneRenderConfig) => {
   });
 };
 
-/** Draws the elements on a context that has the transform of the view, without
- * the scroll. */
-export const renderSceneElements = (
-  context: CanvasRenderingContext2D,
-  {
-    rc,
-    elementsMap,
-    allElementsMap,
-    visibleElements,
-    scale,
-    appState,
-    renderConfig,
-  }: Omit<StaticSceneRenderConfig, "canvas">,
-) => {
-  const { isExporting } = renderConfig;
+/** Gives the frame that cuts an element off, at the place where it is drawn. */
+export const createFrameClipTest = ({
+  elementsMap,
+  allElementsMap,
+  visibleElements,
+  appState,
+  renderConfig,
+}: Pick<
+  StaticSceneRenderConfig,
+  | "elementsMap"
+  | "allElementsMap"
+  | "visibleElements"
+  | "appState"
+  | "renderConfig"
+>) => {
   const groupsToBeAddedToFrame = new Set<string>();
 
   visibleElements.forEach((element) => {
@@ -542,40 +542,36 @@ export const renderSceneElements = (
 
   const inFrameGroupsMap = new Map<string, boolean>();
 
-  const getRenderState = (element: ExcalidrawElement) =>
-    resolveElementRenderState(
-      element,
-      elementsMap,
-      renderConfig,
-      allElementsMap,
-    );
-
-  const clipElementToFrame = (
+  return (
     element: NonDeletedExcalidrawElement,
     renderState: ElementRenderState,
-  ) => {
+  ): ExcalidrawFrameLikeElement | null => {
     if (
       !(element.frameId || appState.frameToHighlight?.id) ||
       !appState.frameRendering.enabled ||
       !appState.frameRendering.clip ||
       !isFrameClippable(element, elementsMap)
     ) {
-      return;
+      return null;
     }
     const targetFrame = getTargetFrame(element, elementsMap, appState);
     if (!targetFrame) {
-      return;
+      return null;
     }
-    const frameState = getRenderState(targetFrame);
+    const frameState = resolveElementRenderState(
+      targetFrame,
+      elementsMap,
+      renderConfig,
+      allElementsMap,
+    );
     const frame = getRenderElementWithPositionOverride(
       targetFrame,
       frameState.offset,
     );
     const isTranslated = (state: ElementRenderState) =>
       state.offset.x !== 0 || state.offset.y !== 0;
-    if (
-      (element.frameId === frame.id &&
-        (isTranslated(renderState) || isTranslated(frameState))) ||
+    return (element.frameId === frame.id &&
+      (isTranslated(renderState) || isTranslated(frameState))) ||
       shouldApplyFrameClip(
         getRenderElementWithPositionOverride(element, renderState.offset),
         frame,
@@ -583,7 +579,47 @@ export const renderSceneElements = (
         elementsMap,
         inFrameGroupsMap,
       )
-    ) {
+      ? frame
+      : null;
+  };
+};
+
+/** Draws the elements on a context that has the transform of the view, without
+ * the scroll. */
+export const renderSceneElements = (
+  context: CanvasRenderingContext2D,
+  {
+    rc,
+    elementsMap,
+    allElementsMap,
+    visibleElements,
+    scale,
+    appState,
+    renderConfig,
+  }: Omit<StaticSceneRenderConfig, "canvas">,
+) => {
+  const { isExporting } = renderConfig;
+  const getRenderState = (element: ExcalidrawElement) =>
+    resolveElementRenderState(
+      element,
+      elementsMap,
+      renderConfig,
+      allElementsMap,
+    );
+  const getClipFrame = createFrameClipTest({
+    elementsMap,
+    allElementsMap,
+    visibleElements,
+    appState,
+    renderConfig,
+  });
+
+  const clipElementToFrame = (
+    element: NonDeletedExcalidrawElement,
+    renderState: ElementRenderState,
+  ) => {
+    const frame = getClipFrame(element, renderState);
+    if (frame) {
       frameClip(frame, context, renderConfig, appState);
     }
   };

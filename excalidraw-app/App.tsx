@@ -629,6 +629,13 @@ const ExcalidrawWrapper = () => {
       <Excalidraw
         imageContextMenuItems={getActionsForImageIds}
         showDropEventDebugAlert
+        // to try it out: `?renderer=webgl`
+        renderer={
+          new URLSearchParams(window.location.search).get("renderer") ===
+          "webgl"
+            ? "webgl"
+            : "canvas"
+        }
         wheelZoomsOnDefault
         compressImageFile={resizeImageFile}
         onChange={onChange}

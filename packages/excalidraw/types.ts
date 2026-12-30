@@ -216,7 +216,8 @@ export type MediumImages = {
    * Gives the copy of a file. The editor asks when a photo is drawn larger than
    * its thumbnail, but not larger than `maxSide`. With `null` or an error it loads
    * the original, and it does so again for a larger size and in the crop editor. It
-   * must settle: the photo waits for it. Exports and copies never use a copy.
+   * must settle: the photo waits for it. Exports and copies never use a copy, and
+   * the WebGL renderer does not either: it loads the files itself.
    */
   read: (file: BinaryFileData) => Promise<Blob | null>;
 };
@@ -1163,6 +1164,9 @@ export type DotGridStyleInput =
   | Partial<DotGridStyle>
   | ((theme: Theme) => Partial<DotGridStyle>);
 
+/** MyOC: see `ExcalidrawProps.renderer` */
+export type SceneRenderer = "canvas" | "webgl";
+
 export interface ExcalidrawProps {
   /**
    * Host-controlled placement and visibility for editor UI. Each form factor
@@ -1277,6 +1281,21 @@ export interface ExcalidrawProps {
   rereadFile?: RereadFile;
   /** MyOC: see {@link MediumImages}. Give the same object on each render. */
   mediumImages?: MediumImages;
+  /**
+   * MyOC: what draws the scene. `"webgl"` is experimental: a pan, a zoom and a
+   * turn cost less, and images stay sharper meanwhile. The editor goes back to
+   * Canvas 2D when WebGL2 or workers do not work. It can change while the editor
+   * is open. Exports always use Canvas 2D.
+   *
+   * @default "canvas"
+   */
+  renderer?: SceneRenderer;
+  /**
+   * MyOC: called when the editor draws with Canvas 2D although `renderer` asks
+   * for another one: at once when the browser cannot do it, or later when it
+   * stops. The editor does not try again until `renderer` changes.
+   */
+  onRendererFallback?: () => void;
   /**
    * MyOC: called when the browser has emptied pictures of the canvas and the
    * editor draws them again, so that the host can count it. Only on iPad and
@@ -1636,6 +1655,8 @@ export type AppClassProperties = {
       blob?: Blob;
       mimeType: ValueOf<typeof IMAGE_MIME_TYPES>;
       isPlaceholder?: boolean;
+      /** the file of the thumbnail, for a worker */
+      thumbnailBlob?: Blob;
       placeholderImage?: HTMLImageElement;
       transitionStart?: number;
       gifDecodeStatus?: "pending" | "success" | "error" | "deferred";
@@ -1648,6 +1669,7 @@ export type AppClassProperties = {
   imageStatusEmitter: App["imageStatusEmitter"];
   imagePlaceholderUpdateEmitter: App["imagePlaceholderUpdateEmitter"];
   canvasLayers: App["canvasLayers"];
+  lateImages: App["lateImages"];
   spoilers: App["spoilers"];
   files: BinaryFiles;
   editorInterface: App["editorInterface"];
