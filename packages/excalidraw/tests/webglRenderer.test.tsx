@@ -306,6 +306,47 @@ describe("MyOC: the experimental WebGL renderer", () => {
     await waitFor(() => expect(promptEditors.size).toBe(1));
   });
 
+  it("waits for a lost context, but not in the background", async () => {
+    const onRendererFallback = vi.fn();
+    await render(
+      <Excalidraw renderer="webgl" onRendererFallback={onRendererFallback} />,
+    );
+    const { canvas } = getBackend()!;
+    let isHidden = true;
+    vi.spyOn(document, "hidden", "get").mockImplementation(() => isHidden);
+    const show = (isVisible: boolean) => {
+      isHidden = !isVisible;
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    vi.useFakeTimers();
+    try {
+      canvas.dispatchEvent(new Event("webglcontextlost"));
+      vi.advanceTimersByTime(60_000);
+      expect(onRendererFallback).not.toHaveBeenCalled();
+
+      // it comes back a moment after the page shows
+      show(true);
+      vi.advanceTimersByTime(1000);
+      canvas.dispatchEvent(new Event("webglcontextrestored"));
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(onRendererFallback).not.toHaveBeenCalled();
+      expect(getBackend()).not.toBe(null);
+
+      // lost again, and this time for good
+      canvas.dispatchEvent(new Event("webglcontextlost"));
+      vi.advanceTimersByTime(3000);
+      show(false);
+      vi.advanceTimersByTime(60_000);
+      expect(onRendererFallback).not.toHaveBeenCalled();
+      show(true);
+      act(() => void vi.advanceTimersByTime(5000));
+      expect(onRendererFallback).toHaveBeenCalledTimes(1);
+      expect(getBackend()).toBe(null);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives everything back on unmount", async () => {
     await render(<Excalidraw renderer="webgl" />);
     const { canvas } = getBackend()!;

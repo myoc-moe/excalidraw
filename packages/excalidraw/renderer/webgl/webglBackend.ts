@@ -298,6 +298,7 @@ export class WebGLBackend implements SceneBackend {
     }
     this.canvas.addEventListener("webglcontextlost", this.onLost);
     this.canvas.addEventListener("webglcontextrestored", this.onRestored);
+    ownerDocument.addEventListener("visibilitychange", this.waitForContext);
     ownerDocument.fonts?.addEventListener("loadingdone", this.onFonts);
   }
 
@@ -327,14 +328,28 @@ export class WebGLBackend implements SceneBackend {
     this.cells.destroy();
     this.gifs.clear();
     this.icons.clear();
-    this.restoreTimer = this.window.setTimeout(this.fallBack, RESTORE_TIMEOUT);
+    this.waitForContext();
+  };
+
+  /** Goes back to Canvas 2D when a lost context stays away. Only the time while
+   * the page is visible counts: a browser can take the context of a page in the
+   * background, and gives it back when the page shows again. */
+  private waitForContext = () => {
+    if (this.restoreTimer !== null) {
+      this.window.clearTimeout(this.restoreTimer);
+      this.restoreTimer = null;
+    }
+    if (this.isLost && !this.app.ownerDocument.hidden) {
+      this.restoreTimer = this.window.setTimeout(
+        this.fallBack,
+        RESTORE_TIMEOUT,
+      );
+    }
   };
 
   private onRestored = () => {
-    if (this.restoreTimer !== null) {
-      this.window.clearTimeout(this.restoreTimer);
-    }
     this.isLost = false;
+    this.waitForContext();
     this.start();
     this.needsDraw = true;
     this.schedule();
@@ -1666,6 +1681,10 @@ export class WebGLBackend implements SceneBackend {
     }
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
+    this.app.ownerDocument.removeEventListener(
+      "visibilitychange",
+      this.waitForContext,
+    );
     this.app.ownerDocument.fonts?.removeEventListener(
       "loadingdone",
       this.onFonts,

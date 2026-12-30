@@ -2,6 +2,7 @@ import {
   createPlaceholderEmbeddableLabel,
   elementWithCanvasCache,
   getBoundTextElement,
+  drawSpoilerOverlay,
   getCanvasPadding,
   getElementAbsoluteCoords,
   getElementBounds,
@@ -13,7 +14,6 @@ import {
   isImageElement,
   renderElement,
 } from "@excalidraw/element";
-import { drawSpoilerOverlay } from "@excalidraw/element/spoilerOverlay";
 import rough from "roughjs/bin/rough";
 
 import type { Bounds } from "@excalidraw/common";
