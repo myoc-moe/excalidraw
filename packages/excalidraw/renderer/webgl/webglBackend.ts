@@ -23,6 +23,7 @@ import {
   getSpoilerOverlay,
   getSpoilerOverlayLayout,
   getUncroppedImageElement,
+  gifFrames,
   IMAGE_PLACEHOLDER_SRC,
   isElementLink,
   isFrameLikeElement,
@@ -61,11 +62,12 @@ import {
 
 import { ViewMotion } from "./viewMotion";
 
-import { Atlas } from "./atlas";
+import { Atlas, ATLAS_MAX_PAGES } from "./atlas";
 import { getDots } from "./dots";
 import { ElementCells, GUTTER } from "./elementCells";
 import { FrameBudget } from "./frameBudget";
 import { HashTextures } from "./hashTextures";
+import { lossGuard } from "./lossGuard";
 import { FADE, ImageStore } from "./imageStore";
 import { FLOATS_PER_QUAD, QUAD, QuadProgram, TEXTURE_SLOTS } from "./program";
 
@@ -116,6 +118,27 @@ const LOOK_AHEAD = 250;
 const LOOK_FAR_AHEAD = 900;
 /** How far around a still view images load, in parts of its size. */
 const LOOK_AROUND = 0.6;
+const MB = 1024 * 1024;
+/** Frames of GIFs in normal memory. Canvas 2D can have more: there, no textures
+ * come on top. */
+const GIF_FRAMES_BYTES = isIOS ? 48 * MB : Infinity;
+/** enough for one of 1920 x 1080 */
+const MIN_GIF_FRAMES_BYTES = 32 * MB;
+/** the same for their textures */
+const GIF_TEXTURES_BYTES = (isIOS ? 20 : isAndroid ? 32 : 128) * MB;
+/** MB of uploads in one frame, for some time after a loss of the context */
+const CALM_MEGABYTES = 1;
+/** those of all editors of the page */
+const backends = new Set<object>();
+const limitGifFrames = () =>
+  gifFrames.limitTo(
+    backends.size
+      ? Math.max(MIN_GIF_FRAMES_BYTES, GIF_FRAMES_BYTES * lossGuard.share)
+      : // after a loss, Canvas 2D has no more memory than we had at first
+      lossGuard.share < 1
+      ? GIF_FRAMES_BYTES
+      : undefined,
+  );
 /** ms that a lost context may take to come back */
 const RESTORE_TIMEOUT = 4000;
 
@@ -162,10 +185,29 @@ type GifTexture = {
   texture: WebGLTexture;
   width: number;
   height: number;
+  /** how many times its frames are halved: no more px than the screen needs */
+  halvings: number;
   frame: unknown;
   bytes: number;
   lastUse: number;
 };
+
+const getHalvings = (
+  { width, height }: { width: number; height: number },
+  need: number,
+) =>
+  Math.min(
+    6,
+    Math.max(0, Math.floor(Math.log2(Math.max(width, height) / need))),
+  );
+
+const getHalved = (
+  { width, height }: { width: number; height: number },
+  halvings: number,
+) => ({
+  width: Math.max(1, Math.round(width / 2 ** halvings)),
+  height: Math.max(1, Math.round(height / 2 ** halvings)),
+});
 
 type List = {
   batches: Batch[];
@@ -176,8 +218,8 @@ type List = {
   view: Bounds;
   /** what is not sharp yet, also outside of the view */
   unready: { bounds: Bounds; isMissing: boolean }[];
-  /** the elements of GIFs in it */
-  gifs: InitializedImage[];
+  /** the GIFs in it */
+  gifs: { element: InitializedImage; isInView: boolean }[];
   /** The rotation and the flip of the view, when hidden images are in it: their
    * buttons stay level. */
   orientation: string | null;
@@ -227,6 +269,8 @@ export class WebGLBackend implements SceneBackend {
   private readonly budget = new FrameBudget();
   private gifs = new Map<ExcalidrawElement["id"], GifTexture>();
   private oldGifTextures: WebGLTexture[] = [];
+  /** for all of them, on top of their own */
+  private gifHalvings = 0;
   private icons = new Map<string, Cell>();
   private iconCanvas: HTMLCanvasElement;
   private colors = new Map<string, RGBA | null>();
@@ -258,6 +302,7 @@ export class WebGLBackend implements SceneBackend {
    * the view has room */
   private coarse = 0;
   private coarseZoom = 0;
+  private coarseView: Bounds = [0, 0, 0, 0];
   private retries = 0;
   /** Pages can be full of cells that nothing uses, between some that are in
    * use. Then all go at once, and one frame draws the view again. */
@@ -354,7 +399,13 @@ export class WebGLBackend implements SceneBackend {
 
   private start() {
     this.program = new QuadProgram(this.gl);
-    this.atlas = new Atlas(this.gl);
+    this.atlas = new Atlas(
+      this.gl,
+      // one has fewer px than the screen of a large iPad
+      Math.max(2, Math.round(ATLAS_MAX_PAGES * lossGuard.share)),
+    );
+    backends.add(this);
+    limitGifFrames();
     this.cells = new ElementCells(this.atlas, this.app.ownerDocument);
     this.hashes = new HashTextures(this.gl);
     this.list = null;
@@ -367,6 +418,9 @@ export class WebGLBackend implements SceneBackend {
     // else it never comes back
     event.preventDefault();
     this.isLost = true;
+    if (lossGuard.onLost(performance.now(), this.app.ownerDocument.hidden)) {
+      this.window.setTimeout(this.fallBack);
+    }
     this.drawFences = [];
     this.uploadFences = [];
     this.images.lose();
@@ -395,6 +449,9 @@ export class WebGLBackend implements SceneBackend {
   };
 
   private onVisibility = () => {
+    if (!this.app.ownerDocument.hidden) {
+      lossGuard.onShown(performance.now());
+    }
     this.waitForContext();
     if (!this.app.ownerDocument.hidden) {
       // a file can be back, e.g. after a time offline
@@ -414,6 +471,7 @@ export class WebGLBackend implements SceneBackend {
 
   private onRestored = () => {
     this.isLost = false;
+    lossGuard.onRestored(performance.now());
     this.waitForContext();
     try {
       this.start();
@@ -627,6 +685,8 @@ export class WebGLBackend implements SceneBackend {
           : STILL_BUDGET,
         this.isChipBehind()
           ? 0
+          : lossGuard.getCalm(performance.now())
+          ? CALM_MEGABYTES
           : this.isMoving()
           ? MOVE_MEGABYTES
           : STILL_MEGABYTES,
@@ -1018,6 +1078,16 @@ export class WebGLBackend implements SceneBackend {
       this.coarse = 0;
       this.retries = 0;
       this.compaction = "no";
+      this.coarseView = view;
+    } else if (
+      Math.abs(view[0] - this.coarseView[0]) > view[2] - view[0] ||
+      Math.abs(view[1] - this.coarseView[1]) > view[3] - view[1]
+    ) {
+      // other elements are in the view now: all of it can have room again
+      this.coarseView = view;
+      this.coarse = 0;
+      this.retries = 0;
+      this.compaction = "no";
     }
     const isCompacting = this.compaction === "next";
     if (isCompacting) {
@@ -1137,7 +1207,7 @@ export class WebGLBackend implements SceneBackend {
     let missing = 0;
     let hasCover = false;
     const unready: List["unready"] = [];
-    const gifs: InitializedImage[] = [];
+    const gifs: List["gifs"] = [];
     /** those in the view come first: the next list makes the others */
     const canDraw = (isInView: boolean, ms: number) => (isNew: boolean) => {
       if (
@@ -1243,6 +1313,7 @@ export class WebGLBackend implements SceneBackend {
       near.push({ node, isInView: isIn, record });
     }
     this.images.endList(isExact);
+    this.planGifs(near, scale, renderConfig.imageCache);
 
     for (const { node, isInView, record } of near) {
       const { element, state, clip, bounds } = node;
@@ -1280,9 +1351,15 @@ export class WebGLBackend implements SceneBackend {
         const entry = isCover
           ? undefined
           : renderConfig.imageCache.get(image.fileId);
-        const gif = entry?.gif ? this.getGif(image, entry, scene) : null;
+        const gif = entry?.gif
+          ? this.getGif(image, entry, scene, {
+              need: node.span * scale,
+              isInView,
+              isExact,
+            })
+          : null;
         if (entry?.gif) {
-          gifs.push(image);
+          gifs.push({ element: image, isInView });
         }
         if (record) {
           record.needsStill = !gif;
@@ -1714,18 +1791,60 @@ export class WebGLBackend implements SceneBackend {
   // GIFs, icons and colors
   // ---------------------------------------------------------------------------
 
+  /** All GIFs in the view fit into their limit: with half the px, or a quarter,
+   * when there are many. */
+  private planGifs(
+    near: readonly { node: Node; isInView: boolean }[],
+    scale: number,
+    imageCache: AppClassProperties["imageCache"],
+  ) {
+    const sizes = near.flatMap(({ node, isInView }) => {
+      const frame =
+        isInView && node.kind === "image"
+          ? imageCache
+              .get((node.element as InitializedImage).fileId)
+              ?.gif?.frames.find(Boolean)
+          : null;
+      return frame
+        ? [{ frame, halvings: getHalvings(frame, node.span * scale) }]
+        : [];
+    });
+    this.gifHalvings = 0;
+    const getSum = () =>
+      sizes.reduce(
+        (sum, { frame: { width, height }, halvings }) =>
+          sum + (width * height * 16) / 3 / 4 ** (halvings + this.gifHalvings),
+        0,
+      );
+    while (
+      this.gifHalvings < 4 &&
+      getSum() > GIF_TEXTURES_BYTES * lossGuard.share
+    ) {
+      this.gifHalvings++;
+    }
+  }
+
   /** Uploads the frames that show now. Returns whether one is new. */
   private updateGifs(scene: LayeredSceneRenderConfig) {
     let isNew = false;
-    for (const element of this.list?.gifs ?? []) {
+    for (const { element, isInView } of this.list?.gifs ?? []) {
       const entry = scene.renderConfig.imageCache.get(element.fileId);
       const before = this.gifs.get(element.id)?.frame;
       if (entry?.gif) {
         this.getGif(element, entry, scene);
       }
       isNew ||= this.gifs.get(element.id)?.frame !== before;
-      if (!before && this.gifs.has(element.id)) {
-        // its still image showed until now
+      if (
+        isInView &&
+        entry?.gif &&
+        !this.gifs.has(element.id) &&
+        getGifRenderFrame(
+          element,
+          entry,
+          scene.renderConfig.getGifFrameIndex?.(element),
+        )
+      ) {
+        // its first frame is here: the still image showed until now
         this.isListOld = true;
         this.schedule();
       }
@@ -1737,6 +1856,13 @@ export class WebGLBackend implements SceneBackend {
     element: InitializedImage,
     entry: Parameters<typeof getGifRenderFrame>[1],
     { renderConfig }: LayeredSceneRenderConfig,
+    /** not set for the next frame of one that is in the list */
+    view?: {
+      /** longest side on screen, in device px */
+      need: number;
+      isInView: boolean;
+      isExact: boolean;
+    },
   ): GifTexture | null {
     const frame = getGifRenderFrame(
       element,
@@ -1751,43 +1877,33 @@ export class WebGLBackend implements SceneBackend {
       }
       return gif ?? null;
     }
-    const { width, height } = frame;
-    if (!width || !height) {
+    if (!frame.width || !frame.height) {
       return gif ?? null;
     }
-    if (gif && (gif.width !== width || gif.height !== height)) {
-      // the last list still has it
+    if (!gif && !view?.isInView) {
+      // its still image is enough there
+      return null;
+    }
+    // a zoom keeps its size until the end
+    if (view?.isInView && (!gif || view.isExact)) {
+      const halvings = getHalvings(frame, view.need) + this.gifHalvings;
+      if (gif && gif.halvings !== halvings) {
+        // the last list still has it
+        this.oldGifTextures.push(gif.texture);
+        gif = undefined;
+      }
+      gif ??= this.createGif(element.id, frame, halvings);
+    }
+    if (!gif) {
+      return null;
+    }
+    const { width, height } = getHalved(frame, gif.halvings);
+    if (gif.width !== width || gif.height !== height) {
+      // another frame size: the list needs another texture
       this.oldGifTextures.push(gif.texture);
       this.isListOld = true;
       this.schedule();
-      gif = undefined;
-    }
-    if (!gif) {
-      const texture = gl.createTexture()!;
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texStorage2D(
-        gl.TEXTURE_2D,
-        Math.floor(Math.log2(Math.max(width, height))) + 1,
-        gl.RGBA8,
-        width,
-        height,
-      );
-      for (const [name, value] of [
-        [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR],
-        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-      ]) {
-        gl.texParameteri(gl.TEXTURE_2D, name, value);
-      }
-      gif = {
-        texture,
-        width,
-        height,
-        frame: null,
-        bytes: Math.ceil((width * height * 16) / 3),
-        lastUse: 0,
-      };
-      this.gifs.set(element.id, gif);
+      gif = this.createGif(element.id, frame, gif.halvings);
     }
     gif.lastUse = this.now;
     if (gif.frame !== frame) {
@@ -1801,11 +1917,61 @@ export class WebGLBackend implements SceneBackend {
         0,
         gl.RGBA,
         gl.UNSIGNED_BYTE,
-        frame,
+        gif.halvings ? this.halveFrame(frame, gif) : frame,
       );
       gl.generateMipmap(gl.TEXTURE_2D);
     }
     return gif;
+  }
+
+  private createGif(
+    id: ExcalidrawElement["id"],
+    frame: { width: number; height: number },
+    halvings: number,
+  ) {
+    const { gl } = this;
+    const { width, height } = getHalved(frame, halvings);
+    const texture = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(
+      gl.TEXTURE_2D,
+      Math.floor(Math.log2(Math.max(width, height))) + 1,
+      gl.RGBA8,
+      width,
+      height,
+    );
+    for (const [name, value] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ]) {
+      gl.texParameteri(gl.TEXTURE_2D, name, value);
+    }
+    const gif: GifTexture = {
+      texture,
+      width,
+      height,
+      halvings,
+      frame: null,
+      bytes: Math.ceil((width * height * 16) / 3),
+      lastUse: 0,
+    };
+    this.gifs.set(id, gif);
+    return gif;
+  }
+
+  private halveFrame(
+    frame: CanvasImageSource,
+    { width, height }: GifTexture,
+  ): HTMLCanvasElement {
+    const { iconCanvas } = this;
+    iconCanvas.width = width;
+    iconCanvas.height = height;
+    const context = iconCanvas.getContext("2d", { willReadFrequently: true })!;
+    // else a small one shimmers. The size of the canvas has reset it.
+    context.imageSmoothingQuality = "high";
+    context.drawImage(frame, 0, 0, width, height);
+    return iconCanvas;
   }
 
   private getGifBytes() {
@@ -1820,7 +1986,7 @@ export class WebGLBackend implements SceneBackend {
     this.oldGifTextures.forEach((texture) => this.gl.deleteTexture(texture));
     this.oldGifTextures = [];
     for (const [id, gif] of this.gifs) {
-      if (gif.lastUse < now - 60) {
+      if (gif.lastUse < now - 5) {
         this.gl.deleteTexture(gif.texture);
         this.gifs.delete(id);
       }
@@ -2033,6 +2199,8 @@ export class WebGLBackend implements SceneBackend {
       "loadingdone",
       this.onFonts,
     );
+    backends.delete(this);
+    limitGifFrames();
     this.images.destroy();
     this.cells.destroy();
     this.atlas.destroy();

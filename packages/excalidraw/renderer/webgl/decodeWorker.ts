@@ -106,7 +106,7 @@ const decodeSmall = async (blob, info, size) => {
     });
     const { image } = await decoder.decode();
     try {
-      return Math.max(image.displayWidth, image.displayHeight) >= size - 1
+      return Math.max(image.displayWidth, image.displayHeight) >= Math.floor(size)
         ? await createImageBitmap(image, options)
         : null;
     } finally {
