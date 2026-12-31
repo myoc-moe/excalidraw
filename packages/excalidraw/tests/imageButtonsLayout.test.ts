@@ -5,6 +5,8 @@ import {
   layoutImageButtons,
 } from "../components/imageButtonsLayout";
 
+import type { Outline } from "../components/imageButtonsLayout";
+
 type TestStack = {
   id: string;
   left: number;
@@ -15,28 +17,48 @@ type TestStack = {
 };
 
 const VIEW = { width: 1000, height: 800 };
-const STRIPS = { top: 64, right: 0, bottom: 50 };
+const STRIPS = { left: 0, top: 64, right: 0, bottom: 50 };
+
+const outlineOf = (
+  [left, top, right, bottom]: readonly [number, number, number, number],
+  angle = 0,
+): Outline => {
+  const x = (left + right) / 2;
+  const y = (top + bottom) / 2;
+  const [w, h] = [(right - left) / 2, (bottom - top) / 2];
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return [
+    [-w, -h],
+    [w, -h],
+    [w, h],
+    [-w, h],
+  ].map(([a, b]) => [x + a * cos - b * sin, y + a * sin + b * cos] as const);
+};
 const { mouse, touch } = IMAGE_BUTTON_METRICS;
 
 const layout = (stacks: TestStack[], metrics = mouse, strips = STRIPS) =>
-  layoutImageButtons(stacks, VIEW, strips, metrics).map(
-    ({ stack: { id, labels }, right, bottom, compact }) => {
-      const width = Math.max(
-        ...labels.map((label) =>
-          getImageButtonMaxWidth(label, compact, metrics),
-        ),
-      );
-      const height = labels.length * (metrics.size + metrics.gap) - metrics.gap;
-      return {
-        id,
-        left: right - width,
-        right,
-        top: bottom - height,
-        bottom,
-        compact,
-      };
-    },
-  );
+  layoutImageButtons(
+    stacks.map(({ left, top, right, bottom, ...rest }) => ({
+      ...rest,
+      outline: outlineOf([left, top, right, bottom]),
+    })),
+    VIEW,
+    strips,
+    metrics,
+  ).map(({ stack: { id, labels }, right, bottom, compact }) => {
+    const width = Math.max(
+      ...labels.map((label) => getImageButtonMaxWidth(label, compact, metrics)),
+    );
+    const height = labels.length * (metrics.size + metrics.gap) - metrics.gap;
+    return {
+      id,
+      left: right - width,
+      right,
+      top: bottom - height,
+      bottom,
+      compact,
+    };
+  });
 
 const stack = (
   id: string,
@@ -125,6 +147,89 @@ describe("layoutImageButtons", () => {
 
   it("shows only icons on an image that is too narrow for the label", () => {
     expect(layout([stack("a", [100, 100, 170, 400])])[0].compact).toBe(true);
+  });
+
+  it.each([0.1, -0.1, 0.5, -0.5, Math.PI / 4, 1.5, Math.PI, 4])(
+    "keeps the button on an image that is turned by %s",
+    (angle) => {
+      const outline = outlineOf([300, 200, 700, 500], angle);
+      const [placed] = layoutImageButtons(
+        [{ outline, labels: ["6.2 MB"] }],
+        VIEW,
+        STRIPS,
+        mouse,
+      );
+      const width = getImageButtonMaxWidth("6.2 MB", false, mouse);
+      const { right, bottom } = placed;
+      // turned back, each corner of the button is in the upright image
+      for (const [x, y] of [
+        [right, bottom],
+        [right - width, bottom],
+        [right, bottom - mouse.size],
+        [right - width, bottom - mouse.size],
+      ]) {
+        const [dx, dy] = [x - 500, y - 350];
+        const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+        expect(Math.abs(dx * cos + dy * sin)).toBeLessThanOrEqual(200);
+        expect(Math.abs(dy * cos - dx * sin)).toBeLessThanOrEqual(150);
+      }
+      // in the bottom right part
+      expect(right - width / 2).toBeGreaterThan(500);
+      expect(bottom - mouse.size / 2).toBeGreaterThan(350);
+    },
+  );
+
+  it.each([
+    [0, 64],
+    [1000, 64],
+    [0, 750],
+  ])(
+    "finds room in the visible triangle of a turned image (%s, %s)",
+    (x, y) => {
+      // a square with a half diagonal of 600, around a corner of the free area
+      const half = 600 / Math.SQRT2;
+      const outline = outlineOf(
+        [x - half, y - half, x + half, y + half],
+        Math.PI / 4,
+      );
+      expect(
+        layoutImageButtons(
+          [{ outline, labels: ["6 MB"] }],
+          VIEW,
+          STRIPS,
+          mouse,
+        ),
+      ).toHaveLength(1);
+    },
+  );
+
+  it("shows no button when the toolbars take all of the view", () => {
+    expect(
+      layout([stack("a", [0, 0, 1000, 800])], mouse, {
+        ...STRIPS,
+        bottom: 750,
+      }),
+    ).toEqual([]);
+  });
+
+  it("knows the side of the sidebar", () => {
+    const options = {
+      isPhone: false,
+      height: 800,
+      sidebarWidth: 302,
+      hostBottomInset: 0,
+    };
+    expect(getToolbarStrips(options)).toMatchObject({ left: 0, right: 302 });
+    expect(getToolbarStrips({ ...options, isRTL: true })).toMatchObject({
+      left: 302,
+      right: 0,
+    });
+    const [placed] = layout([stack("a", [100, 100, 420, 400])], mouse, {
+      ...STRIPS,
+      left: 302,
+    });
+    // 118 px of it are free: enough for the button
+    expect(placed.left).toBeGreaterThanOrEqual(302);
   });
 
   it("uses the part of the image that is between the toolbars", () => {

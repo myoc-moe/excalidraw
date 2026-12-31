@@ -1034,7 +1034,10 @@ describe("MyOC: the experimental WebGL renderer", () => {
       await settle();
       const count = countMade();
       const { images } = getBackend() as any;
-      expect(images.getBytes()).toBe(getRecord("photo").current.bytes);
+      // the one before goes a moment later
+      await waitFor(() =>
+        expect(images.getBytes()).toBe(getRecord("photo").current.bytes),
+      );
       await new Promise((resolve) => setTimeout(resolve, 300));
       expect(countMade()).toBe(count);
     });

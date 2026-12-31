@@ -1686,6 +1686,8 @@ export type AppClassProperties = {
   imageLoadingProgressEmitter: App["imageLoadingProgressEmitter"];
   imageStatus: App["imageStatus"];
   imageStatusEmitter: App["imageStatusEmitter"];
+  pressImageButton: App["pressImageButton"];
+  clickImageButton: App["clickImageButton"];
   imagePlaceholderUpdateEmitter: App["imagePlaceholderUpdateEmitter"];
   canvasLayers: App["canvasLayers"];
   lateImages: App["lateImages"];
