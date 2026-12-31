@@ -16,6 +16,7 @@ import {
   getPendingCopy,
 } from "../clipboard";
 import { actionCopy, actionCut, actionPaste } from "../actions/actionClipboard";
+import { readCopiedImageHTML } from "../clipboardHTML";
 import * as imageData from "../data/image";
 import { serializeAsJSON } from "../data/json";
 import { Excalidraw } from "../index";
@@ -463,30 +464,37 @@ describe("MyOC regression: image files are kept as Blobs", () => {
         expect(await bytesOf(h.app.files[A])).toEqual(Array.from(BYTES));
       });
 
-      it("goes in as an image file when the host copied it from a list", async () => {
+      it("keeps the bytes and the name of an image from a list of the host", async () => {
         const insert = vi.spyOn(h.app, "insertImages").mockResolvedValue(true);
-        const { blob, ...file } = blobFile(A, MIME_TYPES.gif);
+        const contents = {
+          elements: [],
+          files: {
+            [A]: { id: A, mimeType: MIME_TYPES.svg, fileName: "a.svg" },
+          },
+        };
+        const img = document.createElement("img");
+        img.setAttribute("src", `data:image/svg+xml;base64,${btoa(RAW_SVG)}`);
+        img.setAttribute("data-myoc-copied-image", JSON.stringify(contents));
         document.dispatchEvent(
-          createPasteEvent({
-            types: {
-              [MIME_TYPES.excalidrawClipboard]: JSON.stringify({
-                type: "excalidraw/clipboard",
-                elements: [],
-                files: {
-                  [A]: { ...file, dataURL: `data:image/gif;base64,${BASE64}` },
-                },
-              }),
-            },
-          }),
+          createPasteEvent({ types: { [MIME_TYPES.html]: img.outerHTML } }),
         );
         await waitFor(() => expect(insert).toHaveBeenCalled());
-        const [[pasted], , , , { source }] = insert.mock.calls[0] as any;
-        expect(source).toBe("paste");
-        expect(pasted.name).toBe(file.fileName);
-        expect(pasted.type).toBe(MIME_TYPES.gif);
-        expect([...new Uint8Array(await pasted.arrayBuffer())]).toEqual(
-          Array.from(BYTES),
-        );
+        const [[pasted], , , , options] = insert.mock.calls[0] as any;
+        expect(options).toMatchObject({ source: "paste", keepFiles: true });
+        expect(pasted.name).toBe("a.svg");
+        expect(await pasted.text()).toBe(RAW_SVG);
+      });
+
+      it.each([
+        ["a page address", "https://example.com/a.png", "{}"],
+        ["no file", "data:image/png;base64,AA==", '{"elements":[],"files":{}}'],
+        ["no list", "data:image/png;base64,AA==", '{"files":{"a":null}}'],
+        ["broken text", "data:image/png;base64,AA==", "{"],
+      ])("does not take the HTML of another page: %s", (_, src, contents) => {
+        const img = document.createElement("img");
+        img.setAttribute("src", src);
+        img.setAttribute("data-myoc-copied-image", contents);
+        expect(readCopiedImageHTML(img.outerHTML)).toBeNull();
       });
     });
 
@@ -504,12 +512,10 @@ describe("MyOC regression: image files are kept as Blobs", () => {
 
     describe("the host knows the images of a copy", () => {
       const KEY = "key of the host";
-      const known = (isComplete: boolean | null = true) => ({
+      const known = (missing: FileId[] | null = []) => ({
         createKey: vi.fn(() => KEY),
-        hasImages: vi.fn((key: string) =>
-          key === KEY && isComplete !== null
-            ? Promise.resolve(isComplete)
-            : (false as const),
+        findMissing: vi.fn((key: string) =>
+          key === KEY && missing ? Promise.resolve(missing) : (false as const),
         ),
         onPasted: vi.fn(),
       });
@@ -583,7 +589,7 @@ describe("MyOC regression: image files are kept as Blobs", () => {
 
       it("takes the bytes when the host has lost an image", async () => {
         const types = await copyWithLabel();
-        const host = known(false);
+        const host = known([A]);
         await renderWith(host);
         Object.assign(navigator.clipboard, {
           read: async () => [
@@ -599,10 +605,10 @@ describe("MyOC regression: image files are kept as Blobs", () => {
         expect(host.onPasted).not.toHaveBeenCalled();
       });
 
-      it("tells when an image is gone and the clipboard cannot be read", async () => {
+      it("pastes the other images when one is gone and the clipboard cannot be read", async () => {
         const types = await copyWithLabel();
         const onError = vi.fn();
-        const host = known(false);
+        const host = known([A]);
         await renderWith(host, onError);
         Object.assign(navigator.clipboard, {
           read: async () => {
@@ -612,8 +618,8 @@ describe("MyOC regression: image files are kept as Blobs", () => {
         document.dispatchEvent(createPasteEvent({ types }));
         await waitFor(() => expect(onError).toHaveBeenCalled());
         expect(onError.mock.calls[0][0].code).toBe("pasteReadFailed");
-        expect(h.elements).toHaveLength(0);
-        expect(host.onPasted).not.toHaveBeenCalled();
+        await waitFor(() => expect(host.onPasted).toHaveBeenCalledWith([B]));
+        expect(h.elements).toHaveLength(1);
       });
 
       it("reads a copy once that the clipboard does not have yet", async () => {
@@ -643,7 +649,7 @@ describe("MyOC regression: image files are kept as Blobs", () => {
 
       it("takes the bytes for a paste from the menu when an image is gone", async () => {
         const types = await copyWithLabel();
-        await renderWith(known(false));
+        await renderWith(known([A]));
         const read = vi.fn(async () => [
           {
             types: [MIME_TYPES.text, MIME_TYPES.html],

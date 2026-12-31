@@ -11547,6 +11547,7 @@ class App extends React.Component<AppProps, AppState> {
    */
   private prepareImageFile = async (
     imageFile: File,
+    keepFile = false,
   ): Promise<{ file: BinaryFileData; dimensions: ImageDimensions }> => {
     imageFile = await normalizeFile(imageFile);
 
@@ -11557,7 +11558,9 @@ class App extends React.Component<AppProps, AppState> {
       );
     }
 
-    if (imageFile.type === MIME_TYPES.svg) {
+    if (keepFile) {
+      // the host stores it with these bytes
+    } else if (imageFile.type === MIME_TYPES.svg) {
       try {
         imageFile = SVGStringToFile(
           normalizeSVG(await imageFile.text()),
@@ -12108,7 +12111,13 @@ class App extends React.Component<AppProps, AppState> {
     {
       source = "api",
       exitViewMode = false,
-    }: { source?: BeforeInsertFilesSource; exitViewMode?: boolean } = {},
+      keepFiles = false,
+    }: {
+      source?: BeforeInsertFilesSource;
+      exitViewMode?: boolean;
+      /** a copy of images of the host: no compression, no SVG clean-up */
+      keepFiles?: boolean;
+    } = {},
   ): Promise<boolean> => {
     this.cursor.set("wait");
 
@@ -12121,7 +12130,7 @@ class App extends React.Component<AppProps, AppState> {
       }
       try {
         prepared.push({
-          ...(await this.prepareImageFile(imageFile)),
+          ...(await this.prepareImageFile(imageFile, keepFiles)),
           customData: imageMetadata?.[index],
         });
       } catch (error: any) {

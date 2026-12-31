@@ -217,13 +217,13 @@ export type KnownImageCopies = {
   createKey: () => string | null;
   /**
    * At a paste of a label, before the paste event ends. `false` when the copy is
-   * not from here: the paste takes the bytes. Else it tells if the host still
-   * has all the images.
+   * not from here: the paste takes the bytes. Else the images that the host does
+   * not have any more.
    */
-  hasImages: (
+  findMissing: (
     key: string,
     fileIds: readonly FileId[],
-  ) => false | Promise<boolean>;
+  ) => false | Promise<readonly FileId[]>;
   /** After the paste: the elements in the scene have no files yet. */
   onPasted: (fileIds: readonly FileId[]) => void;
 };
