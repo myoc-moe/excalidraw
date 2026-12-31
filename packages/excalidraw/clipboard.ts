@@ -79,6 +79,10 @@ export const probablySupportsClipboardBlob =
   "ClipboardItem" in window &&
   "toBlob" in HTMLCanvasElement.prototype;
 
+/** Chromium only. Firefox and Safari refuse the whole item for such a type. */
+const supportsWebClipboardType = () =>
+  window.ClipboardItem?.supports?.(WEB_EXCALIDRAW_CLIPBOARD_MIME_TYPE) ?? false;
+
 const supportsClipboardBlob = () =>
   "clipboard" in navigator &&
   "write" in navigator.clipboard &&
@@ -412,9 +416,24 @@ const writeToClipboard = async (
       try {
         await navigator.clipboard.write([
           new ClipboardItem({
-            [WEB_EXCALIDRAW_CLIPBOARD_MIME_TYPE]: readJSONBlob(
-              MIME_TYPES.excalidrawClipboard,
-            ),
+            ...(supportsWebClipboardType()
+              ? {
+                  [WEB_EXCALIDRAW_CLIPBOARD_MIME_TYPE]: readJSONBlob(
+                    MIME_TYPES.excalidrawClipboard,
+                  ),
+                }
+              : {
+                  [MIME_TYPES.html]: getItemBlob(
+                    readJSONBlob(MIME_TYPES.excalidrawClipboard)
+                      .then((blob) => blob.text())
+                      .then(
+                        (text) =>
+                          new Blob([createCopiedImageHTML(text)], {
+                            type: MIME_TYPES.html,
+                          }),
+                      ),
+                  ),
+                }),
             [MIME_TYPES.png]: clipboardImagePNG,
           }),
         ]);
@@ -536,6 +555,42 @@ export const readCopyLabel = (
           fileIds: getImageFileIds(contents.elements),
         }
       : null;
+  } catch {
+    return null;
+  }
+};
+
+const COPIED_IMAGE_ATTRIBUTE = "data-myoc-copied-image";
+
+/**
+ * A copy of one image for a browser that takes no type of our own: an image that
+ * other apps show, with the original bytes, and the copy in an attribute.
+ */
+const createCopiedImageHTML = (json: string) => {
+  const contents = JSON.parse(json);
+  const [file] = Object.values<{ dataURL: string }>(contents.files);
+  const image = document.implementation
+    .createHTMLDocument()
+    .createElement("img");
+  image.setAttribute("src", file.dataURL);
+  file.dataURL = "";
+  image.setAttribute(COPIED_IMAGE_ATTRIBUTE, JSON.stringify(contents));
+  return image.outerHTML;
+};
+
+/** The JSON of `createCopiedImageHTML`, or null for other HTML. */
+export const readCopiedImageHTML = (html: string): string | null => {
+  if (!html.includes(COPIED_IMAGE_ATTRIBUTE)) {
+    return null;
+  }
+  try {
+    const image = new DOMParser()
+      .parseFromString(html, MIME_TYPES.html)
+      .querySelector(`img[${COPIED_IMAGE_ATTRIBUTE}]`)!;
+    const contents = JSON.parse(image.getAttribute(COPIED_IMAGE_ATTRIBUTE)!);
+    const [file] = Object.values<{ dataURL: string }>(contents.files);
+    file.dataURL = image.getAttribute("src")!;
+    return JSON.stringify(contents);
   } catch {
     return null;
   }

@@ -17,6 +17,8 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
+- MyOC: a copy of one image is a picture for other apps in Firefox and Safari too, where it was JSON text. There the original bytes and the element are in the `text/html` image, and in Chromium in the custom type, as before. Copied JSON with `files` and no `elements` inserts the files as images, so that a host can copy an image from a list without a loss. A copy or a cut with nothing selected leaves the clipboard as it is.
+
 - MyOC: add the `knownImageCopies` prop: `{ createKey, hasImages, onPasted }`, for a host that stores the images. A copy of several elements with images also puts a label on the clipboard (`text/html`), with a key of the host and the elements without bytes. A paste into the same host reads only the label, and the host adds the files. An app that prefers HTML over text pastes nothing in place of the JSON. All the bytes are still on the clipboard for a paste anywhere else. A copy from the keyboard or the menu no longer builds one string with the bytes of all its images.
 - MyOC: an editor that closes gives the memory of its canvases back at once, also when the host still holds its API.
 

@@ -208,6 +208,7 @@ describe("copy behavior", () => {
     vi.stubGlobal(
       "ClipboardItem",
       class {
+        static supports = () => true;
         constructor(data: Record<string, Blob | PromiseLike<Blob>>) {
           clipboardItemData = data;
         }

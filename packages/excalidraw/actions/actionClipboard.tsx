@@ -24,6 +24,10 @@ export const actionCopy = register<ClipboardEvent | null>({
       includeBoundTextElement: true,
       includeElementsInFrames: true,
     });
+    if (!elementsToCopy.length) {
+      // keep what the user copied before
+      return false;
+    }
 
     try {
       await copyToClipboard(

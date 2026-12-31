@@ -14,6 +14,7 @@ import {
   convertToExcalidrawElements,
   embeddableURLValidator,
   fixBindingsAfterDeletion,
+  getBinaryFileBlob,
   getCommonBoundsInView,
   getEmbedLink,
   getLineHeightInPx,
@@ -48,6 +49,7 @@ import {
   supersedePendingCopy,
   parseClipboard,
   parseDataTransferEvent,
+  readCopiedImageHTML,
   readCopyLabel,
   readSystemClipboard,
 } from "../clipboard";
@@ -117,6 +119,9 @@ export class AppClipboard {
       }
       return;
     }
+    if (!this.app.scene.getSelectedElements(this.app.state).length) {
+      return;
+    }
     this.app.actionManager.executeAction(actionCut, "keyboard", event);
     event.preventDefault();
     event.stopPropagation();
@@ -135,6 +140,9 @@ export class AppClipboard {
       if (!event.defaultPrevented) {
         supersedePendingCopy();
       }
+      return;
+    }
+    if (!this.app.scene.getSelectedElements(this.app.state).length) {
       return;
     }
     this.app.actionManager.executeAction(actionCopy, "keyboard", event);
@@ -410,13 +418,15 @@ export class AppClipboard {
       // event else some browsers (FF...) will clear the clipboardData
       // (something something security)
       const pendingCopy = getPendingCopy();
-      const knownCopy =
-        !isPlainPaste &&
-        !pendingCopy &&
-        this.readKnownCopy(
-          event?.clipboardData?.getData(MIME_TYPES.html) ?? "",
-        );
-      const eventData = knownCopy ? null : parseDataTransferEvent(event);
+      const html =
+        (!isPlainPaste &&
+          !pendingCopy &&
+          event?.clipboardData?.getData(MIME_TYPES.html)) ||
+        "";
+      const copiedImage = readCopiedImageHTML(html);
+      const knownCopy = this.readKnownCopy(html);
+      const eventData =
+        knownCopy || copiedImage ? null : parseDataTransferEvent(event);
       const pendingJSON = await pendingCopy?.catch(() => null);
       const usesLabel = knownCopy && (await knownCopy.hasImages);
 
@@ -424,7 +434,8 @@ export class AppClipboard {
       if (eventData && !pendingJSON) {
         dataTransferList = await eventData;
       } else {
-        const json = pendingJSON || (usesLabel && knownCopy.json);
+        const json =
+          pendingJSON || copiedImage || (usesLabel && knownCopy.json);
         let types;
         try {
           // an image is gone since the copy, and the data of the event too
@@ -475,6 +486,21 @@ export class AppClipboard {
             `Could not read editable image clipboard data: ${error.message}`,
           );
         }
+      }
+
+      // MyOC: a copy with files and no elements is from an image list of the
+      // host. They go in as image files do, with their own bytes and names.
+      if (data.files && !data.elements?.length) {
+        const files = Object.values(data.files).map(
+          (file) =>
+            new File([getBinaryFileBlob(file)], file.fileName, {
+              type: file.mimeType,
+            }),
+        );
+        filesList = (
+          await parseDataTransferEvent(createPasteEvent({ files }))
+        ).getFiles();
+        data = {};
       }
 
       // MyOC: in view mode only an image paste goes through. It leaves view

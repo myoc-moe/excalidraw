@@ -15,7 +15,7 @@ import {
   createPasteEvent,
   getPendingCopy,
 } from "../clipboard";
-import { actionPaste } from "../actions/actionClipboard";
+import { actionCopy, actionCut, actionPaste } from "../actions/actionClipboard";
 import * as imageData from "../data/image";
 import { serializeAsJSON } from "../data/json";
 import { Excalidraw } from "../index";
@@ -23,6 +23,8 @@ import { exportScene } from "../scene/export";
 
 import {
   act,
+  createEvent,
+  fireEvent,
   GlobalTestState,
   render,
   unmountComponent,
@@ -424,6 +426,79 @@ describe("MyOC regression: image files are kept as Blobs", () => {
       expect(h.elements.map(({ type }) => type)).toEqual(["image", "image"]);
       release();
       await copy;
+      expect(getPendingCopy()).toBeNull();
+    });
+
+    describe("one image", () => {
+      /** what a browser that takes no type of our own has on the clipboard */
+      const copyOne = async (mimeType: BinaryFileData["mimeType"]) => {
+        const types: Record<string, string> = {};
+        write.mockImplementationOnce(async ([{ data }]) => {
+          expect(Object.keys(data)).toEqual([MIME_TYPES.html, MIME_TYPES.png]);
+          types[MIME_TYPES.html] = await (await data[MIME_TYPES.html]).text();
+        });
+        vi.stubGlobal("createImageBitmap", async () => ({
+          width: 1,
+          height: 1,
+          close: () => {},
+        }));
+        await copyToClipboard([image(A)], { [A]: blobFile(A, mimeType) });
+        return types;
+      };
+
+      it("keeps its original bytes in an image that other apps show", async () => {
+        const { [MIME_TYPES.html]: html } = await copyOne(MIME_TYPES.jpg);
+        const shown = new DOMParser()
+          .parseFromString(html, MIME_TYPES.html)
+          .querySelector("img")!;
+        expect(shown.getAttribute("src")).toBe(
+          `data:image/jpeg;base64,${BASE64}`,
+        );
+        document.dispatchEvent(
+          createPasteEvent({ types: { [MIME_TYPES.html]: html } }),
+        );
+        await waitFor(() => expect(h.elements).toHaveLength(1));
+        expect((h.elements[0] as any).fileId).toBe(A);
+        expect(h.app.files[A].mimeType).toBe(MIME_TYPES.jpg);
+        expect(await bytesOf(h.app.files[A])).toEqual(Array.from(BYTES));
+      });
+
+      it("goes in as an image file when the host copied it from a list", async () => {
+        const insert = vi.spyOn(h.app, "insertImages").mockResolvedValue(true);
+        const { blob, ...file } = blobFile(A, MIME_TYPES.gif);
+        document.dispatchEvent(
+          createPasteEvent({
+            types: {
+              [MIME_TYPES.excalidrawClipboard]: JSON.stringify({
+                type: "excalidraw/clipboard",
+                elements: [],
+                files: {
+                  [A]: { ...file, dataURL: `data:image/gif;base64,${BASE64}` },
+                },
+              }),
+            },
+          }),
+        );
+        await waitFor(() => expect(insert).toHaveBeenCalled());
+        const [[pasted], , , , { source }] = insert.mock.calls[0] as any;
+        expect(source).toBe("paste");
+        expect(pasted.name).toBe(file.fileName);
+        expect(pasted.type).toBe(MIME_TYPES.gif);
+        expect([...new Uint8Array(await pasted.arrayBuffer())]).toEqual(
+          Array.from(BYTES),
+        );
+      });
+    });
+
+    it("leaves the clipboard alone when nothing is selected", async () => {
+      act(() => {
+        h.app.actionManager.executeAction(actionCopy, "keyboard", null);
+        h.app.actionManager.executeAction(actionCut, "keyboard", null);
+      });
+      const event = createEvent.copy(document);
+      fireEvent(document, event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(write).not.toHaveBeenCalled();
       expect(getPendingCopy()).toBeNull();
     });
 
