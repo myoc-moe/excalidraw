@@ -98,7 +98,6 @@ import {
 import {
   bootstrapCanvas,
   fillCircle,
-  getNormalizedCanvasDimensions,
   strokeRectWithRotation_simple,
   snapScrollToDevicePixels,
 } from "./helpers";
@@ -2023,15 +2022,27 @@ export const renderImageErrorIcon = (
   context.restore();
 };
 
-/** MyOC: whether something was drawn since the last clear. A canvas of the size
- * of the view that is cleared on each step of a pan goes to the screen again,
- * also when it was empty and stays so. */
-const inkOf = new WeakMap<CanvasRenderingContext2D, { hasInk: boolean }>();
+/** ms with nothing drawn until the interactive canvas gives its memory back, so
+ * that a quick deselect and select does not ask for it again each time */
+export const FREE_INTERACTIVE_CANVAS_DELAY = 2000;
+
+type Ink = {
+  /** whether something was drawn since the last clear */
+  hasInk: boolean;
+  /** stops the timer that frees the canvas */
+  cancelFree: (() => void) | null;
+};
+
+/** MyOC: A canvas of the size of the view that is cleared on each step of a pan
+ * goes to the screen again, also when it was empty and stays so. And it takes
+ * memory, also when it is empty (see `renderInteractiveScene`). */
+const inkOf = new WeakMap<CanvasRenderingContext2D, Ink>();
 
 const watchInk = (context: CanvasRenderingContext2D) => {
   let ink = inkOf.get(context);
   if (!ink) {
-    const watched = (ink = { hasInk: true });
+    // `InteractiveCanvas` makes it small and empty
+    const watched: Ink = (ink = { hasInk: false, cancelFree: null });
     inkOf.set(context, watched);
     for (const name of [
       "fill",
@@ -2051,6 +2062,32 @@ const watchInk = (context: CanvasRenderingContext2D) => {
     }
   }
   return ink;
+};
+
+/** px of the interactive canvas while it shows something */
+const getFullSize = (
+  appState: InteractiveCanvasAppState,
+  scale: number,
+): [width: number, height: number] => [
+  Math.floor(appState.width * scale),
+  Math.floor(appState.height * scale),
+];
+
+const cancelFree = (ink: Ink) => {
+  ink.cancelFree?.();
+  ink.cancelFree = null;
+};
+
+/** for an unmount: a host can hold on to a closed editor, and so to its canvas */
+export const freeInteractiveCanvas = (canvas: HTMLCanvasElement) => {
+  const context = canvas.getContext("2d");
+  const ink = context && inkOf.get(context);
+  if (ink) {
+    cancelFree(ink);
+    ink.hasInk = false;
+  }
+  canvas.width = 0;
+  canvas.height = 0;
 };
 
 const _renderInteractiveScene = ({
@@ -2078,25 +2115,21 @@ const _renderInteractiveScene = ({
   // overlays sit exactly on the content
   const appState = snapScrollToDevicePixels(unsnappedAppState, scale);
 
-  const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
-    canvas,
-    scale,
-  );
+  // not from the canvas, which is small while it is empty
+  const [width, height] = getFullSize(appState, scale);
+  const normalizedWidth = width / scale;
+  const normalizedHeight = height / scale;
   let nextAnimationState = animationState;
 
-  const ink = app.canvasLayers?.backend
-    ? watchInk(canvas.getContext("2d")!)
-    : null;
+  const ink = watchInk(canvas.getContext("2d")!);
   const context = bootstrapCanvas({
     canvas,
     scale,
     normalizedWidth,
     normalizedHeight,
-    isEmpty: ink?.hasInk === false,
+    isEmpty: !ink.hasInk,
   });
-  if (ink) {
-    ink.hasInk = false;
-  }
+  ink.hasInk = false;
 
   // Apply zoom and the non-persisted viewpoint transform.
   context.save();
@@ -2621,6 +2654,62 @@ const _renderInteractiveScene = ({
 };
 
 /**
+ * MyOC: the browser keeps up to 3 copies of a canvas of the size of the view,
+ * also of an empty one. So the interactive canvas has 1 x 1 px while it is
+ * empty; its CSS size stays, for the pointer events. What will be drawn is only
+ * known after a draw: one that leaves something on the small canvas runs again
+ * at the full size, before the browser shows it.
+ */
+const renderAtNeededSize = (
+  config: InteractiveSceneRenderConfig,
+): ReturnType<typeof _renderInteractiveScene> => {
+  const { app, canvas, appState, scale, selectedElements } = config;
+  if (canvas === null) {
+    return {};
+  }
+  const ink = watchInk(canvas.getContext("2d")!);
+  const [width, height] = getFullSize(appState, scale);
+  const hasSize = (w: number, h: number) =>
+    canvas.width === w && canvas.height === h;
+  // also clears it
+  const setSize = (w: number, h: number) => {
+    if (!hasSize(w, h)) {
+      canvas.width = w;
+      canvas.height = h;
+      ink.hasInk = false;
+    }
+  };
+
+  if (!hasSize(width, height)) {
+    // a selection nearly always shows something: that saves the first draw,
+    // which takes long with many elements. The other case is a resize.
+    if (selectedElements.length > 0 || ink.hasInk) {
+      setSize(width, height);
+    } else {
+      setSize(1, 1);
+    }
+  }
+
+  let result = _renderInteractiveScene(config);
+  if (ink.hasInk && !hasSize(width, height)) {
+    setSize(width, height);
+    result = _renderInteractiveScene(config);
+  }
+
+  if (ink.hasInk) {
+    cancelFree(ink);
+  } else if (!ink.cancelFree && !hasSize(1, 1)) {
+    const { ownerWindow } = app;
+    const timer = ownerWindow.setTimeout(() => {
+      ink.cancelFree = null;
+      setSize(1, 1);
+    }, FREE_INTERACTIVE_CANVAS_DELAY);
+    ink.cancelFree = () => ownerWindow.clearTimeout(timer);
+  }
+  return result;
+};
+
+/**
  * Interactive scene is the ui-canvas where we render bounding boxes, selections
  * and other ui stuff.
  */
@@ -2629,7 +2718,7 @@ export const renderInteractiveScene = <
 >(
   renderConfig: InteractiveSceneRenderConfig,
 ): ReturnType<U> => {
-  const ret = _renderInteractiveScene(renderConfig);
+  const ret = renderAtNeededSize(renderConfig);
   renderConfig.callback(ret);
   return ret as ReturnType<U>;
 };

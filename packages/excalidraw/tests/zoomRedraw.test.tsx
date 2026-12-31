@@ -206,6 +206,8 @@ describe("redraw after a zoom", () => {
       const readers = canvases.filter(
         (reader) =>
           reader.width === 1 &&
+          // small while it is empty
+          reader !== GlobalTestState.interactiveCanvas &&
           (reader.getContext("2d") as any).drawImage.mock.calls.some(
             ([source]: unknown[]) => source === canvas,
           ),

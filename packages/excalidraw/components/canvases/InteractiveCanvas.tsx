@@ -21,7 +21,10 @@ import type {
 
 import { t } from "../../i18n";
 import { getSelectionColorAndStyle } from "../../renderer/helpers";
-import { renderInteractiveScene } from "../../renderer/interactiveScene";
+import {
+  freeInteractiveCanvas,
+  renderInteractiveScene,
+} from "../../renderer/interactiveScene";
 
 import { AnimationController } from "../../renderer/animation";
 
@@ -104,6 +107,10 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
   useEffect(() => {
     return () => {
       AnimationController.cancel(animationKey);
+      const canvas = rendererParams.current?.canvas;
+      if (canvas) {
+        freeInteractiveCanvas(canvas);
+      }
     };
   }, [animationKey]);
 
@@ -271,8 +278,10 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
         width: props.appState.width,
         height: props.appState.height,
       }}
-      width={props.appState.width * props.scale}
-      height={props.appState.height * props.scale}
+      // MyOC: `renderInteractiveScene` sets the size when it draws something.
+      // These never change, so React leaves that size alone.
+      width={1}
+      height={1}
       ref={props.handleCanvasRef}
       // NOTE all the handlers early-exit in App when the editor is
       // non-interactive (running only a restricted, link-only code path if
