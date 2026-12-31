@@ -1,18 +1,25 @@
 import React from "react";
 
-import { MIME_TYPES, sceneBoundsToViewportBox } from "@excalidraw/common";
+import { MIME_TYPES, sceneCoordsToViewportCoords } from "@excalidraw/common";
 import {
-  getCommonBounds,
   getContainingFrame,
+  isImageElement,
   isInitializedImageElement,
 } from "@excalidraw/element";
 
-import type { Bounds } from "@excalidraw/common";
+import { pointFrom, pointRotateRads } from "@excalidraw/math";
+
+import type { GlobalPoint } from "@excalidraw/math";
 import type {
+  ElementsMap,
+  ExcalidrawElement,
   InitializedExcalidrawImageElement,
   NonDeleted,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
+
+import { getLanguage } from "../i18n";
+import { isImageOverlayOccludedAtPoint } from "../renderer/interactiveScene";
 
 import { useExcalidrawAppState } from "./App";
 import { RIGHT_SIDEBAR_WIDTH } from "./App.viewport";
@@ -23,11 +30,13 @@ import {
   IMAGE_BUTTON_PILL_SIZE,
   getImageButtonMaxWidth,
   getToolbarStrips,
+  intersectOutlines,
   layoutImageButtons,
 } from "./imageButtonsLayout";
 
 import "./ImageButtons.scss";
 
+import type { Outline } from "./imageButtonsLayout";
 import type { AppClassProperties, AppState, BinaryFiles } from "../types";
 
 const downloadIcon = (
@@ -84,37 +93,82 @@ const getImageButtons = (
   return buttons;
 };
 
-/** The box on screen of the part of an image that is drawn, in the coords of
- * the editor container. Null when its frame cuts all of it off. */
-const getVisibleBox = (
+const getCorners = (element: ExcalidrawElement) => {
+  const { x, y, width, height, angle } = element;
+  const center = pointFrom<GlobalPoint>(x + width / 2, y + height / 2);
+  return [
+    [x, y],
+    [x + width, y],
+    [x + width, y + height],
+    [x, y + height],
+  ].map(([cornerX, cornerY]) =>
+    pointRotateRads(pointFrom<GlobalPoint>(cornerX, cornerY), center, angle),
+  );
+};
+
+/** The part of an image that is drawn, in the coords of the editor container.
+ * Empty when its frame cuts all of it off. */
+const getOutline = (
   element: NonDeletedExcalidrawElement,
   app: AppClassProperties,
   appState: AppState,
-) => {
-  const boxOf = (bounds: Bounds) => {
-    const box = sceneBoundsToViewportBox(bounds, appState);
-    return {
-      left: box.left - appState.offsetLeft,
-      top: box.top - appState.offsetTop,
-      right: box.right - appState.offsetLeft,
-      bottom: box.bottom - appState.offsetTop,
-    };
-  };
+): Outline => {
+  const toScreen = (corners: readonly GlobalPoint[]): Outline =>
+    corners.map(([sceneX, sceneY]) => {
+      const { x, y } = sceneCoordsToViewportCoords(
+        { sceneX, sceneY },
+        appState,
+      );
+      return [x - appState.offsetLeft, y - appState.offsetTop];
+    });
   const { enabled, clip } = appState.frameRendering;
   const frame =
     enabled && clip
       ? getContainingFrame(element, app.scene.getNonDeletedElementsMap())
       : null;
-  const bounds = getCommonBounds([element]);
-  if (!frame) {
-    return boxOf(bounds);
+  const outline = toScreen(getCorners(element));
+  return frame
+    ? intersectOutlines(outline, toScreen(getCorners(frame)))
+    : outline;
+};
+
+const isInView = (outline: Outline, { width, height }: AppState) =>
+  outline.some(([x]) => x > 0) &&
+  outline.some(([x]) => x < width) &&
+  outline.some(([, y]) => y > 0) &&
+  outline.some(([, y]) => y < height);
+
+/** Whether one opaque shape or photo in front hides all of an image. Only a JPEG
+ * is known to be opaque. */
+const isCovered = (
+  element: NonDeletedExcalidrawElement,
+  index: number,
+  elements: readonly NonDeletedExcalidrawElement[],
+  elementsMap: ElementsMap,
+  files: BinaryFiles,
+) => {
+  const centerX = element.x + element.width / 2;
+  const centerY = element.y + element.height / 2;
+  // a copy on the same spot covers it too, also after rounding
+  const corners = getCorners(element).map(([x, y]) => ({
+    x: centerX + (x - centerX) * 0.999,
+    y: centerY + (y - centerY) * 0.999,
+  }));
+  for (let front = index + 1; front < elements.length; front++) {
+    const other = elements[front];
+    if (
+      // the frame of the other one can cut it off
+      (!other.frameId || other.frameId === element.frameId) &&
+      (!isImageElement(other) ||
+        (other.fileId && files[other.fileId]?.mimeType === MIME_TYPES.jpg)) &&
+      corners.every((corner) =>
+        isImageOverlayOccludedAtPoint(other, elementsMap, corner),
+      )
+    ) {
+      return true;
+    }
   }
-  const frameBounds = getCommonBounds([frame]);
-  const minX = Math.max(bounds[0], frameBounds[0]);
-  const minY = Math.max(bounds[1], frameBounds[1]);
-  const maxX = Math.min(bounds[2], frameBounds[2]);
-  const maxY = Math.min(bounds[3], frameBounds[3]);
-  return minX < maxX && minY < maxY ? boxOf([minX, minY, maxX, maxY]) : null;
+  return false;
 };
 
 export const ImageButtons = ({
@@ -143,17 +197,27 @@ export const ImageButtons = ({
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
   }, [app]);
 
-  const stacks = app.scene.getNonDeletedElements().flatMap((element) => {
-    if (!isInitializedImageElement(element)) {
+  const elements = app.scene.getNonDeletedElements();
+  const elementsMap = app.scene.getNonDeletedElementsMap();
+  const stacks = elements.flatMap((element, index) => {
+    if (
+      !isInitializedImageElement(element) ||
+      // the crop handles are there
+      element.id === appState.croppingElementId
+    ) {
       return [];
     }
     const buttons = getImageButtons(element, app, files);
-    const box =
-      buttons.length > 0 ? getVisibleBox(element, app, appState) : null;
-    return box
+    if (!buttons.length) {
+      return [];
+    }
+    const outline = getOutline(element, app, appState);
+    // the cheap check first: a board can have many images with a button
+    return isInView(outline, appState) &&
+      !isCovered(element, index, elements, elementsMap, files)
       ? [
           {
-            ...box,
+            outline,
             id: element.id,
             buttons,
             labels: buttons.map(({ label }) => label),
@@ -172,6 +236,7 @@ export const ImageButtons = ({
     height: appState.height,
     hostBottomInset,
     sidebarWidth: appState.openSidebar ? RIGHT_SIDEBAR_WIDTH : 0,
+    isRTL: getLanguage().rtl,
   });
 
   return layoutImageButtons(stacks, appState, strips, metrics).map(
@@ -180,7 +245,6 @@ export const ImageButtons = ({
         key={id}
         className="image-buttons"
         style={{ left: right, top: bottom, gap: metrics.gap }}
-        onPointerDown={(event) => event.stopPropagation()}
         onContextMenu={onContextMenu}
       >
         {buttons.map(({ type, icon, label, name, onClick }) => (
@@ -197,7 +261,12 @@ export const ImageButtons = ({
               maxWidth: getImageButtonMaxWidth(label, compact, metrics),
               padding: (metrics.size - IMAGE_BUTTON_PILL_SIZE) / 2,
             }}
-            onClick={onClick}
+            // The editor gets each press: it can be the start of a pinch or a
+            // pan. It runs the button when the press was only a tap.
+            onPointerDown={(event) => app.pressImageButton(event, onClick)}
+            // the focus stays in the editor
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => app.clickImageButton(event, onClick)}
           >
             <span
               className="image-buttons__pill"

@@ -2,6 +2,7 @@ import React from "react";
 import { vi } from "vitest";
 
 import { getSelectedElements } from "@excalidraw/element";
+import { pointFrom } from "@excalidraw/math";
 
 import { Excalidraw } from "../index";
 import { DEFAULT_SELECTION_STYLE } from "../renderer/helpers";
@@ -127,6 +128,30 @@ describe("MyOC: the interactive canvas takes no memory while it is empty", () =>
       expect(getSelectedElements(h.elements, h.state)).toEqual([
         expect.objectContaining({ id: rectangle.id }),
       ]);
+      expect(sizeOf()).toEqual(FULL);
+    });
+
+    it("stays small while the view moves with a selection that draws nothing", async () => {
+      await setup();
+      const line = API.createElement({
+        type: "line",
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 150,
+        points: [pointFrom(0, 0), pointFrom(200, 150)],
+        locked: true,
+      });
+      API.setElements([line]);
+      API.setSelectedElements([line]);
+      wait(FREE_INTERACTIVE_CANVAS_DELAY);
+      expect(sizeOf()).toEqual(SMALL);
+      for (let step = 1; step < 5; step++) {
+        API.setAppState({ scrollX: step * 20 });
+        expect(sizeOf()).toEqual(SMALL);
+      }
+      // it shows as soon as there is something to draw
+      API.setElements([{ ...line, locked: false }]);
       expect(sizeOf()).toEqual(FULL);
     });
 

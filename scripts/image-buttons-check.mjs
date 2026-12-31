@@ -9,6 +9,9 @@
  * - no button is under a toolbar, also when its image is behind one
  * - a click on a button runs its own action, also in a turned or flipped view
  * - the same with a finger, with the sidebar open, and in the view of a phone
+ * - all corners of each button are on its image, also on a rotated one
+ * - a pinch, a pan and a drag that start on a button do not run it, and do not
+ *   move or select the image (the pinch only in Chromium)
  *
  *   yarn test:image-buttons [--browser firefox] [--out dir]
  */
@@ -143,8 +146,35 @@ const inspect = () =>
         ? []
         : [`${onTop?.tagName}.${onTop?.getAttribute("class")}`];
     });
+    const { app } = window.h;
+    const name = button.getAttribute("aria-label");
+    const image = app.scene.getElement(
+      name === "Load Large GIF" ? "image5" : name.replace(/\D+/, "image"),
+    );
+    const { scrollX, scrollY, zoom, width, height } = app.state;
+    const { viewpointRotation, viewpointFlip } = app.state;
+    /** back to the scene: the view turns and flips around its middle */
+    const isOnImage = ([clientX, clientY]) => {
+      let x = clientX - width / 2;
+      let y = clientY - height / 2;
+      const turn = (angle) => {
+        const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+        [x, y] = [x * cos - y * sin, x * sin + y * cos];
+      };
+      x *= viewpointFlip.horizontal ? -1 : 1;
+      y *= viewpointFlip.vertical ? -1 : 1;
+      turn(-viewpointRotation);
+      x = (x + width / 2) / zoom.value - scrollX - image.x - image.width / 2;
+      y = (y + height / 2) / zoom.value - scrollY - image.y - image.height / 2;
+      turn(-image.angle);
+      return (
+        Math.abs(x) <= image.width / 2 + 1 &&
+        Math.abs(y) <= image.height / 2 + 1
+      );
+    };
     return {
-      name: button.getAttribute("aria-label"),
+      isOnImage: points.every(isOnImage),
+      name,
       x: points[0][0],
       y: points[0][1],
       covering,
@@ -222,6 +252,9 @@ try {
       if (button.covering.length > 0) {
         faults.push(`${name}: ${button.name} is under ${button.covering}`);
       }
+      if (!button.isOnImage) {
+        faults.push(`${name}: ${button.name} is beside its image`);
+      }
     }
     for (const { name: buttonName, x, y, covering } of buttons) {
       if (covering.length > 0) {
@@ -264,6 +297,111 @@ try {
   await sleep(300);
   if (await page.$('[aria-label="Download file6"]')) {
     faults.push("a button shows behind the toolbar");
+  }
+
+  // gestures that start on a button
+  const start = async () => {
+    await page.evaluate(() => {
+      window.clicked = [];
+      window.h.app.setState({
+        scrollX: 0,
+        scrollY: 0,
+        zoom: { value: 1 },
+        selectedElementIds: {},
+      });
+    });
+    await sleep(200);
+    const box = await page
+      .locator('[aria-label="Download file6"]')
+      .boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const look = () =>
+    page.evaluate(() => {
+      const { app } = window.h;
+      const { x, y } = app.scene.getElement("image6");
+      return {
+        clicked: String(window.clicked),
+        image: `${x}, ${y}`,
+        selected: Object.keys(app.state.selectedElementIds).length,
+        zoom: app.state.zoom.value,
+        scrollX: app.state.scrollX,
+        menu: Boolean(app.state.contextMenu),
+      };
+    });
+  const expectResult = async (name, expected) => {
+    await sleep(300);
+    const result = { ...(await look()) };
+    const want = {
+      clicked: "",
+      image: "930, 150",
+      selected: 0,
+      menu: false,
+      ...expected,
+    };
+    for (const [key, value] of Object.entries(want)) {
+      if (
+        typeof value === "function"
+          ? !value(result[key])
+          : result[key] !== value
+      ) {
+        faults.push(`${name}: ${key} is ${result[key]}`);
+      }
+    }
+    console.info(name, JSON.stringify(result));
+  };
+
+  for (const [name, button, expected] of [
+    ["drag", "left", { zoom: 1, scrollX: 0 }],
+    ["drag with the middle button", "middle", { zoom: 1, scrollX: -120 }],
+  ]) {
+    const { x, y } = await start();
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    await page.mouse.move(x - 120, y, { steps: 6 });
+    await page.mouse.up({ button });
+    await expectResult(name, expected);
+  }
+
+  const doubleClick = await start();
+  await page.mouse.dblclick(doubleClick.x, doubleClick.y);
+  await expectResult("double click", { clicked: "file6,file6", zoom: 1 });
+
+  if (args.browser === "chromium") {
+    const session = await page.context().newCDPSession(page);
+    const touch = (type, ...points) =>
+      session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      });
+    {
+      const { x, y } = await start();
+      await touch("touchStart", [x, y]);
+      await touch("touchEnd");
+      await expectResult("tap", { clicked: "file6", zoom: 1 });
+    }
+    {
+      const { x, y } = await start();
+      await touch("touchStart", [x, y]);
+      await touch("touchStart", [x, y], [x - 100, y]);
+      for (let step = 1; step <= 9; step++) {
+        await touch("touchMove", [x, y], [x - 100 - step * 20, y]);
+      }
+      await touch("touchEnd", [x, y]);
+      await touch("touchEnd");
+      await expectResult("pinch", { zoom: (zoom) => zoom > 2 });
+    }
+    {
+      const { x, y } = await start();
+      await touch("touchStart", [x, y]);
+      for (let step = 1; step <= 6; step++) {
+        await touch("touchMove", [x - step * 20, y]);
+        // longer than a press that opens the menu
+        await sleep(120);
+      }
+      await touch("touchEnd");
+      await expectResult("drag with a finger", { zoom: 1 });
+    }
   }
 } finally {
   await browser?.close();

@@ -9,6 +9,7 @@ import { Excalidraw } from "../index";
 import { API } from "./helpers/api";
 import {
   act,
+  GlobalTestState,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
@@ -78,6 +79,202 @@ describe("the download button of an image", () => {
     fireEvent.click(button()!);
     expect(h.state.selectedElementIds).toEqual({});
     expect(h.elements.length).toBe(1);
+  });
+
+  describe("a press on it", () => {
+    const finger = { pointerType: "touch", button: 0 };
+    const at = (x: number, y: number) => ({ clientX: x, clientY: y });
+    const canvas = () => GlobalTestState.interactiveCanvas;
+    // the browser sends all that follows the press to the canvas
+    const down = (init: object) => fireEvent.pointerDown(button()!, init);
+    const move = (init: object) => fireEvent.pointerMove(canvas(), init);
+    const up = (init: object) => fireEvent.pointerUp(canvas(), init);
+
+    const pressed = async () => {
+      await setup();
+      const onClick = offer();
+      const { x, y } = h.elements[0];
+      return {
+        onClick,
+        isStill: () => h.elements[0].x === x && h.elements[0].y === y,
+      };
+    };
+
+    it.each([
+      ["mouse", "canvas"],
+      ["touch", "canvas"],
+      ["pen", "button"],
+      ["mouse", "button"],
+    ])("runs it once (%s, the click goes to the %s)", async (type, target) => {
+      const { onClick } = await pressed();
+      const init = { pointerId: 1, pointerType: type, button: 0 };
+      for (const count of [1, 2]) {
+        down({ ...init, ...at(480, 480) });
+        up({ ...init, ...at(482, 480) });
+        // the browsers differ in where it goes
+        fireEvent.click(target === "canvas" ? canvas() : button()!, {
+          detail: count,
+          ...at(482, 480),
+        });
+        expect(onClick).toHaveBeenCalledTimes(count);
+      }
+      const { zoom } = h.state;
+      fireEvent.doubleClick(canvas(), at(482, 480));
+      expect(h.state.zoom).toEqual(zoom);
+      expect(h.state.selectedElementIds).toEqual({});
+    });
+
+    it("gives the focus back to the editor", async () => {
+      await pressed();
+      button()!.focus();
+      // Enter
+      fireEvent.click(button()!, { detail: 0 });
+      expect(document.activeElement).toBe(
+        document.querySelector(".excalidraw"),
+      );
+    });
+
+    it("does not move or select the image when it is a drag", async () => {
+      const { onClick, isStill } = await pressed();
+      down({ pointerId: 1, button: 0, ...at(480, 480) });
+      move({ pointerId: 1, ...at(400, 400) });
+      up({ pointerId: 1, ...at(400, 400) });
+      expect(onClick).not.toHaveBeenCalled();
+      expect(isStill()).toBe(true);
+      expect(h.state.selectedElementIds).toEqual({});
+    });
+
+    it("opens the menu on a long press, and not in a slow drag", async () => {
+      const { onClick } = await pressed();
+      const init = { ...finger, pointerId: 1 };
+      const wait = () =>
+        act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+      down({ ...init, ...at(480, 480) });
+      move({ ...init, ...at(440, 480) });
+      await wait();
+      expect(h.state.contextMenu).toBe(null);
+      up({ ...init, ...at(440, 480) });
+
+      down({ ...init, ...at(480, 480) });
+      await wait();
+      expect(h.state.contextMenu).not.toBe(null);
+      up({ ...init, ...at(480, 480) });
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it("runs it for the press and click of a script", async () => {
+      const { onClick } = await pressed();
+      const capture = vi
+        .spyOn(canvas(), "setPointerCapture")
+        .mockImplementation(() => {
+          throw new Error("NotFoundError");
+        });
+      down({ pointerId: 1, button: 0, ...at(480, 480) });
+      up({ pointerId: 1, button: 0, ...at(480, 480) });
+      expect(onClick).toHaveBeenCalledTimes(1);
+      capture.mockRestore();
+      // the click went to the canvas: the next one has no press
+      fireEvent.click(canvas(), { detail: 1, ...at(480, 480) });
+      fireEvent.click(button()!, { detail: 1, ...at(480, 480) });
+      expect(onClick).toHaveBeenCalledTimes(2);
+    });
+
+    it("can start a pinch", async () => {
+      const { onClick, isStill } = await pressed();
+      down({ ...finger, pointerId: 1, ...at(480, 480) });
+      fireEvent.pointerDown(canvas(), {
+        ...finger,
+        pointerId: 2,
+        ...at(380, 480),
+      });
+      move({ ...finger, pointerId: 2, ...at(280, 480) });
+      expect(h.state.zoom.value).toBeCloseTo(2, 1);
+      up({ ...finger, pointerId: 2, ...at(280, 480) });
+      up({ ...finger, pointerId: 1, ...at(480, 480) });
+      expect(onClick).not.toHaveBeenCalled();
+      expect(isStill()).toBe(true);
+    });
+
+    it("can start a pan with the middle button, and in view mode", async () => {
+      const { onClick } = await pressed();
+      down({ pointerId: 1, button: 1, ...at(480, 480) });
+      fireEvent.pointerMove(window, { pointerId: 1, ...at(400, 480) });
+      fireEvent.pointerUp(window, { pointerId: 1, ...at(400, 480) });
+      expect(h.state.scrollX).toBe(-80);
+
+      act(() => h.app.setState({ viewModeEnabled: true, scrollX: 0 }));
+      down({ pointerId: 1, button: 0, ...at(480, 480) });
+      fireEvent.pointerMove(canvas(), { pointerId: 1, ...at(400, 480) });
+      fireEvent.pointerUp(canvas(), { pointerId: 1, ...at(400, 480) });
+      expect(h.state.scrollX).toBe(-80);
+      expect(onClick).not.toHaveBeenCalled();
+
+      down({ pointerId: 1, button: 0, ...at(400, 480) });
+      fireEvent.pointerUp(canvas(), { pointerId: 1, ...at(400, 480) });
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("draws nothing with a tool", async () => {
+      const { onClick } = await pressed();
+      act(() => h.app.setActiveTool({ type: "freedraw" }));
+      down({ pointerId: 1, button: 0, ...at(480, 480) });
+      up({ pointerId: 1, ...at(480, 480) });
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(h.elements).toHaveLength(1);
+    });
+  });
+
+  it("goes when another image covers all of its image", async () => {
+    await setup();
+    offer();
+    const cover = (props: object) =>
+      act(() =>
+        h.app.updateScene({
+          elements: [
+            h.elements[0],
+            API.createElement({
+              type: "rectangle",
+              id: "cover",
+              x: 200,
+              y: 300,
+              width: 300,
+              height: 200,
+              backgroundColor: "#ff0000",
+              fillStyle: "solid",
+              ...props,
+            }),
+          ],
+        }),
+      );
+    cover({});
+    expect(button()).toBe(null);
+    // a part of the image shows
+    cover({ width: 250 });
+    expect(button()).not.toBe(null);
+    cover({ backgroundColor: "transparent" });
+    expect(button()).not.toBe(null);
+
+    const image = { type: "image", fileId: "front", status: "saved" };
+    for (const [mimeType, isOpaque] of [
+      [MIME_TYPES.png, false],
+      [MIME_TYPES.jpg, true],
+    ] as const) {
+      h.app.files = {
+        ...h.app.files,
+        ["front" as FileId]: { mimeType } as any,
+      };
+      cover({ ...image, id: mimeType });
+      expect(button() === null).toBe(isOpaque);
+    }
+  });
+
+  it("hides while the image is cropped", async () => {
+    await setup();
+    offer();
+    act(() => h.app.setState({ croppingElementId: "photo-el" }));
+    expect(button()).toBe(null);
+    act(() => h.app.setState({ croppingElementId: null }));
+    expect(button()).not.toBe(null);
   });
 
   it("goes when the host takes the offer back, also after an upload badge", async () => {
