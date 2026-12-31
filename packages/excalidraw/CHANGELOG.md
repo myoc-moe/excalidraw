@@ -18,6 +18,9 @@ Please add the latest change on the top under the correct section.
 ### Features
 
 - MyOC: add the `knownImageCopies` prop: `{ createKey, hasImages, onPasted }`, for a host that stores the images. A copy of several elements with images also puts a label on the clipboard (`text/html`), with a key of the host and the elements without bytes. A paste into the same host reads only the label, and the host adds the files. An app that prefers HTML over text pastes nothing in place of the JSON. All the bytes are still on the clipboard for a paste anywhere else. A copy from the keyboard or the menu no longer builds one string with the bytes of all its images.
+- MyOC: an editor that closes gives the memory of its canvases back at once, also when the host still holds its API.
+
+- MyOC: the interactive canvas (selection, handles, cursors of others) takes no graphics memory while it is empty. Its bitmap is then 1 x 1 px; its CSS size does not change.
 
 - MyOC: add the `mediumImages` prop: `{ maxSide, read }`. When a photo needs more pixels than its thumbnail, but not more than `maxSide` on its longest side, the editor asks `read` for a medium copy and draws that instead of the original. Without a copy it loads the original, as before. The crop editor, exports and copies always use the original.
 
