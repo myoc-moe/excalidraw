@@ -37,6 +37,14 @@ const MAX_SIZE = isIOS ? 3072 : 4096;
 /** the size of the texture of an image that was out of view for long. It shows
  * until a better one is there, so that no place is empty. */
 const SMALL_SIZE = 64;
+/** A texture up to this longest side has mipmaps only when some element shows it
+ * smaller than it is. A graphics driver can take 0.2 to 0.5 MB for each texture
+ * with mipmaps, also for a tiny one, and a board has hundreds of them. */
+const MAX_SIZE_WITHOUT_MIPMAPS = 256;
+/** this much smaller than its texture, an image looks the same without them */
+const MIPMAPS_BELOW = 0.9;
+/** ms to add the mipmaps of one */
+const ADD_MIPMAPS_MS = 0.1;
 /** What a still view keeps besides its own images: this many times their size, so
  * that a short way back needs no decode. */
 const KEEP = 1;
@@ -84,6 +92,7 @@ export type ImageTexture = {
   height: number;
   /** longest side */
   size: number;
+  hasMipmaps: boolean;
   bytes: number;
 };
 
@@ -130,6 +139,8 @@ export type ImageRecord = {
   fadeStart: number;
   /** longest side that the last list needs, in px */
   need: number;
+  /** the same for the element that shows it smallest */
+  least: number;
   isInView: boolean;
   /** it is in the view, but a zoom is about to push it out */
   isLeaving: boolean;
@@ -156,9 +167,8 @@ type Upload = {
   target: ImageTexture | null;
 };
 
-const getBytes = (width: number, height: number) =>
-  // with its mipmaps
-  Math.ceil((width * height * 4 * 4) / 3);
+const getBytes = (width: number, height: number, hasMipmaps = true) =>
+  width * height * 4 + (hasMipmaps ? Math.ceil((width * height * 4) / 3) : 0);
 
 /** The sizes are 1.19 times apart, so a texture has at most 1.41 times the px
  * that the screen shows. In a zoom in, larger steps save decodes. */
@@ -365,6 +375,7 @@ export class ImageStore {
           previous: null,
           fadeStart: 0,
           need: 0,
+          least: 0,
           isInView: false,
           isLeaving: false,
           priority: 0,
@@ -570,11 +581,12 @@ export class ImageStore {
     this.wanted = [];
   }
 
-  /** `size`: longest side of the whole image on screen, in device px. A lower
-   * `priority` comes first. */
+  /** `size`: longest side of the whole image on screen, in device px, now or soon.
+   * `shown`: the same now. A lower `priority` comes first. */
   want(
     record: ImageRecord,
     size: number,
+    shown: number,
     isInView: boolean,
     priority: number,
     isLeaving = false,
@@ -582,6 +594,7 @@ export class ImageStore {
     if (record.lastUse !== this.now) {
       record.lastUse = this.now;
       record.need = size;
+      record.least = Math.min(size, shown);
       if (isInView && !record.isInView) {
         record.refusals = 0;
       }
@@ -593,6 +606,7 @@ export class ImageStore {
     }
     // two elements with the same file
     record.need = Math.max(record.need, size);
+    record.least = Math.min(record.least, size, shown);
     record.isInView ||= isInView;
     record.isLeaving &&= isLeaving;
     record.priority = Math.min(record.priority, priority);
@@ -751,6 +765,24 @@ export class ImageStore {
         }
         record.fadeStart = 0;
       }
+      isNew = true;
+    }
+
+    // small ones that an element shows even smaller now, e.g. after a zoom out
+    for (const record of this.wanted) {
+      const { current } = record;
+      if (
+        !current ||
+        current.hasMipmaps ||
+        !this.needsMipmaps(current.size, record)
+      ) {
+        continue;
+      }
+      if (!budget.has(ADD_MIPMAPS_MS)) {
+        this.options.onWork();
+        break;
+      }
+      this.addMipmaps(record);
       isNew = true;
     }
 
@@ -1483,8 +1515,10 @@ export class ImageStore {
 
   private show(record: ImageRecord, target: ImageTexture, time: number) {
     const { gl } = this;
-    gl.bindTexture(gl.TEXTURE_2D, target.texture);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    if (target.hasMipmaps) {
+      gl.bindTexture(gl.TEXTURE_2D, target.texture);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
     if (record.previous) {
       this.free(record.previous);
       record.previous = null;
@@ -1516,26 +1550,44 @@ export class ImageStore {
     const bytes = getBytes(width, height);
     return this.bytes + bytes <= this.maxBytes ||
       this.trim(this.maxBytes - bytes, owner)
-      ? this.allocate(width, height)
+      ? this.allocate(
+          width,
+          height,
+          this.needsMipmaps(Math.max(width, height), owner),
+        )
       : null;
   }
 
-  private allocate(width: number, height: number): ImageTexture {
+  /** Whether an element of the last list shows a texture of this size so small
+   * that it would flicker without mipmaps. All large ones have them: they are few,
+   * and a zoom out needs them at once. */
+  private needsMipmaps(size: number, { least, lastUse }: ImageRecord) {
+    return (
+      size > MAX_SIZE_WITHOUT_MIPMAPS ||
+      (lastUse === this.now && least < size * MIPMAPS_BELOW)
+    );
+  }
+
+  private allocate(
+    width: number,
+    height: number,
+    hasMipmaps: boolean,
+  ): ImageTexture {
     const start = performance.now();
     const { gl } = this;
-    const bytes = getBytes(width, height);
+    const bytes = getBytes(width, height, hasMipmaps);
     const size = Math.max(width, height);
     const texture = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texStorage2D(
       gl.TEXTURE_2D,
-      Math.floor(Math.log2(size)) + 1,
+      hasMipmaps ? Math.floor(Math.log2(size)) + 1 : 1,
       gl.RGBA8,
       width,
       height,
     );
     for (const [name, value] of [
-      [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR],
+      [gl.TEXTURE_MIN_FILTER, hasMipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR],
       [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
       [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
@@ -1544,7 +1596,7 @@ export class ImageStore {
     }
     this.bytes += bytes;
     this.stats.textureMs += performance.now() - start;
-    return { texture, width, height, size, bytes };
+    return { texture, width, height, size, hasMipmaps, bytes };
   }
 
   private free({ texture, bytes }: ImageTexture) {
@@ -1563,19 +1615,41 @@ export class ImageStore {
   /** Makes the texture smaller, but not below `atLeast` px: copies a mipmap on
    * the graphics chip, with no decode. */
   private shrink(record: ImageRecord, atLeast: number) {
-    const old = record.current!;
     let level = 0;
-    while (old.size / 2 ** (level + 1) >= atLeast) {
+    while (record.current!.size / 2 ** (level + 1) >= atLeast) {
       level++;
     }
     if (!level) {
       return;
     }
+    if (!record.current!.hasMipmaps) {
+      this.addMipmaps(record);
+    }
+    this.replaceWithLevel(record, level, false);
+    this.stats.shrunk++;
+  }
+
+  /** Makes a new texture: one without mipmaps has no room for them. */
+  private addMipmaps(record: ImageRecord) {
+    this.replaceWithLevel(record, 0, true);
+  }
+
+  /** Puts a copy of one mipmap, or of the whole texture, in its place. */
+  private replaceWithLevel(
+    record: ImageRecord,
+    level: number,
+    wantsMipmaps: boolean,
+  ) {
+    const old = record.current!;
     const { gl } = this;
     const width = Math.max(1, old.width >> level);
     const height = Math.max(1, old.height >> level);
     // above the limit for a moment, by less than it gives back
-    const target = this.allocate(width, height);
+    const target = this.allocate(
+      width,
+      height,
+      wantsMipmaps || this.needsMipmaps(Math.max(width, height), record),
+    );
     const start = performance.now();
     this.readBuffer ??= gl.createFramebuffer();
     this.drawBuffer ??= gl.createFramebuffer();
@@ -1605,11 +1679,12 @@ export class ImageStore {
       gl.NEAREST,
     );
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindTexture(gl.TEXTURE_2D, target.texture);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    if (target.hasMipmaps) {
+      gl.bindTexture(gl.TEXTURE_2D, target.texture);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
     this.free(old);
     record.current = target;
-    this.stats.shrunk++;
     this.stats.textureMs += performance.now() - start;
   }
 

@@ -1276,6 +1276,7 @@ export class WebGLBackend implements SceneBackend {
             this.images.want(
               record,
               node.span * Math.min(scale, soonScale),
+              node.span * scale,
               false,
               3 + Math.hypot(x, y),
             );
@@ -1298,6 +1299,7 @@ export class WebGLBackend implements SceneBackend {
             record,
             // in a zoom in, the others leave the view soon
             isZoomIn && !isSoon(bounds) ? size : node.span * soonScale,
+            size,
             isIn,
             distance +
               (isZoomIn && !isSoon(bounds) ? 2 : 0) +
