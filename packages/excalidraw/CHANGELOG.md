@@ -47,11 +47,11 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
-- MyOC: a GIF that plays no longer wakes the page at each refresh of the screen, only when its next frame is due. It also plays at its own speed now: before, a GIF with 10 frames in a second showed about 9.
-
 - MyOC: the status icons of an image (download error, progress, upload) no longer show through an opaque image or solid shape on top of it, and take no clicks where they are covered.
 
 - MyOC: an editor that opens or closes no longer removes the `googleFonts.fontCssUrls` of another editor on the page. Before, the other editor loaded its next fonts directly from Google. When several editors on a page have addresses, those that were added last are used.
+
+- MyOC: a GIF that plays no longer wakes the page at each refresh of the screen, only when its next frame is due. It also plays at its own speed now: before, a GIF with 10 frames in a second showed about 9.
 
 - MyOC: on iPads and iPhones, the dots of a turned view go away while the view zooms or turns, and come back when it stops. Each step made a new picture of the dots of up to 34 MB, and Safari then emptied all pictures of the page. A move with one finger keeps the dots. Two fingers nearly always zoom a little too.
 
