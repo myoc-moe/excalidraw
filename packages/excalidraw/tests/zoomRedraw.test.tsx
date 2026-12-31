@@ -206,11 +206,55 @@ describe("redraw after a zoom", () => {
       const readers = canvases.filter(
         (reader) =>
           reader.width === 1 &&
+          // small while it is empty
+          reader !== GlobalTestState.interactiveCanvas &&
           (reader.getContext("2d") as any).drawImage.mock.calls.some(
             ([source]: unknown[]) => source === canvas,
           ),
       );
       expect(readers).toHaveLength(isAndroid ? 0 : 1);
+    },
+  );
+
+  it.each([
+    ["Chrome on a computer", true, false, true],
+    ["Chrome on Android", true, true, false],
+    ["another browser", false, false, false],
+  ])(
+    "keeps the bitmaps of photos off the GPU where that is measured: %s",
+    async (_, isChrome, isAndroid, isOffGPU) => {
+      Object.assign(browser, { isChrome, isAndroid });
+      const settings = new Map<HTMLCanvasElement, unknown>();
+      const { prototype } = HTMLCanvasElement;
+      const { getContext } = prototype;
+      // not a spy: the canvas mock is one, and the two would call each other
+      prototype.getContext = function (
+        this: HTMLCanvasElement,
+        type: string,
+        options?: unknown,
+      ) {
+        // only the options of the first call count
+        if (!settings.has(this)) {
+          settings.set(this, options);
+        }
+        return (getContext as Function).call(this, type, options);
+      } as any;
+      try {
+        await setup();
+        setImage("photo");
+        API.setElements([
+          createImageElement("photo", 0),
+          API.createElement({ type: "rectangle", id: "shape", x: 200 }),
+        ]);
+        await drawNewImages();
+      } finally {
+        prototype.getContext = getContext;
+      }
+      const [photo, shape] = h.elements.map((element) =>
+        settings.get(elementWithCanvasCache.get(element)!.canvas),
+      );
+      expect(photo).toEqual({ willReadFrequently: isOffGPU });
+      expect(shape).toEqual({ willReadFrequently: false });
     },
   );
 
