@@ -210,6 +210,17 @@ describe("AppGifPlayback", () => {
       playback.stop();
     });
 
+    it("plays another file with fewer frames", () => {
+      const { playback, elements, gifs } = setup([[50, 50, 50, 50]]);
+      playback.setFrameIndex(elements[0], 9);
+      // the decoder loads the last frame and the first one
+      gifs[0].frames.fill(undefined, 1, 3);
+      playback.ensureLoop();
+      vi.advanceTimersByTime(50 + REFRESH);
+      expect(playback.getFrameIndex(elements[0])).toBe(0);
+      playback.stop();
+    });
+
     it("stops in the background, and goes on at once", () => {
       const { playback, elements } = setup([Array(100).fill(100)]);
       playback.ensureLoop();

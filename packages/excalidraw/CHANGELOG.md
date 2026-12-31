@@ -47,7 +47,7 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
-- MyOC: a GIF that plays no longer wakes the page at each refresh of the screen, only when its next frame is due. It also plays at its own speed now: before, a GIF with 10 frames in a second showed fewer than 9.
+- MyOC: a GIF that plays no longer wakes the page at each refresh of the screen, only when its next frame is due. It also plays at its own speed now: before, a GIF with 10 frames in a second showed about 9.
 
 - MyOC: an editor that opens or closes no longer removes the `googleFonts.fontCssUrls` of another editor on the page. Before, the other editor loaded its next fonts directly from Google. When several editors on a page have addresses, those that were added last are used.
 

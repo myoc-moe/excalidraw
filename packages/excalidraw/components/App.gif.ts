@@ -260,6 +260,8 @@ export class AppGifPlayback {
         };
         this.runtimeState.set(element.id, state);
       }
+      // the file can be another one now, with fewer frames
+      state.frameIndex = this.getFrameOf(element, gif);
       const nextFrame = (state.frameIndex + 1) % gif.frames.length;
       return [
         {

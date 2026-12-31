@@ -181,6 +181,22 @@ describe("GIFs on the canvas", () => {
     expect(h.app.getGifPlaybackFrameIndex(getElement())).toBeLessThan(3);
   });
 
+  it("goes on by itself when the decoder is late", async () => {
+    configureGifWorkerUrl(undefined);
+    await setup();
+    const gif = await gifFrames.open(createFile());
+    gif.delays.fill(20);
+    setGif(gif);
+    // no frame is there yet, and nothing else changes after this
+    API.setElements([createElement()]);
+    expect(gif.frames.some(Boolean)).toBe(false);
+    await wait(300);
+    const onDraw = vi.fn();
+    h.app.imagePlaceholderUpdateEmitter.on(onDraw);
+    await wait(200);
+    expect(onDraw.mock.calls.length).toBeGreaterThan(2);
+  });
+
   it("frees the frames when the editor closes", async () => {
     configureGifWorkerUrl(undefined);
     await setup();
