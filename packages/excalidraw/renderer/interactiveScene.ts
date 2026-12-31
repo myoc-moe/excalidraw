@@ -2078,13 +2078,16 @@ const cancelFree = (ink: Ink) => {
   ink.cancelFree = null;
 };
 
-/** for an unmount */
-export const cancelFreeInteractiveCanvas = (canvas: HTMLCanvasElement) => {
+/** for an unmount: a host can hold on to a closed editor, and so to its canvas */
+export const freeInteractiveCanvas = (canvas: HTMLCanvasElement) => {
   const context = canvas.getContext("2d");
   const ink = context && inkOf.get(context);
   if (ink) {
     cancelFree(ink);
+    ink.hasInk = false;
   }
+  canvas.width = 0;
+  canvas.height = 0;
 };
 
 const _renderInteractiveScene = ({

@@ -24,7 +24,9 @@ import {
   act,
   fireEvent,
   GlobalTestState,
+  mockBoundingClientRect,
   render,
+  restoreOriginalGetBoundingClientRect,
   unmountComponent,
   waitFor,
 } from "./test-utils";
@@ -227,6 +229,7 @@ describe("canvas layers", () => {
   afterEach(() => {
     vi.useRealTimers();
     unmountComponent();
+    restoreOriginalGetBoundingClientRect();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -1217,6 +1220,8 @@ describe("canvas layers", () => {
 
   it("works after React's strict mode has mounted the editor twice", async () => {
     await setup({}, React.StrictMode);
+    expect(sceneCanvas().width).toBe(800);
+    expect(sceneCanvas().height).toBe(600);
     makeOverview();
     expect(wrapper().children).toHaveLength(3);
     expect(ground().style.width).toBe("800px");
@@ -1386,16 +1391,66 @@ describe("canvas layers", () => {
     ]);
   });
 
+  it("keeps the size of the canvases when a Suspense boundary hides the editor", async () => {
+    let show = () => {};
+    let isHidden = false;
+    const shown = new Promise<void>((resolve) => {
+      show = resolve;
+    });
+    const Panel = () => {
+      if (isHidden) {
+        throw shown;
+      }
+      return null;
+    };
+    let update = () => {};
+    const Host = ({ children }: { children: React.ReactNode }) => {
+      const [, setCount] = React.useState(0);
+      update = () => setCount((count) => count + 1);
+      return (
+        <React.Suspense fallback={null}>
+          {children}
+          <Panel />
+        </React.Suspense>
+      );
+    };
+    // the editor measures itself again when it shows
+    mockBoundingClientRect({ width: 800, height: 600 } as DOMRect);
+    await setup({}, Host);
+    const canvas = sceneCanvas();
+    const isShown = () =>
+      !document.querySelector<HTMLElement>(".excalidraw")!.style.display;
+    expect([canvas.width, canvas.height]).toEqual([800, 600]);
+    isHidden = true;
+    act(() => update());
+    expect(isShown()).toBe(false);
+    isHidden = false;
+    await act(async () => show());
+    act(() => vi.advanceTimersByTime(1000));
+    expect(isShown()).toBe(true);
+    expect(sceneCanvas()).toBe(canvas);
+    expect([canvas.width, canvas.height]).toEqual([800, 600]);
+  });
+
   it("frees the canvases and the timer on unmount", async () => {
     await setup({ gridModeEnabled: true });
     makeOverview();
     API.updateElement(h.elements[0], { x: 120 });
-    const canvases = [grid()!, overview()];
+    API.setAppState({ selectedElementIds: { [h.elements[0].id]: true } });
+    const canvases = [
+      grid()!,
+      overview(),
+      sceneCanvas(),
+      h.app.interactiveCanvas!,
+    ];
+    for (const { width } of canvases) {
+      expect(width).toBeGreaterThan(1);
+    }
     const timers = vi.getTimerCount();
     unmountComponent();
-    expect(canvases.map(({ width }) => width)).toEqual([0, 0]);
+    expect(canvases.map(({ width }) => width)).toEqual([0, 0, 0, 0]);
     expect(vi.getTimerCount()).toBeLessThan(timers);
     act(() => vi.advanceTimersByTime(1000));
-    expect(canvases.map(({ width }) => width)).toEqual([0, 0]);
+    expect(canvases.map(({ width }) => width)).toEqual([0, 0, 0, 0]);
   });
 });
