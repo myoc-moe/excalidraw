@@ -1,6 +1,5 @@
 import {
   gifFrames,
-  hasPlayableGif,
   isInitializedImageElement,
   ShapeCache,
 } from "@excalidraw/element";
@@ -17,7 +16,15 @@ import type {
 import type App from "./App";
 
 export class AppGifPlayback {
-  private playbackRaf: number | null = null;
+  /** Until the next frame is due, there is only a timer. The step itself comes in
+      an animation frame, together with all others that are due then. */
+  private wake: {
+    /** `null` once the animation frame is asked for */
+    dueAt: number | null;
+    /** the timers of a window that has closed never end */
+    window: Window;
+    cancel: () => void;
+  } | null = null;
   private runtimeState = new Map<
     ExcalidrawImageElement["id"],
     { frameIndex: number; lastFrameTime: number }
@@ -30,20 +37,23 @@ export class AppGifPlayback {
   constructor(private app: App) {}
 
   stop = () => {
-    if (this.playbackRaf !== null) {
-      cancelAnimationFrame(this.playbackRaf);
-      this.playbackRaf = null;
-    }
+    this.cancelWake();
     this.runtimeState.clear();
     this.shownFrames.clear();
     gifFrames.leave(this);
   };
 
+  /** The one place that decides whether GIFs may play now. Call `ensureLoop` when
+      the answer changes. */
+  private mayPlay() {
+    return !this.app.unmounted && !this.isInBackground;
+  }
+
   /** the elements that can play: a hidden spoilered GIF does not, and one that
       is out of view does not. Its metadata and runtime frame stay as they are,
       so it resumes where it was when it shows again. */
   private getPlayableElements = () => {
-    if (this.isInBackground) {
+    if (!this.mayPlay()) {
       return [];
     }
     const visibleIds = new Set(this.app.visibleElements.map(({ id }) => id));
@@ -106,7 +116,8 @@ export class AppGifPlayback {
   /** a frame that was asked for has come */
   onGifFrame = (gif: ExcalidrawGifCache, frame: number) => {
     const { app } = this;
-    for (const element of this.getPlayableElements()) {
+    const elements = this.getPlayableElements();
+    for (const element of elements) {
       if (
         app.imageCache.get(element.fileId)?.gif === gif &&
         this.getFrameOf(element, gif) === frame &&
@@ -116,6 +127,8 @@ export class AppGifPlayback {
         this.redraw(element);
       }
     }
+    // a GIF could be waiting for it
+    this.schedule(elements);
   };
 
   private redraw(element: ExcalidrawImageElement) {
@@ -141,6 +154,7 @@ export class AppGifPlayback {
   goToBackground = () => {
     const elements = this.getPlayableElements();
     this.isInBackground = true;
+    this.cancelWake();
     const demands = new Map<ExcalidrawGifCache, GifDemand>();
     for (const element of elements) {
       const gif = this.app.imageCache.get(element.fileId)?.gif;
@@ -214,78 +228,125 @@ export class AppGifPlayback {
       frameIndex,
       lastFrameTime: performance.now(),
     });
+    if (this.wake) {
+      // this frame can be shorter than the one before
+      this.wakeAt(-Infinity);
+    }
   };
 
   /** Call it when something changed that GIFs depend on, e.g. the view. */
   ensureLoop = () => {
-    if (this.app.unmounted || this.isInBackground) {
+    if (!this.mayPlay()) {
+      this.cancelWake();
       return;
     }
-
     const elements = this.getPlayableElements();
     this.requestFrames(elements);
+    this.schedule(elements);
+  };
+
+  private getPlaying(elements: ReturnType<typeof this.getPlayableElements>) {
+    const now = performance.now();
+    return elements.flatMap((element) => {
+      const gif = this.app.imageCache.get(element.fileId)?.gif;
+      if (!element.gifPlayback?.playing || !gif || gif.frames.length < 2) {
+        return [];
+      }
+      let state = this.runtimeState.get(element.id);
+      if (!state) {
+        state = {
+          frameIndex: this.getFrameOf(element, gif),
+          lastFrameTime: now,
+        };
+        this.runtimeState.set(element.id, state);
+      }
+      const nextFrame = (state.frameIndex + 1) % gif.frames.length;
+      return [
+        {
+          element,
+          gif,
+          state,
+          nextFrame,
+          // without it, the GIF is late: `onGifFrame` tells when it is there
+          dueAt: gif.frames[nextFrame]
+            ? this.getDueTime(element, gif)
+            : Infinity,
+        },
+      ];
+    });
+  }
+
+  /** Sleeps until the first of the next frames is due. */
+  private schedule(elements: ReturnType<typeof this.getPlayableElements>) {
+    this.wakeAt(
+      Math.min(...this.getPlaying(elements).map(({ dueAt }) => dueAt)),
+    );
+  }
+
+  private wakeAt(dueAt: number) {
+    const { ownerWindow } = this.app;
     if (
-      this.playbackRaf !== null ||
-      !hasPlayableGif(elements, this.app.imageCache)
+      dueAt !== Infinity &&
+      this.wake?.window === ownerWindow &&
+      // a step that comes anyway looks again when the next one is due
+      (this.wake.dueAt === null || this.wake.dueAt === dueAt)
     ) {
       return;
     }
-
-    this.playbackRaf = requestAnimationFrame(this.tick);
-  };
-
-  private tick = () => {
-    this.playbackRaf = null;
-
-    if (this.app.unmounted) {
+    this.cancelWake();
+    if (dueAt === Infinity) {
       return;
     }
-
-    const now = performance.now();
-    let didAdvanceFrame = false;
-    let shouldContinue = false;
-
-    const elements = this.getPlayableElements();
-    for (const element of elements) {
-      if (!element.gifPlayback?.playing) {
-        continue;
-      }
-
-      const gif = this.app.imageCache.get(element.fileId)?.gif;
-      if (!gif || gif.frames.length < 2) {
-        continue;
-      }
-
-      shouldContinue = true;
-
-      const runtimeState = this.runtimeState.get(element.id) ?? {
-        frameIndex: this.getFrameOf(element, gif),
-        lastFrameTime: now,
+    const requestStep = () => {
+      const id = ownerWindow.requestAnimationFrame(this.step);
+      this.wake = {
+        dueAt: null,
+        window: ownerWindow,
+        cancel: () => ownerWindow.cancelAnimationFrame(id),
       };
-      this.runtimeState.set(element.id, runtimeState);
-      const nextFrameIndex = (runtimeState.frameIndex + 1) % gif.frames.length;
-
-      if (
-        now - runtimeState.lastFrameTime >=
-          this.getFrameTime(element, gif, runtimeState.frameIndex) &&
-        // else it is late, and the GIF plays slower
-        gif.frames[nextFrameIndex]
-      ) {
-        runtimeState.frameIndex = nextFrameIndex;
-        runtimeState.lastFrameTime = now;
-        this.shownFrames.set(element.id, nextFrameIndex);
-        ShapeCache.delete(element);
-        didAdvanceFrame = true;
-      }
+    };
+    const delay = dueAt - performance.now();
+    if (delay <= 0) {
+      requestStep();
+      return;
     }
+    const timer = ownerWindow.setTimeout(requestStep, delay);
+    this.wake = {
+      dueAt,
+      window: ownerWindow,
+      cancel: () => ownerWindow.clearTimeout(timer),
+    };
+  }
 
-    if (didAdvanceFrame) {
+  private cancelWake() {
+    this.wake?.cancel();
+    this.wake = null;
+  }
+
+  /** All frames that are due now take one draw. */
+  private step = () => {
+    this.wake = null;
+    const elements = this.getPlayableElements();
+    const now = performance.now();
+    let hasNewFrame = false;
+    for (const item of this.getPlaying(elements)) {
+      const { element, gif, state, nextFrame, dueAt } = item;
+      if (dueAt > now) {
+        continue;
+      }
+      state.frameIndex = nextFrame;
+      // The screen shows it a bit late, which must not add up. When it is later
+      // than a whole frame, the GIF plays slower and does not hurry after it.
+      state.lastFrameTime =
+        now - dueAt < this.getFrameTime(element, gif, nextFrame) ? dueAt : now;
+      this.shownFrames.set(element.id, nextFrame);
+      ShapeCache.delete(element);
+      hasNewFrame = true;
+    }
+    if (hasNewFrame) {
       this.requestFrames(elements);
       this.app.imagePlaceholderUpdateEmitter.trigger("frame");
     }
-
-    if (shouldContinue) {
-      this.playbackRaf = requestAnimationFrame(this.tick);
-    }
+    this.schedule(elements);
   };
 }

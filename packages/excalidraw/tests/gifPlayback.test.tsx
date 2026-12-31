@@ -121,6 +121,7 @@ describe("GIFs on the canvas", () => {
     expect(h.app.getGifPlaybackFrameIndex(getElement())).toBe(0);
     expect(getShown()).toBe(gif.frames[0]);
     gif.frames[1] = createFrame();
+    act(() => h.app.gifPlayback.onGifFrame(gif, 1));
     await wait(200);
     expect(h.app.getGifPlaybackFrameIndex(getElement())).toBe(1);
     expect(getShown()).toBe(gif.frames[1]);
