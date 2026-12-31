@@ -3,6 +3,7 @@ import React from "react";
 import { MIME_TYPES, sceneCoordsToViewportCoords } from "@excalidraw/common";
 import {
   getContainingFrame,
+  isImageElement,
   isInitializedImageElement,
 } from "@excalidraw/element";
 
@@ -131,11 +132,20 @@ const getOutline = (
     : outline;
 };
 
-/** whether one opaque image or shape in front hides all of an image */
+const isInView = (outline: Outline, { width, height }: AppState) =>
+  outline.some(([x]) => x > 0) &&
+  outline.some(([x]) => x < width) &&
+  outline.some(([, y]) => y > 0) &&
+  outline.some(([, y]) => y < height);
+
+/** Whether one opaque shape or photo in front hides all of an image. Only a JPEG
+ * is known to be opaque. */
 const isCovered = (
   element: NonDeletedExcalidrawElement,
-  elementsInFront: readonly NonDeletedExcalidrawElement[],
+  index: number,
+  elements: readonly NonDeletedExcalidrawElement[],
   elementsMap: ElementsMap,
+  files: BinaryFiles,
 ) => {
   const centerX = element.x + element.width / 2;
   const centerY = element.y + element.height / 2;
@@ -144,14 +154,21 @@ const isCovered = (
     x: centerX + (x - centerX) * 0.999,
     y: centerY + (y - centerY) * 0.999,
   }));
-  return elementsInFront.some(
-    (other) =>
+  for (let front = index + 1; front < elements.length; front++) {
+    const other = elements[front];
+    if (
       // the frame of the other one can cut it off
       (!other.frameId || other.frameId === element.frameId) &&
+      (!isImageElement(other) ||
+        (other.fileId && files[other.fileId]?.mimeType === MIME_TYPES.jpg)) &&
       corners.every((corner) =>
         isImageOverlayOccludedAtPoint(other, elementsMap, corner),
-      ),
-  );
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
 };
 
 export const ImageButtons = ({
@@ -191,11 +208,16 @@ export const ImageButtons = ({
       return [];
     }
     const buttons = getImageButtons(element, app, files);
-    return buttons.length > 0 &&
-      !isCovered(element, elements.slice(index + 1), elementsMap)
+    if (!buttons.length) {
+      return [];
+    }
+    const outline = getOutline(element, app, appState);
+    // the cheap check first: a board can have many images with a button
+    return isInView(outline, appState) &&
+      !isCovered(element, index, elements, elementsMap, files)
       ? [
           {
-            outline: getOutline(element, app, appState),
+            outline,
             id: element.id,
             buttons,
             labels: buttons.map(({ label }) => label),

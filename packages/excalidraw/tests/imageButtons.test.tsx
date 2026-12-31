@@ -100,15 +100,22 @@ describe("the download button of an image", () => {
       };
     };
 
-    it.each(["mouse", "touch", "pen"])("runs it once (%s)", async (type) => {
+    it.each([
+      ["mouse", "canvas"],
+      ["touch", "canvas"],
+      ["pen", "button"],
+      ["mouse", "button"],
+    ])("runs it once (%s, the click goes to the %s)", async (type, target) => {
       const { onClick } = await pressed();
       const init = { pointerId: 1, pointerType: type, button: 0 };
       for (const count of [1, 2]) {
         down({ ...init, ...at(480, 480) });
         up({ ...init, ...at(482, 480) });
-        // on the canvas or on the button: the browsers differ
-        fireEvent.click(canvas(), { detail: count, ...at(482, 480) });
-        fireEvent.click(button()!, { detail: count, ...at(482, 480) });
+        // the browsers differ in where it goes
+        fireEvent.click(target === "canvas" ? canvas() : button()!, {
+          detail: count,
+          ...at(482, 480),
+        });
         expect(onClick).toHaveBeenCalledTimes(count);
       }
       const { zoom } = h.state;
@@ -135,6 +142,41 @@ describe("the download button of an image", () => {
       expect(onClick).not.toHaveBeenCalled();
       expect(isStill()).toBe(true);
       expect(h.state.selectedElementIds).toEqual({});
+    });
+
+    it("opens the menu on a long press, and not in a slow drag", async () => {
+      const { onClick } = await pressed();
+      const init = { ...finger, pointerId: 1 };
+      const wait = () =>
+        act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+      down({ ...init, ...at(480, 480) });
+      move({ ...init, ...at(440, 480) });
+      await wait();
+      expect(h.state.contextMenu).toBe(null);
+      up({ ...init, ...at(440, 480) });
+
+      down({ ...init, ...at(480, 480) });
+      await wait();
+      expect(h.state.contextMenu).not.toBe(null);
+      up({ ...init, ...at(480, 480) });
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it("runs it for the press and click of a script", async () => {
+      const { onClick } = await pressed();
+      const capture = vi
+        .spyOn(canvas(), "setPointerCapture")
+        .mockImplementation(() => {
+          throw new Error("NotFoundError");
+        });
+      down({ pointerId: 1, button: 0, ...at(480, 480) });
+      up({ pointerId: 1, button: 0, ...at(480, 480) });
+      expect(onClick).toHaveBeenCalledTimes(1);
+      capture.mockRestore();
+      // the click went to the canvas: the next one has no press
+      fireEvent.click(canvas(), { detail: 1, ...at(480, 480) });
+      fireEvent.click(button()!, { detail: 1, ...at(480, 480) });
+      expect(onClick).toHaveBeenCalledTimes(2);
     });
 
     it("can start a pinch", async () => {
@@ -211,6 +253,19 @@ describe("the download button of an image", () => {
     expect(button()).not.toBe(null);
     cover({ backgroundColor: "transparent" });
     expect(button()).not.toBe(null);
+
+    const image = { type: "image", fileId: "front", status: "saved" };
+    for (const [mimeType, isOpaque] of [
+      [MIME_TYPES.png, false],
+      [MIME_TYPES.jpg, true],
+    ] as const) {
+      h.app.files = {
+        ...h.app.files,
+        ["front" as FileId]: { mimeType } as any,
+      };
+      cover({ ...image, id: mimeType });
+      expect(button() === null).toBe(isOpaque);
+    }
   });
 
   it("hides while the image is cropped", async () => {

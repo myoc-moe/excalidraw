@@ -142,6 +142,12 @@ const getBox = (outline: Outline): Box => {
   };
 };
 
+/** a point inside, and not on an edge as the middle of the box can be */
+const getMiddle = (outline: Outline): Outline[number] => [
+  outline.reduce((sum, [x]) => sum + x, 0) / outline.length,
+  outline.reduce((sum, [, y]) => sum + y, 0) / outline.length,
+];
+
 const contains = (outline: Outline, box: Box) => {
   const corners = toOutline(box);
   return getSides(outline).every((side) =>
@@ -158,10 +164,11 @@ const findCorner = (
   outline: Outline,
   { width, height, inset }: { width: number; height: number; inset: number },
 ): Box | null => {
-  const { left, top, right, bottom } = getBox(outline);
+  const { right, bottom } = getBox(outline);
+  const [middleX, middleY] = getMiddle(outline);
   const at = (part: number): Box => {
-    const x = right - inset - (part * (right - left - width - 2 * inset)) / 2;
-    const y = bottom - inset - (part * (bottom - top - height - 2 * inset)) / 2;
+    const x = right - inset - part * (right - inset - middleX - width / 2);
+    const y = bottom - inset - part * (bottom - inset - middleY - height / 2);
     return { left: x - width, top: y - height, right: x, bottom: y };
   };
   const fits = (part: number) => {
@@ -208,12 +215,16 @@ export const layoutImageButtons = <T extends ImageButtonStack>(
   metrics: ImageButtonMetrics,
 ): PlacedImageButtonStack<T>[] => {
   const { size, gap, inset } = metrics;
-  const free = toOutline({
+  const freeBox: Box = {
     left: strips.left,
     top: strips.top,
     right: view.width - strips.right,
     bottom: view.height - strips.bottom,
-  });
+  };
+  if (freeBox.right <= freeBox.left || freeBox.bottom <= freeBox.top) {
+    return [];
+  }
+  const free = toOutline(freeBox);
   const taken: Box[] = [];
   const placed: PlacedImageButtonStack<T>[] = [];
 

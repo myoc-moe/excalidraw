@@ -326,12 +326,19 @@ try {
         selected: Object.keys(app.state.selectedElementIds).length,
         zoom: app.state.zoom.value,
         scrollX: app.state.scrollX,
+        menu: Boolean(app.state.contextMenu),
       };
     });
   const expectResult = async (name, expected) => {
     await sleep(300);
     const result = { ...(await look()) };
-    const want = { clicked: "", image: "930, 150", selected: 0, ...expected };
+    const want = {
+      clicked: "",
+      image: "930, 150",
+      selected: 0,
+      menu: false,
+      ...expected,
+    };
     for (const [key, value] of Object.entries(want)) {
       if (
         typeof value === "function"
@@ -389,6 +396,8 @@ try {
       await touch("touchStart", [x, y]);
       for (let step = 1; step <= 6; step++) {
         await touch("touchMove", [x - step * 20, y]);
+        // longer than a press that opens the menu
+        await sleep(120);
       }
       await touch("touchEnd");
       await expectResult("drag with a finger", { zoom: 1 });

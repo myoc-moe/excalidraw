@@ -7176,6 +7176,8 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   private handleCanvasClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    // this is the click of that press
+    this.hasPressedImageButton = false;
     if (!this.isInteractionEnabled()) {
       return;
     }
@@ -7890,6 +7892,8 @@ class App extends React.Component<AppProps, AppState> {
       this.isImageButtonDrag(this.imageButtonPress, event)
     ) {
       this.imageButtonPress = null;
+      // the touch events of an HTML button do not reach the canvas
+      invalidateContextMenu = true;
     }
     this.savePointer(event.clientX, event.clientY, this.state.cursorButton);
     this.lastPointerMoveEvent = event.nativeEvent;
@@ -8598,7 +8602,11 @@ class App extends React.Component<AppProps, AppState> {
 
     this.imageButtonPress = null;
     if (runImageButton) {
-      this.interactiveCanvas?.setPointerCapture?.(event.pointerId);
+      try {
+        this.interactiveCanvas?.setPointerCapture?.(event.pointerId);
+      } catch {
+        // a press that a script sends has no pointer
+      }
       if (event.button === POINTER_BUTTON.MAIN && !gesture.pointers.size) {
         this.imageButtonPress = {
           pointerId: event.pointerId,

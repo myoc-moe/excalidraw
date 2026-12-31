@@ -38,6 +38,20 @@
     }
   }
 
+  // the same as the canvas in `styles.scss`
+  &.excalidraw--non-interactive .image-buttons__button {
+    touch-action: pan-x pan-y;
+  }
+
+  &.excalidraw--non-interactive.excalidraw--allow-browser-zoom
+    .image-buttons__button {
+    touch-action: auto;
+  }
+
+  &.excalidraw--non-interactive.excalidraw--navigation .image-buttons__button {
+    touch-action: none;
+  }
+
   // The same in the dark and the light theme: it sits on pictures.
   .image-buttons__pill {
     box-sizing: border-box;

@@ -179,6 +179,39 @@ describe("layoutImageButtons", () => {
     },
   );
 
+  it.each([
+    [0, 64],
+    [1000, 64],
+    [0, 750],
+  ])(
+    "finds room in the visible triangle of a turned image (%s, %s)",
+    (x, y) => {
+      // a square with a half diagonal of 600, around a corner of the free area
+      const half = 600 / Math.SQRT2;
+      const outline = outlineOf(
+        [x - half, y - half, x + half, y + half],
+        Math.PI / 4,
+      );
+      expect(
+        layoutImageButtons(
+          [{ outline, labels: ["6 MB"] }],
+          VIEW,
+          STRIPS,
+          mouse,
+        ),
+      ).toHaveLength(1);
+    },
+  );
+
+  it("shows no button when the toolbars take all of the view", () => {
+    expect(
+      layout([stack("a", [0, 0, 1000, 800])], mouse, {
+        ...STRIPS,
+        bottom: 750,
+      }),
+    ).toEqual([]);
+  });
+
   it("knows the side of the sidebar", () => {
     const options = {
       isPhone: false,
