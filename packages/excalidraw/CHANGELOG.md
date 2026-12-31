@@ -53,6 +53,8 @@ Please add the latest change on the top under the correct section.
 
 - MyOC: an editor that opens or closes no longer removes the `googleFonts.fontCssUrls` of another editor on the page. Before, the other editor loaded its next fonts directly from Google. When several editors on a page have addresses, those that were added last are used.
 
+- MyOC: a GIF that plays no longer wakes the page at each refresh of the screen, only when its next frame is due. It also plays at its own speed now: before, a GIF with 10 frames in a second showed about 9. With `renderer="webgl"`, a GIF that is loaded long after its still image ("Load Large GIF") plays at once, and not only after the view has moved.
+
 - MyOC: on iPads and iPhones, the dots of a turned view go away while the view zooms or turns, and come back when it stops. Each step made a new picture of the dots of up to 34 MB, and Safari then emptied all pictures of the page. A move with one finger keeps the dots. Two fingers nearly always zoom a little too.
 
 - MyOC: a pinch, or a pan with two fingers, ends when a finger lifts or the fingers rest for about 0.7 s, not after 80 ms without a step. On a board with hundreds of images, a step can take longer than that, and all images were then drawn again in the middle of the pinch. A wheel zoom still ends after 80 ms.

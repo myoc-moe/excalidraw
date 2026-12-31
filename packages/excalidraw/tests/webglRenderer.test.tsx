@@ -655,6 +655,36 @@ describe("MyOC: the experimental WebGL renderer", () => {
       await waitFor(() => expect(getGif("near")).toBeTruthy());
     });
 
+    it("play when they come long after their still image", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("late");
+      await settle();
+      // the fade of the still image ends with a new list, which would hide it
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const frames = [1, 2].map(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 800;
+        return canvas;
+      });
+      // as at the end of "Load Large GIF"
+      h.app.imageCache.set(
+        "late" as FileId,
+        {
+          ...h.app.imageCache.get("late" as FileId),
+          gifDecodeStatus: "success",
+          gif: { frames, delays: [50, 50], width: 800, height: 800 },
+        } as any,
+      );
+      act(() => h.app.handleImageCacheUpdate("late" as FileId));
+      await waitFor(() => expect(getGif("late")?.frame).toBe(frames[0]));
+
+      API.updateElement(h.elements[0] as any, {
+        gifPlayback: { frameIndex: 0, speed: 1, playing: true },
+      });
+      await waitFor(() => expect(getGif("late").frame).toBe(frames[1]));
+      await waitFor(() => expect(getGif("late").frame).toBe(frames[0]));
+    });
+
     it("share their limit", async () => {
       await render(<Excalidraw renderer="webgl" />);
       for (let i = 0; i < 60; i++) {
