@@ -221,6 +221,7 @@ Preserve these Myoc UI removals when merging upstream Excalidraw:
   - A newer copy stops an older one that still reads its images (`supersedePendingCopy`), and a paste uses a copy that the clipboard does not have yet (`getPendingCopy`). A copy in another app or tab during that time is not seen.
   - A host with a Content-Security-Policy must allow `blob:` in `img-src` and `connect-src`.
   - Tests: `tests/imageBlobs.test.tsx`.
+- Image status icons (`renderImageStatusOverlays`) are drawn above all elements, so they are clipped against the opaque images and solid shapes on top of their image. The hit test in `App.tsx` (`isImageOverlayOccludedAtPoint`) uses the same shapes: a covered icon takes no clicks.
 - Experimental WebGL renderer (feng, 2026-12-30): the `renderer` prop, `"canvas"` by default. `"webgl"` draws the static scene in a canvas of its own (`renderer/webgl/`, made by `createSceneBackend`); the ground, the interactive canvas and all exports stay Canvas 2D. Rules:
   - When upstream changes what `drawElement`, `renderSceneElements` or the clip of a frame draws, check the WebGL renderer too: it takes shapes and texts from `renderElement`, and draws images, frames, links and dots itself.
   - It loads the files of images in its own workers, so `AppLateImages` does nothing while it is on. Never add a load of an original in an `<img>` for it.
