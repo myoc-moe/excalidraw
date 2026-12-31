@@ -22,7 +22,7 @@ import type {
 import { t } from "../../i18n";
 import { getSelectionColorAndStyle } from "../../renderer/helpers";
 import {
-  cancelFreeInteractiveCanvas,
+  freeInteractiveCanvas,
   renderInteractiveScene,
 } from "../../renderer/interactiveScene";
 
@@ -109,7 +109,7 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       AnimationController.cancel(animationKey);
       const canvas = rendererParams.current?.canvas;
       if (canvas) {
-        cancelFreeInteractiveCanvas(canvas);
+        freeInteractiveCanvas(canvas);
       }
     };
   }, [animationKey]);

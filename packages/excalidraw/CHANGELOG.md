@@ -17,6 +17,8 @@ Please add the latest change on the top under the correct section.
 
 ### Features
 
+- MyOC: an editor that closes gives the memory of its canvases back at once, also when the host still holds its API.
+
 - MyOC: the interactive canvas (selection, handles, cursors of others) takes no graphics memory while it is empty. Its bitmap is then 1 x 1 px; its CSS size does not change.
 
 - MyOC: add the `mediumImages` prop: `{ maxSide, read }`. When a photo needs more pixels than its thumbnail, but not more than `maxSide` on its longest side, the editor asks `read` for a medium copy and draws that instead of the original. Without a copy it loads the original, as before. The crop editor, exports and copies always use the original.

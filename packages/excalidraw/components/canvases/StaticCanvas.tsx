@@ -316,6 +316,18 @@ const StaticCanvas = (props: StaticCanvasProps) => {
     [],
   );
 
+  // MyOC: a host can hold on to a closed editor, and so to its canvas. Not in
+  // `componentWillUnmount` of the editor: React also calls that when a Suspense
+  // boundary only hides it, and does not set the size again after that.
+  const { canvas } = props;
+  useEffect(
+    () => () => {
+      canvas.width = 0;
+      canvas.height = 0;
+    },
+    [canvas],
+  );
+
   return <div className="excalidraw__canvas-wrapper" ref={wrapperRef} />;
 };
 

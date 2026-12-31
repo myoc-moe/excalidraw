@@ -260,7 +260,9 @@ describe("MyOC: the interactive canvas takes no memory while it is empty", () =>
     API.clearSelection();
     const canvas = GlobalTestState.interactiveCanvas;
     unmountComponent();
+    // the unmount frees it; the timer would make it 1 x 1 px again
+    expect(sizeOf(canvas)).toEqual([0, 0]);
     vi.advanceTimersByTime(10 * FREE_INTERACTIVE_CANVAS_DELAY);
-    expect(sizeOf(canvas)).toEqual(FULL);
+    expect(sizeOf(canvas)).toEqual([0, 0]);
   });
 });
