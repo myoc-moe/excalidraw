@@ -4,6 +4,7 @@ import { cleanup } from "@testing-library/react";
 import type { ExcalidrawImageElement, FileId } from "@excalidraw/element/types";
 import type { Radians } from "@excalidraw/math";
 
+import { IMAGE_BUTTON_METRICS } from "../components/imageButtonsLayout";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -98,21 +99,18 @@ const gifSetup = async (
 };
 
 const barStyle = () => {
-  const bar = document.querySelector<HTMLElement>(
-    ".gif-playback-controls:not(.gif-playback-controls--deferred)",
-  );
+  const bar = document.querySelector<HTMLElement>(".gif-playback-controls");
   expect(bar).not.toBeNull();
   return { left: parseFloat(bar!.style.left), top: parseFloat(bar!.style.top) };
 };
 
+/** the corner of the image that the button belongs to */
 const loadLargeStyle = () => {
-  const wrapper = document.querySelector<HTMLElement>(
-    ".gif-playback-controls--deferred",
-  );
+  const wrapper = document.querySelector<HTMLElement>(".image-buttons");
   expect(wrapper).not.toBeNull();
   return {
-    left: parseFloat(wrapper!.style.left),
-    top: parseFloat(wrapper!.style.top),
+    left: parseFloat(wrapper!.style.left) + IMAGE_BUTTON_METRICS.mouse.inset,
+    top: parseFloat(wrapper!.style.top) + IMAGE_BUTTON_METRICS.mouse.inset,
   };
 };
 

@@ -30,12 +30,15 @@ export class AppWheel {
   /** the editor surfaces whose wheel input the editor consumes; everywhere
    * else (menus, sidebars, …) the DOM keeps scrolling. The frame-name labels
    * are DOM, but sit inside the container this listener is attached to */
-  private isOverEditorSurface = (event: WheelEvent) => {
+  private isOverEditorSurface = (event: WheelEvent): boolean => {
     const { ownerWindow } = this.app;
-    return (
+    return !!(
       event.target instanceof ownerWindow.HTMLCanvasElement ||
       event.target instanceof ownerWindow.HTMLTextAreaElement ||
       event.target instanceof ownerWindow.HTMLIFrameElement ||
+      // MyOC: the target can be the icon, which is no HTMLElement
+      (event.target instanceof ownerWindow.Element &&
+        event.target.closest(".image-buttons")) ||
       (event.target instanceof ownerWindow.HTMLElement &&
         (event.target.classList.contains(CLASSES.FRAME_NAME) ||
           // MyOC: the wheel zooms while the eye dropper is active, too
