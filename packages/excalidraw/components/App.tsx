@@ -452,6 +452,7 @@ import {
 import { AppHost } from "./App.host";
 import { CursorHint, CursorHints } from "./CursorHint";
 import { ViewRotationIndicator } from "./ViewRotationIndicator";
+import { ImageButtons } from "./ImageButtons";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 
 import {
@@ -1117,6 +1118,7 @@ class App extends React.Component<AppProps, AppState> {
       setAllSpoileredFilesVisibility: this.spoilers.setAllFilesVisibility,
       getSpoileredFiles: this.spoilers.getFiles,
       setDownloadProgress: this.setDownloadProgress,
+      setDownloadOffer: this.setDownloadOffer,
       setDownloadError: this.setDownloadError,
       setUploadProgress: this.setUploadProgress,
       addImageElementsToScene: this.addImageElementsToScene,
@@ -2814,6 +2816,14 @@ class App extends React.Component<AppProps, AppState> {
                             ]}
                           />
                           {this.isDefaultUIEnabled() && <CursorHint />}
+                          {this.isDefaultUIEnabled() && (
+                            <ImageButtons
+                              app={this}
+                              files={this.files}
+                              onContextMenu={this.handleCanvasContextMenu}
+                              hostBottomInset={this.props.hostBottomInset}
+                            />
+                          )}
                           {this.isDefaultUIEnabled() &&
                             this.props.viewRotationEnabled && (
                               <ViewRotationIndicator
@@ -5293,6 +5303,16 @@ class App extends React.Component<AppProps, AppState> {
     this.imageLoadingProgressEmitter.trigger();
   };
 
+  public setDownloadOffer: ExcalidrawImperativeAPI["setDownloadOffer"] = (
+    fileId,
+    offer,
+  ) => {
+    this.updateImageStatus(fileId, (previous) => ({
+      ...previous,
+      downloadOffer: offer,
+    }));
+  };
+
   public setDownloadError: ExcalidrawImperativeAPI["setDownloadError"] = (
     fileId,
     error,
@@ -5350,7 +5370,11 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    if (next.downloadError === undefined && !next.uploadProgress) {
+    if (
+      next.downloadError === undefined &&
+      !next.uploadProgress &&
+      !next.downloadOffer
+    ) {
       this.imageStatus.delete(fileId);
     } else {
       this.imageStatus.set(fileId, next);
@@ -5363,6 +5387,9 @@ class App extends React.Component<AppProps, AppState> {
     next: ImageStatus | undefined,
   ) => {
     return (
+      previous?.downloadOffer?.label === next?.downloadOffer?.label &&
+      previous?.downloadOffer?.name === next?.downloadOffer?.name &&
+      previous?.downloadOffer?.onClick === next?.downloadOffer?.onClick &&
       !!previous?.downloadError === !!next?.downloadError &&
       !!previous?.uploadProgress === !!next?.uploadProgress &&
       previous?.downloadError?.backgroundColor ===
