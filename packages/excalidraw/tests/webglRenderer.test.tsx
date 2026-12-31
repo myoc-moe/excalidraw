@@ -655,6 +655,36 @@ describe("MyOC: the experimental WebGL renderer", () => {
       await waitFor(() => expect(getGif("near")).toBeTruthy());
     });
 
+    it("play when they come long after their still image", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("late");
+      await settle();
+      // the fade of the still image ends with a new list, which would hide it
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const frames = [1, 2].map(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 800;
+        return canvas;
+      });
+      // as at the end of "Load Large GIF"
+      h.app.imageCache.set(
+        "late" as FileId,
+        {
+          ...h.app.imageCache.get("late" as FileId),
+          gifDecodeStatus: "success",
+          gif: { frames, delays: [50, 50], width: 800, height: 800 },
+        } as any,
+      );
+      act(() => h.app.handleImageCacheUpdate("late" as FileId));
+      await waitFor(() => expect(getGif("late")?.frame).toBe(frames[0]));
+
+      API.updateElement(h.elements[0] as any, {
+        gifPlayback: { frameIndex: 0, speed: 1, playing: true },
+      });
+      await waitFor(() => expect(getGif("late").frame).toBe(frames[1]));
+      await waitFor(() => expect(getGif("late").frame).toBe(frames[0]));
+    });
+
     it("share their limit", async () => {
       await render(<Excalidraw renderer="webgl" />);
       for (let i = 0; i < 60; i++) {
@@ -968,6 +998,99 @@ describe("MyOC: the experimental WebGL renderer", () => {
     expect(images.workers.idle).toHaveLength(0);
     expect(images.getBytes()).toBeLessThanOrEqual(bytes);
     expect(getRecord("a").current.size).toBeGreaterThanOrEqual(400);
+  });
+
+  describe("mipmaps, which take much memory in small textures", () => {
+    const hasMipmaps = (id: string) => getRecord(id).current.hasMipmaps;
+    const countMade = () =>
+      fake.contexts[0].calls.filter((name) => name === "createTexture").length;
+
+    it("are in all large textures, but not in small ones", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("a");
+      addPhoto("b", 5000);
+      await settle();
+      expect(hasMipmaps("a")).toBe(true);
+      const { images } = getBackend() as any;
+      images.shrink(getRecord("a"), 200);
+      expect(getRecord("a").current.size).toBeLessThanOrEqual(256);
+      expect(hasMipmaps("a")).toBe(false);
+      // a smaller one can still be made of it
+      images.shrink(getRecord("a"), 64);
+      expect(getRecord("a").current.size).toBeLessThan(128);
+      expect(hasMipmaps("a")).toBe(false);
+    });
+
+    it("come when a zoom out shows the image smaller, and only once", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      API.setAppState({ zoom: { value: 0.4 as any } });
+      addPhoto("photo");
+      await settle();
+      expect(getRecord("photo").current.size).toBeLessThanOrEqual(256);
+      expect(hasMipmaps("photo")).toBe(false);
+
+      API.setAppState({ zoom: { value: 0.1 as any } });
+      await waitFor(() => expect(hasMipmaps("photo")).toBe(true));
+      await settle();
+      const count = countMade();
+      const { images } = getBackend() as any;
+      // the one before goes a moment later
+      await waitFor(() =>
+        expect(images.getBytes()).toBe(getRecord("photo").current.bytes),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(countMade()).toBe(count);
+    });
+
+    it("are there for the smaller one of two elements with one file", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      API.setAppState({ zoom: { value: 0.4 as any } });
+      addPhoto("photo");
+      await settle();
+      expect(hasMipmaps("photo")).toBe(false);
+      const [image] = h.elements;
+      API.setElements([
+        image,
+        { ...image, id: "small", x: 500, width: 100, height: 100 } as any,
+      ]);
+      await waitFor(() => expect(hasMipmaps("photo")).toBe(true));
+      await settle();
+    });
+
+    it("are not made in a zoom in or a pan", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      API.setAppState({ zoom: { value: 0.4 as any } });
+      for (let i = 0; i < 6; i++) {
+        addPhoto(`photo${i}`, i * 500);
+      }
+      await settle();
+      const { images } = getBackend() as any;
+      const addMipmaps = vi.spyOn(images, "addMipmaps");
+      for (let i = 1; i <= 15; i++) {
+        API.setAppState({ scrollX: -i * 60 });
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+      for (let i = 1; i <= 15; i++) {
+        API.setAppState({ zoom: { value: (0.4 * 1.2 ** i) as any } });
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+      await settle();
+      expect(addMipmaps).not.toHaveBeenCalled();
+    });
+
+    it("are not in the picture of an image that is far away", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      addPhoto("far", 50_000);
+      await settle();
+      const { images } = getBackend() as any;
+      const record = getRecord("far");
+      expect(record.lastUse).not.toBe(images.now);
+      const target = images.create(64, 64, record);
+      expect(target.hasMipmaps).toBe(false);
+      expect(target.bytes).toBe(64 * 64 * 4);
+      images.free(target);
+    });
   });
 
   it("replaces a worker that never answers", async () => {

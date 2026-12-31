@@ -103,6 +103,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     onBeforeInsertFiles,
     rereadFile,
     mediumImages,
+    hostBottomInset,
     onPicturesLost,
     renderer,
     onRendererFallback,
@@ -255,6 +256,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           onBeforeInsertFiles={onBeforeInsertFiles}
           rereadFile={rereadFile}
           mediumImages={mediumImages}
+          hostBottomInset={hostBottomInset}
           onPicturesLost={onPicturesLost}
           renderer={renderer}
           onRendererFallback={onRendererFallback}

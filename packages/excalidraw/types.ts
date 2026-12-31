@@ -1291,6 +1291,11 @@ export interface ExcalidrawProps {
   ) => boolean | Promise<boolean>;
   /** MyOC: see {@link RereadFile}. A copy and a GIF that is decoded later use it. */
   rereadFile?: RereadFile;
+  /**
+   * MyOC: the height in CSS px of the host's own UI at the bottom of the editor,
+   * for example a notice. No button on an image goes there (`ImageButtons`).
+   */
+  hostBottomInset?: number;
   /** MyOC: see {@link MediumImages}. Give the same object on each render. */
   mediumImages?: MediumImages;
   /**
@@ -1681,6 +1686,8 @@ export type AppClassProperties = {
   imageLoadingProgressEmitter: App["imageLoadingProgressEmitter"];
   imageStatus: App["imageStatus"];
   imageStatusEmitter: App["imageStatusEmitter"];
+  pressImageButton: App["pressImageButton"];
+  clickImageButton: App["clickImageButton"];
   imagePlaceholderUpdateEmitter: App["imagePlaceholderUpdateEmitter"];
   canvasLayers: App["canvasLayers"];
   lateImages: App["lateImages"];

@@ -56,14 +56,3 @@ export const hasActiveGifDecode = (
       !cacheEntry.gif?.frames.length
     );
   });
-
-export const hasPlayableGif = (
-  visibleElements: readonly NonDeletedExcalidrawElement[],
-  imageCache: GifImageCache,
-) =>
-  visibleElements.some(
-    (element) =>
-      isInitializedImageElement(element) &&
-      element.gifPlayback?.playing &&
-      imageCache.get(element.fileId)?.gif?.frames.length,
-  );

@@ -1036,9 +1036,9 @@ describe("GIF playback guard", () => {
   const GIF_B = "gif-b" as FileId;
 
   const gifPlayback = () => (h.app as any).gifPlayback;
-  const loopRunning = () => gifPlayback().playbackRaf !== null;
+  const loopRunning = () => gifPlayback().wake !== null;
   const stopLoop = () => gifPlayback().stop();
-  const tick = () => act(() => gifPlayback().tick());
+  const tick = () => act(() => gifPlayback().step());
   const controls = () => document.querySelector(".gif-playback-controls");
   const loadLarge = () =>
     document.querySelector("[data-testid='image-button-gif']");
