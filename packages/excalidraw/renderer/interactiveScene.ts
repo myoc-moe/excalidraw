@@ -2231,7 +2231,16 @@ type Ink = {
   hasInk: boolean;
   /** stops the timer that frees the canvas */
   cancelFree: (() => void) | null;
+  /** the selection of the last draw, when it drew nothing */
+  emptySelection: InteractiveSceneRenderConfig["selectedElements"] | null;
 };
+
+const isSameSelection = (
+  a: Ink["emptySelection"],
+  b: NonNullable<Ink["emptySelection"]>,
+) =>
+  a === b ||
+  (a?.length === b.length && a.every((it, index) => it === b[index]));
 
 /** MyOC: A canvas of the size of the view that is cleared on each step of a pan
  * goes to the screen again, also when it was empty and stays so. And it takes
@@ -2242,7 +2251,11 @@ const watchInk = (context: CanvasRenderingContext2D) => {
   let ink = inkOf.get(context);
   if (!ink) {
     // `InteractiveCanvas` makes it small and empty
-    const watched: Ink = (ink = { hasInk: false, cancelFree: null });
+    const watched: Ink = (ink = {
+      hasInk: false,
+      cancelFree: null,
+      emptySelection: null,
+    });
     inkOf.set(context, watched);
     for (const name of [
       "fill",
@@ -2883,7 +2896,11 @@ const renderAtNeededSize = (
   if (!hasSize(width, height)) {
     // a selection nearly always shows something: that saves the first draw,
     // which takes long with many elements. The other case is a resize.
-    if (selectedElements.length > 0 || ink.hasInk) {
+    if (
+      (selectedElements.length > 0 &&
+        !isSameSelection(ink.emptySelection, selectedElements)) ||
+      ink.hasInk
+    ) {
       setSize(width, height);
     } else {
       setSize(1, 1);
@@ -2895,6 +2912,10 @@ const renderAtNeededSize = (
     setSize(width, height);
     result = _renderInteractiveScene(config);
   }
+
+  // one that draws nothing, e.g. a locked line with two points: else the canvas
+  // gets its full size again and again while the view moves
+  ink.emptySelection = ink.hasInk ? null : selectedElements;
 
   if (ink.hasInk) {
     cancelFree(ink);

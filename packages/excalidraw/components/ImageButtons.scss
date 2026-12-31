@@ -20,6 +20,8 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
+    // as on the canvas: a pinch can start here
+    touch-action: none;
     pointer-events: var(--ui-pointerEvents);
 
     &:hover .image-buttons__pill {

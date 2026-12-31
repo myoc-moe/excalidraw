@@ -884,6 +884,8 @@ class App extends React.Component<AppProps, AppState> {
     clientX: number;
     clientY: number;
     statusButtonId: string | null;
+    /** of an HTML button (`ImageButtons`) */
+    run?: () => void;
     /** the pointer up, once the press ended as a tap */
     release: React.PointerEvent<HTMLElement> | null;
   } | null = null;
@@ -6904,6 +6906,14 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
+    // MyOC: both clicks were on a button of an image
+    if (
+      this.imageButtonTapEvent &&
+      this.imageButtonTapEvent === this.lastPointerUpEvent
+    ) {
+      return;
+    }
+
     // MyOC: a click of this double-click showed the file. The double-click
     // does nothing to that image (no smart zoom, no crop).
     if (this.spoilers.isDoubleClickOfReveal(event)) {
@@ -7227,6 +7237,39 @@ class App extends React.Component<AppProps, AppState> {
         y: event.clientY,
       },
     ];
+  };
+
+  /** the press of the last click on an HTML button was handled as a pointer */
+  private hasPressedImageButton = false;
+
+  /**
+   * MyOC: a press on an HTML button of an image. The canvas gets the pointer, so
+   * that a pinch, a pan and a long press can start there. A tap runs the button
+   * (`handleCanvasPointerUp`), any other press with a tool does nothing.
+   */
+  public pressImageButton = (
+    event: React.PointerEvent<HTMLElement>,
+    run: () => void,
+  ) => {
+    // an open sidebar or menu stays, as with any other button
+    event.stopPropagation();
+    this.hasPressedImageButton = true;
+    this.handleCanvasPointerDown(event, run);
+  };
+
+  /** MyOC: a click without a press: the keyboard, or a screen reader */
+  public clickImageButton = (event: React.MouseEvent, run: () => void) => {
+    const isPress = this.hasPressedImageButton && event.detail > 0;
+    this.hasPressedImageButton = false;
+    if (!isPress) {
+      this.runImageButton(run);
+    }
+  };
+
+  private runImageButton = (run: () => void) => {
+    // the button can go now, and the focus with it
+    this.focusContainer();
+    run();
   };
 
   private isImageButtonDrag = (
@@ -8547,9 +8590,26 @@ class App extends React.Component<AppProps, AppState> {
 
   private handleCanvasPointerDown = (
     event: React.PointerEvent<HTMLElement>,
+    /** MyOC: what a tap does, on an HTML button of an image */
+    runImageButton?: () => void,
   ) => {
     // MyOC: before the first scene point of what the press starts
     this.rotate.finishAnimation();
+
+    this.imageButtonPress = null;
+    if (runImageButton) {
+      this.interactiveCanvas?.setPointerCapture?.(event.pointerId);
+      if (event.button === POINTER_BUTTON.MAIN && !gesture.pointers.size) {
+        this.imageButtonPress = {
+          pointerId: event.pointerId,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          statusButtonId: null,
+          run: runImageButton,
+          release: null,
+        };
+      }
+    }
 
     if (
       !this.isInteractionEnabled() &&
@@ -8595,22 +8655,24 @@ class App extends React.Component<AppProps, AppState> {
     // MyOC: before every early return (pans in view mode, with the hand tool
     // or the space key), so that the click can check where the press started
     this.spoilers.onPointerDown(event, scenePointer);
-    this.imageButtonPress =
+    if (
+      !runImageButton &&
       isIOS &&
       event.pointerType !== "mouse" &&
       event.button === POINTER_BUTTON.MAIN &&
       // no other finger, also not on a frame name, whose pointer up does not
       // reach the canvas
       !gesture.pointers.size
-        ? {
-            pointerId: event.pointerId,
-            clientX: event.clientX,
-            clientY: event.clientY,
-            statusButtonId:
-              this.getImageStatusButtonAtPosition(scenePointer)?.id ?? null,
-            release: null,
-          }
-        : null;
+    ) {
+      this.imageButtonPress = {
+        pointerId: event.pointerId,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        statusButtonId:
+          this.getImageStatusButtonAtPosition(scenePointer)?.id ?? null,
+        release: null,
+      };
+    }
 
     // MyOC: Intercept pointer-down for the held-F target-zoom gesture.
     if (this.handleSmartZoomPointerDown(event, scenePointer)) {
@@ -8621,7 +8683,7 @@ class App extends React.Component<AppProps, AppState> {
     const target = event.target as HTMLElement;
     // capture subsequent pointer events to the canvas
     // this makes other elements non-interactive until pointer up
-    if (target.setPointerCapture) {
+    if (!runImageButton && target.setPointerCapture) {
       target.setPointerCapture(event.pointerId);
     }
 
@@ -8670,6 +8732,7 @@ class App extends React.Component<AppProps, AppState> {
     this.updateGestureOnPointerDown(event);
 
     if (isHoldingZ) {
+      this.imageButtonPress = null;
       event.preventDefault();
       this.focusContainer();
       this.zDragZoom = {
@@ -8761,6 +8824,11 @@ class App extends React.Component<AppProps, AppState> {
     // else it will send pointer state & laser pointer events in collab when
     // panning
     if (this.rotate.start(event) || this.pan.start(event)) {
+      return;
+    }
+
+    // MyOC: it selects, draws and moves nothing
+    if (runImageButton) {
       return;
     }
 
@@ -9021,6 +9089,7 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerCancel = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
+    this.imageButtonPress = null;
     this.removePointer(event);
     this.maybeCleanupAfterMissingPointerUp(event.nativeEvent);
   };
@@ -9028,6 +9097,22 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerUp = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
+    const press = this.imageButtonPress;
+    if (press?.run) {
+      this.imageButtonPress = null;
+      if (
+        press.pointerId === event.pointerId &&
+        !this.isImageButtonDrag(press, event)
+      ) {
+        this.removePointer(event);
+        // the click and the double click that follow do nothing on the canvas
+        this.lastPointerUpEvent = event;
+        this.lastPointerUpIsDoubleClick = false;
+        this.imageButtonTapEvent = event;
+        this.runImageButton(press.run);
+        return;
+      }
+    }
     if (!this.isInteractionEnabled()) {
       if (this.isLinksEnabled() || this.isEmbedsEnabled()) {
         this.handleInteractiveContentPointerUp(event);
