@@ -3127,6 +3127,19 @@ class App extends React.Component<AppProps, AppState> {
     });
   };
 
+  /** MyOC: code that moves the view ends a glide of the wheel. An update with
+   * the view as it is (actions give back the whole state) does not */
+  private stopGlideOnViewChange = (update: Partial<AppState>) => {
+    const { zoom, scrollX, scrollY } = { ...this.state, ...update };
+    if (
+      zoom.value !== this.state.zoom.value ||
+      scrollX !== this.state.scrollX ||
+      scrollY !== this.state.scrollY
+    ) {
+      this.wheel.stopGlide();
+    }
+  };
+
   public syncActionResult = withBatchedUpdates((actionResult: ActionResult) => {
     if (this.unmounted || actionResult === false) {
       return;
@@ -3180,6 +3193,8 @@ class App extends React.Component<AppProps, AppState> {
             ? nextElement
             : null;
       }
+
+      this.stopGlideOnViewChange(actionResult.appState || {});
 
       this.setState((prevAppState) => {
         const actionAppState = actionResult.appState || {};
@@ -3563,6 +3578,7 @@ class App extends React.Component<AppProps, AppState> {
       this.elementRenderOverrides = new Map();
       this.elementRenderOffsets = new Map();
       this.scene.replaceAllElements([]);
+      this.wheel.stopGlide();
       this.setState((state) => ({
         ...getDefaultAppState(),
         isLoading: opts?.resetLoadingState ? false : state.isLoading,
@@ -5053,6 +5069,7 @@ class App extends React.Component<AppProps, AppState> {
     target: { scrollX: number; scrollY: number; zoom: number },
     _opts?: { animate?: boolean; duration?: number },
   ) => {
+    this.wheel.stopGlide();
     this.setState({
       scrollX: target.scrollX,
       scrollY: target.scrollY,
@@ -5501,6 +5518,7 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (appState) {
+        this.stopGlideOnViewChange(appState as Partial<AppState>);
         this.setState(appState as Pick<AppState, K> | null);
       }
 

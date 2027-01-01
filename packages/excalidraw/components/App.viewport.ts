@@ -965,6 +965,8 @@ export class AppViewport {
 
     // A new programmatic navigation supersedes the previous one and starts
     // from whatever viewport its last rendered frame reached.
+    // MyOC: end a glide of the wheel too: its next step would cancel this one
+    this.app.wheel.stopGlide();
     this.cancelTransition();
     AnimationController.cancel(this.snapBackAnimationKey);
     this.snapBackDebounced.cancel();

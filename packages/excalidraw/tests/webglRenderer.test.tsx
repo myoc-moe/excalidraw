@@ -1,11 +1,13 @@
 import React from "react";
-import { act, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { MIME_TYPES } from "@excalidraw/common";
 import { decodeThumbHash } from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
+
+import { actionResetZoom } from "../actions/actionCanvas";
 
 import { Excalidraw } from "../index";
 import { promptEditors } from "../reactUtils";
@@ -27,6 +29,8 @@ import {
   useFakeWebGL,
 } from "./helpers/webgl";
 import { GlobalTestState, render, unmountComponent } from "./test-utils";
+
+import type { NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
@@ -1278,6 +1282,112 @@ describe("MyOC: the experimental WebGL renderer", () => {
     // and else it gets to its end
     act(() => h.app.wheel.zoomBy(-100));
     await waitFor(() => expect(h.state.zoom.value).toBeCloseTo(0.6));
+  });
+
+  // 500, 300 of the scene in the top left corner, at the zoom from before the
+  // glide: a zoom alone does not tell it from the first frames of the glide
+  const view = { scrollX: -500, scrollY: -300, zoom: 1 };
+
+  const setViewport = (animation: false | { duration: number }) =>
+    h.app.viewport.setViewport({
+      target: [500, 300, 500 + h.state.width, 300 + h.state.height],
+      fit: "contain",
+      viewportZoomFactor: 1,
+      animation,
+    });
+
+  const startGlide = async (deltaY: number) => {
+    await render(<Excalidraw renderer="webgl" />);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    act(() => h.app.wheel.zoomBy(deltaY));
+    expect(h.state.zoom.value).not.toBe(1);
+  };
+
+  const wait = (ms: number) =>
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  it.each([
+    ["setViewport with an animation", () => setViewport({ duration: 100 })],
+    ["setViewport at once", () => setViewport(false)],
+    [
+      "updateScene",
+      () =>
+        h.app.updateScene({
+          appState: {
+            scrollX: view.scrollX,
+            scrollY: view.scrollY,
+            zoom: { value: view.zoom as NormalizedZoomValue },
+          },
+        }),
+    ],
+    ["scrollToViewport", () => h.app.scrollToViewport(view)],
+  ])("ends the glide of the wheel on %s", async (_, setView) => {
+    await startGlide(-200);
+    act(() => setView());
+    await wait(300);
+    expect(h.state.zoom.value).toBe(view.zoom);
+    expect(h.state.scrollX).toBeCloseTo(view.scrollX);
+    expect(h.state.scrollY).toBeCloseTo(view.scrollY);
+  });
+
+  it.each([
+    ["an action", () => h.app.actionManager.executeAction(actionResetZoom)],
+    ["a reset of the scene", () => h.app.api.resetScene()],
+  ])("ends the glide of the wheel on %s", async (_, setView) => {
+    await startGlide(-200);
+    act(() => setView());
+    await wait(300);
+    expect(h.state.zoom.value).toBe(1);
+  });
+
+  it.each([
+    [0, 200],
+    [40, -200],
+    [80, 200],
+  ])(
+    "ends the glide of the wheel %i ms after a notch of %i",
+    async (delay, deltaY) => {
+      await startGlide(deltaY);
+      await wait(delay);
+      act(() => setViewport({ duration: 100 }));
+      await wait(300);
+      expect(h.state.zoom.value).toBe(view.zoom);
+      expect(h.state.scrollX).toBeCloseTo(view.scrollX);
+    },
+  );
+
+  it("keeps the glide on an update that leaves the view as it is", async () => {
+    await startGlide(-200);
+    act(() =>
+      h.app.updateScene({
+        appState: { ...h.state, viewBackgroundColor: "#000000" },
+      }),
+    );
+    await waitFor(() => expect(h.state.zoom.value).toBeCloseTo(1.1));
+  });
+
+  it('ends the glide of the wheel on "Scroll back to content"', async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    API.setElements([
+      API.createElement({ type: "rectangle", x: 5000, y: 5000, width: 100 }),
+    ]);
+    const button = await waitFor(() => {
+      const element = GlobalTestState.renderResult.container.querySelector(
+        ".scroll-back-to-content",
+      );
+      expect(element).not.toBe(null);
+      return element!;
+    });
+    act(() => h.app.wheel.zoomBy(-200));
+    expect(h.state.zoom.value).toBeGreaterThan(1);
+    fireEvent.click(button);
+    const { scrollX, scrollY, zoom } = h.state;
+    expect(scrollX).toBeLessThan(-1000);
+    await wait(300);
+    expect(h.state.zoom).toBe(zoom);
+    expect(h.state.scrollX).toBe(scrollX);
+    expect(h.state.scrollY).toBe(scrollY);
   });
 
   it("leaves nothing of the other renderer behind", async () => {
