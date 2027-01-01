@@ -276,6 +276,23 @@ describe("MyOC regression: buttons on an image with a finger or a pencil on iOS"
       expect(runs()).toBe(0);
     });
 
+    it("runs after a finger whose end was lost", async () => {
+      await setup();
+      const { point, runs } = addButton();
+      const init = { pointerType: "touch", button: 0, isPrimary: true };
+      const at = ({ x, y }: Point) => ({ clientX: x, clientY: y });
+      fireEvent.pointerDown(canvas(), {
+        ...init,
+        pointerId: 20,
+        ...at({ x: 900, y: 700 }),
+      });
+      fireEvent.pointerDown(canvas(), { ...init, pointerId: 21, ...at(point) });
+      touchStart(point);
+      fireEvent.pointerUp(canvas(), { ...init, pointerId: 21, ...at(point) });
+      touchEnd();
+      expect(runs()).toBe(1);
+    });
+
     it("does not run after a pan that comes back to its start", async () => {
       await setup({ viewModeEnabled: true });
       const { point, runs } = addButton();
