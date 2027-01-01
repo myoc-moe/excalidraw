@@ -184,6 +184,42 @@ describe("the download button of an image", () => {
         expect(h.state.zoom.value).toBe(1);
       });
 
+      it("ends the pan that began with it", async () => {
+        const { onClick } = await pressed();
+        act(() => h.app.setState({ viewModeEnabled: true }));
+        down({ ...init, ...tapAt });
+        click(button()!);
+        expect(onClick).toHaveBeenCalledTimes(1);
+        const { scrollX } = h.state;
+        fireEvent.pointerMove(window, { pointerId: 9, ...at(300, 300) });
+        expect(h.state.scrollX).toBe(scrollX);
+      });
+
+      it.each(["before", "after"])(
+        "runs it for a pencil, with a palm that lands %s it",
+        async (order) => {
+          const { onClick } = await pressed();
+          const pencil = { pointerType: "pen", button: 0, isPrimary: true };
+          const palm = () =>
+            fireEvent.pointerDown(canvas(), {
+              ...finger,
+              pointerId: 5,
+              isPrimary: true,
+              ...at(700, 700),
+            });
+          if (order === "before") {
+            palm();
+          }
+          down({ ...pencil, pointerId: 6, ...tapAt });
+          if (order === "after") {
+            palm();
+          }
+          up({ ...pencil, pointerId: 6, ...tapAt });
+          expect(onClick).toHaveBeenCalledTimes(1);
+          up({ ...finger, pointerId: 5, ...at(700, 700) });
+        },
+      );
+
       it("does not run it in a drag or a pinch", async () => {
         const { onClick, isStill } = await pressed();
         down({ ...init, ...tapAt });

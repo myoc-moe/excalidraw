@@ -886,6 +886,8 @@ class App extends React.Component<AppProps, AppState> {
     statusButtonId: string | null;
     /** of an HTML button (`ImageButtons`) */
     run?: () => void;
+    /** of an HTML button: pressed with a pencil */
+    isPen?: boolean;
     /** the pointer up, once the press ended as a tap */
     release: React.PointerEvent<HTMLElement> | null;
   } | null = null;
@@ -7311,6 +7313,8 @@ class App extends React.Component<AppProps, AppState> {
     // its pointer up has not come, and will not
     gesture.pointers.delete(press.pointerId);
     this.resetContextMenuTimer();
+    // a pan that began with it
+    this.maybeCleanupAfterMissingPointerUp(null);
     if (!this.isImageButtonDrag(press, event)) {
       this.runImageButton(press.run);
     }
@@ -8649,25 +8653,36 @@ class App extends React.Component<AppProps, AppState> {
     // MyOC: before the first scene point of what the press starts
     this.rotate.finishAnimation();
 
-    if (event.isPrimary && event.pointerType === "touch") {
-      // No other finger is down. One that is still known has lost its end, and
-      // would make a pinch of this one.
+    if (event.isPrimary) {
+      // No other finger (or pencil, or mouse) is down. One that is still known
+      // has lost its end, and would make a pinch of this one.
       for (const [id, { type }] of gesture.pointers) {
-        if (type === "touch") {
+        if (type === event.pointerType) {
           gesture.pointers.delete(id);
         }
       }
     }
 
-    this.imageButtonPress = null;
+    if (!this.imageButtonPress?.isPen || event.pointerType !== "touch") {
+      // else it is the palm of the hand that holds the pencil
+      this.imageButtonPress = null;
+    }
     if (runImageButton) {
       try {
         this.interactiveCanvas?.setPointerCapture?.(event.pointerId);
       } catch {
         // a press that a script sends has no pointer
       }
-      if (event.button === POINTER_BUTTON.MAIN && !gesture.pointers.size) {
+      const isPen = event.pointerType === "pen";
+      if (
+        event.button === POINTER_BUTTON.MAIN &&
+        // a palm can lie on the screen
+        ![...gesture.pointers.values()].some(
+          ({ type }) => !isPen || type !== "touch",
+        )
+      ) {
         this.imageButtonPress = {
+          isPen,
           pointerId: event.pointerId,
           clientX: event.clientX,
           clientY: event.clientY,
