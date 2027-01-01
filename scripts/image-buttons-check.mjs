@@ -12,6 +12,8 @@
  * - all corners of each button are on its image, also on a rotated one
  * - a pinch, a pan and a drag that start on a button do not run it, and do not
  *   move or select the image (the pinch only in Chromium)
+ * - a tap also works when the finger stays on the button, or another touch had
+ *   no end (only in Chromium)
  *
  *   yarn test:image-buttons [--browser firefox] [--out dir]
  */
@@ -374,33 +376,64 @@ try {
         type,
         touchPoints: points.map(([x, y], id) => ({ x, y, id })),
       });
-    {
-      const { x, y } = await start();
-      await touch("touchStart", [x, y]);
-      await touch("touchEnd");
-      await expectResult("tap", { clicked: "file6", zoom: 1 });
+    // The second time, the finger stays on the button, as a browser can do it: the
+    // canvas then gets no event of it. Before the last tap, the end of another
+    // touch gets lost.
+    for (const suffix of ["", ", the finger stays on the button"]) {
+      if (suffix) {
+        await page.evaluate(() => {
+          Element.prototype.setPointerCapture = () => {};
+        });
+      }
+      {
+        const { x, y } = await start();
+        await touch("touchStart", [x, y]);
+        await touch("touchEnd");
+        await expectResult(`tap${suffix}`, { clicked: "file6", zoom: 1 });
+      }
+      {
+        const { x, y } = await start();
+        await touch("touchStart", [x, y]);
+        await touch("touchStart", [x, y], [x - 100, y]);
+        for (let step = 1; step <= 9; step++) {
+          await touch("touchMove", [x, y], [x - 100 - step * 20, y]);
+        }
+        await touch("touchEnd", [x, y]);
+        await touch("touchEnd");
+        await expectResult(`pinch${suffix}`, { zoom: (zoom) => zoom > 2 });
+      }
+      {
+        const { x, y } = await start();
+        await touch("touchStart", [x, y]);
+        for (let step = 1; step <= 6; step++) {
+          await touch("touchMove", [x - step * 20, y]);
+          // longer than a press that opens the menu
+          await sleep(120);
+        }
+        await touch("touchEnd");
+        await expectResult(`drag with a finger${suffix}`, { zoom: 1 });
+      }
     }
     {
       const { x, y } = await start();
+      await page.evaluate(() => {
+        document.querySelector("canvas.interactive").dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            pointerId: 99,
+            pointerType: "touch",
+            isPrimary: true,
+            clientX: 900,
+            clientY: 700,
+          }),
+        );
+      });
       await touch("touchStart", [x, y]);
-      await touch("touchStart", [x, y], [x - 100, y]);
-      for (let step = 1; step <= 9; step++) {
-        await touch("touchMove", [x, y], [x - 100 - step * 20, y]);
-      }
-      await touch("touchEnd", [x, y]);
       await touch("touchEnd");
-      await expectResult("pinch", { zoom: (zoom) => zoom > 2 });
-    }
-    {
-      const { x, y } = await start();
-      await touch("touchStart", [x, y]);
-      for (let step = 1; step <= 6; step++) {
-        await touch("touchMove", [x - step * 20, y]);
-        // longer than a press that opens the menu
-        await sleep(120);
-      }
-      await touch("touchEnd");
-      await expectResult("drag with a finger", { zoom: 1 });
+      await expectResult("tap after a lost touch", {
+        clicked: "file6",
+        zoom: 1,
+      });
     }
   }
 } finally {

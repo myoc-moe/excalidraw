@@ -828,7 +828,7 @@ export type PointerCoords = Readonly<{
 }>;
 
 export type Gesture = {
-  pointers: Map<number, PointerCoords>;
+  pointers: Map<number, PointerCoords & { type?: string }>;
   lastCenter: { x: number; y: number } | null;
   initialDistance: number | null;
   initialScale: number | null;
@@ -1688,6 +1688,7 @@ export type AppClassProperties = {
   imageStatusEmitter: App["imageStatusEmitter"];
   pressImageButton: App["pressImageButton"];
   clickImageButton: App["clickImageButton"];
+  followImageButtonPress: App["followImageButtonPress"];
   imagePlaceholderUpdateEmitter: App["imagePlaceholderUpdateEmitter"];
   canvasLayers: App["canvasLayers"];
   lateImages: App["lateImages"];

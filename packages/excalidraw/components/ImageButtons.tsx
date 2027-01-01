@@ -264,6 +264,9 @@ export const ImageButtons = ({
             // The editor gets each press: it can be the start of a pinch or a
             // pan. It runs the button when the press was only a tap.
             onPointerDown={(event) => app.pressImageButton(event, onClick)}
+            onPointerMove={app.followImageButtonPress}
+            onPointerUp={app.followImageButtonPress}
+            onPointerCancel={app.followImageButtonPress}
             // the focus stays in the editor
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => app.clickImageButton(event, onClick)}

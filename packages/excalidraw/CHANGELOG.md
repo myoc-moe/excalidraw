@@ -47,6 +47,8 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
+- MyOC: a tap on a button of an image ("Load Large GIF", the download button) also works when the browser keeps the finger on the button, or sends only a click. And a touch whose end got lost no longer stops the next taps, also on "Show spoiler" and the upload and error buttons.
+
 - MyOC: a pinch, a pan and a drag can start on a button of an image ("Load Large GIF", the download button). Before, a pinch that began there moved the image. A tap still runs the button, and the focus goes back to the editor. The buttons stay on a rotated image and in a turned view, and hide while the image is cropped or another one covers all of it. With a right-to-left language, they make room for the sidebar on the left.
 
 - MyOC: the status icons of an image (download error, progress, upload) no longer show through an opaque image or solid shape on top of it, and take no clicks where they are covered.

@@ -7178,6 +7178,9 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
     // this is the click of that press
     this.hasPressedImageButton = false;
+    if (this.endImageButtonPress(event)) {
+      return;
+    }
     if (!this.isInteractionEnabled()) {
       return;
     }
@@ -7259,13 +7262,59 @@ class App extends React.Component<AppProps, AppState> {
     this.handleCanvasPointerDown(event, run);
   };
 
-  /** MyOC: a click without a press: the keyboard, or a screen reader */
+  /**
+   * MyOC: a pointer event of a press that stayed on the button. The canvas has
+   * the pointer then only if the browser moved it there, and we cannot rely on
+   * that for a finger.
+   */
+  public followImageButtonPress = (event: React.PointerEvent<HTMLElement>) => {
+    if (!gesture.pointers.has(event.pointerId)) {
+      // the mouse only passes over it
+      return;
+    }
+    const canvasEvent = event as React.PointerEvent<HTMLCanvasElement>;
+    if (event.type === "pointermove") {
+      this.handleCanvasPointerMove(canvasEvent);
+    } else if (event.type === "pointerup") {
+      this.handleCanvasPointerUp(canvasEvent);
+    } else {
+      this.handleCanvasPointerCancel(canvasEvent);
+    }
+  };
+
+  /**
+   * MyOC: a click on the button. It runs it when the press has not ended in
+   * another way (no pointer up came), or when there was none: the keyboard, or a
+   * screen reader.
+   */
   public clickImageButton = (event: React.MouseEvent, run: () => void) => {
     const isPress = this.hasPressedImageButton && event.detail > 0;
     this.hasPressedImageButton = false;
     if (!isPress) {
+      this.imageButtonPress = null;
       this.runImageButton(run);
+    } else {
+      this.endImageButtonPress(event);
     }
+  };
+
+  /** Returns whether a press on an HTML button waited for its end. */
+  private endImageButtonPress = (event: {
+    clientX: number;
+    clientY: number;
+  }) => {
+    const press = this.imageButtonPress;
+    if (!press?.run) {
+      return false;
+    }
+    this.imageButtonPress = null;
+    // its pointer up has not come, and will not
+    gesture.pointers.delete(press.pointerId);
+    this.resetContextMenuTimer();
+    if (!this.isImageButtonDrag(press, event)) {
+      this.runImageButton(press.run);
+    }
+    return true;
   };
 
   private runImageButton = (run: () => void) => {
@@ -8600,6 +8649,16 @@ class App extends React.Component<AppProps, AppState> {
     // MyOC: before the first scene point of what the press starts
     this.rotate.finishAnimation();
 
+    if (event.isPrimary && event.pointerType === "touch") {
+      // No other finger is down. One that is still known has lost its end, and
+      // would make a pinch of this one.
+      for (const [id, { type }] of gesture.pointers) {
+        if (type === "touch") {
+          gesture.pointers.delete(id);
+        }
+      }
+    }
+
     this.imageButtonPress = null;
     if (runImageButton) {
       try {
@@ -9097,7 +9156,10 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerCancel = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
-    this.imageButtonPress = null;
+    if (!this.imageButtonPress?.run) {
+      this.imageButtonPress = null;
+    }
+    // else a click can still come (`endImageButtonPress`)
     this.removePointer(event);
     this.maybeCleanupAfterMissingPointerUp(event.nativeEvent);
   };
@@ -9237,6 +9299,7 @@ class App extends React.Component<AppProps, AppState> {
     gesture.pointers.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
+      type: event.pointerType,
     });
 
     if (gesture.pointers.size === 2) {
@@ -9264,6 +9327,7 @@ class App extends React.Component<AppProps, AppState> {
       gesture.pointers.set(event.pointerId, {
         x: event.clientX,
         y: event.clientY,
+        type: event.pointerType,
       });
     }
 

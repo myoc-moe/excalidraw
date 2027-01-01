@@ -124,6 +124,87 @@ describe("the download button of an image", () => {
       expect(h.state.selectedElementIds).toEqual({});
     });
 
+    // A browser can leave the pointer of a finger on the button, or send only
+    // some of the events.
+    describe("whose events do not all reach the canvas", () => {
+      const init = { ...finger, pointerId: 1, isPrimary: true };
+      const tapAt = at(480, 480);
+      const click = (target: Element) =>
+        fireEvent.click(target, { detail: 1, ...tapAt });
+
+      it("runs it once when the pointer up comes to the button", async () => {
+        const { onClick } = await pressed();
+        for (const count of [1, 2]) {
+          down({ ...init, ...tapAt });
+          fireEvent.pointerUp(button()!, { ...init, ...tapAt });
+          expect(onClick).toHaveBeenCalledTimes(count);
+          click(button()!);
+          expect(onClick).toHaveBeenCalledTimes(count);
+        }
+      });
+
+      it.each(["button", "canvas"])(
+        "runs it once when only a click comes, to the %s",
+        async (target) => {
+          const { onClick } = await pressed();
+          for (const count of [1, 2]) {
+            down({ ...init, ...tapAt });
+            click(target === "button" ? button()! : canvas());
+            expect(onClick).toHaveBeenCalledTimes(count);
+          }
+          // and no long press is left
+          await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+          expect(h.state.contextMenu).toBe(null);
+          expect(h.state.selectedElementIds).toEqual({});
+        },
+      );
+
+      it("runs it once when a click follows a cancel", async () => {
+        const { onClick } = await pressed();
+        down({ ...init, ...tapAt });
+        fireEvent.pointerCancel(button()!, { ...init, ...tapAt });
+        expect(onClick).not.toHaveBeenCalled();
+        click(button()!);
+        click(button()!);
+        // the second click has no press, as that of a screen reader
+        expect(onClick).toHaveBeenCalledTimes(2);
+      });
+
+      it("runs it after a finger whose end was lost", async () => {
+        const { onClick } = await pressed();
+        fireEvent.pointerDown(canvas(), {
+          ...finger,
+          pointerId: 7,
+          isPrimary: true,
+          ...at(900, 200),
+        });
+        down({ ...init, ...tapAt });
+        up({ ...init, ...tapAt });
+        expect(onClick).toHaveBeenCalledTimes(1);
+        expect(h.state.zoom.value).toBe(1);
+      });
+
+      it("does not run it in a drag or a pinch", async () => {
+        const { onClick, isStill } = await pressed();
+        down({ ...init, ...tapAt });
+        fireEvent.pointerMove(button()!, { ...init, ...at(400, 480) });
+        // it comes back to the start
+        fireEvent.pointerUp(button()!, { ...init, ...tapAt });
+        click(button()!);
+        expect(onClick).not.toHaveBeenCalled();
+
+        down({ ...init, ...tapAt });
+        const second = { ...finger, pointerId: 2, isPrimary: false };
+        fireEvent.pointerDown(canvas(), { ...second, ...at(380, 480) });
+        fireEvent.pointerMove(button()!, { ...init, ...at(580, 480) });
+        expect(h.state.zoom.value).toBeCloseTo(2, 1);
+        fireEvent.pointerUp(button() ?? canvas(), { ...init, ...at(580, 480) });
+        up({ ...second, ...at(380, 480) });
+        expect(onClick).not.toHaveBeenCalled();
+        expect(isStill()).toBe(true);
+      });
+    });
+
     it("gives the focus back to the editor", async () => {
       await pressed();
       button()!.focus();
