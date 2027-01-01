@@ -635,6 +635,8 @@ let isDraggingScrollBar: boolean = false;
 let currentScrollBars: ScrollBars = { horizontal: null, vertical: null };
 let touchTimeout = 0;
 let invalidateContextMenu = false;
+/** MyOC: px that a finger can slide in a tap on a button of an image */
+const IMAGE_BUTTON_TOUCH_SLOP = 16;
 
 /**
  * Map of youtube embed video states
@@ -886,8 +888,8 @@ class App extends React.Component<AppProps, AppState> {
     statusButtonId: string | null;
     /** of an HTML button (`ImageButtons`) */
     run?: () => void;
-    /** of an HTML button: pressed with a pencil */
-    isPen?: boolean;
+    /** of an HTML button */
+    pointerType?: string;
     /** the pointer up, once the press ended as a tap */
     release: React.PointerEvent<HTMLElement> | null;
   } | null = null;
@@ -7300,6 +7302,18 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
+  /**
+   * MyOC: the last finger left the button. The touch events always go to the
+   * element under the press, also when the pointer events went elsewhere. They
+   * come after the pointer up, so nearly always the press has ended.
+   */
+  public endImageButtonTouch = (event: React.TouchEvent<HTMLElement>) => {
+    const touch = event.changedTouches[0];
+    if (touch && !event.touches.length) {
+      this.endImageButtonPress(touch);
+    }
+  };
+
   /** Returns whether a press on an HTML button waited for its end. */
   private endImageButtonPress = (event: {
     clientX: number;
@@ -7328,13 +7342,16 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   private isImageButtonDrag = (
-    press: { clientX: number; clientY: number },
+    press: { clientX: number; clientY: number; pointerType?: string },
     event: { clientX: number; clientY: number },
   ) =>
     pointDistance(
       pointFrom(press.clientX, press.clientY),
       pointFrom(event.clientX, event.clientY),
-    ) >= DRAGGING_THRESHOLD;
+    ) >=
+    (press.pointerType === "touch"
+      ? IMAGE_BUTTON_TOUCH_SLOP
+      : DRAGGING_THRESHOLD);
 
   /**
    * MyOC: runs the button of an image that a finger or a pencil tapped on iOS.
@@ -7942,11 +7959,16 @@ class App extends React.Component<AppProps, AppState> {
     }
     if (
       this.imageButtonPress?.pointerId === event.pointerId &&
-      this.isImageButtonDrag(this.imageButtonPress, event)
+      this.isImageButtonDrag(
+        { ...this.imageButtonPress, pointerType: "" },
+        event,
+      )
     ) {
-      this.imageButtonPress = null;
       // the touch events of an HTML button do not reach the canvas
       invalidateContextMenu = true;
+      if (this.isImageButtonDrag(this.imageButtonPress, event)) {
+        this.imageButtonPress = null;
+      }
     }
     this.savePointer(event.clientX, event.clientY, this.state.cursorButton);
     this.lastPointerMoveEvent = event.nativeEvent;
@@ -8663,7 +8685,10 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    if (!this.imageButtonPress?.isPen || event.pointerType !== "touch") {
+    if (
+      this.imageButtonPress?.pointerType !== "pen" ||
+      event.pointerType !== "touch"
+    ) {
       // else it is the palm of the hand that holds the pencil
       this.imageButtonPress = null;
     }
@@ -8682,7 +8707,7 @@ class App extends React.Component<AppProps, AppState> {
         )
       ) {
         this.imageButtonPress = {
-          isPen,
+          pointerType: event.pointerType,
           pointerId: event.pointerId,
           clientX: event.clientX,
           clientY: event.clientY,

@@ -1689,6 +1689,7 @@ export type AppClassProperties = {
   pressImageButton: App["pressImageButton"];
   clickImageButton: App["clickImageButton"];
   followImageButtonPress: App["followImageButtonPress"];
+  endImageButtonTouch: App["endImageButtonTouch"];
   imagePlaceholderUpdateEmitter: App["imagePlaceholderUpdateEmitter"];
   canvasLayers: App["canvasLayers"];
   lateImages: App["lateImages"];

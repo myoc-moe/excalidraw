@@ -184,6 +184,64 @@ describe("the download button of an image", () => {
         expect(h.state.zoom.value).toBe(1);
       });
 
+      it.each([
+        ["capture", ["gotpointercapture", "lostpointercapture", "up", "click"]],
+        ["cancel, then a click", ["cancel", "click"]],
+        ["cancel, then the canvas", ["cancel", "canvas up", "click"]],
+        ["cancel, then the touch end", ["cancel", "touchend"]],
+        ["only the touch end", ["touchend"]],
+        ["touch end and click", ["touchend", "click"]],
+        ["all of them", ["up", "touchend", "click"]],
+      ])("runs it once for a finger: %s", async (_, events) => {
+        const { onClick } = await pressed();
+        const end = { ...init, ...at(484, 478) };
+        for (const count of [1, 2]) {
+          down({ ...init, ...tapAt });
+          fireEvent.touchStart(button()!, { touches: [tapAt] });
+          for (const name of events) {
+            const target = name === "canvas up" ? canvas() : button()!;
+            if (name === "up" || name === "canvas up") {
+              fireEvent.pointerUp(target, end);
+            } else if (name === "cancel") {
+              fireEvent.pointerCancel(target, end);
+            } else if (name === "touchend") {
+              fireEvent.touchEnd(target, {
+                touches: [],
+                changedTouches: [at(484, 478)],
+              });
+            } else if (name === "click") {
+              fireEvent.click(target, { detail: 1, ...at(484, 478) });
+            } else {
+              fireEvent(target, new Event(name, { bubbles: true }));
+            }
+          }
+          expect(onClick).toHaveBeenCalledTimes(count);
+        }
+      });
+
+      it.each([
+        [5, 0, 1],
+        [12, 0, 1],
+        [20, 0, 0],
+        [5, 450, 1],
+      ])(
+        "a finger that moves %s px and rests %s ms runs it %s times",
+        async (distance, rest, count) => {
+          const { onClick } = await pressed();
+          down({ ...init, ...tapAt });
+          const moved = { ...init, ...at(480 - distance, 480) };
+          fireEvent.pointerMove(button()!, moved);
+          await act(() => new Promise((resolve) => setTimeout(resolve, rest)));
+          fireEvent.pointerUp(button()!, moved);
+          fireEvent.click(button()!, {
+            detail: 1,
+            ...at(480 - distance, 480),
+          });
+          expect(onClick).toHaveBeenCalledTimes(count);
+          expect(h.state.contextMenu).toBe(null);
+        },
+      );
+
       it("ends the pan that began with it", async () => {
         const { onClick } = await pressed();
         act(() => h.app.setState({ viewModeEnabled: true }));

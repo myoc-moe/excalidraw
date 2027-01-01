@@ -416,6 +416,16 @@ try {
     }
     {
       const { x, y } = await start();
+      await touch("touchStart", [x, y]);
+      await touch("touchMove", [x - 12, y]);
+      await touch("touchEnd");
+      await expectResult("tap that slides 12 px", {
+        clicked: "file6",
+        zoom: 1,
+      });
+    }
+    {
+      const { x, y } = await start();
       await page.evaluate(() => {
         document.querySelector("canvas.interactive").dispatchEvent(
           new PointerEvent("pointerdown", {
@@ -431,6 +441,22 @@ try {
       await touch("touchStart", [x, y]);
       await touch("touchEnd");
       await expectResult("tap after a lost touch", {
+        clicked: "file6",
+        zoom: 1,
+      });
+    }
+    {
+      const { x, y } = await start();
+      await page.evaluate(() => {
+        for (const type of ["pointerup", "pointercancel", "click"]) {
+          window.addEventListener(type, (e) => e.stopImmediatePropagation(), {
+            capture: true,
+          });
+        }
+      });
+      await touch("touchStart", [x, y]);
+      await touch("touchEnd");
+      await expectResult("tap with only its touch end", {
         clicked: "file6",
         zoom: 1,
       });

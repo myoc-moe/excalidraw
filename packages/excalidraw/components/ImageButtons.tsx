@@ -267,6 +267,7 @@ export const ImageButtons = ({
             onPointerMove={app.followImageButtonPress}
             onPointerUp={app.followImageButtonPress}
             onPointerCancel={app.followImageButtonPress}
+            onTouchEnd={app.endImageButtonTouch}
             // the focus stays in the editor
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => app.clickImageButton(event, onClick)}
