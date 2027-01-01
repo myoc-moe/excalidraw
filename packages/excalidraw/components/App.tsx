@@ -3123,6 +3123,19 @@ class App extends React.Component<AppProps, AppState> {
     });
   };
 
+  /** MyOC: code that moves the view ends a glide of the wheel. An update with
+   * the view as it is (actions give back the whole state) does not */
+  private stopGlideOnViewChange = (update: Partial<AppState>) => {
+    const { zoom, scrollX, scrollY } = { ...this.state, ...update };
+    if (
+      zoom.value !== this.state.zoom.value ||
+      scrollX !== this.state.scrollX ||
+      scrollY !== this.state.scrollY
+    ) {
+      this.wheel.stopGlide();
+    }
+  };
+
   public syncActionResult = withBatchedUpdates((actionResult: ActionResult) => {
     if (this.unmounted || actionResult === false) {
       return;
@@ -3177,16 +3190,7 @@ class App extends React.Component<AppProps, AppState> {
             : null;
       }
 
-      // MyOC: an action that moves the view ends a glide of the wheel. Most
-      // give back the whole state, with the view as it was
-      const nextView = { ...this.state, ...actionResult.appState };
-      if (
-        nextView.zoom.value !== this.state.zoom.value ||
-        nextView.scrollX !== this.state.scrollX ||
-        nextView.scrollY !== this.state.scrollY
-      ) {
-        this.wheel.stopGlide();
-      }
+      this.stopGlideOnViewChange(actionResult.appState || {});
 
       this.setState((prevAppState) => {
         const actionAppState = actionResult.appState || {};
@@ -5510,14 +5514,7 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (appState) {
-        // MyOC: code that sets the view ends a glide of the wheel
-        if (
-          "zoom" in appState ||
-          "scrollX" in appState ||
-          "scrollY" in appState
-        ) {
-          this.wheel.stopGlide();
-        }
+        this.stopGlideOnViewChange(appState as Partial<AppState>);
         this.setState(appState as Pick<AppState, K> | null);
       }
 

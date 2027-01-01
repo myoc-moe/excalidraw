@@ -87,6 +87,7 @@ export const MobileMenu = ({
         type="button"
         className="scroll-back-to-content"
         onClick={() => {
+          app.wheel.stopGlide();
           setAppState((appState) => ({
             ...getScrollToContentState(elements, appState),
           }));
