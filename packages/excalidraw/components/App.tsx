@@ -3177,6 +3177,17 @@ class App extends React.Component<AppProps, AppState> {
             : null;
       }
 
+      // MyOC: an action that moves the view ends a glide of the wheel. Most
+      // give back the whole state, with the view as it was
+      const nextView = { ...this.state, ...actionResult.appState };
+      if (
+        nextView.zoom.value !== this.state.zoom.value ||
+        nextView.scrollX !== this.state.scrollX ||
+        nextView.scrollY !== this.state.scrollY
+      ) {
+        this.wheel.stopGlide();
+      }
+
       this.setState((prevAppState) => {
         const actionAppState = actionResult.appState || {};
 
@@ -3559,6 +3570,7 @@ class App extends React.Component<AppProps, AppState> {
       this.elementRenderOverrides = new Map();
       this.elementRenderOffsets = new Map();
       this.scene.replaceAllElements([]);
+      this.wheel.stopGlide();
       this.setState((state) => ({
         ...getDefaultAppState(),
         isLoading: opts?.resetLoadingState ? false : state.isLoading,
@@ -5049,6 +5061,7 @@ class App extends React.Component<AppProps, AppState> {
     target: { scrollX: number; scrollY: number; zoom: number },
     _opts?: { animate?: boolean; duration?: number },
   ) => {
+    this.wheel.stopGlide();
     this.setState({
       scrollX: target.scrollX,
       scrollY: target.scrollY,
@@ -5497,6 +5510,14 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (appState) {
+        // MyOC: code that sets the view ends a glide of the wheel
+        if (
+          "zoom" in appState ||
+          "scrollX" in appState ||
+          "scrollY" in appState
+        ) {
+          this.wheel.stopGlide();
+        }
         this.setState(appState as Pick<AppState, K> | null);
       }
 

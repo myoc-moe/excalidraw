@@ -7,6 +7,8 @@ import { decodeThumbHash } from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
 
+import { actionResetZoom } from "../actions/actionCanvas";
+
 import { Excalidraw } from "../index";
 import { promptEditors } from "../reactUtils";
 import { FrameBudget } from "../renderer/webgl/frameBudget";
@@ -27,6 +29,8 @@ import {
   useFakeWebGL,
 } from "./helpers/webgl";
 import { GlobalTestState, render, unmountComponent } from "./test-utils";
+
+import type { NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
@@ -1278,6 +1282,69 @@ describe("MyOC: the experimental WebGL renderer", () => {
     // and else it gets to its end
     act(() => h.app.wheel.zoomBy(-100));
     await waitFor(() => expect(h.state.zoom.value).toBeCloseTo(0.6));
+  });
+
+  // 500, 300 of the scene in the top left corner, at the zoom from before the
+  // glide: a zoom alone does not tell it from the first frames of the glide
+  const view = { scrollX: -500, scrollY: -300, zoom: 1 };
+  const bounds = () =>
+    [500, 300, 500 + h.state.width, 300 + h.state.height] as const;
+
+  it.each([
+    [
+      "setViewport with an animation",
+      () =>
+        h.app.viewport.setViewport({
+          target: bounds(),
+          fit: "contain",
+          viewportZoomFactor: 1,
+          animation: { duration: 100 },
+        }),
+    ],
+    [
+      "setViewport at once",
+      () =>
+        h.app.viewport.setViewport({
+          target: bounds(),
+          fit: "contain",
+          viewportZoomFactor: 1,
+          animation: false,
+        }),
+    ],
+    [
+      "updateScene",
+      () =>
+        h.app.updateScene({
+          appState: {
+            scrollX: view.scrollX,
+            scrollY: view.scrollY,
+            zoom: { value: view.zoom as NormalizedZoomValue },
+          },
+        }),
+    ],
+    ["scrollToViewport", () => h.app.scrollToViewport(view)],
+  ])("ends the glide of the wheel on %s", async (_, setView) => {
+    await render(<Excalidraw renderer="webgl" />);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    act(() => h.app.wheel.zoomBy(-200));
+    expect(h.state.zoom.value).toBeGreaterThan(1);
+    act(() => setView());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(h.state.zoom.value).toBe(view.zoom);
+    expect(h.state.scrollX).toBeCloseTo(view.scrollX);
+    expect(h.state.scrollY).toBeCloseTo(view.scrollY);
+  });
+
+  it.each([
+    ["an action", () => h.app.actionManager.executeAction(actionResetZoom)],
+    ["a reset of the scene", () => h.app.api.resetScene()],
+  ])("ends the glide of the wheel on %s", async (_, setView) => {
+    await render(<Excalidraw renderer="webgl" />);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    act(() => h.app.wheel.zoomBy(-200));
+    act(() => setView());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(h.state.zoom.value).toBe(1);
   });
 
   it("leaves nothing of the other renderer behind", async () => {

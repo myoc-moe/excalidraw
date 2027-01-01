@@ -47,6 +47,8 @@ Please add the latest change on the top under the correct section.
 
 ### Fixes
 
+- MyOC: a glide of the mouse wheel (`renderer="webgl"`) now ends when code sets the view: `setViewport`, `updateScene` with a zoom or a scroll, `scrollToViewport`, `resetScene` and actions that move the view. Before, the next step of the glide ended the animation of `setViewport`, or zoomed on from the new view, so a view that the host set during a glide was lost.
+
 - MyOC: a pinch, a pan and a drag can start on a button of an image ("Load Large GIF", the download button). Before, a pinch that began there moved the image. A tap still runs the button, and the focus goes back to the editor. The buttons stay on a rotated image and in a turned view, and hide while the image is cropped or another one covers all of it. With a right-to-left language, they make room for the sidebar on the left.
 
 - MyOC: the status icons of an image (download error, progress, upload) no longer show through an opaque image or solid shape on top of it, and take no clicks where they are covered.
