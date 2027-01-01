@@ -1343,7 +1343,7 @@ describe("MyOC: the experimental WebGL renderer", () => {
   it.each([
     [0, 200],
     [40, -200],
-    [100, 200],
+    [80, 200],
   ])(
     "ends the glide of the wheel %i ms after a notch of %i",
     async (delay, deltaY) => {
@@ -1380,10 +1380,11 @@ describe("MyOC: the experimental WebGL renderer", () => {
       return element!;
     });
     act(() => h.app.wheel.zoomBy(-200));
+    expect(h.state.zoom.value).toBeGreaterThan(1);
     fireEvent.click(button);
     const { scrollX, scrollY, zoom } = h.state;
     expect(scrollX).toBeLessThan(-1000);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    await wait(300);
     expect(h.state.zoom).toBe(zoom);
     expect(h.state.scrollX).toBe(scrollX);
     expect(h.state.scrollY).toBe(scrollY);
