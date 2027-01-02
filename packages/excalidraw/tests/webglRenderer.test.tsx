@@ -1,11 +1,13 @@
 import React from "react";
-import { act, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { MIME_TYPES } from "@excalidraw/common";
 import { decodeThumbHash } from "@excalidraw/element";
 
 import type { FileId } from "@excalidraw/element/types";
+
+import { actionResetZoom } from "../actions/actionCanvas";
 
 import { Excalidraw } from "../index";
 import { promptEditors } from "../reactUtils";
@@ -27,6 +29,8 @@ import {
   useFakeWebGL,
 } from "./helpers/webgl";
 import { GlobalTestState, render, unmountComponent } from "./test-utils";
+
+import type { NormalizedZoomValue } from "../types";
 
 const { h } = window;
 
@@ -655,6 +659,36 @@ describe("MyOC: the experimental WebGL renderer", () => {
       await waitFor(() => expect(getGif("near")).toBeTruthy());
     });
 
+    it("play when they come long after their still image", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("late");
+      await settle();
+      // the fade of the still image ends with a new list, which would hide it
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const frames = [1, 2].map(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 800;
+        return canvas;
+      });
+      // as at the end of "Load Large GIF"
+      h.app.imageCache.set(
+        "late" as FileId,
+        {
+          ...h.app.imageCache.get("late" as FileId),
+          gifDecodeStatus: "success",
+          gif: { frames, delays: [50, 50], width: 800, height: 800 },
+        } as any,
+      );
+      act(() => h.app.handleImageCacheUpdate("late" as FileId));
+      await waitFor(() => expect(getGif("late")?.frame).toBe(frames[0]));
+
+      API.updateElement(h.elements[0] as any, {
+        gifPlayback: { frameIndex: 0, speed: 1, playing: true },
+      });
+      await waitFor(() => expect(getGif("late").frame).toBe(frames[1]));
+      await waitFor(() => expect(getGif("late").frame).toBe(frames[0]));
+    });
+
     it("share their limit", async () => {
       await render(<Excalidraw renderer="webgl" />);
       for (let i = 0; i < 60; i++) {
@@ -970,6 +1004,99 @@ describe("MyOC: the experimental WebGL renderer", () => {
     expect(getRecord("a").current.size).toBeGreaterThanOrEqual(400);
   });
 
+  describe("mipmaps, which take much memory in small textures", () => {
+    const hasMipmaps = (id: string) => getRecord(id).current.hasMipmaps;
+    const countMade = () =>
+      fake.contexts[0].calls.filter((name) => name === "createTexture").length;
+
+    it("are in all large textures, but not in small ones", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("a");
+      addPhoto("b", 5000);
+      await settle();
+      expect(hasMipmaps("a")).toBe(true);
+      const { images } = getBackend() as any;
+      images.shrink(getRecord("a"), 200);
+      expect(getRecord("a").current.size).toBeLessThanOrEqual(256);
+      expect(hasMipmaps("a")).toBe(false);
+      // a smaller one can still be made of it
+      images.shrink(getRecord("a"), 64);
+      expect(getRecord("a").current.size).toBeLessThan(128);
+      expect(hasMipmaps("a")).toBe(false);
+    });
+
+    it("come when a zoom out shows the image smaller, and only once", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      API.setAppState({ zoom: { value: 0.4 as any } });
+      addPhoto("photo");
+      await settle();
+      expect(getRecord("photo").current.size).toBeLessThanOrEqual(256);
+      expect(hasMipmaps("photo")).toBe(false);
+
+      API.setAppState({ zoom: { value: 0.1 as any } });
+      await waitFor(() => expect(hasMipmaps("photo")).toBe(true));
+      await settle();
+      const count = countMade();
+      const { images } = getBackend() as any;
+      // the one before goes a moment later
+      await waitFor(() =>
+        expect(images.getBytes()).toBe(getRecord("photo").current.bytes),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(countMade()).toBe(count);
+    });
+
+    it("are there for the smaller one of two elements with one file", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      API.setAppState({ zoom: { value: 0.4 as any } });
+      addPhoto("photo");
+      await settle();
+      expect(hasMipmaps("photo")).toBe(false);
+      const [image] = h.elements;
+      API.setElements([
+        image,
+        { ...image, id: "small", x: 500, width: 100, height: 100 } as any,
+      ]);
+      await waitFor(() => expect(hasMipmaps("photo")).toBe(true));
+      await settle();
+    });
+
+    it("are not made in a zoom in or a pan", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      API.setAppState({ zoom: { value: 0.4 as any } });
+      for (let i = 0; i < 6; i++) {
+        addPhoto(`photo${i}`, i * 500);
+      }
+      await settle();
+      const { images } = getBackend() as any;
+      const addMipmaps = vi.spyOn(images, "addMipmaps");
+      for (let i = 1; i <= 15; i++) {
+        API.setAppState({ scrollX: -i * 60 });
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+      for (let i = 1; i <= 15; i++) {
+        API.setAppState({ zoom: { value: (0.4 * 1.2 ** i) as any } });
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+      await settle();
+      expect(addMipmaps).not.toHaveBeenCalled();
+    });
+
+    it("are not in the picture of an image that is far away", async () => {
+      await render(<Excalidraw renderer="webgl" />);
+      addPhoto("photo");
+      addPhoto("far", 50_000);
+      await settle();
+      const { images } = getBackend() as any;
+      const record = getRecord("far");
+      expect(record.lastUse).not.toBe(images.now);
+      const target = images.create(64, 64, record);
+      expect(target.hasMipmaps).toBe(false);
+      expect(target.bytes).toBe(64 * 64 * 4);
+      images.free(target);
+    });
+  });
+
   it("replaces a worker that never answers", async () => {
     await render(<Excalidraw renderer="webgl" />);
     const { workers } = (getBackend() as any).images;
@@ -1155,6 +1282,112 @@ describe("MyOC: the experimental WebGL renderer", () => {
     // and else it gets to its end
     act(() => h.app.wheel.zoomBy(-100));
     await waitFor(() => expect(h.state.zoom.value).toBeCloseTo(0.6));
+  });
+
+  // 500, 300 of the scene in the top left corner, at the zoom from before the
+  // glide: a zoom alone does not tell it from the first frames of the glide
+  const view = { scrollX: -500, scrollY: -300, zoom: 1 };
+
+  const setViewport = (animation: false | { duration: number }) =>
+    h.app.viewport.setViewport({
+      target: [500, 300, 500 + h.state.width, 300 + h.state.height],
+      fit: "contain",
+      viewportZoomFactor: 1,
+      animation,
+    });
+
+  const startGlide = async (deltaY: number) => {
+    await render(<Excalidraw renderer="webgl" />);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    act(() => h.app.wheel.zoomBy(deltaY));
+    expect(h.state.zoom.value).not.toBe(1);
+  };
+
+  const wait = (ms: number) =>
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  it.each([
+    ["setViewport with an animation", () => setViewport({ duration: 100 })],
+    ["setViewport at once", () => setViewport(false)],
+    [
+      "updateScene",
+      () =>
+        h.app.updateScene({
+          appState: {
+            scrollX: view.scrollX,
+            scrollY: view.scrollY,
+            zoom: { value: view.zoom as NormalizedZoomValue },
+          },
+        }),
+    ],
+    ["scrollToViewport", () => h.app.scrollToViewport(view)],
+  ])("ends the glide of the wheel on %s", async (_, setView) => {
+    await startGlide(-200);
+    act(() => setView());
+    await wait(300);
+    expect(h.state.zoom.value).toBe(view.zoom);
+    expect(h.state.scrollX).toBeCloseTo(view.scrollX);
+    expect(h.state.scrollY).toBeCloseTo(view.scrollY);
+  });
+
+  it.each([
+    ["an action", () => h.app.actionManager.executeAction(actionResetZoom)],
+    ["a reset of the scene", () => h.app.api.resetScene()],
+  ])("ends the glide of the wheel on %s", async (_, setView) => {
+    await startGlide(-200);
+    act(() => setView());
+    await wait(300);
+    expect(h.state.zoom.value).toBe(1);
+  });
+
+  it.each([
+    [0, 200],
+    [40, -200],
+    [80, 200],
+  ])(
+    "ends the glide of the wheel %i ms after a notch of %i",
+    async (delay, deltaY) => {
+      await startGlide(deltaY);
+      await wait(delay);
+      act(() => setViewport({ duration: 100 }));
+      await wait(300);
+      expect(h.state.zoom.value).toBe(view.zoom);
+      expect(h.state.scrollX).toBeCloseTo(view.scrollX);
+    },
+  );
+
+  it("keeps the glide on an update that leaves the view as it is", async () => {
+    await startGlide(-200);
+    act(() =>
+      h.app.updateScene({
+        appState: { ...h.state, viewBackgroundColor: "#000000" },
+      }),
+    );
+    await waitFor(() => expect(h.state.zoom.value).toBeCloseTo(1.1));
+  });
+
+  it('ends the glide of the wheel on "Scroll back to content"', async () => {
+    await render(<Excalidraw renderer="webgl" />);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    API.setElements([
+      API.createElement({ type: "rectangle", x: 5000, y: 5000, width: 100 }),
+    ]);
+    const button = await waitFor(() => {
+      const element = GlobalTestState.renderResult.container.querySelector(
+        ".scroll-back-to-content",
+      );
+      expect(element).not.toBe(null);
+      return element!;
+    });
+    act(() => h.app.wheel.zoomBy(-200));
+    expect(h.state.zoom.value).toBeGreaterThan(1);
+    fireEvent.click(button);
+    const { scrollX, scrollY, zoom } = h.state;
+    expect(scrollX).toBeLessThan(-1000);
+    await wait(300);
+    expect(h.state.zoom).toBe(zoom);
+    expect(h.state.scrollX).toBe(scrollX);
+    expect(h.state.scrollY).toBe(scrollY);
   });
 
   it("leaves nothing of the other renderer behind", async () => {

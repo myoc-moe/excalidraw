@@ -1,9 +1,14 @@
-import { MIME_TYPES, sceneCoordsToViewportCoords } from "@excalidraw/common";
+import {
+  MIME_TYPES,
+  sceneCoordsToViewportCoords,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/common";
 import { cleanup } from "@testing-library/react";
 
 import type { ExcalidrawImageElement, FileId } from "@excalidraw/element/types";
 import type { Radians } from "@excalidraw/math";
 
+import { IMAGE_BUTTON_METRICS } from "../components/imageButtonsLayout";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -98,21 +103,18 @@ const gifSetup = async (
 };
 
 const barStyle = () => {
-  const bar = document.querySelector<HTMLElement>(
-    ".gif-playback-controls:not(.gif-playback-controls--deferred)",
-  );
+  const bar = document.querySelector<HTMLElement>(".gif-playback-controls");
   expect(bar).not.toBeNull();
   return { left: parseFloat(bar!.style.left), top: parseFloat(bar!.style.top) };
 };
 
+/** the corner of the image that the button belongs to */
 const loadLargeStyle = () => {
-  const wrapper = document.querySelector<HTMLElement>(
-    ".gif-playback-controls--deferred",
-  );
+  const wrapper = document.querySelector<HTMLElement>(".image-buttons");
   expect(wrapper).not.toBeNull();
   return {
-    left: parseFloat(wrapper!.style.left),
-    top: parseFloat(wrapper!.style.top),
+    left: parseFloat(wrapper!.style.left) + IMAGE_BUTTON_METRICS.mouse.inset,
+    top: parseFloat(wrapper!.style.top) + IMAGE_BUTTON_METRICS.mouse.inset,
   };
 };
 
@@ -149,7 +151,7 @@ describe("GIF playback controls position", () => {
   );
 
   it.each([30, 90])(
-    "puts the bar and the Load Large GIF button at the box on screen in a view turned by %s degrees",
+    "puts the bar under the box on screen, and the Load Large GIF button on the image, in a view turned by %s degrees",
     async (degrees) => {
       const viewpointRotation = ((degrees * Math.PI) / 180) as Radians;
       await gifSetup({ viewpointRotation });
@@ -161,7 +163,6 @@ describe("GIF playback controls position", () => {
       ].map(([sceneX, sceneY]) =>
         sceneCoordsToViewportCoords({ sceneX, sceneY }, h.state),
       );
-      const right = Math.max(...corners.map(({ x }) => x));
       const bottom = Math.max(...corners.map(({ y }) => y));
       const bar = barStyle();
       expect(bar.left).toBeCloseTo(
@@ -172,8 +173,21 @@ describe("GIF playback controls position", () => {
       await act(async () => cleanup());
       await gifSetup({ viewpointRotation, gifDecodeStatus: "deferred" });
       const loadLarge = loadLargeStyle();
-      expect(loadLarge.left).toBeCloseTo(right);
-      expect(loadLarge.top).toBeCloseTo(bottom);
+      // its corner is on the image: in the scene box of it
+      const corner = viewportCoordsToSceneCoords(
+        { clientX: loadLarge.left, clientY: loadLarge.top },
+        h.state,
+      );
+      expect(corner.x).toBeGreaterThan(200 - 0.01);
+      expect(corner.x).toBeLessThan(400 + 0.01);
+      expect(corner.y).toBeGreaterThan(300 - 0.01);
+      expect(corner.y).toBeLessThan(450 + 0.01);
+      const center = sceneCoordsToViewportCoords(
+        { sceneX: 300, sceneY: 375 },
+        h.state,
+      );
+      expect(loadLarge.left).toBeGreaterThan(center.x);
+      expect(loadLarge.top).toBeGreaterThan(center.y);
     },
   );
 

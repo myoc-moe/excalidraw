@@ -1,0 +1,89 @@
+.excalidraw {
+  // In front of the canvases, behind the toolbars and menus.
+  .image-buttons {
+    position: absolute;
+    z-index: var(--zIndex-canvasButtons);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    // `left` and `top` are its bottom right corner
+    transform: translate(-100%, -100%);
+    pointer-events: none;
+    font-family: var(--ui-font);
+  }
+
+  // It can be larger than the pill that shows.
+  .image-buttons__button {
+    box-sizing: border-box;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    // as on the canvas: a pinch can start here
+    touch-action: none;
+    pointer-events: var(--ui-pointerEvents);
+
+    &:hover .image-buttons__pill {
+      background: rgb(52 55 58);
+    }
+
+    &:focus-visible {
+      outline: none;
+
+      .image-buttons__pill {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+      }
+    }
+  }
+
+  // the same as the canvas in `styles.scss`
+  &.excalidraw--non-interactive .image-buttons__button {
+    touch-action: pan-x pan-y;
+  }
+
+  &.excalidraw--non-interactive.excalidraw--allow-browser-zoom
+    .image-buttons__button {
+    touch-action: auto;
+  }
+
+  &.excalidraw--non-interactive.excalidraw--navigation .image-buttons__button {
+    touch-action: none;
+  }
+
+  // The same in the dark and the light theme: it sits on pictures.
+  .image-buttons__pill {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 6px;
+    border: 1px solid rgb(255 255 255 / 20%);
+    border-radius: 9px;
+    background: rgb(28 30 32 / 92%);
+    color: #f1eee8;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+
+    svg {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  .image-buttons__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+  }
+}

@@ -104,6 +104,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     rereadFile,
     knownImageCopies,
     mediumImages,
+    hostBottomInset,
     onPicturesLost,
     renderer,
     onRendererFallback,
@@ -257,6 +258,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           rereadFile={rereadFile}
           knownImageCopies={knownImageCopies}
           mediumImages={mediumImages}
+          hostBottomInset={hostBottomInset}
           onPicturesLost={onPicturesLost}
           renderer={renderer}
           onRendererFallback={onRendererFallback}
@@ -606,6 +608,7 @@ export type {
   EditorPreferences,
   ImageContextMenuItem,
   ImageDownloadErrorStatus,
+  ImageDownloadOffer,
   ImageUploadProgressStatus,
   ImageStatus,
   ImageStatusStyle,

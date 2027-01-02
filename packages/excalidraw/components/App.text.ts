@@ -318,6 +318,7 @@ export class AppText {
           tooLarge: "leave",
         });
         if (scroll) {
+          this.app.wheel.stopGlide();
           this.app.viewport.translate(scroll);
         }
       }

@@ -40,6 +40,7 @@ import type { ElementRenderState } from "@excalidraw/element";
 import type { Radians } from "@excalidraw/math";
 import type {
   ExcalidrawElement,
+  ExcalidrawGifCache,
   ExcalidrawImageElement,
   FileId,
   NonDeletedExcalidrawElement,
@@ -149,6 +150,8 @@ type InitializedImage = NonDeletedExcalidrawElement &
 /** What a list needs to know about an element. Stays until the element or
  * something around it changes. */
 type Node = {
+  /** what the last list knew of it */
+  gif?: ExcalidrawGifCache;
   element: NonDeletedExcalidrawElement;
   version: number;
   /** the text in it, or null */
@@ -889,6 +892,13 @@ export class WebGLBackend implements SceneBackend {
       (isIframeLikeElement(element) ? onTop : nodes).push(node!);
       if (isInitializedImageElement(element)) {
         fileIds.add(element.fileId);
+        // It can come long after the still image, e.g. of "Load Large GIF". The
+        // element does not change then.
+        const gif = renderConfig.imageCache.get(element.fileId)?.gif;
+        if (node!.gif !== gif) {
+          node!.gif = gif;
+          hasChanged = true;
+        }
       }
     }
     // while a flowchart is made with the keyboard
@@ -1276,6 +1286,7 @@ export class WebGLBackend implements SceneBackend {
             this.images.want(
               record,
               node.span * Math.min(scale, soonScale),
+              node.span * scale,
               false,
               3 + Math.hypot(x, y),
             );
@@ -1298,6 +1309,7 @@ export class WebGLBackend implements SceneBackend {
             record,
             // in a zoom in, the others leave the view soon
             isZoomIn && !isSoon(bounds) ? size : node.span * soonScale,
+            size,
             isIn,
             distance +
               (isZoomIn && !isSoon(bounds) ? 2 : 0) +

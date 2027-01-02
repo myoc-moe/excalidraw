@@ -26,7 +26,11 @@ import * as filesystemModule from "../data/filesystem";
 import { serializeAsJSON } from "../data/json";
 import { encodePngMetadata } from "../data/image";
 import { Excalidraw } from "../index";
-import { renderImageErrorIcon } from "../renderer/interactiveScene";
+import {
+  clipOutOccludersAbove,
+  getImageOverlayOccluders,
+  renderImageErrorIcon,
+} from "../renderer/interactiveScene";
 
 import { createPasteEvent } from "../clipboard";
 
@@ -701,6 +705,70 @@ describe("image insertion", () => {
     expect(uploadStatusAction).toHaveBeenCalledWith(fileId);
   });
 
+  it("MyOC regression: a covered image status icon takes no clicks", async () => {
+    await setup();
+
+    const fileId = "covered-file" as FileId;
+    const errorAction = vi.fn();
+    const covered = API.createElement({
+      type: "image",
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 100,
+      fileId,
+    });
+    h.app.api.setDownloadError(fileId, { onClick: errorAction });
+
+    const clickIcon = () => {
+      const { x: clientX, y: clientY } = sceneCoordsToViewportCoords(
+        { sceneX: 150, sceneY: 150 },
+        h.state,
+      );
+      fireEvent.click(GlobalTestState.interactiveCanvas, {
+        button: 0,
+        clientX,
+        clientY,
+      });
+    };
+
+    const cover = (
+      type: "image" | "rectangle" | "ellipse" | "diamond",
+      x: number,
+      y: number,
+      opacity = 100,
+    ) =>
+      API.createElement({
+        type,
+        x,
+        y,
+        width: 100,
+        height: 100,
+        backgroundColor: "#ffffff",
+        fillStyle: "solid",
+        opacity,
+      });
+
+    for (const type of ["image", "rectangle", "ellipse", "diamond"] as const) {
+      API.setElements([covered, cover(type, 110, 110)]);
+      clickIcon();
+    }
+    expect(errorAction).not.toHaveBeenCalled();
+
+    // below the image, see-through, or only the bounding box is over the icon
+    for (const elements of [
+      [cover("image", 110, 110), covered],
+      [covered, cover("image", 110, 110, 50)],
+      [covered, cover("diamond", 145, 145)],
+      [covered, cover("ellipse", 145, 145)],
+    ]) {
+      errorAction.mockClear();
+      API.setElements(elements);
+      clickIcon();
+      expect(errorAction).toHaveBeenCalledWith(fileId);
+    }
+  });
+
   it("keeps temporary image placeholders out of files and replaces them with canonical files", async () => {
     await setupImageTest(
       [
@@ -1303,7 +1371,8 @@ describe("image insertion", () => {
     );
 
     API.clearSelection();
-    API.setAppState({ viewModeEnabled: true });
+    // a button shows only on an image in the view
+    API.setAppState({ viewModeEnabled: true, width: 1200, height: 900 });
 
     await waitFor(() => {
       expect(
@@ -2358,5 +2427,69 @@ describe("renderImageErrorIcon", () => {
 
     expect(count("fill")).toBe(3);
     expect(count("fillText")).toBe(0);
+  });
+});
+
+describe("MyOC regression: image status overlay occlusion", () => {
+  const clips = (
+    elements: NonDeletedExcalidrawElement[],
+    imageIndex: number,
+  ) => {
+    const elementsMap = new Map(elements.map((el) => [el.id, el]));
+    const context = {
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      ellipse: vi.fn(),
+      closePath: vi.fn(),
+      clip: vi.fn(),
+    };
+    clipOutOccludersAbove(
+      context as unknown as CanvasRenderingContext2D,
+      elements[imageIndex],
+      imageIndex,
+      getImageOverlayOccluders(elements, elementsMap as any),
+      elementsMap as any,
+      { scrollX: 0, scrollY: 0, zoom: { value: 1 } } as any,
+    );
+    return context.clip.mock.calls.length;
+  };
+
+  const image = (x: number, y: number, opacity = 100) =>
+    API.createElement({
+      type: "image",
+      x,
+      y,
+      width: 100,
+      height: 100,
+      opacity,
+    });
+
+  it("hides the overlay under images stacked above", () => {
+    expect(clips([image(0, 0), image(50, 50)], 0)).toBe(1);
+  });
+
+  it("keeps the overlay of the topmost or uncovered image", () => {
+    expect(clips([image(0, 0), image(50, 50)], 1)).toBe(0);
+    expect(clips([image(0, 0), image(500, 500)], 0)).toBe(0);
+    expect(clips([image(0, 0), image(50, 50, 50)], 0)).toBe(0);
+  });
+
+  it("only treats opaque shapes as covering", () => {
+    const shape = (backgroundColor: string, opacity = 100) =>
+      API.createElement({
+        type: "rectangle",
+        x: 20,
+        y: 20,
+        width: 50,
+        height: 50,
+        fillStyle: "solid",
+        backgroundColor,
+        opacity,
+      });
+    expect(clips([image(0, 0), shape("#ffffff")], 0)).toBe(1);
+    expect(clips([image(0, 0), shape("transparent")], 0)).toBe(0);
+    expect(clips([image(0, 0), shape("#ffffff", 50)], 0)).toBe(0);
   });
 });

@@ -391,7 +391,10 @@ import {
 } from "../keymap";
 import { getActionShortcut } from "../actions/shortcuts";
 
-import { getImageStatusOverlayPosition } from "../renderer/interactiveScene";
+import {
+  getImageStatusOverlayPosition,
+  isImageOverlayOccludedAtPoint,
+} from "../renderer/interactiveScene";
 import { resolveDotGridStyle } from "../renderer/dotGrid";
 import { CanvasLayers } from "../renderer/canvasLayers";
 import { ZoomRedraw } from "../renderer/zoomRedraw";
@@ -449,6 +452,7 @@ import {
 import { AppHost } from "./App.host";
 import { CursorHint, CursorHints } from "./CursorHint";
 import { ViewRotationIndicator } from "./ViewRotationIndicator";
+import { ImageButtons } from "./ImageButtons";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 
 import {
@@ -631,6 +635,8 @@ let isDraggingScrollBar: boolean = false;
 let currentScrollBars: ScrollBars = { horizontal: null, vertical: null };
 let touchTimeout = 0;
 let invalidateContextMenu = false;
+/** MyOC: px that a finger can slide in a tap on a button of an image */
+const IMAGE_BUTTON_TOUCH_SLOP = 16;
 
 /**
  * Map of youtube embed video states
@@ -880,6 +886,10 @@ class App extends React.Component<AppProps, AppState> {
     clientX: number;
     clientY: number;
     statusButtonId: string | null;
+    /** of an HTML button (`ImageButtons`) */
+    run?: () => void;
+    /** of an HTML button */
+    pointerType?: string;
     /** the pointer up, once the press ended as a tap */
     release: React.PointerEvent<HTMLElement> | null;
   } | null = null;
@@ -1114,6 +1124,7 @@ class App extends React.Component<AppProps, AppState> {
       setAllSpoileredFilesVisibility: this.spoilers.setAllFilesVisibility,
       getSpoileredFiles: this.spoilers.getFiles,
       setDownloadProgress: this.setDownloadProgress,
+      setDownloadOffer: this.setDownloadOffer,
       setDownloadError: this.setDownloadError,
       setUploadProgress: this.setUploadProgress,
       addImageElementsToScene: this.addImageElementsToScene,
@@ -2811,6 +2822,14 @@ class App extends React.Component<AppProps, AppState> {
                             ]}
                           />
                           {this.isDefaultUIEnabled() && <CursorHint />}
+                          {this.isDefaultUIEnabled() && (
+                            <ImageButtons
+                              app={this}
+                              files={this.files}
+                              onContextMenu={this.handleCanvasContextMenu}
+                              hostBottomInset={this.props.hostBottomInset}
+                            />
+                          )}
                           {this.isDefaultUIEnabled() &&
                             this.props.viewRotationEnabled && (
                               <ViewRotationIndicator
@@ -3108,6 +3127,19 @@ class App extends React.Component<AppProps, AppState> {
     });
   };
 
+  /** MyOC: code that moves the view ends a glide of the wheel. An update with
+   * the view as it is (actions give back the whole state) does not */
+  private stopGlideOnViewChange = (update: Partial<AppState>) => {
+    const { zoom, scrollX, scrollY } = { ...this.state, ...update };
+    if (
+      zoom.value !== this.state.zoom.value ||
+      scrollX !== this.state.scrollX ||
+      scrollY !== this.state.scrollY
+    ) {
+      this.wheel.stopGlide();
+    }
+  };
+
   public syncActionResult = withBatchedUpdates((actionResult: ActionResult) => {
     if (this.unmounted || actionResult === false) {
       return;
@@ -3161,6 +3193,8 @@ class App extends React.Component<AppProps, AppState> {
             ? nextElement
             : null;
       }
+
+      this.stopGlideOnViewChange(actionResult.appState || {});
 
       this.setState((prevAppState) => {
         const actionAppState = actionResult.appState || {};
@@ -3544,6 +3578,7 @@ class App extends React.Component<AppProps, AppState> {
       this.elementRenderOverrides = new Map();
       this.elementRenderOffsets = new Map();
       this.scene.replaceAllElements([]);
+      this.wheel.stopGlide();
       this.setState((state) => ({
         ...getDefaultAppState(),
         isLoading: opts?.resetLoadingState ? false : state.isLoading,
@@ -5034,6 +5069,7 @@ class App extends React.Component<AppProps, AppState> {
     target: { scrollX: number; scrollY: number; zoom: number },
     _opts?: { animate?: boolean; duration?: number },
   ) => {
+    this.wheel.stopGlide();
     this.setState({
       scrollX: target.scrollX,
       scrollY: target.scrollY,
@@ -5290,6 +5326,16 @@ class App extends React.Component<AppProps, AppState> {
     this.imageLoadingProgressEmitter.trigger();
   };
 
+  public setDownloadOffer: ExcalidrawImperativeAPI["setDownloadOffer"] = (
+    fileId,
+    offer,
+  ) => {
+    this.updateImageStatus(fileId, (previous) => ({
+      ...previous,
+      downloadOffer: offer,
+    }));
+  };
+
   public setDownloadError: ExcalidrawImperativeAPI["setDownloadError"] = (
     fileId,
     error,
@@ -5347,7 +5393,11 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    if (next.downloadError === undefined && !next.uploadProgress) {
+    if (
+      next.downloadError === undefined &&
+      !next.uploadProgress &&
+      !next.downloadOffer
+    ) {
       this.imageStatus.delete(fileId);
     } else {
       this.imageStatus.set(fileId, next);
@@ -5360,6 +5410,9 @@ class App extends React.Component<AppProps, AppState> {
     next: ImageStatus | undefined,
   ) => {
     return (
+      previous?.downloadOffer?.label === next?.downloadOffer?.label &&
+      previous?.downloadOffer?.name === next?.downloadOffer?.name &&
+      previous?.downloadOffer?.onClick === next?.downloadOffer?.onClick &&
       !!previous?.downloadError === !!next?.downloadError &&
       !!previous?.uploadProgress === !!next?.uploadProgress &&
       previous?.downloadError?.backgroundColor ===
@@ -5465,6 +5518,7 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (appState) {
+        this.stopGlideOnViewChange(appState as Partial<AppState>);
         this.setState(appState as Pick<AppState, K> | null);
       }
 
@@ -6874,6 +6928,14 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
+    // MyOC: both clicks were on a button of an image
+    if (
+      this.imageButtonTapEvent &&
+      this.imageButtonTapEvent === this.lastPointerUpEvent
+    ) {
+      return;
+    }
+
     // MyOC: a click of this double-click showed the file. The double-click
     // does nothing to that image (no smart zoom, no crop).
     if (this.spoilers.isDoubleClickOfReveal(event)) {
@@ -7136,6 +7198,11 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   private handleCanvasClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    // this is the click of that press
+    this.hasPressedImageButton = false;
+    if (this.endImageButtonPress(event)) {
+      return;
+    }
     if (!this.isInteractionEnabled()) {
       return;
     }
@@ -7199,14 +7266,110 @@ class App extends React.Component<AppProps, AppState> {
     ];
   };
 
+  /** the press of the last click on an HTML button was handled as a pointer */
+  private hasPressedImageButton = false;
+
+  /**
+   * MyOC: a press on an HTML button of an image. The canvas gets the pointer, so
+   * that a pinch, a pan and a long press can start there. A tap runs the button
+   * (`handleCanvasPointerUp`), any other press with a tool does nothing.
+   */
+  public pressImageButton = (
+    event: React.PointerEvent<HTMLElement>,
+    run: () => void,
+  ) => {
+    // an open sidebar or menu stays, as with any other button
+    event.stopPropagation();
+    this.hasPressedImageButton = true;
+    this.handleCanvasPointerDown(event, run);
+  };
+
+  /**
+   * MyOC: a pointer event of a press that stayed on the button. The canvas has
+   * the pointer then only if the browser moved it there, and we cannot rely on
+   * that for a finger.
+   */
+  public followImageButtonPress = (event: React.PointerEvent<HTMLElement>) => {
+    if (!gesture.pointers.has(event.pointerId)) {
+      // the mouse only passes over it
+      return;
+    }
+    const canvasEvent = event as React.PointerEvent<HTMLCanvasElement>;
+    if (event.type === "pointermove") {
+      this.handleCanvasPointerMove(canvasEvent);
+    } else if (event.type === "pointerup") {
+      this.handleCanvasPointerUp(canvasEvent);
+    } else {
+      this.handleCanvasPointerCancel(canvasEvent);
+    }
+  };
+
+  /**
+   * MyOC: a click on the button. It runs it when the press has not ended in
+   * another way (no pointer up came), or when there was none: the keyboard, or a
+   * screen reader.
+   */
+  public clickImageButton = (event: React.MouseEvent, run: () => void) => {
+    const isPress = this.hasPressedImageButton && event.detail > 0;
+    this.hasPressedImageButton = false;
+    if (!isPress) {
+      this.imageButtonPress = null;
+      this.runImageButton(run);
+    } else {
+      this.endImageButtonPress(event);
+    }
+  };
+
+  /**
+   * MyOC: the last finger left the button. The touch events always go to the
+   * element under the press, also when the pointer events went elsewhere. They
+   * come after the pointer up, so nearly always the press has ended.
+   */
+  public endImageButtonTouch = (event: React.TouchEvent<HTMLElement>) => {
+    const touch = event.changedTouches[0];
+    if (touch && !event.touches.length) {
+      this.endImageButtonPress(touch);
+    }
+  };
+
+  /** Returns whether a press on an HTML button waited for its end. */
+  private endImageButtonPress = (event: {
+    clientX: number;
+    clientY: number;
+  }) => {
+    const press = this.imageButtonPress;
+    if (!press?.run) {
+      return false;
+    }
+    this.imageButtonPress = null;
+    // its pointer up has not come, and will not
+    gesture.pointers.delete(press.pointerId);
+    this.resetContextMenuTimer();
+    // a pan that began with it
+    this.maybeCleanupAfterMissingPointerUp(null);
+    if (!this.isImageButtonDrag(press, event)) {
+      this.runImageButton(press.run);
+    }
+    return true;
+  };
+
+  private runImageButton = (run: () => void) => {
+    // the button can go now, and the focus with it
+    this.focusContainer();
+    run();
+  };
+
   private isImageButtonDrag = (
-    press: { clientX: number; clientY: number },
+    press: { clientX: number; clientY: number; pointerType?: string },
     event: { clientX: number; clientY: number },
   ) =>
     pointDistance(
       pointFrom(press.clientX, press.clientY),
       pointFrom(event.clientX, event.clientY),
-    ) >= DRAGGING_THRESHOLD;
+    ) >=
+    (press.pointerType === "touch"
+      ? IMAGE_BUTTON_TOUCH_SLOP
+      : DRAGGING_THRESHOLD);
 
   /**
    * MyOC: runs the button of an image that a finger or a pencil tapped on iOS.
@@ -7249,7 +7412,16 @@ class App extends React.Component<AppProps, AppState> {
       : this.scene.getNonDeletedElements();
     for (let index = elements.length - 1; index >= 0; index--) {
       const element = elements[index];
+      // the overlays below this element are hidden here, so they take no clicks
+      const hidesOverlaysBelow = isImageOverlayOccludedAtPoint(
+        element,
+        elementsMap,
+        scenePointer,
+      );
       if (!isImageElement(element) || !element.fileId) {
+        if (hidesOverlaysBelow) {
+          return null;
+        }
         continue;
       }
 
@@ -7284,6 +7456,10 @@ class App extends React.Component<AppProps, AppState> {
           id: `${element.id}:error`,
           onClick: () => errorAction(element.fileId!),
         };
+      }
+
+      if (hidesOverlaysBelow) {
+        return null;
       }
     }
 
@@ -7801,9 +7977,16 @@ class App extends React.Component<AppProps, AppState> {
     }
     if (
       this.imageButtonPress?.pointerId === event.pointerId &&
-      this.isImageButtonDrag(this.imageButtonPress, event)
+      this.isImageButtonDrag(
+        { ...this.imageButtonPress, pointerType: "" },
+        event,
+      )
     ) {
-      this.imageButtonPress = null;
+      // the touch events of an HTML button do not reach the canvas
+      invalidateContextMenu = true;
+      if (this.isImageButtonDrag(this.imageButtonPress, event)) {
+        this.imageButtonPress = null;
+      }
     }
     this.savePointer(event.clientX, event.clientY, this.state.cursorButton);
     this.lastPointerMoveEvent = event.nativeEvent;
@@ -8504,9 +8687,54 @@ class App extends React.Component<AppProps, AppState> {
 
   private handleCanvasPointerDown = (
     event: React.PointerEvent<HTMLElement>,
+    /** MyOC: what a tap does, on an HTML button of an image */
+    runImageButton?: () => void,
   ) => {
     // MyOC: before the first scene point of what the press starts
     this.rotate.finishAnimation();
+
+    if (event.isPrimary) {
+      // No other finger (or pencil, or mouse) is down. One that is still known
+      // has lost its end, and would make a pinch of this one.
+      for (const [id, { type }] of gesture.pointers) {
+        if (type === event.pointerType) {
+          gesture.pointers.delete(id);
+        }
+      }
+    }
+
+    if (
+      this.imageButtonPress?.pointerType !== "pen" ||
+      event.pointerType !== "touch"
+    ) {
+      // else it is the palm of the hand that holds the pencil
+      this.imageButtonPress = null;
+    }
+    if (runImageButton) {
+      try {
+        this.interactiveCanvas?.setPointerCapture?.(event.pointerId);
+      } catch {
+        // a press that a script sends has no pointer
+      }
+      const isPen = event.pointerType === "pen";
+      if (
+        event.button === POINTER_BUTTON.MAIN &&
+        // a palm can lie on the screen
+        ![...gesture.pointers.values()].some(
+          ({ type }) => !isPen || type !== "touch",
+        )
+      ) {
+        this.imageButtonPress = {
+          pointerType: event.pointerType,
+          pointerId: event.pointerId,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          statusButtonId: null,
+          run: runImageButton,
+          release: null,
+        };
+      }
+    }
 
     if (
       !this.isInteractionEnabled() &&
@@ -8552,22 +8780,24 @@ class App extends React.Component<AppProps, AppState> {
     // MyOC: before every early return (pans in view mode, with the hand tool
     // or the space key), so that the click can check where the press started
     this.spoilers.onPointerDown(event, scenePointer);
-    this.imageButtonPress =
+    if (
+      !runImageButton &&
       isIOS &&
       event.pointerType !== "mouse" &&
       event.button === POINTER_BUTTON.MAIN &&
       // no other finger, also not on a frame name, whose pointer up does not
       // reach the canvas
       !gesture.pointers.size
-        ? {
-            pointerId: event.pointerId,
-            clientX: event.clientX,
-            clientY: event.clientY,
-            statusButtonId:
-              this.getImageStatusButtonAtPosition(scenePointer)?.id ?? null,
-            release: null,
-          }
-        : null;
+    ) {
+      this.imageButtonPress = {
+        pointerId: event.pointerId,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        statusButtonId:
+          this.getImageStatusButtonAtPosition(scenePointer)?.id ?? null,
+        release: null,
+      };
+    }
 
     // MyOC: Intercept pointer-down for the held-F target-zoom gesture.
     if (this.handleSmartZoomPointerDown(event, scenePointer)) {
@@ -8578,7 +8808,7 @@ class App extends React.Component<AppProps, AppState> {
     const target = event.target as HTMLElement;
     // capture subsequent pointer events to the canvas
     // this makes other elements non-interactive until pointer up
-    if (target.setPointerCapture) {
+    if (!runImageButton && target.setPointerCapture) {
       target.setPointerCapture(event.pointerId);
     }
 
@@ -8627,6 +8857,7 @@ class App extends React.Component<AppProps, AppState> {
     this.updateGestureOnPointerDown(event);
 
     if (isHoldingZ) {
+      this.imageButtonPress = null;
       event.preventDefault();
       this.focusContainer();
       this.zDragZoom = {
@@ -8718,6 +8949,11 @@ class App extends React.Component<AppProps, AppState> {
     // else it will send pointer state & laser pointer events in collab when
     // panning
     if (this.rotate.start(event) || this.pan.start(event)) {
+      return;
+    }
+
+    // MyOC: it selects, draws and moves nothing
+    if (runImageButton) {
       return;
     }
 
@@ -8978,6 +9214,10 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerCancel = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
+    if (!this.imageButtonPress?.run) {
+      this.imageButtonPress = null;
+    }
+    // else a click can still come (`endImageButtonPress`)
     this.removePointer(event);
     this.maybeCleanupAfterMissingPointerUp(event.nativeEvent);
   };
@@ -8985,6 +9225,22 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerUp = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
+    const press = this.imageButtonPress;
+    if (press?.run) {
+      this.imageButtonPress = null;
+      if (
+        press.pointerId === event.pointerId &&
+        !this.isImageButtonDrag(press, event)
+      ) {
+        this.removePointer(event);
+        // the click and the double click that follow do nothing on the canvas
+        this.lastPointerUpEvent = event;
+        this.lastPointerUpIsDoubleClick = false;
+        this.imageButtonTapEvent = event;
+        this.runImageButton(press.run);
+        return;
+      }
+    }
     if (!this.isInteractionEnabled()) {
       if (this.isLinksEnabled() || this.isEmbedsEnabled()) {
         this.handleInteractiveContentPointerUp(event);
@@ -9101,6 +9357,7 @@ class App extends React.Component<AppProps, AppState> {
     gesture.pointers.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
+      type: event.pointerType,
     });
 
     if (gesture.pointers.size === 2) {
@@ -9128,6 +9385,7 @@ class App extends React.Component<AppProps, AppState> {
       gesture.pointers.set(event.pointerId, {
         x: event.clientX,
         y: event.clientY,
+        type: event.pointerType,
       });
     }
 

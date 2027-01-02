@@ -1036,12 +1036,12 @@ describe("GIF playback guard", () => {
   const GIF_B = "gif-b" as FileId;
 
   const gifPlayback = () => (h.app as any).gifPlayback;
-  const loopRunning = () => gifPlayback().playbackRaf !== null;
+  const loopRunning = () => gifPlayback().wake !== null;
   const stopLoop = () => gifPlayback().stop();
-  const tick = () => act(() => gifPlayback().tick());
+  const tick = () => act(() => gifPlayback().step());
   const controls = () => document.querySelector(".gif-playback-controls");
   const loadLarge = () =>
-    document.querySelector(".gif-playback-controls__load-large");
+    document.querySelector("[data-testid='image-button-gif']");
 
   let now = 0;
 
@@ -1357,7 +1357,8 @@ describe("GIF playback guard", () => {
           setOne(GIF_A, "shown");
         }
       }
-      act(() => h.app.setState({}));
+      // a button shows only on an image in the view
+      act(() => h.app.setState({ width: 1200, height: 900 }));
     };
 
     it("is not rendered for a hidden GIF", async () => {
