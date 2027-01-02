@@ -28,12 +28,26 @@ const createHTML = (tagName: string, attributes: Record<string, string>) => {
   return element.outerHTML;
 };
 
-const findElement = (html: string, attribute: string) =>
-  html.includes(attribute)
-    ? new DOMParser()
-        .parseFromString(html, MIME_TYPES.html)
-        .querySelector(`[${attribute}]`)
-    : null;
+/**
+ * The marked element, when it is all that the HTML shows. Beside text or other
+ * content (a document with a floref image in it), a paste takes all of it.
+ */
+const findElement = (html: string, attribute: string) => {
+  if (!html.includes(attribute)) {
+    return null;
+  }
+  const { body } = new DOMParser().parseFromString(html, MIME_TYPES.html);
+  const marked = body.querySelector(`[${attribute}]`);
+  // browsers add wrappers, comments, and some line breaks
+  const isAlone =
+    !!marked &&
+    !body.textContent?.trim() &&
+    Array.from(body.querySelectorAll("*")).every(
+      (element) =>
+        element.contains(marked) || element.matches("br, meta, style"),
+    );
+  return isAlone ? marked : null;
+};
 
 const parseContents = (json: string | null | undefined): Contents | null => {
   try {

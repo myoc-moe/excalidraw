@@ -219,7 +219,7 @@ export class AppClipboard {
       ) as readonly ExcalidrawElement[];
       // TODO: remove formatting from elements if isPlainPaste
       // MyOC: the host is asked first when the elements hold images
-      await this.app.addElementsAfterInsertCheck(
+      return this.app.addElementsAfterInsertCheck(
         "pasteElements",
         {
           elements,
@@ -233,7 +233,6 @@ export class AppClipboard {
         },
         exitViewMode,
       );
-      return;
     }
 
     // ------------------- Images or SVG code -------------------
@@ -401,9 +400,12 @@ export class AppClipboard {
   ): Promise<{
     data: ClipboardData;
     files: ParsedDataTransferFile[];
-    /** the host adds the files of these images, and `files` are kept as they are */
+    /** the host adds the files of these images after the paste */
     knownFileIds?: FileId[];
+    /** `files` go in with their bytes and names unchanged */
     keepFiles?: boolean;
+    /** the one image of a copy that goes in as its element */
+    copiedFile?: File;
   }> => {
     const parse = async (list: ParsedDataTranferList) => ({
       data: await parseClipboard(list, isPlainPaste),
@@ -418,19 +420,31 @@ export class AppClipboard {
       "";
 
     const copiedImage = readCopiedImageHTML(html);
-    if (copiedImage) {
+    let copiedFile: File | null = null;
+    try {
+      const blob = copiedImage && getBinaryFileBlob(copiedImage.file);
+      copiedFile =
+        blob &&
+        new File([blob], copiedImage!.file.fileName, { type: blob.type });
+    } catch (error: any) {
+      // cut-off bytes: paste the rest of the clipboard
+      console.warn(error);
+    }
+    if (copiedImage && copiedFile) {
       const { elements, file } = copiedImage;
       return elements.length
-        ? { data: { elements, files: { [file.id]: file } }, files: [] }
+        ? {
+            data: { elements, files: { [file.id]: file } },
+            files: [],
+            copiedFile,
+          }
         : {
             data: {},
             files: [
               {
                 type: file.mimeType as ParsedDataTransferFile["type"],
                 kind: "file",
-                file: new File([getBinaryFileBlob(file)], file.fileName, {
-                  type: file.mimeType,
-                }),
+                file: copiedFile,
               },
             ],
             keepFiles: true,
@@ -444,9 +458,13 @@ export class AppClipboard {
         // the data of the event is gone by now
         try {
           const types = await readSystemClipboard();
-          return await parse(
+          const pasted = await parse(
             await parseDataTransferEvent(createPasteEvent({ types })),
           );
+          if (!pasted.data.elements) {
+            throw new Error("The clipboard gave no elements");
+          }
+          return pasted;
         } catch (error: any) {
           this.app.reportError({
             code: "pasteReadFailed",
@@ -518,6 +536,7 @@ export class AppClipboard {
         files: filesList,
         knownFileIds,
         keepFiles,
+        copiedFile,
       } = await this.readPastedData(event, isPlainPaste);
 
       // MyOC: in view mode only an image paste goes through. It leaves view
@@ -525,14 +544,19 @@ export class AppClipboard {
       // host rejects it here
       const exitViewMode = this.app.state.viewModeEnabled;
       if (exitViewMode) {
-        if (!this.containsImagePaste(data, filesList, isPlainPaste)) {
+        if (
+          !copiedFile &&
+          !this.containsImagePaste(data, filesList, isPlainPaste)
+        ) {
           return;
         }
 
         if (
           !this.app.shouldInsertImageInViewMode({
             source: "paste",
-            files: filesList.map((file) => file.file),
+            files: copiedFile
+              ? [copiedFile]
+              : filesList.map((file) => file.file),
             data,
             event,
           })
@@ -558,14 +582,14 @@ export class AppClipboard {
         }
       }
 
-      await this.insertClipboardContent(
+      const inserted = await this.insertClipboardContent(
         data,
         filesList,
         isPlainPaste,
         exitViewMode,
         keepFiles,
       );
-      if (knownFileIds) {
+      if (knownFileIds && inserted !== false) {
         this.app.props.knownImageCopies?.onPasted(knownFileIds);
       }
 

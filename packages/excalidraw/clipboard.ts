@@ -86,7 +86,7 @@ const supportsClipboardBlob = () =>
   "ClipboardItem" in window &&
   "toBlob" in HTMLCanvasElement.prototype;
 
-export const clipboardContainsElements = (
+const clipboardContainsElements = (
   contents: any,
 ): contents is { elements: ExcalidrawElement[]; files?: BinaryFiles } => {
   if (
@@ -452,29 +452,6 @@ const writeToClipboard = async (
           return;
         }
         console.error("Error copying image with ClipboardItem", error);
-      }
-    }
-
-    // Retain the event-based representation as a fallback for browsers which
-    // do not support (or reject) async clipboard writes.
-    if (clipboardEvent?.clipboardData?.items) {
-      try {
-        const clipboardImageFile = new File(
-          [await clipboardImagePNG],
-          `${imageFile.fileName.replace(/\.[^/.]+$/, "") || "image"}.png`,
-          { type: MIME_TYPES.png },
-        );
-        clipboardEvent.clipboardData.items.add(clipboardImageFile);
-        await writeTextToSystemClipboard(
-          {
-            [MIME_TYPES.excalidrawClipboard]:
-              typeof json === "string" ? json : await (await json).text(),
-          },
-          clipboardEvent,
-        );
-        return;
-      } catch (error: any) {
-        console.error("Error copying image to clipboard event", error);
       }
     }
   }

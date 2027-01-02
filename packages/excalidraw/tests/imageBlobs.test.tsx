@@ -485,6 +485,38 @@ describe("MyOC regression: image files are kept as Blobs", () => {
         expect(await pasted.text()).toBe(RAW_SVG);
       });
 
+      it("pastes all of a document that has a copied image in it", async () => {
+        const { [MIME_TYPES.html]: html } = await copyOne(MIME_TYPES.jpg);
+        const img = new DOMParser()
+          .parseFromString(html, MIME_TYPES.html)
+          .querySelector("img")!.outerHTML;
+        expect(
+          readCopiedImageHTML(`<meta charset="utf-8">${img}`),
+        ).toBeTruthy();
+        expect(
+          readCopiedImageHTML(`<div><!--StartFragment-->${img}<br></div>`),
+        ).toBeTruthy();
+        for (const other of [
+          `<p>Notes</p>${img}`,
+          `${img}${img}`,
+          `${img}<img src="https://example.com/a.png">`,
+        ]) {
+          expect(readCopiedImageHTML(other)).toBeNull();
+        }
+      });
+
+      it("pastes a copied canvas image in view mode", async () => {
+        const { [MIME_TYPES.html]: html } = await copyOne(MIME_TYPES.jpg);
+        act(() => {
+          h.setState({ viewModeEnabled: true });
+        });
+        document.dispatchEvent(
+          createPasteEvent({ types: { [MIME_TYPES.html]: html } }),
+        );
+        await waitFor(() => expect(h.elements).toHaveLength(1));
+        expect(h.state.viewModeEnabled).toBe(false);
+      });
+
       it.each([
         ["a page address", "https://example.com/a.png", "{}"],
         ["no file", "data:image/png;base64,AA==", '{"elements":[],"files":{}}'],
