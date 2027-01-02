@@ -24,6 +24,10 @@ export const actionCopy = register<ClipboardEvent | null>({
       includeBoundTextElement: true,
       includeElementsInFrames: true,
     });
+    if (!elementsToCopy.length) {
+      // keep what the user copied before
+      return false;
+    }
 
     try {
       await copyToClipboard(
@@ -31,6 +35,7 @@ export const actionCopy = register<ClipboardEvent | null>({
         app.files,
         event,
         app.props.rereadFile,
+        app.props.knownImageCopies?.createKey,
       );
     } catch (error: any) {
       app.reportError({ code: "copyFailed", message: error.message, error });
@@ -60,7 +65,7 @@ export const actionPaste = register({
       const pendingJSON = pendingCopy && (await pendingCopy.catch(() => null));
       types = pendingJSON
         ? { [MIME_TYPES.excalidrawClipboard]: pendingJSON }
-        : await readSystemClipboard();
+        : await readSystemClipboard(app.clipboard.isKnownCopy);
     } catch (error: any) {
       if (error.name === "AbortError" || error.name === "NotAllowedError") {
         // user probably aborted the action. Though not 100% sure, it's best

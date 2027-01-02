@@ -21,6 +21,7 @@ import type {
   FileId,
 } from "@excalidraw/element/types";
 
+import { createCopiedImageHTML, readCopiedImageHTML } from "../clipboardHTML";
 import {
   copyToClipboard,
   createPasteEvent,
@@ -229,16 +230,17 @@ describe("copy behavior", () => {
     expect(clipboardWrite).toHaveBeenCalledTimes(1);
     expect(clipboardItemData).toBeDefined();
     expect(await clipboardItemData?.[MIME_TYPES.png]).toBeInstanceOf(File);
-    const excalidrawBlob = await clipboardItemData![
-      `web ${MIME_TYPES.excalidrawClipboard}`
-    ];
-    const clipboardJSON = await new Promise<string>((resolve, reject) => {
+    const htmlBlob = await clipboardItemData![MIME_TYPES.html];
+    const html = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result as string);
       reader.onerror = () => reject(reader.error);
-      reader.readAsText(excalidrawBlob);
+      reader.readAsText(htmlBlob);
     });
-    expect(clipboardJSON).toBe(json);
+    const { elements, file } = readCopiedImageHTML(html)!;
+    const contents = JSON.parse(json);
+    expect(elements).toEqual(contents.elements);
+    expect(file).toEqual(contents.files[image.fileId!]);
     expect(event.clipboardData?.getData(MIME_TYPES.excalidrawClipboard)).toBe(
       "",
     );
@@ -267,7 +269,7 @@ describe("copy behavior", () => {
     });
   });
 
-  it("MyOC regression: preserves image rotation on Ctrl+V when the native event exposes only the image", async () => {
+  it("MyOC regression: preserves image rotation on Ctrl+V beside a native image, and never asks to read the clipboard", async () => {
     const angle = Math.PI / 3;
     const image = API.createElement({
       type: "image",
@@ -276,42 +278,31 @@ describe("copy behavior", () => {
       fileName: "rotated.png",
       status: "saved",
     });
-    const files = {
-      [image.fileId!]: {
-        id: image.fileId!,
-        mimeType: MIME_TYPES.png,
-        fileName: "rotated.png",
-        dataURL: "data:image/png;base64,AA==" as DataURL,
-        created: Date.now(),
-      },
-    };
-    const clipboardJSON = serializeAsClipboardJSON({
-      elements: [image],
-      files,
-    });
-
-    const clipboardDescriptor = Object.getOwnPropertyDescriptor(
-      navigator,
-      "clipboard",
+    const html = createCopiedImageHTML(
+      serializeAsClipboardJSON({
+        elements: [image],
+        files: {
+          [image.fileId!]: {
+            id: image.fileId!,
+            mimeType: MIME_TYPES.png,
+            fileName: "rotated.png",
+            dataURL: "data:image/png;base64,AA==" as DataURL,
+            created: Date.now(),
+          },
+        },
+      }),
     );
-    const clipboardRead = vi.fn().mockResolvedValue([
-      {
-        types: [`web ${MIME_TYPES.excalidrawClipboard}`, MIME_TYPES.png],
-        getType: vi.fn(async (type: string) =>
-          type === `web ${MIME_TYPES.excalidrawClipboard}`
-            ? { text: async () => clipboardJSON }
-            : new Blob([new Uint8Array([0])], { type: MIME_TYPES.png }),
-        ),
-      },
-    ]);
+    const read = vi.fn();
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
-      value: { read: clipboardRead },
+      value: { read },
     });
 
     try {
       document.dispatchEvent(
         createPasteEvent({
+          types: { [MIME_TYPES.html]: html },
           files: [
             new File([new Uint8Array([0])], "image.png", {
               type: MIME_TYPES.png,
@@ -321,14 +312,14 @@ describe("copy behavior", () => {
       );
 
       await waitFor(() => {
-        expect(clipboardRead).toHaveBeenCalledTimes(1);
         expect(h.elements).toHaveLength(1);
         expect(h.elements[0].type).toBe("image");
         expect(h.elements[0].angle).toBe(angle);
       });
+      expect(read).not.toHaveBeenCalled();
     } finally {
-      if (clipboardDescriptor) {
-        Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
+      if (descriptor) {
+        Object.defineProperty(navigator, "clipboard", descriptor);
       } else {
         Reflect.deleteProperty(navigator, "clipboard");
       }

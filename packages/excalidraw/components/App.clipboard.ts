@@ -14,11 +14,13 @@ import {
   convertToExcalidrawElements,
   embeddableURLValidator,
   fixBindingsAfterDeletion,
+  getBinaryFileBlob,
   getCommonBoundsInView,
   getEmbedLink,
   getLineHeightInPx,
   getTextAnchorRatios,
   isBoundsInView,
+  isInitializedImageElement,
   isTextElement,
   makeNextSelectedElementIds,
   maybeParseEmbedSrc,
@@ -37,6 +39,7 @@ import type {
   ExcalidrawElement,
   ExcalidrawEmbeddableElement,
   ExcalidrawTextElement,
+  FileId,
   NonDeleted,
 } from "@excalidraw/element/types";
 
@@ -44,12 +47,14 @@ import { actionCopy, actionCut } from "../actions";
 import { tryParseSpreadsheet } from "../charts";
 import {
   createPasteEvent,
+  getImageFileIds,
   getPendingCopy,
   supersedePendingCopy,
   parseClipboard,
   parseDataTransferEvent,
   readSystemClipboard,
 } from "../clipboard";
+import { readCopiedImageHTML, readCopyLabel } from "../clipboardHTML";
 import {
   ImageURLToFile,
   isSupportedImageFile,
@@ -65,6 +70,7 @@ import type React from "react";
 
 import type {
   ClipboardData,
+  ParsedDataTranferList,
   ParsedDataTransferFile,
   PastedMixedContent,
 } from "../clipboard";
@@ -116,6 +122,9 @@ export class AppClipboard {
       }
       return;
     }
+    if (!this.app.scene.getSelectedElements(this.app.state).length) {
+      return;
+    }
     this.app.actionManager.executeAction(actionCut, "keyboard", event);
     event.preventDefault();
     event.stopPropagation();
@@ -136,6 +145,9 @@ export class AppClipboard {
       }
       return;
     }
+    if (!this.app.scene.getSelectedElements(this.app.state).length) {
+      return;
+    }
     this.app.actionManager.executeAction(actionCopy, "keyboard", event);
     event.preventDefault();
     event.stopPropagation();
@@ -147,6 +159,7 @@ export class AppClipboard {
     dataTransferFiles: ParsedDataTransferFile[],
     isPlainPaste: boolean,
     exitViewMode = false,
+    keepFiles = false,
   ) {
     const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
       {
@@ -206,7 +219,7 @@ export class AppClipboard {
       ) as readonly ExcalidrawElement[];
       // TODO: remove formatting from elements if isPlainPaste
       // MyOC: the host is asked first when the elements hold images
-      await this.app.addElementsAfterInsertCheck(
+      return this.app.addElementsAfterInsertCheck(
         "pasteElements",
         {
           elements,
@@ -220,7 +233,6 @@ export class AppClipboard {
         },
         exitViewMode,
       );
-      return;
     }
 
     // ------------------- Images or SVG code -------------------
@@ -240,6 +252,7 @@ export class AppClipboard {
         await this.app.insertImages(imageFiles, sceneX, sceneY, undefined, {
           source: "paste",
           exitViewMode,
+          keepFiles,
         });
       } else {
         this.app.reportError({
@@ -356,6 +369,134 @@ export class AppClipboard {
     return trimmedText.startsWith("<svg") && trimmedText.endsWith("</svg>");
   }
 
+  /**
+   * The label of a copy (see `KnownImageCopies`) when it is from this host, and
+   * its images that are gone since.
+   */
+  private readKnownCopy = (html: string) => {
+    const { knownImageCopies } = this.app.props;
+    const label = knownImageCopies && readCopyLabel(html);
+    if (!label) {
+      return null;
+    }
+    const fileIds = getImageFileIds(label.elements);
+    const missing = knownImageCopies.findMissing(label.key, fileIds);
+    return missing
+      ? { elements: label.elements, missing: missing.catch(() => fileIds) }
+      : null;
+  };
+
+  /** Whether a paste needs only this HTML of the clipboard. */
+  public isKnownCopy = async (html: string) =>
+    (await this.readKnownCopy(html)?.missing)?.length === 0;
+
+  /**
+   * Reads what is pasted. Call it in the paste event: some browsers clear its
+   * data after it.
+   */
+  private readPastedData = async (
+    event: ClipboardEvent,
+    isPlainPaste: boolean,
+  ): Promise<{
+    data: ClipboardData;
+    files: ParsedDataTransferFile[];
+    /** the host adds the files of these images after the paste */
+    knownFileIds?: FileId[];
+    /** `files` go in with their bytes and names unchanged */
+    keepFiles?: boolean;
+    /** the one image of a copy that goes in as its element */
+    copiedFile?: File;
+  }> => {
+    const parse = async (list: ParsedDataTranferList) => ({
+      data: await parseClipboard(list, isPlainPaste),
+      files: list.getFiles(),
+    });
+
+    const pendingCopy = getPendingCopy();
+    const html =
+      (!isPlainPaste &&
+        !pendingCopy &&
+        event?.clipboardData?.getData(MIME_TYPES.html)) ||
+      "";
+
+    const copiedImage = readCopiedImageHTML(html);
+    let copiedFile: File | null = null;
+    try {
+      const blob = copiedImage && getBinaryFileBlob(copiedImage.file);
+      copiedFile =
+        blob &&
+        new File([blob], copiedImage!.file.fileName, { type: blob.type });
+    } catch (error: any) {
+      // cut-off bytes: paste the rest of the clipboard
+      console.warn(error);
+    }
+    if (copiedImage && copiedFile) {
+      const { elements, file } = copiedImage;
+      return elements.length
+        ? {
+            data: { elements, files: { [file.id]: file } },
+            files: [],
+            copiedFile,
+          }
+        : {
+            data: {},
+            files: [
+              {
+                type: file.mimeType as ParsedDataTransferFile["type"],
+                kind: "file",
+                file: copiedFile,
+              },
+            ],
+            keepFiles: true,
+          };
+    }
+
+    const knownCopy = this.readKnownCopy(html);
+    if (knownCopy) {
+      const missing = new Set<string>(await knownCopy.missing);
+      if (missing.size) {
+        // the data of the event is gone by now
+        try {
+          const types = await readSystemClipboard();
+          const pasted = await parse(
+            await parseDataTransferEvent(createPasteEvent({ types })),
+          );
+          if (!pasted.data.elements) {
+            throw new Error("The clipboard gave no elements");
+          }
+          return pasted;
+        } catch (error: any) {
+          this.app.reportError({
+            code: "pasteReadFailed",
+            message: t("errors.asyncPasteFailedOnRead"),
+            error,
+          });
+        }
+      }
+      const elements = knownCopy.elements.filter(
+        (element) =>
+          !isInitializedImageElement(element) || !missing.has(element.fileId),
+      );
+      return {
+        data: { elements },
+        files: [],
+        knownFileIds: getImageFileIds(elements),
+      };
+    }
+
+    const eventData = parseDataTransferEvent(event);
+    const pendingJSON = await pendingCopy?.catch(() => null);
+    return parse(
+      pendingJSON
+        ? await parseDataTransferEvent(
+            createPasteEvent({
+              types: { [MIME_TYPES.excalidrawClipboard]: pendingJSON },
+            }),
+          )
+        : await eventData,
+    );
+  };
+
   public pasteFromClipboard = withBatchedUpdates(
     async (event: ClipboardEvent) => {
       if (!this.app.isInteractionEnabled()) {
@@ -390,62 +531,32 @@ export class AppClipboard {
       // must be called in the same frame (thus before any awaits) as the paste
       // event else some browsers (FF...) will clear the clipboardData
       // (something something security)
-      const eventData = parseDataTransferEvent(event);
-      const pendingJSON = await getPendingCopy()?.catch(() => null);
-      let dataTransferList = pendingJSON
-        ? await parseDataTransferEvent(
-            createPasteEvent({
-              types: { [MIME_TYPES.excalidrawClipboard]: pendingJSON },
-            }),
-          )
-        : await eventData;
-
-      let filesList = dataTransferList.getFiles();
-
-      let data = await parseClipboard(dataTransferList, isPlainPaste);
-
-      // MyOC: Chromium exposes only the native image in a Ctrl+V paste event
-      // for our dual-format clipboard item. Right-click Paste goes through the
-      // async clipboard API and sees the Excalidraw JSON. Supplement image-only
-      // keyboard paste from that same API so both paste routes stay lossless.
-      if (!data.elements && filesList.length > 0 && !isPlainPaste) {
-        try {
-          const systemClipboard = await readSystemClipboard();
-          const excalidrawJSON =
-            systemClipboard[MIME_TYPES.excalidrawClipboard];
-          if (typeof excalidrawJSON === "string") {
-            dataTransferList = await parseDataTransferEvent(
-              createPasteEvent({
-                types: {
-                  [MIME_TYPES.excalidrawClipboard]: excalidrawJSON,
-                },
-              }),
-            );
-            filesList = dataTransferList.getFiles();
-            data = await parseClipboard(dataTransferList, isPlainPaste);
-          }
-        } catch (error: any) {
-          // Preserve normal native-image paste when async clipboard access is
-          // unavailable or denied.
-          console.warn(
-            `Could not read editable image clipboard data: ${error.message}`,
-          );
-        }
-      }
+      const {
+        data,
+        files: filesList,
+        knownFileIds,
+        keepFiles,
+        copiedFile,
+      } = await this.readPastedData(event, isPlainPaste);
 
       // MyOC: in view mode only an image paste goes through. It leaves view
       // mode only when the insert is allowed (`exitViewMode`), unless the
       // host rejects it here
       const exitViewMode = this.app.state.viewModeEnabled;
       if (exitViewMode) {
-        if (!this.containsImagePaste(data, filesList, isPlainPaste)) {
+        if (
+          !copiedFile &&
+          !this.containsImagePaste(data, filesList, isPlainPaste)
+        ) {
           return;
         }
 
         if (
           !this.app.shouldInsertImageInViewMode({
             source: "paste",
-            files: filesList.map((file) => file.file),
+            files: copiedFile
+              ? [copiedFile]
+              : filesList.map((file) => file.file),
             data,
             event,
           })
@@ -471,12 +582,16 @@ export class AppClipboard {
         }
       }
 
-      await this.insertClipboardContent(
+      const inserted = await this.insertClipboardContent(
         data,
         filesList,
         isPlainPaste,
         exitViewMode,
+        keepFiles,
       );
+      if (knownFileIds && inserted !== false) {
+        this.app.props.knownImageCopies?.onPasted(knownFileIds);
+      }
 
       this.app.setActiveTool(
         { type: this.app.state.preferredSelectionTool.type },

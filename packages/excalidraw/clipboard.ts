@@ -11,7 +11,9 @@ import {
 import { mutateElement } from "@excalidraw/element";
 import { deepCopyElement } from "@excalidraw/element";
 import {
+  createImageSource,
   getBinaryFileBlob,
+  loadHTMLImageElement,
   readElementFiles,
   readSerializableFile,
   toSerializableFile,
@@ -33,6 +35,7 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
+import { createCopiedImageHTML, createCopyLabel } from "./clipboardHTML";
 import { ExcalidrawError } from "./errors";
 import {
   createFile,
@@ -60,8 +63,6 @@ export interface ClipboardData {
 }
 
 type AllowedPasteMimeTypes = typeof ALLOWED_PASTE_MIME_TYPES[number];
-
-const WEB_EXCALIDRAW_CLIPBOARD_MIME_TYPE = `web ${MIME_TYPES.excalidrawClipboard}`;
 
 type ParsedClipboardEventTextData =
   | { type: "text"; value: string }
@@ -154,6 +155,30 @@ export const createPasteEvent = ({
   return event;
 };
 
+/** The elements of a copy. One whose frame is not copied leaves the frame. */
+const getElementsToCopy = (
+  elements: readonly NonDeletedExcalidrawElement[],
+): NonDeletedExcalidrawElement[] => {
+  const elementsMap = arrayToMap(elements);
+  const framesToCopy = new Set<ExcalidrawFrameLikeElement>(
+    elements.filter((element) => isFrameLikeElement(element)),
+  );
+  return elements.map((element) => {
+    if (
+      getContainingFrame(element, elementsMap) &&
+      !framesToCopy.has(getContainingFrame(element, elementsMap)!)
+    ) {
+      const copiedElement = deepCopyElement(element);
+      mutateElement(copiedElement, elementsMap, {
+        frameId: null,
+      });
+      return copiedElement;
+    }
+
+    return element;
+  });
+};
+
 export const serializeAsClipboardJSON = ({
   elements,
   files,
@@ -161,10 +186,6 @@ export const serializeAsClipboardJSON = ({
   elements: readonly NonDeletedExcalidrawElement[];
   files: BinaryFiles | null;
 }) => {
-  const elementsMap = arrayToMap(elements);
-  const framesToCopy = new Set<ExcalidrawFrameLikeElement>(
-    elements.filter((element) => isFrameLikeElement(element)),
-  );
   let foundFile = false;
 
   const _files = elements.reduce((acc, element) => {
@@ -186,28 +207,37 @@ export const serializeAsClipboardJSON = ({
   // select bound text elements when copying
   const contents: ElementsClipboard = {
     type: EXPORT_DATA_TYPES.excalidrawClipboard,
-    elements: elements.map((element) => {
-      if (
-        getContainingFrame(element, elementsMap) &&
-        !framesToCopy.has(getContainingFrame(element, elementsMap)!)
-      ) {
-        const copiedElement = deepCopyElement(element);
-        mutateElement(copiedElement, elementsMap, {
-          frameId: null,
-        });
-        return copiedElement;
-      }
-
-      return element;
-    }),
+    elements: getElementsToCopy(elements),
     files: files ? _files : undefined,
   };
 
   return JSON.stringify(contents);
 };
 
+const serializeWithoutFiles = (
+  elements: readonly NonDeletedExcalidrawElement[],
+) => serializeAsClipboardJSON({ elements, files: {} });
+
+export const getImageFileIds = (elements: readonly ExcalidrawElement[]) => [
+  ...new Set(
+    elements.filter(isInitializedImageElement).map(({ fileId }) => fileId),
+  ),
+];
+
+const loadSVGBitmap = async (file: File) => {
+  const { release, src } = await createImageSource(file);
+  try {
+    return await createImageBitmap(await loadHTMLImageElement(src));
+  } finally {
+    release();
+  }
+};
+
 const convertImageFileToPNG = async (file: File): Promise<Blob> => {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await (file.type === MIME_TYPES.svg
+    ? // no worker or bitmap can read an SVG
+      loadSVGBitmap(file)
+    : createImageBitmap(file));
   try {
     const canvas = document.createElement("canvas");
     canvas.width = bitmap.width;
@@ -234,14 +264,15 @@ const convertImageFileToPNG = async (file: File): Promise<Blob> => {
 };
 
 /** The last copy that was started, while the system clipboard waits for it. */
-let pendingCopy: Promise<string> | null = null;
+let pendingCopy: Promise<Blob> | null = null;
 let lastCopyId = 0;
 
 /**
  * The JSON of a copy that the system clipboard does not have yet. A paste right
  * after the copy must use it: its event still has the data from before.
  */
-export const getPendingCopy = () => pendingCopy;
+export const getPendingCopy = () =>
+  pendingCopy && pendingCopy.then((json) => json.text());
 
 /**
  * Call it when anything else is copied. A copy that still reads its images then
@@ -258,9 +289,15 @@ export const copyToClipboard = async (
   /** supply if available to make the operation more certain to succeed */
   clipboardEvent?: ClipboardEvent | null,
   rereadFile?: RereadFile,
+  createCopyKey?: () => string | null,
 ) => {
   const copyId = supersedePendingCopy();
   const isSuperseded = () => copyId !== lastCopyId;
+  // one image goes on the clipboard as a picture, and needs no label
+  const copyKey =
+    elements.length > 1 && elements.some(isInitializedImageElement)
+      ? createCopyKey?.() ?? null
+      : null;
 
   // An event takes its data only while it runs. Without one (a keyboard copy
   // runs at keydown), the clipboard waits for the data.
@@ -280,6 +317,7 @@ export const copyToClipboard = async (
         elements,
         files,
         isSuperseded,
+        copyKey && createCopyLabel(copyKey, serializeWithoutFiles(elements)),
         clipboardEvent,
       );
     }
@@ -290,23 +328,29 @@ export const copyToClipboard = async (
     elements.map((element) => deepCopyElement(element)),
     files ?? {},
     rereadFile,
-    async (file) => ({ file, serialized: await readSerializableFile(file) }),
+    // A Blob for each file: one string with the bytes of many images takes the
+    // memory several times, and freezes the page.
+    async (file) => ({
+      file,
+      json: new Blob([JSON.stringify(await readSerializableFile(file))]),
+    }),
   );
   const json = content.then((read) => {
     if (elements.length && !read.elements.length) {
       throw new Error("Error copying to clipboard.");
     }
-    return serializeAsClipboardJSON({
-      elements: read.elements,
-      files:
-        files &&
-        Object.fromEntries(
-          Object.entries(read.files).map(([fileId, { serialized }]) => [
-            fileId,
-            serialized,
-          ]),
-        ),
-    });
+    const type = JSON.stringify(EXPORT_DATA_TYPES.excalidrawClipboard);
+    const copied = JSON.stringify(getElementsToCopy(read.elements));
+    return new Blob([
+      `{"type":${type},"elements":${copied},"files":{`,
+      ...getImageFileIds(read.elements)
+        .filter((fileId) => read.files[fileId])
+        .flatMap((fileId, index) => [
+          `${index ? "," : ""}${JSON.stringify(fileId)}:`,
+          read.files[fileId].json,
+        ]),
+      "}}",
+    ]);
   });
   pendingCopy = json;
   try {
@@ -316,6 +360,10 @@ export const copyToClipboard = async (
       elements,
       files,
       isSuperseded,
+      copyKey &&
+        content.then((read) =>
+          createCopyLabel(copyKey, serializeWithoutFiles(read.elements)),
+        ),
     );
   } finally {
     if (pendingCopy === json) {
@@ -325,11 +373,13 @@ export const copyToClipboard = async (
 };
 
 const writeToClipboard = async (
-  json: string | Promise<string>,
+  json: string | Promise<Blob>,
   readFile: (fileId: FileId) => Promise<BinaryFileData>,
   elements: readonly NonDeletedExcalidrawElement[],
   files: BinaryFiles | null,
   isSuperseded: () => boolean,
+  /** HTML, see `createCopyLabel` */
+  label: string | Promise<string> | null,
   clipboardEvent?: ClipboardEvent,
 ) => {
   /** A part of a clipboard item. A newer copy makes the browser drop the item. */
@@ -346,7 +396,7 @@ const writeToClipboard = async (
   };
   const readJSONBlob = (type: string) =>
     getItemBlob(
-      Promise.resolve(json).then((text) => new Blob([text], { type })),
+      Promise.resolve(json).then((data) => new Blob([data], { type })),
     );
 
   const fileId =
@@ -381,8 +431,17 @@ const writeToClipboard = async (
       try {
         await navigator.clipboard.write([
           new ClipboardItem({
-            [WEB_EXCALIDRAW_CLIPBOARD_MIME_TYPE]: readJSONBlob(
-              MIME_TYPES.excalidrawClipboard,
+            // Not a type of our own: a browser asks for permission for that, or
+            // refuses it, and a paste event does not have it.
+            [MIME_TYPES.html]: getItemBlob(
+              readJSONBlob(MIME_TYPES.excalidrawClipboard)
+                .then((blob) => blob.text())
+                .then(
+                  (text) =>
+                    new Blob([createCopiedImageHTML(text)], {
+                      type: MIME_TYPES.html,
+                    }),
+                ),
             ),
             [MIME_TYPES.png]: clipboardImagePNG,
           }),
@@ -395,26 +454,6 @@ const writeToClipboard = async (
         console.error("Error copying image with ClipboardItem", error);
       }
     }
-
-    // Retain the event-based representation as a fallback for browsers which
-    // do not support (or reject) async clipboard writes.
-    if (clipboardEvent?.clipboardData?.items) {
-      try {
-        const clipboardImageFile = new File(
-          [await clipboardImagePNG],
-          `${imageFile.fileName.replace(/\.[^/.]+$/, "") || "image"}.png`,
-          { type: MIME_TYPES.png },
-        );
-        clipboardEvent.clipboardData.items.add(clipboardImageFile);
-        await writeTextToSystemClipboard(
-          { [MIME_TYPES.excalidrawClipboard]: await json },
-          clipboardEvent,
-        );
-        return;
-      } catch (error: any) {
-        console.error("Error copying image to clipboard event", error);
-      }
-    }
   }
 
   if (!clipboardEvent && supportsClipboardBlob()) {
@@ -422,7 +461,16 @@ const writeToClipboard = async (
       // Safari takes a write only in the gesture itself, so start it now and
       // let it wait for the text
       await navigator.clipboard.write([
-        new ClipboardItem({ [MIME_TYPES.text]: readJSONBlob(MIME_TYPES.text) }),
+        new ClipboardItem({
+          [MIME_TYPES.text]: readJSONBlob(MIME_TYPES.text),
+          ...(label && {
+            [MIME_TYPES.html]: getItemBlob(
+              Promise.resolve(label).then(
+                (html) => new Blob([html], { type: MIME_TYPES.html }),
+              ),
+            ),
+          }),
+        }),
       ]);
       return;
     } catch (error: any) {
@@ -434,7 +482,8 @@ const writeToClipboard = async (
   }
 
   // do not wait here when there is an event
-  const text = typeof json === "string" ? json : await json;
+  const text = typeof json === "string" ? json : await (await json).text();
+  const html = label && typeof label !== "string" ? await label : label;
   if (isSuperseded()) {
     return;
   }
@@ -442,6 +491,7 @@ const writeToClipboard = async (
     {
       [MIME_TYPES.excalidrawClipboard]: text,
       [MIME_TYPES.text]: text,
+      ...(html && { [MIME_TYPES.html]: html }),
     },
     clipboardEvent,
   );
@@ -492,7 +542,10 @@ const maybeParseHTMLDataItem = (
  * Reads OS clipboard programmatically. May not work on all browsers.
  * Will prompt user for permission if not granted.
  */
-export const readSystemClipboard = async () => {
+export const readSystemClipboard = async (
+  /** true when the HTML is enough, so that nothing else is read */
+  isEnough?: (html: string) => Promise<boolean>,
+) => {
   const types: { [key in AllowedPasteMimeTypes]?: string | File } = {};
 
   let clipboardItems: ClipboardItems;
@@ -531,20 +584,17 @@ export const readSystemClipboard = async () => {
   }
 
   for (const item of clipboardItems) {
-    for (const type of item.types) {
-      if (type === WEB_EXCALIDRAW_CLIPBOARD_MIME_TYPE) {
-        try {
-          types[MIME_TYPES.excalidrawClipboard] = await (
-            await item.getType(type)
-          ).text();
-        } catch (error: any) {
-          console.warn(
-            `Cannot retrieve ${type} from clipboardItem: ${error.message}`,
-          );
+    if (isEnough && item.types.includes(MIME_TYPES.html)) {
+      try {
+        const html = await (await item.getType(MIME_TYPES.html)).text();
+        if (await isEnough(html)) {
+          return { [MIME_TYPES.html]: html };
         }
-        continue;
+      } catch (error: any) {
+        console.warn(`Cannot read the HTML of the clipboard: ${error.message}`);
       }
-
+    }
+    for (const type of item.types) {
       if (!isMemberOf(ALLOWED_PASTE_MIME_TYPES, type)) {
         continue;
       }
@@ -1045,10 +1095,8 @@ export const copyTextToSystemClipboard: typeof writeTextToSystemClipboard = (
   return writeTextToSystemClipboard(text, clipboardEvent);
 };
 
-const writeTextToSystemClipboard = async <
-  MimeType extends ValueOf<typeof STRING_MIME_TYPES>,
->(
-  text: string | { [K in MimeType]: string } | null,
+const writeTextToSystemClipboard = async (
+  text: string | { [K in ValueOf<typeof STRING_MIME_TYPES>]?: string } | null,
   clipboardEvent?: ClipboardEvent | null,
 ) => {
   text = text || "";
